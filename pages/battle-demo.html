@@ -1,0 +1,238 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Battle Demo</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1"
+    />
+    <script>
+      // rootPrefix is the project's base URL, so the runtime loads from pages at any depth.
+      window.rootPrefix = /^\/(files|preview)\//.test(location.pathname)
+        ? location.pathname.split('/').slice(0, 4).join('/')
+        : '/';
+      for (let [src, module] of [
+        ['webfoundry/ifdesigner.js', true],
+        ['webfoundry/head.js', false],
+      ]) {
+        let s = document.createElement('script');
+        s.src = rootPrefix.replace(/\/$/, '') + '/' + src;
+        module ? (s.type = 'module') : (s.async = false);
+        document.head.append(s);
+      }
+    </script>
+  </head>
+  <body
+    class="flex flex-col [&amp;&gt;div:first-child]:flex-1 min-h-screen"
+    style="display: none"
+  >
+    <div
+      wf-ondetach="post('battle.destroy')"
+      wf-onattach="post('battle.init')"
+      class="relative overflow-hidden bg-slate-950 bg-[url('../media/bg/dungeon_01.png')] bg-cover bg-center font-[Sonetto] text-sky-50"
+    >
+      <button
+        type="button"
+        data-enemy="minotaur"
+        class="absolute inset-x-0 mx-auto bottom-[calc(12rem+9svh)] outline-none w-[min(44vw,58svh,calc(110svh-15.4rem))]"
+        wf-class="{{state.battle.phase === 'target' ? 'cursor-pointer' : 'cursor-default'}}"
+        wf-onmouseenter="post('battle.aim', 'minotaur')"
+        wf-onclick="post('battle.attack', 'minotaur')"
+        value=""
+      >
+        <div
+          class="absolute inset-x-[6%] h-[14%] rounded-[50%] bg-black/50 blur-md bottom-0"
+        ></div>
+        <img
+          src="../media/monster/minotaur.png"
+          alt="Minotaur"
+          draggable="false"
+          class="relative block w-full h-auto select-none"
+          wf-class="{{state.battle.phase === 'target' &amp;&amp; state.battle.target === 'minotaur' ? 'animate-[saturation-pulse_0.6s_ease-in-out_infinite_alternate]' : ''}}"
+        />
+        <div
+          wf-if="state.battle.phase === 'target' &amp;&amp; state.battle.target === 'minotaur'"
+          class="absolute left-1/2 -translate-x-1/2 bottom-[min(100%,calc(91svh-16.5rem))] mb-4 pointer-events-none"
+        >
+          <img
+            src="../media/cursor/hand.png"
+            alt=""
+            draggable="false"
+            class="block w-13 max-w-none h-auto rotate-90 select-none animate-[hand-bob_0.37s_cubic-bezier(0.37,0,0.63,1)_infinite_alternate]"
+          />
+        </div>
+      </button>
+      <button
+        type="button"
+        data-enemy="greenSlime"
+        class="absolute left-[7vw] lg:left-[14vw] bottom-[calc(12rem+4svh)] w-[min(23vw,30svh)] outline-none"
+        wf-class="{{state.battle.phase === 'target' ? 'cursor-pointer' : 'cursor-default'}}"
+        wf-onmouseenter="post('battle.aim', 'greenSlime')"
+        wf-onclick="post('battle.attack', 'greenSlime')"
+        value=""
+      >
+        <div
+          class="absolute inset-x-[6%] h-[14%] rounded-[50%] bg-black/50 blur-md bottom-[13%]"
+        ></div>
+        <img
+          src="../media/monster/green_slime.png"
+          alt="Green slime"
+          draggable="false"
+          class="relative block w-full h-auto select-none"
+          wf-class="{{state.battle.phase === 'target' &amp;&amp; state.battle.target === 'greenSlime' ? 'animate-[saturation-pulse_0.6s_ease-in-out_infinite_alternate]' : ''}}"
+        />
+        <div
+          wf-if="state.battle.phase === 'target' &amp;&amp; state.battle.target === 'greenSlime'"
+          class="absolute left-1/2 -translate-x-1/2 bottom-[82%] mb-4 pointer-events-none"
+        >
+          <img
+            src="../media/cursor/hand.png"
+            alt=""
+            draggable="false"
+            class="block w-13 max-w-none h-auto rotate-90 select-none animate-[hand-bob_0.37s_cubic-bezier(0.37,0,0.63,1)_infinite_alternate]"
+          />
+        </div>
+      </button>
+      <button
+        type="button"
+        data-enemy="blueSlime"
+        class="absolute right-[7vw] lg:right-[14vw] bottom-[calc(12rem+4svh)] w-[min(23vw,30svh)] outline-none"
+        wf-class="{{state.battle.phase === 'target' ? 'cursor-pointer' : 'cursor-default'}}"
+        wf-onmouseenter="post('battle.aim', 'blueSlime')"
+        wf-onclick="post('battle.attack', 'blueSlime')"
+        value=""
+      >
+        <div
+          class="absolute inset-x-[6%] h-[14%] rounded-[50%] bg-black/50 blur-md bottom-[5%]"
+        ></div>
+        <img
+          src="../media/monster/blue_slime.png"
+          alt="Blue slime"
+          draggable="false"
+          class="relative block w-full h-auto select-none"
+          wf-class="{{state.battle.phase === 'target' &amp;&amp; state.battle.target === 'blueSlime' ? 'animate-[saturation-pulse_0.6s_ease-in-out_infinite_alternate]' : ''}}"
+        />
+        <div
+          wf-if="state.battle.phase === 'target' &amp;&amp; state.battle.target === 'blueSlime'"
+          class="absolute left-1/2 -translate-x-1/2 bottom-[86%] mb-4 pointer-events-none"
+        >
+          <img
+            src="../media/cursor/hand.png"
+            alt=""
+            draggable="false"
+            class="block w-13 max-w-none h-auto rotate-90 select-none animate-[hand-bob_0.37s_cubic-bezier(0.37,0,0.63,1)_infinite_alternate]"
+          />
+        </div>
+      </button>
+      <div
+        class="fixed inset-x-0 bottom-0 z-10 flex items-stretch gap-2 p-2 sm:gap-3 sm:p-3 [text-shadow:0_2px_2px_rgba(0,0,0,0.7)] justify-center"
+      >
+        <section
+          class="flex min-w-min items-center gap-6 sm:px-1 border-solid border-[16px] [border-image-source:url('../media/window/classic.png')] [border-image-slice:16_fill] [border-image-repeat:stretch]"
+        >
+          <div
+            wf-map="hero of state.battle.party"
+            class="flex shrink-0 flex-col gap-2 min-[480px]:flex-row min-[480px]:items-center min-[480px]:gap-4"
+          >
+            <img
+              src="../media/portrait/hero.png"
+              wf-src="hero.portrait"
+              alt=""
+              draggable="false"
+              class="size-11 shrink-0 select-none rounded-lg border border-white/30 object-cover shadow-lg min-[480px]:size-32"
+            />
+            <div class="flex flex-col gap-1.5 min-[480px]:gap-3">
+              <div class="max-w-48 truncate text-3xl leading-tight">
+                {{hero.name}}
+              </div>
+              <div class="flex items-center gap-3">
+                <span class="w-7 shrink-0 text-lg leading-none text-amber-200"
+                  >HP</span
+                >
+                <div
+                  class="w-14 shrink-0 min-[480px]:w-24 sm:w-40 h-4 -skew-x-[24deg] overflow-hidden rounded-[3px] border border-white/25 bg-slate-950/85 shadow-[inset_0_2px_4px_rgba(0,0,0,0.8)]"
+                >
+                  <div
+                    class="h-full bg-linear-to-r from-rose-700 via-orange-500 to-amber-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.55)] transition-[width] duration-500 w-3/4"
+                    wf-class="{{replaces w-3/4: 'w-[' + 100 * hero.hp / hero.maxHp + '%]'}}"
+                  ></div>
+                </div>
+                <span
+                  class="w-20 shrink-0 truncate text-right text-lg leading-none tabular-nums"
+                  >{{hero.hp}}/{{hero.maxHp}}</span
+                >
+              </div>
+              <div class="flex items-center gap-3">
+                <span class="w-7 shrink-0 text-lg leading-none text-cyan-200"
+                  >MP</span
+                >
+                <div
+                  class="w-14 shrink-0 min-[480px]:w-24 sm:w-40 h-4 -skew-x-[24deg] overflow-hidden rounded-[3px] border border-white/25 bg-slate-950/85 shadow-[inset_0_2px_4px_rgba(0,0,0,0.8)]"
+                >
+                  <div
+                    class="h-full bg-linear-to-r from-indigo-600 via-sky-500 to-cyan-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.55)] transition-[width] duration-500 w-3/5"
+                    wf-class="{{replaces w-3/5: 'w-[' + 100 * hero.mp / hero.maxMp + '%]'}}"
+                  ></div>
+                </div>
+                <span
+                  class="w-20 shrink-0 truncate text-right text-lg leading-none tabular-nums"
+                  >{{hero.mp}}/{{hero.maxMp}}</span
+                >
+              </div>
+            </div>
+          </div>
+        </section>
+        <nav
+          wf-if="state.battle.phase === 'command'"
+          class="flex w-36 shrink-0 flex-col justify-center sm:w-52 border-solid border-[16px] [border-image-source:url('../media/window/classic.png')] [border-image-slice:16_fill] [border-image-repeat:stretch]"
+        >
+          <button
+            type="button"
+            wf-map="command of state.battle.commands"
+            class="flex w-full items-center gap-2 rounded px-1 py-0.5 text-left text-xl leading-tight outline-none cursor-pointer"
+            wf-class="{{state.battle.command === command.id ? 'text-white' : 'text-sky-100/75'}}"
+            wf-onmouseenter="post('battle.hover', command.id)"
+            wf-onclick="post('battle.pick', command.id)"
+            value=""
+          >
+            <img
+              src="../media/cursor/hand.png"
+              alt=""
+              draggable="false"
+              class="w-7 h-auto shrink-0 pointer-events-none select-none animate-[hand-bob_0.37s_cubic-bezier(0.37,0,0.63,1)_infinite_alternate]"
+              wf-class="{{state.battle.command === command.id ? '' : 'invisible'}}"
+            />
+            <span class="max-w-24 truncate">{{command.label}}</span>
+          </button>
+        </nav>
+      </div>
+      <div
+        hidden=""
+        wf-if="state.battle.overlay !== 'gone'"
+        wf-class="{{state.battle.overlay === 'fading' ? 'opacity-0 pointer-events-none' : ''}}"
+        wf-ontransitionend="post('battle.overlayGone')"
+        class="fixed inset-0 z-20 bg-black transition-opacity duration-500"
+      >
+        <nav
+          class="absolute border-solid border-[16px] [border-image-source:url('../media/window/classic.png')] [border-image-slice:16_fill] [border-image-repeat:stretch] [text-shadow:0_2px_2px_rgba(0,0,0,0.7)] inset-0 m-auto w-fit h-fit"
+        >
+          <button
+            type="button"
+            class="flex items-center gap-3 px-3 py-1 text-2xl leading-tight whitespace-nowrap text-white outline-none cursor-pointer"
+            wf-onclick="post('battle.start')"
+            value=""
+          >
+            <img
+              src="../media/cursor/hand.png"
+              alt=""
+              draggable="false"
+              class="w-7 h-auto shrink-0 pointer-events-none select-none animate-[hand-bob_0.37s_cubic-bezier(0.37,0,0.63,1)_infinite_alternate]"
+            />
+            <span>Start Demo</span>
+          </button>
+        </nav>
+      </div>
+    </div>
+  </body>
+</html>

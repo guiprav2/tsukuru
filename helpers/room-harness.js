@@ -1,0 +1,352 @@
+import { DIRS, HEIGHT } from './characters.js';
+
+// Operations for an outside program, through the bridge: everything a user can do in the room builder (controllers/
+// RoomBuilder.js). Each is [help, function(args)]. When you add a feature for users, add its operation here too.
+// Positions and sizes are whole pixels (a tile is 32), or tiles with `tiles: true`. Layers and images go by id or name.
+let TILE = 32;
+
+let fail = text => { throw new Error(text); };
+let same = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+let flag = (x, what) => (typeof x === 'boolean' ? x : fail(`${what} should be true or false`));
+let text = (x, what) => (typeof x === 'string' && x.trim() ? x.trim() : fail(`${what} should be some text`));
+
+function pick(list, x, what) {
+  let found = list.filter(i => i.id === x);
+  if (!found.length) found = list.filter(i => same(i.name, x));
+  if (found.length === 1) return found[0];
+  let all = list.map(i => `"${i.name}" (${JSON.stringify(i.id)})`).join(', ') || 'none';
+  fail(found.length ? `Several are named "${x}", so use an id: ${all}` : `There's no ${what} ${JSON.stringify(x)}. There's: ${all}`);
+}
+
+async function toBase64(blob) {
+  let uri = await new Promise(done => {
+    let reader = new FileReader();
+    reader.onload = () => done(reader.result);
+    reader.readAsDataURL(blob);
+  });
+  return uri.slice(uri.indexOf(',') + 1);
+}
+
+// Returns run(op, args), for the bridge.
+export function harness(app) {
+  let { state, actions } = app;
+  let room = () => state.room || fail('No room is open. See rooms.list, then room.open or room.create');
+  let tilesShown = () => { room(); if (state.hideTiles) fail('The tiles are hidden, so they can\'t be changed. Use tiles.show first'); };
+  let layer = x => { room(); return x === undefined ? app._layer : pick(state.layers, x, 'layer'); };
+  let image = x => { room(); return pick(state.images, x, 'image'); };
+  let color = x => (state.palette.some(hue => hue.colors.includes(x)) ? x : fail(`"${x}" isn't a color here. Use a Tailwind one, like green-500, or black or white`));
+  let px = n => n * TILE;
+
+  // A position or size in tiles, from pixels.
+  let length = (x, what, tiles) => (Number.isInteger(x) ? (tiles ? x : x / TILE) : fail(`${what} should be a whole number of ${tiles ? 'tiles' : 'pixels'}`));
+  let area = ({ x, y, w, h, tiles }, all = {}) => {
+    tiles ??= all.tiles;
+    let a = { x: length(x, 'x', tiles), y: length(y, 'y', tiles), w: length(w, 'w', tiles), h: length(h, 'h', tiles) };
+    let { cols, rows } = room();
+    if (a.w <= 0 || a.h <= 0) fail('w and h should be more than 0');
+    if (a.x < 0 || a.y < 0 || a.x + a.w > cols || a.y + a.h > rows) fail(`${JSON.stringify({ x, y, w, h })} goes outside the room, which is ${px(cols)}×${px(rows)} px`);
+    return a;
+  };
+  let areas = a => (a.rects === undefined ? [a] : Array.isArray(a.rects) && a.rects.length ? a.rects : fail('rects should be a list'));
+
+  let rect = r => ({ x: px(r.x), y: px(r.y), w: px(r.w), h: px(r.h), color: r.color });
+  let selection = () => state.selected.map(r => ({ layer: state.layers.find(l => l.rects.includes(r))?.name, ...rect(r) }));
+  let picked = () => { tilesShown(); if (!state.selected.length) fail('Nothing is selected. Use select.set first'); };
+  let about = l => ({ id: l.id, name: l.name, visible: l.visible, autotile: l.autotile, current: l.id === state.layer, rects: l.rects.length });
+  let aboutImage = ({ id, name, visible }) => ({ id, name, visible });
+  let aboutRoom = () => ({ id: room().id, name: room().name, width: px(room().cols), height: px(room().rows), cols: room().cols, rows: room().rows });
+  let file = async (canvas, name) => {
+    let blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    return blob ? { name: `${name}.png`, mime: 'image/png', width: canvas.width, height: canvas.height, base64: await toBase64(blob) } : fail("The PNG couldn't be made");
+  };
+  // Moves a layer or image `by` places, or to a place counted from the bottom, one step at a time as the buttons do.
+  let shift = (list, item, { by, to }, step) => {
+    let from = list().indexOf(item), end = to ?? from + by;
+    if (!Number.isInteger(end)) fail('Give by (1 is forward, -1 is back) or to (0 is the bottom)');
+    if (!(end in list())) fail(`There are ${list().length}, so that's out of range`);
+    while (list().indexOf(item) !== end) step(item, Math.sign(end - list().indexOf(item)));
+    return list().map(x => x.name);
+  };
+  let leave = sure => {
+    if (!state.room) return;
+    app._save();
+    if (state.error && !sure) fail(`${state.error} Leaving the room would lose them. Pass sure: true to do it anyway`);
+    actions.closeRoom(true);
+  };
+
+  let travel = (way, { steps = 1 }) => {
+    room();
+    if (!Number.isInteger(steps) || steps < 1) fail('steps should be a whole number from 1');
+    let list = () => (way === 'undo' ? app._undo : app._redo), by = [];
+    if (list().length < steps) fail(`Steps there are to ${way}: ${list().length}`);
+    while (by.length < steps) {
+      let who = (way === 'undo' ? app._now : list().at(-1)).by;
+      if (!actions[way]()) fail(`${by.length} of ${steps} done. ${state.error}`);
+      by.push(who);
+    }
+    return { [way === 'undo' ? 'undone' : 'redone']: by, canUndo: app._undo.length, canRedo: app._redo.length };
+  };
+
+  let sprite = x => {
+    room();
+    let list = state.sprites.map(s => ({ id: s.id, name: s.sheet }));
+    let found = x === undefined ? app._sprite || (list.length === 1 ? list[0] : fail('No character is selected, so say which: { sprite }')) : pick(list, x, 'character');
+    return state.sprites.find(s => s.id === found.id);
+  };
+  let aboutSprite = s => ({ id: s.id, sheet: s.sheet, x: s.x, y: s.y, dir: s.dir, height: s.height, above: state.images.find(i => i.id === s.above)?.name ?? null, selected: s.id === state.sprite });
+  // The checked values among those given
+  let looks = a => {
+    let out = {}, { cols, rows } = room();
+    for (let [k, max] of [['x', px(cols)], ['y', px(rows)]]) if (a[k] !== undefined) out[k] = Number.isInteger(a[k]) && a[k] >= 0 && a[k] <= max ? a[k] : fail(`${k} should be whole pixels in the room, from 0 to ${max}`);
+    if (a.dir !== undefined) out.dir = DIRS.includes(a.dir) ? a.dir : fail(`dir is one of ${DIRS.join(', ')}`);
+    if (a.height !== undefined) out.height = Number.isInteger(a.height) && a.height >= 24 && a.height <= 160 ? a.height : fail('height should be from 24 to 160');
+    if (a.above !== undefined) out.above = a.above === null ? null : image(a.above).id;
+    return out;
+  };
+
+  let ops = {
+    'state.get': ['() the open room, its layers and images (bottom to top), selection, color, tool, and any message shown', () => ({
+      ...(state.room
+        ? { room: aboutRoom(), layers: state.layers.map(about), images: state.images.map(aboutImage), sprites: state.sprites.map(aboutSprite), selected: selection(), tool: state.tool, color: state.color, solid: state.solid, tilesHidden: state.hideTiles, canUndo: app._undo.length, canRedo: app._redo.length }
+        : { room: null, rooms: ops['rooms.list'][1]() }),
+    })],
+    'message.dismiss': ['() closes the red message', () => { actions.dismissError(); return {}; }],
+
+    'rooms.list': ['() the saved rooms', () => state.rooms.map(({ id, name, cols, rows }) => ({ id, name, cols, rows }))],
+    'room.create': ['{name?, cols = 20, rows = 15} makes a room and opens it', ({ name = '', cols = 20, rows = 15 }) => {
+      for (let n of [cols, rows]) if (!Number.isInteger(n) || n < 1 || n > 100) fail('cols and rows should be whole numbers from 1 to 100');
+      leave();
+      Object.assign(state.setup, { name: String(name), cols, rows });
+      actions.create();
+      Object.assign(state.setup, { cols: 20, rows: 15 });
+      return aboutRoom();
+    }],
+    'room.open': ['{room} opens a saved room', a => {
+      let entry = pick(state.rooms, a.room, 'room');
+      if (state.room?.id !== entry.id) {
+        leave();
+        actions.openRoom(entry);
+        if (!state.room) fail(state.error);
+      }
+      return ops['state.get'][1]();
+    }],
+    'room.close': ['{sure?} saves it and goes back to the list. sure: true leaves even if saving failed', a => { room(); leave(a.sure); return {}; }],
+    'room.rename': ['{name} renames the open room', a => { room().name = text(a.name, 'name'); app._save(); return aboutRoom(); }],
+    'room.delete': ['{room, sure: true} deletes a saved room for good, with its images', a => {
+      let entry = pick(state.rooms, a.room, 'room');
+      if (state.room?.id === entry.id) fail('That room is open. Use room.close first');
+      if (!a.sure) fail(`This deletes "${entry.name}" for good. If that's what the user wants, pass sure: true`);
+      actions.removeRoom(entry, true);
+      return { deleted: entry.name };
+    }],
+
+    'color.list': ['() the colors there are', () => state.palette.flatMap(hue => hue.colors).join(' ')],
+    'color.set': ['{color} picks the color to draw with', a => { room(); actions.pickColor(color(a.color)); return { color: state.color }; }],
+    'color.solid': ['{colors: [...], solid: true | false} makes characters unable, or able, to walk on them. The topmost visible color counts', a => {
+      room();
+      if (!Array.isArray(a.colors)) fail('colors should be a list');
+      flag(a.solid, 'solid');
+      for (let c of a.colors.map(color)) if (state.solid.includes(c) !== a.solid) actions.toggleSolid(c);
+      return { solid: state.solid };
+    }],
+    'tool.set': ['{tool: "draw" | "select" | "sprite"} switches the tool, and clears the selection', a => {
+      room();
+      actions.pickTool(['draw', 'select', 'sprite'].includes(a.tool) ? a.tool : fail('tool is draw, select or sprite'));
+      return { tool: state.tool };
+    }],
+
+    'tiles.list': ['{layer?} the rectangles on a layer, or on all of them', a => {
+      room();
+      return (a.layer === undefined ? state.layers : [layer(a.layer)]).map(l => ({ id: l.id, name: l.name, visible: l.visible, rects: l.rects.map(rect) }));
+    }],
+    'tiles.fill': ['{x, y, w, h, color?, layer?, tiles?} or {rects: [{x, y, w, h, color?}], ...} draws rectangles, replacing what they cover on that layer', a => {
+      tilesShown();
+      let l = layer(a.layer), list = areas(a).map(r => ({ ...area(r, a), color: color(r.color ?? a.color ?? state.color) }));
+      app._select([]);
+      for (let { color, ...r } of list) app._draw(r, color, l);
+      return about(l);
+    }],
+    'tiles.erase': ['{x, y, w, h, layer?, tiles?} or {rects: [...], ...} erases areas of a layer', a => {
+      tilesShown();
+      let l = layer(a.layer), list = areas(a).map(r => area(r, a));
+      app._select([]);
+      for (let r of list) app._draw(r, null, l);
+      return about(l);
+    }],
+    'tiles.show': ['{visible} shows all tiles, or hides them to see only the images', a => {
+      room();
+      if (!flag(a.visible, 'visible') && !state.images.length) fail('The tiles can only be hidden when there are images');
+      if (state.hideTiles === a.visible) actions.toggleTiles();
+      return { tilesHidden: state.hideTiles };
+    }],
+
+    'select.set': ['{at: {x, y}} the frontmost rectangle there, or every one that matches all of {layer?, color?, in: {x, y, w, h}?, rects: [{x, y, w, h}]?} on visible layers. mode: "set" (default), "add" or "remove". tiles?', a => {
+      tilesShown();
+      let mode = ['set', 'add', 'remove'].includes(a.mode ?? 'set') ? a.mode ?? 'set' : fail('mode is set, add or remove');
+      let hits, front = state.layers.filter(l => l.visible).toReversed();
+      if (a.at) {
+        let { x, y } = area({ ...a.at, w: 1, h: 1 }, a);
+        hits = front.flatMap(l => l.rects).filter(r => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h).slice(0, 1);
+      } else {
+        if (['layer', 'color', 'in', 'rects'].every(k => a[k] === undefined)) fail('Give at, layer, color, in or rects. select.clear selects nothing');
+        if (a.layer !== undefined) front = [layer(a.layer).visible ? layer(a.layer) : fail(`"${layer(a.layer).name}" is hidden. Use layer.show first`)];
+        let box = a.in && area(a.in, a), exact = a.rects && areas(a).map(r => area(r, a));
+        let equal = (r, e) => ['x', 'y', 'w', 'h'].every(k => r[k] === e[k]);
+        hits = front.flatMap(l => l.rects).filter(r =>
+          (a.color === undefined || r.color === a.color) &&
+          (!box || (r.x >= box.x && r.y >= box.y && r.x + r.w <= box.x + box.w && r.y + r.h <= box.y + box.h)) &&
+          (!exact || exact.some(e => equal(r, e))));
+        let lost = exact?.find(e => !hits.some(r => equal(r, e)));
+        if (lost) fail(`There's no such rectangle: ${JSON.stringify(rect(lost))}. See tiles.list`);
+      }
+      if (!hits.length) fail('No rectangle matches');
+      let chosen = mode === 'set' ? hits : mode === 'add' ? [...new Set([...state.selected, ...hits])] : state.selected.filter(r => !hits.includes(r));
+      if (state.tool !== 'select') actions.pickTool('select');
+      app._select(chosen);
+      let on = state.layers.find(l => l.rects.includes(hits[0]));
+      state.layer = on.id;
+      return selection();
+    }],
+    'select.clear': ['() selects nothing', () => { room(); app._select([]); return []; }],
+    'select.move': ['{dx = 0, dy = 0, tiles?} moves the selected rectangles together. They stop at the room\'s edge', ({ dx = 0, dy = 0, tiles }) => {
+      picked();
+      app._nudge(px(length(dx, 'dx', tiles)), px(length(dy, 'dy', tiles)));
+      return selection();
+    }],
+    'select.delete': ['() deletes the selected rectangles, closing the gaps', () => { picked(); let n = state.selected.length; app._deleteSelected(); return { deleted: n }; }],
+    'select.toLayer': ['{name?} moves them to a new layer, right above theirs', a => {
+      picked();
+      if (a.name !== undefined) text(a.name, 'name');
+      actions.selectionToLayer();
+      if (a.name !== undefined) { app._layer.name = a.name.trim(); app._save(); }
+      return about(app._layer);
+    }],
+
+    'layer.add': ['{name?} adds a layer on top, and draws on it from now on', a => {
+      room();
+      if (a.name !== undefined) text(a.name, 'name');
+      actions.addLayer();
+      if (a.name !== undefined) { app._layer.name = a.name.trim(); app._save(); }
+      return about(app._layer);
+    }],
+    'layer.select': ['{layer} makes it the one to draw on', a => { let l = layer(a.layer); actions.selectLayer(l.id); return about(l); }],
+    'layer.rename': ['{layer, name}', a => { let l = layer(a.layer); l.name = text(a.name, 'name'); app._save(); return about(l); }],
+    'layer.show': ['{layer, visible}', a => { let l = layer(a.layer); if (l.visible !== flag(a.visible, 'visible')) actions.toggleLayer(l); return about(l); }],
+    'layer.autotile': ['{layer?, on} draws its tiles as rounded shapes that connect, even at corners, or as plain rectangles', a => {
+      let l = layer(a.layer);
+      if (l.autotile !== flag(a.on, 'on')) actions.toggleAutotile(l);
+      return about(l);
+    }],
+    'layer.move': ['{layer, by | to} by: 1 is forward, -1 is back. to: 0 is the bottom. Gives the new order, bottom to top', a => shift(() => state.layers, layer(a.layer), a, actions.moveLayer)],
+    'layer.delete': ['{layer, sure?} needs sure: true if it has tiles', a => {
+      let l = pick((room(), state.layers), a.layer, 'layer');
+      if (state.layers.length < 2) fail("A room's last layer can't be deleted");
+      if (l.rects.length && !a.sure) fail(`"${l.name}" has tiles, so pass sure: true to delete it with them`);
+      actions.removeLayer(l, true);
+      return { deleted: l.name };
+    }],
+
+    'image.add': ['{name, base64, mime?} adds an image on top of the others (with the command: image.add --file x.png)', async a => {
+      room();
+      if (!a.base64) fail('Give a file: image.add --file x.png');
+      let bytes = Uint8Array.from(atob(a.base64), c => c.charCodeAt(0)), before = state.images;
+      await actions.addImages([new File([bytes], text(a.name, 'name') + '.png', { type: a.mime || 'image/png' })]);
+      let added = state.images.find(x => !before.includes(x)) || fail(state.error || "It couldn't be added");
+      return aboutImage(added);
+    }],
+    'image.get': ['{image} gives an image\'s file, as stored (use --out)', async a => {
+      let { name, uri } = image(a.image);
+      return { name, mime: uri.slice(5, uri.indexOf(';')), base64: uri.slice(uri.indexOf(',') + 1) };
+    }],
+    'image.rename': ['{image, name}', a => { let i = image(a.image); i.name = text(a.name, 'name'); app._save(); return aboutImage(i); }],
+    'image.show': ['{image, visible}', a => { let i = image(a.image); if (i.visible !== flag(a.visible, 'visible')) actions.toggleImage(i); return aboutImage(i); }],
+    'image.move': ['{image, by | to} like layer.move', a => shift(() => state.images, image(a.image), a, actions.moveImage)],
+    'image.delete': ['{image, sure: true} deletes it from the room', a => {
+      let i = image(a.image);
+      if (!a.sure) fail(`To delete the image "${i.name}", pass sure: true. It can be undone only until the room is closed or the page reloads`);
+      actions.removeImage(i, true);
+      return { deleted: i.name };
+    }],
+
+    'sprite.sheets': ['() the character sheets there are', () => state.sheets],
+    'sprite.add': [`{sheet, x, y, above?, dir = "down", height = ${HEIGHT}} places a character with its feet at x, y, right on top of the image \`above\` (the bottom one if not given)`, a => {
+      room();
+      if (!state.sheets.includes(a.sheet)) fail(`sheet is one of ${state.sheets.join(', ')}`);
+      if (a.x === undefined || a.y === undefined) fail('Give x and y');
+      let values = looks(a);
+      if (state.tool !== 'sprite') actions.pickTool('sprite');
+      return aboutSprite(app._addSprite({ sheet: a.sheet, ...values }));
+    }],
+    'sprite.set': ['{sprite?, x?, y?, dir?, height?, above?} changes one without walking. above: null puts it under all images', a => { let s = sprite(a.sprite); actions.setSprite(looks(a), s); return aboutSprite(s); }],
+    'sprite.select': ['{sprite} makes it the one that the arrow keys walk', a => {
+      let s = sprite(a.sprite);
+      if (state.tool !== 'sprite') actions.pickTool('sprite');
+      state.sprite = s.id;
+      state.placing = '';
+      return aboutSprite(s);
+    }],
+    'sprite.walk': ['{sprite?, dx = 0, dy = 0} walks it that many pixels across, then up or down, sliding along solid colors, and answers where it got to', async ({ dx = 0, dy = 0, ...a }) => {
+      let s = sprite(a.sprite);
+      if (!Number.isInteger(dx) || !Number.isInteger(dy)) fail('dx and dy should be whole pixels');
+      if (document.hidden) fail('The page is in the background, where nothing moves. Use sprite.set');
+      let legs = [[dx > 0 ? 'right' : 'left', Math.abs(dx)], [dy > 0 ? 'down' : 'up', Math.abs(dy)]].filter(leg => leg[1]);
+      await new Promise(done => app._startWalk(s, { legs, done }));
+      return aboutSprite(s);
+    }],
+    'sprite.delete': ['{sprite} takes it out of the room', a => { let s = sprite(a.sprite); actions.removeSprite(s); return { deleted: s.id }; }],
+
+    'export.png': ['() the visible tiles as a PNG, as Export PNG saves (use --out)', async () => file(await app._tilesCanvas(), room().name)],
+    'export.cutout': ['() the visible images under the selected rectangles, as Export image cutout saves (use --out)', async () => {
+      picked();
+      return file((await app._cutoutCanvas()) || fail('No image is visible'), room().name + ' cutout');
+    }],
+    'export.json': ['() the visible tiles as JSON, as Copy JSON copies', async () => { room(); return app._json(); }],
+    'view.picture': ['() a PNG of the room as it looks now, images and tiles, without the selection (use --out)', async () => file(await app._pictureCanvas(), room().name + ' view')],
+    'view.scroll': ['{x, y, tiles?} scrolls so that this spot is in the middle, as far as it can', a => {
+      room();
+      let x = px(length(a.x, 'x', a.tiles)), y = px(length(a.y, 'y', a.tiles));
+      let stage = document.querySelector('[data-stage]'), box = document.querySelector('[data-room]').getBoundingClientRect(), view = stage.getBoundingClientRect();
+      stage.scrollBy(box.left + x - view.left - view.width / 2, box.top + y - view.top - view.height / 2);
+      return { left: Math.round(stage.scrollLeft), top: Math.round(stage.scrollTop) };
+    }],
+
+    'history.undo': ['{steps = 1} undoes. Each operation or batch is one step, and so is each thing the user did. Gives who made each step undone, last first', a => travel('undo', a)],
+    'history.redo': ['{steps = 1}', a => travel('redo', a)],
+
+    batch: ['{ops: [[op, args], ...]} runs several in the open room as one undo step, all or nothing: if one fails, those before it are undone. Not for room.*, image.add, image.delete, history.* or exports', async a => {
+      room();
+      let list = Array.isArray(a.ops) ? a.ops : fail('ops should be a list of [op, args]');
+      for (let [op] of list) if (!/^(tiles|select|layer|color|tool)\.|^image\.(rename|show|move)$|^sprite\.(add|set|select|delete)$/.test(op) || !ops[op]) fail(`"${op}" can't be in a batch`);
+      let { tool, color, hideTiles, layer } = state, undo = [...app._undo], redo = [...app._redo], now = { ...app._now, layer }, results = [];
+      for (let [i, [op, args = {}]] of list.entries()) {
+        try {
+          results.push(await ops[op][1](args));
+        } catch (err) {
+          Object.assign(state, { tool, color, hideTiles });
+          Object.assign(app, { _undo: undo, _redo: redo });
+          app._restore(now);
+          fail(`Nothing was changed, because operation ${i + 1} (${op}) failed: ${err.message}`);
+        }
+      }
+      return results;
+    }],
+  };
+
+  return async (op, args) => {
+    if (op === 'ops') return Object.entries(ops).map(([name, [help]]) => `${name} ${help}`).join('\n');
+    if (!Object.hasOwn(ops, op)) fail(`There's no operation "${op}". "ops" lists them`);
+    let result;
+    if (state.room) app._save(); // a name the user is typing is a step of its own
+    app._byHarness = true;
+    app._opGroup = {};
+    try {
+      result = await ops[op][1](args);
+    } finally {
+      app._byHarness = false;
+      app._opGroup = null;
+      d.update();
+    }
+    // Things that went wrong without stopping it, like full storage
+    return state.error && typeof result === 'object' && !Array.isArray(result) ? { ...result, message: state.error } : result;
+  };
+}

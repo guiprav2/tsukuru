@@ -1,0 +1,743 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Room Builder</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1"
+    />
+    <script>
+      // rootPrefix is the project's base URL, so the runtime loads from pages at any depth.
+      window.rootPrefix = /^\/(files|preview)\//.test(location.pathname)
+        ? location.pathname.split('/').slice(0, 4).join('/')
+        : '/';
+      for (let [src, module] of [
+        ['webfoundry/ifdesigner.js', true],
+        ['webfoundry/head.js', false],
+      ]) {
+        let s = document.createElement('script');
+        s.src = rootPrefix.replace(/\/$/, '') + '/' + src;
+        module ? (s.type = 'module') : (s.async = false);
+        document.head.append(s);
+      }
+    </script>
+  </head>
+  <body
+    class="flex flex-col [&amp;&gt;div:first-child]:flex-1 min-h-screen"
+    style="display: none"
+  >
+    <div
+      wf-ondetach="post('roomBuilder.destroy')"
+      wf-onattach="post('roomBuilder.init')"
+      class="relative bg-gray-400 gfont-[Barlow_Semi_Condensed] text-sm text-stone-900"
+    >
+      <div
+        wf-if="!state.roomBuilder.room"
+        hidden=""
+        class="fixed inset-0 z-30 flex flex-wrap content-center items-center justify-center gap-4 overflow-y-auto bg-gray-400 p-4"
+      >
+        <section
+          wf-if="state.roomBuilder.rooms.length"
+          class="flex max-h-[min(26rem,calc(100dvh-2rem))] w-80 flex-col rounded-xl bg-white p-4 shadow-2xl"
+        >
+          <h2 class="shrink-0 px-2 pb-3 text-2xl font-semibold leading-tight">
+            Your rooms
+          </h2>
+          <div class="flex min-h-0 flex-col gap-1 overflow-y-auto">
+            <div
+              wf-map="room of state.roomBuilder.rooms"
+              class="flex h-11 shrink-0 items-center rounded hover:bg-stone-100"
+            >
+              <button
+                type="button"
+                class="flex h-full min-w-0 flex-1 items-center gap-3 rounded px-2 text-left cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-amber-500"
+                wf-onclick="post('roomBuilder.openRoom', room)"
+                value=""
+              >
+                <span class="min-w-0 flex-1 truncate text-base font-semibold"
+                  >{{room.name}}</span
+                ><span
+                  class="max-w-16 shrink-0 truncate tabular-nums text-stone-500"
+                  >{{room.cols}}×{{room.rows}}</span
+                ></button
+              ><button
+                type="button"
+                title="Delete room"
+                class="mx-1 size-8 shrink-0 rounded hover:bg-red-600 hover:text-white cursor-pointer"
+                wf-onclick="post('roomBuilder.removeRoom', room)"
+                value=""
+              >
+                <i class="nf nf-fa-trash"></i>
+              </button>
+            </div>
+          </div>
+        </section>
+        <form
+          class="w-72 rounded-xl bg-white p-6 shadow-2xl"
+          wf-onsubmit="(event.preventDefault(), post('roomBuilder.create'))"
+        >
+          <h1 class="text-2xl font-semibold leading-tight">New room</h1>
+          <p class="mt-1 text-stone-500">Size in tiles, up to 100 each way.</p>
+          <label class="mt-5 block font-semibold"
+            >Name
+            <input
+              type="text"
+              maxlength="60"
+              wf-placeholder="'Room ' + (state.roomBuilder.rooms.length + 1)"
+              class="mt-1 h-10 w-full rounded bg-stone-200 px-3 text-lg font-normal placeholder:text-stone-400 focus-visible:outline-2 focus-visible:outline-amber-500"
+              wf-value="state.roomBuilder.setup.name"
+              value=""
+          /></label>
+          <div class="mt-3 flex gap-3">
+            <label class="flex-1 min-w-0 font-semibold"
+              >Width
+              <input
+                type="number"
+                min="1"
+                max="100"
+                step="1"
+                required=""
+                class="mt-1 h-10 w-full rounded bg-stone-200 px-3 text-lg font-normal tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500"
+                wf-value="state.roomBuilder.setup.cols"
+                value=""
+              />
+            </label>
+            <label class="flex-1 min-w-0 font-semibold"
+              >Height
+              <input
+                type="number"
+                min="1"
+                max="100"
+                step="1"
+                required=""
+                class="mt-1 h-10 w-full rounded bg-stone-200 px-3 text-lg font-normal tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500"
+                wf-value="state.roomBuilder.setup.rows"
+                value=""
+              />
+            </label>
+          </div>
+          <button
+            type="submit"
+            class="mt-5 h-10 w-full rounded bg-stone-900 text-base font-semibold text-white hover:bg-stone-700 active:translate-y-px cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+            value=""
+          >
+            Create room
+          </button>
+        </form>
+      </div>
+      <div wf-if="state.roomBuilder.room" class="contents">
+        <div
+          data-stage=""
+          class="fixed inset-0 overflow-auto select-none"
+          wf-oncontextmenu="event.preventDefault()"
+        >
+          <div
+            class="relative overflow-hidden"
+            wf-onattach="post('roomBuilder.mountRoom', _1)"
+          >
+            <div data-room="" class="absolute inset-0 m-auto touch-none">
+              <div
+                class="absolute inset-0 overflow-hidden rounded-3xl bg-white shadow-2xl"
+              >
+                <div class="absolute inset-0 isolate">
+                  <div
+                    wf-map="sprite of state.roomBuilder.spritesOn(null)"
+                    class="visible absolute"
+                    wf-onattach="post('roomBuilder.mountSprite', _1, sprite)"
+                  >
+                    <div
+                      wf-if="state.roomBuilder.tool === 'sprite' &amp;&amp; state.roomBuilder.sprite === sprite.id"
+                      class="absolute -left-3 -top-1.5 h-3 w-6 rounded-full border-2 border-amber-400 bg-amber-300/40"
+                    ></div>
+                    <div data-figure="" class="absolute"></div>
+                  </div>
+                </div>
+                <div
+                  wf-map="image of state.roomBuilder.images"
+                  class="absolute inset-0 isolate"
+                  wf-class="{{image.visible ? '' : 'invisible'}}"
+                >
+                  <img
+                    wf-src="image.uri"
+                    alt=""
+                    draggable="false"
+                    class="absolute inset-0 size-full object-cover"
+                  />
+                  <div
+                    wf-map="sprite of state.roomBuilder.spritesOn(image.id)"
+                    class="visible absolute"
+                    wf-onattach="post('roomBuilder.mountSprite', _1, sprite)"
+                  >
+                    <div
+                      wf-if="state.roomBuilder.tool === 'sprite' &amp;&amp; state.roomBuilder.sprite === sprite.id"
+                      class="absolute -left-3 -top-1.5 h-3 w-6 rounded-full border-2 border-amber-400 bg-amber-300/40"
+                    ></div>
+                    <div data-figure="" class="absolute"></div>
+                  </div>
+                </div>
+                <div
+                  class="absolute inset-0"
+                  wf-class="{{state.roomBuilder.images.some(x =&gt; x.visible) ? 'opacity-40' : ''}} {{state.roomBuilder.hideTiles ? 'invisible' : ''}}"
+                >
+                  <div
+                    wf-map="layer of state.roomBuilder.layers"
+                    class="absolute inset-0"
+                    wf-class="{{layer.visible ? '' : 'invisible'}}"
+                  >
+                    <svg
+                      wf-if="layer.autotile"
+                      class="absolute inset-0 size-full"
+                    >
+                      <path
+                        wf-map="shape of state.roomBuilder.shapesOf(layer)"
+                        wf-class="{{'fill-' + shape.color}}"
+                        wf-onattach="_1.setAttribute('d', shape.d)"
+                      ></path>
+                    </svg>
+                    <div
+                      wf-map="rect of layer.autotile ? [] : layer.rects"
+                      class="absolute"
+                      wf-class="{{'bg-' + rect.color}}"
+                      wf-onattach="_1.style.cssText = `left:${rect.x * 32}px;top:${rect.y * 32}px;width:${rect.w * 32}px;height:${rect.h * 32}px`"
+                    ></div>
+                  </div>
+                </div>
+              </div>
+              <div
+                data-cursor=""
+                class="absolute size-8 pointer-events-none"
+                style="visibility: hidden"
+                wf-class="{{state.roomBuilder.erasing ? 'bg-white/50' : 'bg-' + state.roomBuilder.color + (state.roomBuilder.images.some(x =&gt; x.visible) ? '/40' : '')}}"
+              >
+                <div
+                  class="absolute -inset-0.5 rounded-xs border-2 border-amber-400 shadow-[0_0_6px_1px_var(--color-amber-300)] animate-pulse outline outline-amber-900/70"
+                ></div>
+              </div>
+              <div
+                wf-map="rect of state.roomBuilder.selected"
+                class="absolute pointer-events-none"
+                wf-onattach="_1.style.cssText = `left:${rect.x * 32}px;top:${rect.y * 32}px;width:${rect.w * 32}px;height:${rect.h * 32}px`"
+              >
+                <div
+                  class="absolute -inset-0.5 rounded-xs border-2 border-amber-400 shadow-[0_0_6px_1px_var(--color-amber-300)] animate-pulse outline outline-amber-900/70"
+                ></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div
+          class="fixed left-4 top-4 z-20 flex max-w-[calc(100vw-18rem)] flex-wrap items-center gap-2"
+        >
+          <div class="menu relative">
+            <button
+              type="button"
+              class="flex h-8 items-center gap-2 rounded bg-stone-200 px-3 font-semibold shadow-[0_2px_0_#78716c] hover:bg-white active:translate-y-px active:shadow-[0_1px_0_#78716c] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+              wf-onclick="post('roomBuilder.toggleMenu', 'color')"
+              value=""
+            >
+              <span
+                class="size-4 shrink-0 rounded-sm ring-1 ring-black/20"
+                wf-class="{{'bg-' + state.roomBuilder.color}}"
+              ></span>
+              <span class="max-w-28 truncate capitalize"
+                >{{state.roomBuilder.color.replace('-', ' ')}}</span
+              >
+              <i class="nf nf-fa-caret_down text-xs"></i>
+            </button>
+            <div
+              wf-if="state.roomBuilder.menu === 'color'"
+              hidden=""
+              class="absolute left-0 top-10 max-h-[calc(100dvh-4.5rem)] overflow-y-auto rounded-md bg-white p-2 shadow-lg"
+            >
+              <div
+                class="flex items-center gap-0.5 pb-1 text-[10px] leading-none text-stone-500"
+              >
+                <span class="w-14 shrink-0"></span>
+                <span
+                  wf-map="shade of state.roomBuilder.shades"
+                  class="w-5 shrink-0 truncate text-center tabular-nums"
+                  >{{shade}}</span
+                >
+              </div>
+              <div
+                wf-map="hue of state.roomBuilder.palette"
+                class="flex items-center gap-0.5 py-px"
+              >
+                <span
+                  class="w-14 shrink-0 truncate text-xs capitalize leading-none"
+                  >{{hue.name}}</span
+                >
+                <button
+                  type="button"
+                  wf-map="color of hue.colors"
+                  class="grid size-5 place-items-center shrink-0 rounded-sm ring-1 ring-black/10 hover:scale-125 hover:ring-2 hover:ring-stone-900 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                  wf-class="{{'bg-' + color}} {{color === state.roomBuilder.color ? 'ring-2 ring-stone-900' : ''}}"
+                  wf-title="color"
+                  wf-onclick="event.shiftKey ? post('roomBuilder.toggleSolid', color) : post('roomBuilder.pickColor', color)"
+                  value=""
+                >
+                  <span
+                    class="size-2 rounded-full bg-white ring-2 ring-stone-900"
+                    wf-if="state.roomBuilder.solid.includes(color)"
+                  ></span>
+                </button>
+              </div>
+              <p
+                class="flex items-center gap-2 px-1 pt-2 text-xs text-stone-600"
+              >
+                <span
+                  class="size-2 rounded-full bg-white ring-2 ring-stone-900"
+                ></span
+                >Solid: characters can't walk on it. Shift+click a color to
+                change it.
+              </p>
+            </div>
+          </div>
+          <div
+            class="flex h-8 items-center gap-0.5 rounded bg-stone-200 p-0.5 font-semibold shadow-[0_2px_0_#78716c]"
+          >
+            <button
+              title="Draw tiles on the grid"
+              type="button"
+              class="flex h-full items-center gap-2 rounded px-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+              wf-class="{{state.roomBuilder.tool === 'draw' ? 'bg-stone-900 text-white' : 'hover:bg-white'}}"
+              wf-onclick="post('roomBuilder.pickTool', 'draw')"
+              value=""
+            >
+              <i class="nf nf-fa-pencil text-xs"></i>Draw</button
+            ><button
+              title="Select a rectangle and move it by the pixel"
+              type="button"
+              class="flex h-full items-center gap-2 rounded px-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+              wf-class="{{state.roomBuilder.tool === 'select' ? 'bg-stone-900 text-white' : 'hover:bg-white'}}"
+              wf-onclick="post('roomBuilder.pickTool', 'select')"
+              value=""
+            >
+              <i class="nf nf-fa-mouse_pointer text-xs"></i>Select</button
+            ><button
+              title="Place characters and walk them around"
+              type="button"
+              class="flex h-full items-center gap-2 rounded px-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+              wf-class="{{state.roomBuilder.tool === 'sprite' ? 'bg-stone-900 text-white' : 'hover:bg-white'}}"
+              wf-onclick="post('roomBuilder.pickTool', 'sprite')"
+              value=""
+            >
+              <i class="nf nf-fa-user text-xs"></i>Sprite
+            </button>
+          </div>
+          <button
+            type="button"
+            title="Undo (Ctrl+Z)"
+            aria-label="Undo"
+            class="grid size-8 place-items-center rounded bg-stone-200 shadow-[0_2px_0_#78716c] hover:bg-white active:translate-y-px active:shadow-[0_1px_0_#78716c] cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+            wf-disabled="!state.roomBuilder.canUndo"
+            wf-onclick="post('roomBuilder.undo')"
+            value=""
+          >
+            <i class="nf nf-fa-undo text-xs"></i>
+          </button>
+          <button
+            type="button"
+            title="Redo (Ctrl+Shift+Z)"
+            aria-label="Redo"
+            class="grid size-8 place-items-center rounded bg-stone-200 shadow-[0_2px_0_#78716c] hover:bg-white active:translate-y-px active:shadow-[0_1px_0_#78716c] cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+            wf-disabled="!state.roomBuilder.canRedo"
+            wf-onclick="post('roomBuilder.redo')"
+            value=""
+          >
+            <i class="nf nf-fa-repeat text-xs"></i>
+          </button>
+          <button
+            type="button"
+            class="flex h-8 items-center gap-2 rounded bg-stone-200 px-3 font-semibold shadow-[0_2px_0_#78716c] hover:bg-white active:translate-y-px active:shadow-[0_1px_0_#78716c] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+            wf-onclick="post('roomBuilder.closeRoom')"
+            value=""
+          >
+            <i class="nf nf-fa-arrow_left text-xs"></i>Rooms
+          </button>
+          <input
+            type="text"
+            aria-label="Room name"
+            maxlength="60"
+            class="h-8 w-40 rounded bg-white/70 px-3 font-semibold hover:bg-white focus:bg-white focus:outline-2 focus:outline-amber-500"
+            wf-value="state.roomBuilder.room.name"
+            wf-onblur="post('roomBuilder.save')"
+            value=""
+          /><button
+            type="button"
+            title="Save the visible tiles as a PNG"
+            class="flex h-8 items-center gap-2 rounded bg-stone-200 px-3 font-semibold shadow-[0_2px_0_#78716c] hover:bg-white active:translate-y-px active:shadow-[0_1px_0_#78716c] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+            wf-onclick="post('roomBuilder.exportPng')"
+            value=""
+          >
+            <i class="nf nf-fa-download text-xs"></i>Export PNG</button
+          ><button
+            type="button"
+            title="Copy the visible tiles as JSON, to paste into a prompt"
+            class="flex h-8 items-center gap-2 rounded bg-stone-200 px-3 font-semibold shadow-[0_2px_0_#78716c] hover:bg-white active:translate-y-px active:shadow-[0_1px_0_#78716c] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+            wf-onclick="post('roomBuilder.copyJson')"
+            value=""
+          >
+            <i
+              class="nf text-xs"
+              wf-class="{{state.roomBuilder.copied ? 'nf-fa-check' : 'nf-fa-copy'}}"
+            ></i
+            ><span class="w-16 truncate text-left"
+              >{{state.roomBuilder.copied ? 'Copied' : 'Copy JSON'}}</span
+            >
+          </button>
+
+          <div
+            wf-if="state.roomBuilder.images.length"
+            class="flex items-center gap-2"
+          >
+            <button
+              type="button"
+              class="flex h-8 items-center gap-2 rounded bg-stone-200 px-3 font-semibold shadow-[0_2px_0_#78716c] hover:bg-white active:translate-y-px active:shadow-[0_1px_0_#78716c] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+              wf-onclick="post('roomBuilder.toggleTiles')"
+              value=""
+            >
+              <i
+                class="nf text-xs"
+                wf-class="{{state.roomBuilder.hideTiles ? 'nf-fa-eye' : 'nf-fa-eye_slash'}}"
+              ></i
+              ><span class="max-w-20 truncate"
+                >{{state.roomBuilder.hideTiles ? 'Show tiles' : 'Hide tiles'}}</span
+              >
+            </button>
+          </div>
+        </div>
+        <aside
+          class="fixed right-4 top-4 z-20 flex max-h-[calc(100dvh-2rem)] w-60 flex-col rounded-md bg-white p-2 shadow-lg"
+        >
+          <div class="flex shrink-0 items-center justify-between pb-2 pl-2">
+            <h2 class="text-base font-semibold">Layers</h2>
+            <button
+              type="button"
+              class="flex h-7 items-center gap-1.5 rounded bg-stone-200 px-2.5 font-semibold shadow-[0_2px_0_#78716c] hover:bg-stone-100 active:translate-y-px active:shadow-[0_1px_0_#78716c] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+              wf-onclick="post('roomBuilder.addLayer')"
+              value=""
+            >
+              <i class="nf nf-fa-plus text-xs"></i>Add
+            </button>
+          </div>
+          <div class="flex min-h-0 flex-col gap-1 overflow-y-auto">
+            <div
+              wf-map="layer of state.roomBuilder.layers.toReversed()"
+              class="flex h-9 shrink-0 items-center rounded px-1"
+              wf-class="{{layer.id === state.roomBuilder.layer ? 'bg-amber-200' : 'hover:bg-stone-100'}}"
+              wf-onclick="post('roomBuilder.selectLayer', layer.id)"
+            >
+              <button
+                type="button"
+                title="Show or hide"
+                class="size-7 shrink-0 rounded hover:bg-black/10 cursor-pointer"
+                wf-onclick="(event.stopPropagation(), post('roomBuilder.toggleLayer', layer))"
+                value=""
+              >
+                <i
+                  class="nf"
+                  wf-class="{{layer.visible ? 'nf-fa-eye' : 'nf-fa-eye_slash opacity-40'}}"
+                ></i>
+              </button>
+              <input
+                type="text"
+                aria-label="Layer name"
+                wf-onblur="post('roomBuilder.save')"
+                class="h-7 min-w-0 flex-1 rounded bg-transparent px-1.5 focus:bg-white focus:outline-2 focus:outline-amber-500"
+                wf-value="layer.name"
+                wf-onfocus="post('roomBuilder.selectLayer', layer.id)"
+                value=""
+              />
+              <button
+                type="button"
+                title="Bring forward"
+                class="size-6 shrink-0 rounded hover:bg-black/10 cursor-pointer disabled:opacity-25 disabled:pointer-events-none"
+                wf-disabled="state.roomBuilder.layers.at(-1) === layer"
+                wf-onclick="post('roomBuilder.moveLayer', layer, 1)"
+                value=""
+              >
+                <i class="nf nf-fa-arrow_up text-xs"></i>
+              </button>
+              <button
+                type="button"
+                title="Send back"
+                class="size-6 shrink-0 rounded hover:bg-black/10 cursor-pointer disabled:opacity-25 disabled:pointer-events-none"
+                wf-disabled="state.roomBuilder.layers[0] === layer"
+                wf-onclick="post('roomBuilder.moveLayer', layer, -1)"
+                value=""
+              >
+                <i class="nf nf-fa-arrow_down text-xs"></i>
+              </button>
+              <button
+                type="button"
+                title="Delete layer"
+                class="size-6 shrink-0 rounded hover:bg-red-600 hover:text-white cursor-pointer disabled:opacity-25 disabled:pointer-events-none"
+                wf-disabled="state.roomBuilder.layers.length &lt; 2"
+                wf-onclick="(event.stopPropagation(), post('roomBuilder.removeLayer', layer))"
+                value=""
+              >
+                <i class="nf nf-fa-trash text-xs"></i>
+              </button>
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            title="Draw the highlighted layer's tiles as rounded shapes that connect, even at corners"
+            class="mt-1 flex h-8 shrink-0 items-center justify-between rounded px-2 text-left hover:bg-stone-100 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+            wf-onclick="post('roomBuilder.toggleAutotile')"
+            value=""
+          >
+            <span>Autotile this layer</span
+            ><span
+              class="flex h-4.5 w-8 shrink-0 items-center rounded-full p-0.5"
+              wf-class="{{state.roomBuilder.layers.find(x =&gt; x.id === state.roomBuilder.layer)?.autotile ? 'bg-amber-500 justify-end' : 'bg-stone-300'}}"
+              ><span class="size-3.5 rounded-full bg-white shadow"></span
+            ></span>
+          </button>
+          <div
+            class="mt-2 flex shrink-0 items-center justify-between border-t border-stone-200 pb-2 pl-2 pt-2"
+          >
+            <h2 class="text-base font-semibold">Images</h2>
+            <label
+              title="Add images on top of the others"
+              class="flex h-7 items-center gap-1.5 rounded bg-stone-200 px-2.5 font-semibold shadow-[0_2px_0_#78716c] hover:bg-stone-100 active:translate-y-px active:shadow-[0_1px_0_#78716c] cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-amber-500"
+              ><i class="nf nf-fa-plus text-xs"></i>Add<input
+                type="file"
+                multiple=""
+                accept="image/*"
+                aria-label="Add images"
+                class="sr-only"
+                wf-onchange="(post('roomBuilder.addImages', [...event.target.files]), event.target.value = '')"
+                value=""
+            /></label>
+          </div>
+          <div
+            class="flex max-h-48 min-h-9 flex-col gap-1 overflow-y-auto"
+            wf-if="state.roomBuilder.images.length"
+          >
+            <div
+              wf-map="image of state.roomBuilder.images.toReversed()"
+              class="flex h-9 shrink-0 items-center rounded px-1 hover:bg-stone-100"
+            >
+              <button
+                type="button"
+                title="Show or hide image"
+                class="size-7 shrink-0 rounded hover:bg-black/10 cursor-pointer"
+                wf-onclick="post('roomBuilder.toggleImage', image)"
+                value=""
+              >
+                <i
+                  class="nf"
+                  wf-class="{{image.visible ? 'nf-fa-eye' : 'nf-fa-eye_slash opacity-40'}}"
+                ></i>
+              </button>
+              <input
+                type="text"
+                aria-label="Image name"
+                class="h-7 min-w-0 flex-1 rounded bg-transparent px-1.5 focus:bg-white focus:outline-2 focus:outline-amber-500"
+                wf-value="image.name"
+                wf-onblur="post('roomBuilder.save')"
+                value=""
+              />
+              <button
+                type="button"
+                title="Bring image forward"
+                class="size-6 shrink-0 rounded hover:bg-black/10 cursor-pointer disabled:opacity-25 disabled:pointer-events-none"
+                wf-disabled="state.roomBuilder.images.at(-1) === image"
+                wf-onclick="post('roomBuilder.moveImage', image, 1)"
+                value=""
+              >
+                <i class="nf nf-fa-arrow_up text-xs"></i>
+              </button>
+              <button
+                type="button"
+                title="Send image back"
+                class="size-6 shrink-0 rounded hover:bg-black/10 cursor-pointer disabled:opacity-25 disabled:pointer-events-none"
+                wf-disabled="state.roomBuilder.images[0] === image"
+                wf-onclick="post('roomBuilder.moveImage', image, -1)"
+                value=""
+              >
+                <i class="nf nf-fa-arrow_down text-xs"></i>
+              </button>
+              <button
+                type="button"
+                title="Delete image"
+                class="size-6 shrink-0 rounded hover:bg-red-600 hover:text-white cursor-pointer"
+                wf-onclick="post('roomBuilder.removeImage', image)"
+                value=""
+              >
+                <i class="nf nf-fa-trash text-xs"></i>
+              </button>
+            </div>
+          </div>
+          <div
+            wf-if="state.roomBuilder.tool === 'sprite'"
+            class="mt-2 shrink-0 border-t border-stone-200 pt-2"
+          >
+            <h2 class="pb-2 pl-2 text-base font-semibold">Characters</h2>
+            <div class="flex flex-wrap gap-1.5 px-2">
+              <button
+                wf-map="sheet of state.roomBuilder.sheets"
+                type="button"
+                wf-title="sheet"
+                class="relative h-16 w-14 overflow-hidden rounded cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                wf-class="{{state.roomBuilder.placing === sheet ? 'bg-amber-200 ring-2 ring-amber-500' : 'bg-stone-100 hover:bg-stone-200'}}"
+                wf-onclick="post('roomBuilder.pickSheet', sheet)"
+                value=""
+              >
+                <div class="absolute left-1/2 top-12">
+                  <div
+                    class="absolute"
+                    wf-onattach="post('roomBuilder.mountSheet', _1, sheet)"
+                  ></div>
+                </div>
+              </button>
+            </div>
+            <p
+              wf-if="state.roomBuilder.placing"
+              class="px-2 pt-2 text-xs leading-snug text-stone-500"
+            >
+              Click in the room to place it. Its feet go where you click.
+            </p>
+            <p
+              wf-if="!state.roomBuilder.placing &amp;&amp; !state.roomBuilder.sprite"
+              class="px-2 pt-2 text-xs leading-snug text-stone-500"
+            >
+              Pick a character to place, or click one in the room.
+            </p>
+            <div
+              wf-if="state.roomBuilder.sprites.find(x =&gt; x.id === state.roomBuilder.sprite)"
+              class="px-2 pt-2"
+            >
+              <div wf-if="state.roomBuilder.images.length" class="pb-2">
+                <div class="pb-1 text-xs font-semibold">Right above</div>
+                <button
+                  wf-map="image of state.roomBuilder.images.toReversed()"
+                  type="button"
+                  class="block h-7 w-full truncate rounded px-2 text-left text-sm cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                  wf-class="{{state.roomBuilder.sprites.find(x =&gt; x.id === state.roomBuilder.sprite)?.above === image.id ? 'bg-amber-200' : 'hover:bg-stone-100'}}"
+                  wf-onclick="post('roomBuilder.setSprite', { above: image.id })"
+                  value=""
+                >
+                  {{image.name}}
+                </button>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="flex-1 text-xs font-semibold">Size</span>
+                <button
+                  type="button"
+                  title="Smaller"
+                  class="flex size-7 items-center justify-center rounded bg-stone-200 shadow-[0_2px_0_#78716c] hover:bg-stone-100 active:translate-y-px active:shadow-[0_1px_0_#78716c] cursor-pointer disabled:opacity-40 disabled:pointer-events-none focus-visible:outline-2 focus-visible:outline-amber-500"
+                  wf-disabled="state.roomBuilder.sprites.find(x =&gt; x.id === state.roomBuilder.sprite)?.height &lt;= 24"
+                  wf-onclick="post('roomBuilder.setSprite', { height: state.roomBuilder.sprites.find(x =&gt; x.id === state.roomBuilder.sprite).height - 4 })"
+                  value=""
+                >
+                  <i class="nf nf-fa-minus text-xs"></i>
+                </button>
+                <span class="w-9 truncate text-center text-sm tabular-nums"
+                  >{{state.roomBuilder.sprites.find(x =&gt; x.id === state.roomBuilder.sprite)?.height}}</span
+                >
+                <button
+                  type="button"
+                  title="Bigger"
+                  class="flex size-7 items-center justify-center rounded bg-stone-200 shadow-[0_2px_0_#78716c] hover:bg-stone-100 active:translate-y-px active:shadow-[0_1px_0_#78716c] cursor-pointer disabled:opacity-40 disabled:pointer-events-none focus-visible:outline-2 focus-visible:outline-amber-500"
+                  wf-disabled="state.roomBuilder.sprites.find(x =&gt; x.id === state.roomBuilder.sprite)?.height &gt;= 160"
+                  wf-onclick="post('roomBuilder.setSprite', { height: state.roomBuilder.sprites.find(x =&gt; x.id === state.roomBuilder.sprite).height + 4 })"
+                  value=""
+                >
+                  <i class="nf nf-fa-plus text-xs"></i>
+                </button>
+                <button
+                  type="button"
+                  title="Delete character"
+                  class="ml-2 flex size-7 items-center justify-center rounded hover:bg-red-600 hover:text-white cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                  wf-onclick="post('roomBuilder.removeSprite')"
+                  value=""
+                >
+                  <i class="nf nf-fa-trash text-xs"></i>
+                </button>
+              </div>
+              <p class="pt-2 text-xs leading-snug text-stone-500">
+                Arrow keys walk it. Drag to move it. Delete removes it.
+              </p>
+            </div>
+          </div>
+          <p
+            wf-if="state.roomBuilder.tool === 'draw'"
+            class="shrink-0 px-2 pt-2 text-xs leading-snug text-stone-500"
+          >
+            Drag to fill a rectangle on the highlighted layer. Right-click or
+            right-drag to erase.
+          </p>
+          <p
+            wf-if="state.roomBuilder.tool === 'select' &amp;&amp; !state.roomBuilder.selected.length"
+            class="shrink-0 px-2 pt-2 text-xs leading-snug text-stone-500"
+          >
+            Click a rectangle to select it. Shift+click selects more.
+          </p>
+          <div
+            wf-if="state.roomBuilder.tool === 'select' &amp;&amp; state.roomBuilder.selected.length"
+            class="shrink-0 px-2 pt-2 text-xs leading-snug text-stone-500"
+          >
+            <div
+              wf-if="state.roomBuilder.selected.length === 1"
+              class="max-h-10 overflow-hidden font-semibold tabular-nums text-stone-900"
+            >
+              {{state.roomBuilder.selected[0]?.w * 32}}×{{state.roomBuilder.selected[0]?.h * 32}} px at
+              {{state.roomBuilder.selected[0]?.x * 32}},
+              {{state.roomBuilder.selected[0]?.y * 32}}
+            </div>
+            <div
+              wf-if="state.roomBuilder.selected.length &gt; 1"
+              class="max-h-10 overflow-hidden font-semibold tabular-nums text-stone-900"
+            >
+              {{state.roomBuilder.selected.length}} rectangles
+            </div>
+            <div>
+              Shift+click to select more or fewer. Arrow keys move by 1 px, or
+              by a tile with Shift. Delete removes.
+            </div>
+            <button
+              type="button"
+              title="Move the selected rectangles into a new layer, right above the one they are on"
+              class="mt-2 flex h-8 w-full items-center justify-center gap-2 rounded bg-stone-200 px-3 text-sm font-semibold text-stone-900 shadow-[0_2px_0_#78716c] hover:bg-stone-100 active:translate-y-px active:shadow-[0_1px_0_#78716c] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+              wf-onclick="post('roomBuilder.selectionToLayer')"
+              value=""
+            >
+              <i class="nf nf-fa-clone text-xs"></i>Move to new layer</button
+            ><button
+              wf-if="state.roomBuilder.images.some(x =&gt; x.visible)"
+              type="button"
+              title="Save the visible images under the selected rectangles, with the rest transparent"
+              class="mb-1 mt-2 flex h-8 w-full items-center justify-center gap-2 rounded bg-stone-900 px-3 text-sm font-semibold text-white hover:bg-stone-700 active:translate-y-px cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+              wf-onclick="post('roomBuilder.exportCutout')"
+              value=""
+            >
+              <i class="nf nf-fa-scissors text-xs"></i>Export image cutout
+            </button>
+          </div>
+        </aside>
+      </div>
+      <div
+        wf-if="state.roomBuilder.error"
+        hidden=""
+        role="alert"
+        class="fixed inset-x-4 bottom-4 z-40 mx-auto flex w-fit max-w-lg items-center gap-3 rounded-md bg-red-700 py-2 pl-4 pr-2 text-base text-white shadow-lg"
+      >
+        <span class="max-h-24 overflow-hidden">{{state.roomBuilder.error}}</span
+        ><button
+          type="button"
+          title="Dismiss"
+          class="size-7 shrink-0 rounded hover:bg-white/20 cursor-pointer"
+          wf-onclick="post('roomBuilder.dismissError')"
+          value=""
+        >
+          <i class="nf nf-fa-close"></i>
+        </button>
+      </div>
+    </div>
+  </body>
+</html>
