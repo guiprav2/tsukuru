@@ -1,0 +1,219 @@
+#!/usr/bin/env python3
+"""Measures and checks maps. All positions are room pixels (a tile is 32), whatever size a picture has.
+Nothing here changes a room. It uses the one open in the builder, or with --room x.zip an exported one, or with
+--size 28x21 (in tiles) none at all, which is enough for pictures. These go before the command.
+
+  mapkit.py ruler ART OUT --box x1,y1,x2,y2 [--zoom 6]   part of a picture, enlarged, with a labeled grid, to measure edges
+  mapkit.py outline ART OUT                              a picture with the room's rectangles outlined on it, at 2x
+  mapkit.py samples ART OUT --box x1,y1,x2,y2 ...        loose parts of a finished map on a plain sheet, as a style reference
+  mapkit.py boxes PICTURE                                where each separate thing in a transparent picture is
+  mapkit.py pieces PICTURE OUT --keep x1,y1,x2,y2[,dx,dy] ...   only those parts of a transparent picture, moved by dx, dy
+  mapkit.py cut ART OUT --shape "x,y x,y x,y ..." ... [--trim x,y ...]   exact pixels of a picture inside polygons, the rest
+                                                         transparent. --trim eats leftovers of the background from the
+                                                         edges in: pixels like those around these spots
+  mapkit.py patch ORIGINAL OUT REPAINTED --box x1,y1,x2,y2 ...   the original with only these parts of a repainted copy
+  mapkit.py over BASE OUT PICTURE ...                    transparent pictures laid over a base, to look at
+  mapkit.py reach --from x,y --to x,y [--to ...] [--height 88] [--state Open ...] [--out where.png]
+                                                         whether a character can walk there, by the builder's own rules.
+                                                         --state tries a state wherever a rectangle has one of that name
+
+ART can be image:<name> for an image in the room."""
+import argparse, io, json, math, os, re, subprocess, sys, tempfile, zipfile
+import numpy as np
+from PIL import Image, ImageChops, ImageDraw, ImageFont
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+def bridge(op, args=None, out=None):
+    cmd = ['node', os.path.join(HERE, 'tsukuru.mjs'), op, json.dumps(args or {})] + (['--out', out] if out else [])
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode: sys.exit(r.stderr.strip() or r.stdout.strip())
+    try: return json.loads(r.stdout)
+    except ValueError: return r.stdout
+
+room_file = None
+
+def zipped():
+    global room_file
+    if not room_file:
+        if a.room: room_file = zipfile.ZipFile(a.room)
+        else:
+            with tempfile.TemporaryDirectory() as d:
+                bridge('room.export', out=d + '/room.zip')
+                room_file = zipfile.ZipFile(io.BytesIO(open(d + '/room.zip', 'rb').read()))
+    return room_file
+
+def room(): return json.loads(zipped().read('room.json'))
+
+def room_size():
+    if a.size: cols, rows = map(int, a.size.split('x'))
+    else: cols, rows = room()['cols'], room()['rows']
+    return cols * 32, rows * 32
+
+def load(path):
+    if not path.startswith('image:'): data = open(path, 'rb').read()
+    else:
+        images = {i['name']: i['file'] for i in room()['images']}
+        data = zipped().read(images.get(path[6:]) or sys.exit(f"The room has no image {path[6:]}, only: {', '.join(images)}"))
+    return Image.open(io.BytesIO(data)).convert('RGBA')
+
+numbers = lambda text: [float(v) for v in text.split(',')]
+font = lambda size: ImageFont.load_default(size)
+
+def scale(im, size):
+    if abs(im.width / im.height - size[0] / size[1]) > 0.01: sys.exit(f"{im.size} doesn't have the room's proportions, {size}")
+    return im.width / size[0]
+
+def ruler(a, size):
+    im = load(a.art); k = scale(im, size); x1, y1, x2, y2 = numbers(a.box); z = a.zoom
+    part = im.crop([round(v * k) for v in (x1, y1, x2, y2)]).resize((round((x2 - x1) * z), round((y2 - y1) * z)), 0)
+    out = Image.new('RGBA', part.size, (0, 160, 0, 255)); out.alpha_composite(part); d = ImageDraw.Draw(out)
+    for v in range(int(-(-x1 // 10) * 10), int(x2) + 1, 10):
+        x = (v - x1) * z; d.line((x, 0, x, out.height), fill=(255, 255, 0) if v % 20 == 0 else (120, 120, 60))
+        if v % 20 == 0: d.text((x + 2, 1), str(v), fill=(0, 255, 255), font=font(14), stroke_width=2, stroke_fill=(0, 0, 0))
+    for v in range(int(-(-y1 // 10) * 10), int(y2) + 1, 10):
+        y = (v - y1) * z; d.line((0, y, out.width, y), fill=(255, 255, 0) if v % 20 == 0 else (120, 120, 60))
+        if v % 20 == 0: d.text((2, y + 1), str(v), fill=(0, 255, 255), font=font(14), stroke_width=2, stroke_fill=(0, 0, 0))
+    out.save(a.out)
+
+def outline(a, size):
+    im = load(a.art); scale(im, size); im = im.resize((size[0] * 2, size[1] * 2), 1).convert('RGB'); d = ImageDraw.Draw(im)
+    colors = [(255, 0, 255), (0, 255, 255), (255, 255, 0), (0, 255, 0), (255, 80, 80), (120, 160, 255), (255, 160, 0), (255, 255, 255)]
+    for i, layer in enumerate(l for l in room()['layers'] if l['visible']):
+        for r in layer['rects']:
+            d.rectangle((64 * r['x'], 64 * r['y'], 64 * (r['x'] + r['w']) - 1, 64 * (r['y'] + r['h']) - 1), outline=colors[i % 8], width=2)
+        print(layer['name'], colors[i % 8])
+    im.save(a.out)
+
+def boxes(a, size):
+    from scipy import ndimage as nd
+    im = load(a.art); k = scale(im, size); alpha = np.array(im)[..., 3]; lab, n = nd.label(alpha > 100, np.ones((3, 3)))
+    for i, o in enumerate(nd.find_objects(lab)):
+        area = int((lab[o] == i + 1).sum())
+        if area > 60: print([round(v / k, 1) for v in (o[1].start, o[0].start, o[1].stop, o[0].stop)], area, 'px')
+    print('see-through pixels (glow, shadow or soft edges):', int(((alpha > 0) & (alpha <= 100)).sum()))
+
+def pieces(a, size):
+    im = load(a.art); k = scale(im, size); px = np.array(im); px[px[..., 3] < 48] = 0; out = Image.new('RGBA', im.size)
+    for keep in a.keep:
+        x1, y1, x2, y2, dx, dy = (numbers(keep) + [0, 0])[:6]
+        part = Image.fromarray(px).crop([round(v * k) for v in (x1, y1, x2, y2)])
+        layer = Image.new('RGBA', im.size); layer.paste(part, (round((x1 + dx) * k), round((y1 + dy) * k))); out.alpha_composite(layer)
+    out.save(a.out, optimize=True)
+
+def cut(a, size):
+    im = load(a.art); k = scale(im, size); mask = Image.new('1', im.size); d = ImageDraw.Draw(mask)
+    for shape in a.shape: d.polygon([tuple(v * k for v in numbers(p)) for p in shape.split()], fill=1)
+    px = np.array(im); keep = np.array(mask)
+    if a.trim:
+        from scipy import ndimage as nd
+        spots = [px[max(0, round(y * k) - 5):round(y * k) + 6, max(0, round(x * k) - 5):round(x * k) + 6, :3].reshape(-1, 3) for x, y in map(numbers, a.trim)]
+        colors = np.unique(np.concatenate(spots), axis=0).astype(int); ys, xs = np.nonzero(keep); like = np.zeros_like(keep)
+        like[ys, xs] = [np.abs(colors - c).sum(1).min() < 24 for c in px[ys, xs, :3].astype(int)]
+        eaten = nd.binary_propagation(~keep, mask=~keep | like); print('trimmed', int((eaten & keep).sum()), 'px'); keep &= ~eaten
+        lab, n = nd.label(keep, np.ones((3, 3))); areas = np.bincount(lab.ravel()); areas[0] = 0; keep = areas[lab] > areas.max() * 0.03  # crumbs
+    px[~keep] = 0; Image.fromarray(px).save(a.out, optimize=True)
+
+def patch(a, size):
+    im = load(a.art); new = load(a.repainted); k = scale(im, size); scale(new, size); new = new.resize(im.size, 1); mask = np.zeros((im.height, im.width))
+    for box in a.box:
+        # Fades in over the outer 4 px, so that no seam shows
+        x1, y1, x2, y2 = (v * k for v in numbers(box)); x = np.arange(im.width) + 0.5; y = np.arange(im.height) + 0.5
+        near = np.minimum(np.minimum(x - x1, x2 - x)[None, :], np.minimum(y - y1, y2 - y)[:, None]); mask = np.maximum(mask, np.clip(near / (4 * k), 0, 1))
+    Image.composite(new, im, Image.fromarray((mask * 255).round().astype(np.uint8))).save(a.out, optimize=True)
+
+def samples(a, size):
+    im = load(a.art); k = scale(im, size); parts = [im.crop([round(v * k) for v in numbers(b)]) for b in a.box]
+    out = Image.new('RGB', (1536, 1152), (60, 60, 60)); x = y = 24; row = wide = 0
+    for part in sorted(parts, key=lambda p: -p.height):
+        if x > 24 and x + part.width > out.width - 24: x, y, row = 24, y + row + 40, 0
+        if x + part.width > out.width or y + part.height > out.height: sys.exit("They don't all fit: give fewer or smaller parts")
+        out.paste(part.convert('RGB'), (x, y)); x += part.width + 40; row = max(row, part.height); wide = max(wide, x - 16)
+    out.crop((0, 0, wide, y + row + 24)).save(a.out)
+
+def over(a, size):
+    base = load(a.art).resize((size[0] * 2, size[1] * 2), 1)
+    for p in a.pictures: base.alpha_composite(load(p).resize(base.size, 1))
+    base.convert('RGB').save(a.out)
+
+def solids(size, states):
+    """How solid each pixel is, from 0 to 1, made like _solids in controllers/RoomBuilder.js"""
+    r = room(); shown = [l for l in r['layers'] if l['visible']]; solid = np.zeros((size[1], size[0])); fine = 4
+    code = f"let {{ autotile }} = await import({json.dumps('file://' + os.path.join(HERE, '../helpers/autotile.js'))}); let {{ layers, cols, rows }} = JSON.parse(require('fs').readFileSync(0)); console.log(JSON.stringify(layers.map(l => l.autotile ? autotile(l.rects, cols, rows) : [])))"
+    run = subprocess.run(['node', '-e', '(async () => {' + code + '})()'], input=json.dumps({**r, 'layers': shown}), capture_output=True, text=True)
+    if run.returncode: sys.exit(run.stderr)
+    def put(cover, on):
+        nonlocal solid
+        solid = solid + cover * (1 - solid) if on else solid * (1 - cover)
+    def box(x, y, w, h):
+        cols = np.clip(np.minimum(np.arange(size[0]) + 1, x + w) - np.maximum(np.arange(size[0]), x), 0, 1)
+        rows = np.clip(np.minimum(np.arange(size[1]) + 1, y + h) - np.maximum(np.arange(size[1]), y), 0, 1)
+        return rows[:, None] * cols[None, :]
+    def path(d):
+        whole = Image.new('1', (size[0] * fine, size[1] * fine))
+        for sub in d.split('Z')[:-1]:
+            points = []
+            for kind, text in re.findall('([MLHVQ])([^MLHVQ]*)', sub):
+                v = [float(n) for n in text.split()]
+                if kind == 'H': points.append((v[0], points[-1][1]))
+                elif kind == 'V': points.append((points[-1][0], v[0]))
+                elif kind == 'Q':
+                    (x0, y0), (x1, y1, x2, y2) = points[-1], v
+                    points += [((1 - t) ** 2 * x0 + 2 * t * (1 - t) * x1 + t * t * x2, (1 - t) ** 2 * y0 + 2 * t * (1 - t) * y1 + t * t * y2) for t in (n / 8 for n in range(1, 9))]
+                else: points.append(tuple(v))
+            part = Image.new('1', whole.size); ImageDraw.Draw(part).polygon([(x * fine - 0.5, y * fine - 0.5) for x, y in points], fill=1)
+            whole = ImageChops.logical_xor(whole, part)  # holes are paths too
+        return np.array(whole).reshape(size[1], fine, size[0], fine).mean((1, 3))
+    for l, shapes in zip(shown, json.loads(run.stdout)):
+        for shape in shapes: put(path(shape['d']), shape['color'] in r['solid'])
+        for t in l['rects']:
+            area = [t[n] * 32 for n in 'xywh']; high = None
+            if t.get('states'): high = next((s for s in t['states'] if s['name'] in states), t['states'][t['state']])['solid']
+            if high is None:
+                if not l['autotile']: put(box(*area), t['color'] in r['solid'])
+                continue
+            if l['autotile']: put(box(*area), False)
+            x, y, w, h = area; tall = min(high, h); put(box(x, y + h - tall, w, tall), True)
+    return solid
+
+def reach(a, size):
+    from collections import deque
+    r = room(); solid = solids(size, a.state); names = {s['name'] for l in r['layers'] for t in l['rects'] for s in t.get('states', [])}
+    if missing := set(a.state) - names: sys.exit(f"No rectangle has a state called {', '.join(missing)}, only: {', '.join(sorted(names))}")
+    height = a.height or (r['sprites'][0]['height'] if r['sprites'] else 56)
+    # The feet, as overlap in helpers/collision.js: points in an ellipse, none in anything over half solid
+    foot = re.search(r'FOOT = { x: ([\d.]+), y: ([\d.]+) }, HEIGHT = ([\d.]+)', open(os.path.join(HERE, '../helpers/collision.js')).read())
+    fx, fy = (float(foot[n]) * height / float(foot[3]) for n in (1, 2)); W, H = size; blocked = np.zeros((H, W)); pad = 64; big = np.pad(solid, pad)
+    points = [(0, 0)] + [(math.cos(t) * n, math.sin(t) * n) for i in range(24) for t in [i * math.pi / 12] for n in ([1, 0.5] if i % 3 == 0 else [1])]
+    for px, py in points:
+        x, y = px * fx - 0.5, py * fy - 0.5; i, j = math.floor(x), math.floor(y); u, v = x - i, y - j
+        get = lambda i, j: big[pad + j:pad + j + H, pad + i:pad + i + W]
+        blocked += np.maximum(0, (get(i, j) * (1 - u) + get(i + 1, j) * u) * (1 - v) + (get(i, j + 1) * (1 - u) + get(i + 1, j + 1) * u) * v - 0.5)
+    blocked = blocked > 0.001; seen = np.zeros_like(blocked); x, y = map(round, numbers(a.start))
+    if blocked[y, x]: sys.exit(f'{x},{y} is inside something solid, for a character {height} px tall')
+    print(f'{height} px tall, from {x},{y}'); seen[y, x] = True; q = deque([(y, x)])
+    while q:
+        y, x = q.popleft()
+        for j, i in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+            if 0 <= j < H and 0 <= i < W and not seen[j, i] and not blocked[j, i]: seen[j, i] = True; q.append((j, i))
+    for t in a.to:
+        x, y = map(round, numbers(t)); print(t, 'reached' if seen[y, x] else 'blocked: too close to something solid' if blocked[y, x] else 'CLOSED OFF')
+    if a.out:
+        im = np.full((H, W, 3), 225.0); im[seen] = (90, 220, 90); im *= (1 - 0.75 * solid)[..., None]; Image.fromarray(im.astype(np.uint8)).save(a.out)
+
+p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument('--room', help='an exported room (.zip), instead of the open one'); p.add_argument('--size', help='in tiles, like 28x21, to work on pictures without a room'); s = p.add_subparsers(dest='cmd', required=True)
+def command(fn, *more, art=True, out=True):
+    c = s.add_parser(fn.__name__); c.set_defaults(fn=fn)
+    if art: c.add_argument('art')
+    if out: c.add_argument('out')
+    for name, kw in more: c.add_argument(name, **kw)
+command(ruler, ('--box', dict(required=True)), ('--zoom', dict(type=float, default=6)))
+command(outline)
+command(boxes, out=False)
+command(pieces, ('--keep', dict(action='append', required=True)))
+command(cut, ('--shape', dict(action='append', required=True)), ('--trim', dict(action='append', default=[])))
+command(patch, ('repainted', {}), ('--box', dict(action='append', required=True)))
+command(samples, ('--box', dict(action='append', required=True)))
+command(over, ('pictures', dict(nargs='+')))
+command(reach, ('--from', dict(dest='start', required=True)), ('--to', dict(action='append', required=True)), ('--height', dict(type=int, help="the first character's if not given, or else 56")), ('--state', dict(action='append', default=[])), ('--out', dict(help='a picture with where it can walk in green')), art=False, out=False)
+a = p.parse_args(); a.fn(a, room_size())

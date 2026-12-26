@@ -570,7 +570,7 @@ An outside program can do everything a user can in the open room builder (`pages
 * Start with `state.get`: it includes what the user has selected. Selection operations work as on the page: select, then `select.move`, `select.toLayer`, `select.delete` or `export.cutout`. To see the result, `view.picture --out <file>` and look at it.
 * Each operation is one undo step, and `batch` makes several one step, all or nothing. `history.undo` says whether each step it undid was the user's or yours: don't undo the user's own changes unless they ask. Undo lasts until the room is closed or the page reloads.
 * Anything that needs `"sure": true` deletes the user's work. `room.delete` can't be undone at all, so only use it when they asked for that.
-* Characters come from `media/char/<name>.png`: 4 rows (down, right, up, left) of 4 frames on an even grid, which go stand, step, stand, step with the other foot. The third is also for standing still. Check new sheets for that order. Pages can't list a folder, so add new names to `SHEETS` in `helpers/characters.js`. A character's position is its feet, 10 px above the bottom of its 56 px frame. `sprite.walk` moves one the way the arrow keys do.
+* Characters come from `media/char/<name>.png`: 4 rows (down, right, up, left) of 4 frames on an even grid, which go stand, step, stand, step with the other foot. The third is also for standing still. Check new sheets for that order. Pages can't list a folder, so add new names to `SHEETS` in `helpers/characters.js`. A character's position is its feet, 10 px above the bottom of its frame at the default 56 px height (more in proportion if taller). `sprite.walk` moves one the way the arrow keys do.
 * Rectangles can have states, like a lever's "Up" and "Pulled" (`states.set` on the selection, `states.next` or Enter to switch). A state shows the part of its image that's under the rectangle, even with tiles hidden, and that image doesn't show otherwise. Its `solid` is how many px from the bottom block characters: with some, whoever is further up walks behind it; 0 is for flat or open things; without it, the color decides. Make a state's image as a transparent PNG with the room's layout, put its rectangles on a layer of their own, and make them big enough for every state.
 * `color.solid` says which colors characters can't walk on (`helpers/collision.js`). Where layers overlap, the topmost visible color counts, so a walkable color on top opens a way through.
 * Rooms are in localStorage, but their images' files are in IndexedDB (`helpers/image-store.js`), under keys that the room lists. `storage.get` says how much space is left. A deleted image's file stays until the room is left, for undo. If an image can't be read, don't open the room: saving it would lose the image.
@@ -579,3 +579,80 @@ An outside program can do everything a user can in the open room builder (`pages
 * `curl 'localhost:8830/events?since=<ms>'` says what's been happening on the page.
 * Test with `TSUKURU_BRIDGE_PORT=8831` and `room-builder.html?bridgePort=8831`, so that a test page doesn't take over from the user's. Browsers driven by automation don't connect without `bridgePort`.
 * Every change to a room goes through `_save()` in `controllers/RoomBuilder.js`, which makes the undo steps. Rectangles never change in place: replace them, and the list they're in.
+
+---
+
+## 🗺️ Tsukuru: from color map to playable map
+
+How a map gets made, start to finish. `maps/<game>/` has, for each map, `NN-name.zip` (the room), `.png` (its color map) and `.txt` (its paint prompt); the game's `README.md` lists them in story order, with notes. `NN-name-finished.png` is a painted map, as it looks when the player arrives, `NN-name-with-states.zip` the playable room, and `NN-name-prompt-used.txt` the prompt that painted it, if it differs from the `.txt`. Read the README's row and notes for the map first.
+
+Tools, besides the bridge (above):
+
+* `node bin/paint.mjs --prompt <file or text> --image a.png --image b.png --out x.png [--transparent]` has OpenAI paint or edit a picture. About $0.06 and 1 to 3 minutes each, so run separate ones at the same time, in the background, but only when the user wants pictures made through the API. Otherwise give the user the prompt and the list of pictures to attach, for ChatGPT. Never print the key.
+* `python3 bin/mapkit.py --help` measures and checks: `ruler` (enlarged part with a grid), `outline` (rectangles over the picture), `samples`, `boxes`, `pieces`, `cut`, `patch`, `over` and `reach` (where a character can walk, by the same rules as the builder). It works on the open room, on an exported one with `--room x.zip`, or on pictures alone with `--size 28x21`. It works in room pixels, whatever the picture's size. A picture's pixels are not room pixels: a 1536 px wide picture of a 28-tile room has 1.71 px per room px.
+* `node bin/testpage.mjs --room x.zip`, run in the background, opens a copy of a room in a hidden builder of its own. See the end of this section.
+
+### 1. Color map
+
+* One color per kind of thing, each on a layer by its role: outside, floor, walls, big flat features, stairs, props. Things the player uses or walks behind go on a layer of their own.
+* Doors and passages are 2 tiles wide or more. A character's feet are an ellipse, 1/4 of their height wide and 1/7 deep (an 88 px tall one needs 22 × 13 px to pass), so leave more than that, plus some slack.
+* Use autotile layers for round or irregular things (ponds, paths, piles, round platforms), so that the shape in the map is already close to what gets painted.
+* Set the solid colors, export the PNG, and write the prompt.
+
+### 2. Paint prompt
+
+* **Attach a style reference from a finished map as well as the color map**, always, unless it's the first map of its kind. Pick a map of the same place or one connected to it, or else the closest in setting and mood. If its setting differs, say which parts of its look to keep (pixel size, outlines, scale) and which not to (palette, materials). Without it the style drifts, and maps don't look like parts of one place.
+* **A whole finished map can leak its layout into the new one**, even when told not to: extra stairs, objects in its places, wrong counts. It's worst when both are the same size and kind of room. So prefer a sheet of loose parts, `mapkit.py samples`, with the floor, the walls and every kind of object that both maps have, each once. Attach the whole map only if its composition should carry over too, or if the sheet loses the mood.
+* Say what each picture is for, in the order they're attached: "The FIRST image is the color-coded map: it alone decides the layout. The SECOND image is only a sheet of loose samples from <how it relates: the area next to this one, another room of the same building, a place with a similar mood>, not a layout: match their pixel art style, palette, lighting, outlines, materials and object scale, so that this looks like a continuation."
+* **List what the floor plan has**, always, under "WHAT THE FLOOR PLAN HAS, all of it, with nothing else added": go along each wall from left to right, then the corners, then the middle, with counts and places ("THREE of these, all in corners: top right, bottom left, bottom right"). Also say what must not be there, above all what the reference has and this map doesn't ("only ONE staircase, in the middle; none at the top right"). If a try comes out wrong, add what went wrong to this list.
+* If an object is in both maps, call it the same thing in the prompt and say that it's painted like in the samples.
+* Follow the `.txt` prompts that exist: what the place is, alignment as the most important rule, then each color by name and hex with what it is, how many there are, flat or solid, then style. Say no characters, no text, no grid lines, no flat map colors left over.
+* Say which way things go where it matters, such as stairs up or down.
+* Ask for the room's proportions. A picture with others can't be aligned by scaling: paint it again.
+* Paint two at once if the first try matters, and take the one that follows the floor plan best. Look at the whole picture before going on, against that list: count the objects, check that passages are open and that nothing is missing or added.
+
+### 3. Align the rectangles to the painting
+
+The painting never matches the map exactly. The painting stays as it is, and the rectangles move to fit it.
+
+* `room.export` a backup first. Then `image.add` the painting. It covers the room, centered.
+* `mapkit.py outline` shows how far off things are. Measure each object with `ruler` at 5x to 6x and set its edges to what you read there; don't estimate from the whole picture. Do every rectangle, not only those that look wrong.
+* To change rectangles, erase and fill again (`tiles.erase`, `tiles.fill` with `rects`), on the right layer, in one `batch`. `tiles.fill` replaces what it covers on that layer only.
+* A solid thing's rectangle is what blocks, so it should cover the base that stands on the floor. Shadows, glows and smoke don't count.
+* Piles and other irregular things: small rectangles in the shape of the thing, on an autotile layer. One big rectangle blocks floor that looks free. Keep the autotile layer for that thing only, because everything of one color on it connects.
+* Leave a gap beside things that the hero should pass, and check it with `reach`, at the hero's real height (`sprites` in `state.get`, or in the game's other finished rooms). Solid things in a passage the painting shows open are mistakes in the rectangles.
+* Run `outline` again and look at it enlarged, part by part. Then fix and repeat.
+
+### 4. Things that change, and things to walk behind
+
+Rectangles with states do both. List them before starting: whatever the player or the story changes (doors, gates, switches, chests, things that break or open), and every tall thing that stands on open floor, where a hero further up should be hidden by its top (pillars, trees, statues, posts, signs, lamps that don't stand against a wall). It's easy to forget the tall ones that never change.
+
+* **The base picture must not show what changes.** Have it painted out: "Give me this exact same pixel art picture with only this change: remove …, showing the plain floor behind. Keep everything else identical: same position, size, colors and lighting. Don't crop, zoom or shift anything." "Everything else" still changes a little in every repaint, so put only the changed parts into the original with `mapkit.py patch`, and use that as the room's picture instead of the old one. Tall things that never change can stay in the base. So can a flat thing whose other state covers it completely: its first state is then `"image": null`, and nothing needs painting out.
+* **Their pictures must be transparent**, also between and around thin parts such as handles or branches, or else a patch of floor covers the hero behind them. Ask for transparency directly (`--transparent`); there's no need for a magenta background. "From this picture, keep ONLY …, unchanged, on a transparent background. Everything else must be fully transparent: no floor, no wall, no shadows, no glow. Keep the canvas and layout, so that each is exactly where it is there, at the same size." One picture per state, showing all the objects in that state.
+* Things that stay in the base need no painting: `mapkit.py cut` takes their exact pixels along a polygon. Follow the outline closely, a pixel inside it, and leave the shadow out. `--trim` with a few spots on the floor beside it eats what's left of the floor at narrow parts. It's for the last pixels, not instead of a close outline. Look at the result on a loud color.
+* **Check where they came out.** Generated objects are often a few px off, or a different size. `boxes` gives their places, compared with the original's by `ruler`. `pieces` moves each into place and drops stray ones. What doesn't move between two states (a switch's base, a door's frame) must be at the same spot in both, or it jumps.
+* Look at the result with `over`, then with `view.picture` in every state.
+* Put the pictures in with `image.add` and the rectangles on a layer on top, called "Objects". `states.set` on the selection, for example `{"states":[{"name":"Off","image":"Switches off","solid":28},{"name":"On","image":"Switches on","solid":28}]}`. A rectangle must contain the thing in every state, a few px bigger all round, and must not touch another object in the same picture, or parts of that show too.
+* `solid` is the depth of the base, from the rectangle's bottom: often 25 to 30 px for something about a tile wide. The rectangle's bottom is where the thing meets the floor. For something wider than the hero and about as tall or taller, make it deep enough that some of the hero (their hair, at least) shows above it from behind, or else they vanish and the player loses them: about the thing's height minus 3/4 of the hero's.
+* A closed door or gate has no `solid`: its color blocks all of it, and it's always drawn behind characters. If someone can stand on its far side, give it a `solid` instead, so that it hides them. An open one is `"image": null, "solid": 0`.
+* `solid` only adds. What's solid on the layers underneath still blocks above that part, and all over with 0, so an open door needs walkable color under it.
+* **Flat things that the player uses** (floor buttons, plates, runes) get states too, even if neither the map nor the prompt mentions any: at least one for before and one for after, such as "Up" and "Pressed". `solid` is 0 in every state. Paint the other state as an edit of the whole picture, and `cut` it out along the rectangles.
+* Remove the old plain rectangles for these things from the other layers, and make sure that the floor continues under them.
+* A state's image doesn't show by itself, and its hide button is off. That's how it should be.
+
+### 5. Check it, then hand it over
+
+* `reach` from the hero to every place they should get to, in each state that opens or closes a way. Places behind something closed should be `CLOSED OFF`.
+* In `reach`, `--state <name>` tries a state without changing the room.
+* Walk for real, in a test page if the user is around: put the hero in (`sprite.add`, at the height they have in the game's other rooms, if there's none), and `sprite.walk` behind, in front of and beside each tall thing. Take `view.picture` with the hero behind one of them: the top must hide the hero, and nothing opaque may surround it.
+* Put the states back to how the map starts, and the hero on a free spot just inside the entrance.
+* `tiles.show {"visible": false}` and look at the whole picture once more. Every import shows the tiles again, so do it after that too.
+* Save the room as `NN-name-with-states.zip` and the painting as `NN-name-finished.png` in the game's folder, so that the next map can use it as its style reference. If you changed the prompt, save the one that worked as `NN-name-prompt-used.txt`. Don't overwrite the original `.zip`, `.png` and `.txt`. Save a style sheet that other maps can use too. Update the README, with what still has no states.
+* Tell the user what was painted, what differs from the map or the prompt, and anything that doesn't look right. Don't say something works unless you walked it.
+
+### Working beside the user
+
+* The user may be in the room builder at the same time. Look at `state.get` first, don't change a room they're working on without being asked, and make your own room with `room.import`. Importing or opening a room switches what they see.
+* They may also start walking around in your room before you're done. Then leave their hero, tool and view alone, and test in a copy: `room.export` it, run `node bin/testpage.mjs --room x.zip` in the background, wait for "Ready", and give every command `TSUKURU_BRIDGE_PORT=8831`. It's a browser of its own, so nothing there touches the user's rooms. Stop it when done. Then make the same corrections in the real room.
+* Don't reload the page or switch Webfoundry's preview for map work. It isn't needed, and it loses the undo history.
+* Keep temporary pictures out of the project. Only finished files go in `maps/`.

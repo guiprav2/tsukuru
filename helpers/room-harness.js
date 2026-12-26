@@ -176,7 +176,7 @@ export function harness(app) {
 
     'tiles.list': ['{layer?} the rectangles on a layer, or on all of them', a => {
       room();
-      return (a.layer === undefined ? state.layers : [layer(a.layer)]).map(l => ({ id: l.id, name: l.name, visible: l.visible, rects: l.rects.map(rect) }));
+      return (a.layer === undefined ? state.layers : [layer(a.layer)]).map(l => ({ id: l.id, name: l.name, visible: l.visible, autotile: l.autotile, rects: l.rects.map(rect) }));
     }],
     'tiles.fill': ['{x, y, w, h, color?, layer?, tiles?} or {rects: [{x, y, w, h, color?}], ...} draws rectangles, replacing what they cover on that layer', a => {
       tilesShown();
