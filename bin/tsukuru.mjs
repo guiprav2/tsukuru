@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // node bin/tsukuru.mjs <op> ['<json args>' | -] [--file in.png] [--out out.png]
-//   "-" reads the args from stdin, --file sends a file (image.add), --out saves the file or text an operation gives.
+//   "-" reads the args from stdin, --file sends a file (image.add, room.import), --out saves the file or text an operation gives.
 import fs from 'node:fs';
 import path from 'node:path';
 

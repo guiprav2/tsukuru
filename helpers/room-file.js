@@ -1,0 +1,90 @@
+// Rooms as ZIP files: room.json, and the images as they're stored, in images/.
+import { DIRS, SHEETS } from './characters.js';
+import { unzip, zip } from './zip.js';
+
+let TILE = 32, MAX = 100;
+let TYPES = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml', avif: 'image/avif', bmp: 'image/bmp' };
+
+export let fileName = name => name.replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').trim();
+
+// room: { name, cols, rows, layers, layer, solid, sprites, images: [{ id, name, visible, blob }] }
+export async function packRoom({ name, cols, rows, layers, layer, solid = [], sprites = [], images }) {
+  let files = [], list = [];
+  for (let [i, { id, name, visible, blob }] of images.entries()) {
+    let ext = Object.keys(TYPES).find(x => TYPES[x] === blob.type) || 'png';
+    let file = `images/${i + 1} ${fileName(name).slice(0, 80) || 'image'}.${ext}`;
+    files.push([file, new Uint8Array(await blob.arrayBuffer())]);
+    list.push({ id, name, visible, file });
+  }
+  let json = { format: 'tsukuru-room', version: 1, name, cols, rows, layers, layer, solid, sprites, images: list };
+  return zip([['room.json', JSON.stringify(json, null, 1)], ...files]);
+}
+
+// Gives the same as packRoom takes, with a File for each image in place of its blob, and `notes` on what was left out.
+// Anyone can have made the file, so everything in it is checked. Errors are for users to read.
+export async function unpackRoom(blob, colors) {
+  let files = await unzip(blob), notes = [];
+  // Zipping it again can put it in a folder.
+  let path = [...files.keys()].filter(x => /(^|\/)room\.json$/.test(x) && !x.startsWith('__MACOSX')).sort((a, b) => a.length - b.length)[0];
+  if (!path) throw new Error("there's no room in it");
+  let folder = path.slice(0, -'room.json'.length), text = new TextDecoder().decode(await files.get(path)()), json;
+  try {
+    json = JSON.parse(text);
+  } catch {}
+  if (json?.format !== 'tsukuru-room') throw new Error("there's no room in it");
+  if (json.version !== 1) throw new Error('a newer version of this page made it');
+
+  let ok = (is, what) => { if (!is) throw new Error(`its ${what} can't be right`); };
+  let list = (x, what) => (ok(Array.isArray(x) && x.every(i => i && typeof i === 'object'), what), x);
+  let label = (x, or) => (typeof x === 'string' && x.trim() ? x.trim().slice(0, 200) : or);
+  let ids = (items, what) => ok(items.every(x => Number.isSafeInteger(x.id) && x.id >= 0) && new Set(items.map(x => x.id)).size === items.length, what);
+  let side = n => Number.isInteger(n) && n >= 1 && n <= MAX;
+  let { cols, rows } = json;
+  ok(side(cols) && side(rows), 'size');
+
+  let whole = n => Number.isInteger(n * TILE);
+  let layers = list(json.layers, 'layers').map((l, i) => ({
+    id: l.id, name: label(l.name, `Layer ${i + 1}`), visible: l.visible !== false, autotile: l.autotile === true,
+    rects: list(l.rects, 'tiles').map(({ x, y, w, h, color, states, state }) => {
+      ok([x, y, w, h].every(whole) && x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= cols && y + h <= rows && colors.includes(color), 'tiles');
+      if (states === undefined) return { x, y, w, h, color };
+      ok(list(states, 'states').length && Number.isInteger(state) && state in states, 'states');
+      return {
+        x, y, w, h, color, state,
+        states: states.map(({ name, image, solid }, i) => {
+          ok((image ?? null) === null || Number.isSafeInteger(image), 'states');
+          ok((solid ?? null) === null || (Number.isInteger(solid) && solid >= 0 && solid <= MAX * TILE), 'states');
+          return { name: label(name, `State ${i + 1}`), image: image ?? null, solid: solid ?? null };
+        }),
+      };
+    }),
+  }));
+  ok(layers.length, 'layers');
+  ids(layers, 'layers');
+
+  let images = [];
+  for (let { id, name, visible, file } of list(json.images, 'images')) {
+    let read = typeof file === 'string' && files.get(folder + file), type = TYPES[String(file).split('.').at(-1).toLowerCase()];
+    if (!read || !type) {
+      notes.push(`The image "${label(name, 'Image')}" isn't in the file.`);
+      continue;
+    }
+    images.push({ id, name: label(name, 'Image'), visible: visible !== false, file: new File([await read()], file, { type }) });
+  }
+  ids(images, 'images');
+  for (let s of layers.flatMap(l => l.rects).flatMap(r => r.states || [])) if (!images.some(i => i.id === s.image)) s.image = null;
+
+  let sprites = [];
+  for (let { id, sheet, x, y, dir, height, above } of list(json.sprites ?? [], 'characters')) {
+    ok(whole(x / TILE) && whole(y / TILE) && x >= 0 && y >= 0 && x <= cols * TILE && y <= rows * TILE && DIRS.includes(dir), 'characters');
+    ok(Number.isInteger(height) && height >= 24 && height <= 160, 'characters');
+    if (!SHEETS.includes(sheet)) notes.push(`There's no character "${label(sheet, '?')}" here, so it was left out.`);
+    else sprites.push({ id, sheet, x, y, dir, height, above: images.some(i => i.id === above) ? above : null });
+  }
+  ids(sprites, 'characters');
+
+  return {
+    name: label(json.name, 'Room'), cols, rows, layers, layer: layers.some(l => l.id === json.layer) ? json.layer : layers[0].id,
+    solid: colors.filter(c => Array.isArray(json.solid) && json.solid.includes(c)), sprites, images, notes: [...new Set(notes)],
+  };
+}

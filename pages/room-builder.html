@@ -63,8 +63,16 @@
                 ></button
               ><button
                 type="button"
+                title="Export room as a ZIP file"
+                class="ml-1 size-8 shrink-0 rounded hover:bg-stone-300 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                wf-onclick="post('roomBuilder.exportRoom', room)"
+                value=""
+              >
+                <i class="nf nf-fa-download"></i></button
+              ><button
+                type="button"
                 title="Delete room"
-                class="mx-1 size-8 shrink-0 rounded hover:bg-red-600 hover:text-white cursor-pointer"
+                class="mr-1 size-8 shrink-0 rounded hover:bg-red-600 hover:text-white cursor-pointer"
                 wf-onclick="post('roomBuilder.removeRoom', room)"
                 value=""
               >
@@ -122,14 +130,27 @@
             class="mt-5 h-10 w-full rounded bg-stone-900 text-base font-semibold text-white hover:bg-stone-700 active:translate-y-px cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
             value=""
           >
-            Create room
-          </button>
+            Create room</button
+          ><label
+            title="Add a room from a ZIP file exported here"
+            class="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded bg-stone-200 text-base font-semibold hover:bg-stone-300 active:translate-y-px cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-amber-500"
+            ><i class="nf nf-fa-upload text-xs"></i
+            ><span class="max-w-40 truncate"
+              >{{state.roomBuilder.importing ? 'Importing…' : 'Import ZIP'}}</span
+            ><input
+              type="file"
+              accept=".zip,application/zip"
+              aria-label="Import a room"
+              class="sr-only"
+              wf-onchange="(post('roomBuilder.importRoom', event.target.files[0]), event.target.value = '')"
+              value=""
+          /></label>
         </form>
       </div>
       <div wf-if="state.roomBuilder.room" class="contents">
         <div
           data-stage=""
-          class="fixed inset-0 overflow-auto select-none"
+          class="fixed inset-0 overflow-auto select-none [scrollbar-width:none]"
           wf-oncontextmenu="event.preventDefault()"
         >
           <div
@@ -141,6 +162,13 @@
                 class="absolute inset-0 overflow-hidden rounded-3xl bg-white shadow-2xl"
               >
                 <div class="absolute inset-0 isolate">
+                  <div
+                    wf-map="part of state.roomBuilder.partsOn(null)"
+                    class="visible absolute overflow-hidden"
+                    wf-onattach="post('roomBuilder.mountPart', _1, part)"
+                  >
+                    <canvas class="absolute"></canvas>
+                  </div>
                   <div
                     wf-map="sprite of state.roomBuilder.spritesOn(null)"
                     class="visible absolute"
@@ -156,7 +184,7 @@
                 <div
                   wf-map="image of state.roomBuilder.images"
                   class="absolute inset-0 isolate"
-                  wf-class="{{image.visible ? '' : 'invisible'}}"
+                  wf-class="{{state.roomBuilder.shows(image) ? '' : 'invisible'}}"
                 >
                   <img
                     wf-src="image.uri"
@@ -164,6 +192,13 @@
                     draggable="false"
                     class="absolute inset-0 size-full object-cover"
                   />
+                  <div
+                    wf-map="part of state.roomBuilder.partsOn(image.id)"
+                    class="visible absolute overflow-hidden"
+                    wf-onattach="post('roomBuilder.mountPart', _1, part)"
+                  >
+                    <canvas class="absolute"></canvas>
+                  </div>
                   <div
                     wf-map="sprite of state.roomBuilder.spritesOn(image.id)"
                     class="visible absolute"
@@ -178,7 +213,7 @@
                 </div>
                 <div
                   class="absolute inset-0"
-                  wf-class="{{state.roomBuilder.images.some(x =&gt; x.visible) ? 'opacity-40' : ''}} {{state.roomBuilder.hideTiles ? 'invisible' : ''}}"
+                  wf-class="{{state.roomBuilder.pictured() ? 'opacity-40' : ''}} {{state.roomBuilder.hideTiles ? 'invisible' : ''}}"
                 >
                   <div
                     wf-map="layer of state.roomBuilder.layers"
@@ -208,7 +243,7 @@
                 data-cursor=""
                 class="absolute size-8 pointer-events-none"
                 style="visibility: hidden"
-                wf-class="{{state.roomBuilder.erasing ? 'bg-white/50' : 'bg-' + state.roomBuilder.color + (state.roomBuilder.images.some(x =&gt; x.visible) ? '/40' : '')}}"
+                wf-class="{{state.roomBuilder.erasing ? 'bg-white/50' : 'bg-' + state.roomBuilder.color + (state.roomBuilder.pictured() ? '/40' : '')}}"
               >
                 <div
                   class="absolute -inset-0.5 rounded-xs border-2 border-amber-400 shadow-[0_0_6px_1px_var(--color-amber-300)] animate-pulse outline outline-amber-900/70"
@@ -227,6 +262,7 @@
           </div>
         </div>
         <div
+          data-toolbar=""
           class="fixed left-4 top-4 z-20 flex max-w-[calc(100vw-18rem)] flex-wrap items-center gap-2"
         >
           <div class="menu relative">
@@ -388,6 +424,16 @@
             >
           </button>
 
+          <button
+            type="button"
+            title="Double size. Ctrl+drag pans"
+            class="flex h-8 items-center rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px active:shadow-[0_1px_0_#78716c] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+            wf-class="{{state.roomBuilder.zoom === 2 ? 'bg-stone-900 text-white' : 'bg-stone-200 hover:bg-white'}}"
+            wf-onclick="post('roomBuilder.toggleZoom')"
+            value=""
+          >
+            2x
+          </button>
           <div
             wf-if="state.roomBuilder.images.length"
             class="flex items-center gap-2"
@@ -524,14 +570,15 @@
             >
               <button
                 type="button"
-                title="Show or hide image"
-                class="size-7 shrink-0 rounded hover:bg-black/10 cursor-pointer"
+                wf-title="state.roomBuilder.inStates(image) ? 'Only shows through states' : 'Show or hide image'"
+                class="size-7 shrink-0 rounded hover:bg-black/10 cursor-pointer disabled:pointer-events-none"
+                wf-disabled="state.roomBuilder.inStates(image)"
                 wf-onclick="post('roomBuilder.toggleImage', image)"
                 value=""
               >
                 <i
                   class="nf"
-                  wf-class="{{image.visible ? 'nf-fa-eye' : 'nf-fa-eye_slash opacity-40'}}"
+                  wf-class="{{state.roomBuilder.shows(image) ? 'nf-fa-eye' : 'nf-fa-eye_slash opacity-40'}}"
                 ></i>
               </button>
               <input
@@ -572,6 +619,98 @@
                 <i class="nf nf-fa-trash text-xs"></i>
               </button>
             </div>
+          </div>
+          <div
+            wf-if="state.roomBuilder.stateful"
+            class="mt-2 shrink-0 border-t border-stone-200 pt-2"
+          >
+            <div class="flex items-center justify-between pb-2 pl-2">
+              <h2 class="text-base font-semibold">States</h2>
+              <button
+                type="button"
+                title="Add a state to the selected rectangle"
+                class="flex h-7 items-center gap-1.5 rounded bg-stone-200 px-2.5 font-semibold shadow-[0_2px_0_#78716c] hover:bg-stone-100 active:translate-y-px active:shadow-[0_1px_0_#78716c] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+                wf-onclick="post('roomBuilder.addState')"
+                value=""
+              >
+                <i class="nf nf-fa-plus text-xs"></i>Add
+              </button>
+            </div>
+            <div class="flex max-h-64 flex-col gap-1 overflow-y-auto">
+              <div
+                wf-map="item of state.roomBuilder.stateful?.states || []"
+                class="rounded p-1"
+                wf-class="{{state.roomBuilder.stateful?.states?.[state.roomBuilder.stateful.state] === item ? 'bg-amber-200' : 'bg-stone-100'}}"
+              >
+                <div class="flex items-center">
+                  <button
+                    type="button"
+                    title="Switch to this state"
+                    class="size-7 shrink-0 rounded hover:bg-black/10 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                    wf-onclick="post('roomBuilder.pickState', item)"
+                    value=""
+                  >
+                    <i
+                      class="nf"
+                      wf-class="{{state.roomBuilder.stateful?.states?.[state.roomBuilder.stateful.state] === item ? 'nf-fa-dot_circle_o' : 'nf-fa-circle_o opacity-40'}}"
+                    ></i>
+                  </button>
+                  <input
+                    type="text"
+                    aria-label="State name"
+                    maxlength="60"
+                    class="h-7 min-w-0 flex-1 rounded bg-transparent px-1.5 focus:bg-white focus:outline-2 focus:outline-amber-500"
+                    wf-onattach="_1.value = item.name"
+                    wf-onchange="post('roomBuilder.setState', item, { name: event.target.value.trim() || item.name })"
+                    value=""
+                  />
+                  <button
+                    type="button"
+                    title="Delete state"
+                    class="size-6 shrink-0 rounded hover:bg-red-600 hover:text-white cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                    wf-onclick="post('roomBuilder.removeState', item)"
+                    value=""
+                  >
+                    <i class="nf nf-fa-trash text-xs"></i>
+                  </button>
+                </div>
+                <div class="flex items-center gap-1 pl-1 pt-1 text-xs">
+                  <select
+                    aria-label="Image it shows"
+                    title="Image it shows"
+                    class="h-7 min-w-0 flex-1 rounded bg-white px-1 focus-visible:outline-2 focus-visible:outline-amber-500"
+                    wf-onattach="setTimeout(() =&gt; _1.value = item.image ?? '')"
+                    wf-onchange="post('roomBuilder.setState', item, { image: event.target.value === '' ? null : Number(event.target.value) })"
+                    value=""
+                  >
+                    <option value="" selected="">No image</option>
+                    <option
+                      wf-map="image of state.roomBuilder.images.toReversed()"
+                      wf-onattach="_1.value = image.id"
+                      value="{{image.name}}"
+                    >
+                      {{image.name}}
+                    </option>
+                  </select>
+                  <label
+                    class="flex shrink-0 items-center gap-1"
+                    title="How many px of it characters can't walk on, from its bottom. 0 is none. Empty goes by its color"
+                    >Solid<input
+                      type="number"
+                      min="0"
+                      max="3200"
+                      placeholder="auto"
+                      class="h-7 w-14 rounded bg-white px-1.5 focus-visible:outline-2 focus-visible:outline-amber-500"
+                      wf-onattach="_1.value = item.solid ?? ''"
+                      wf-onchange="post('roomBuilder.setState', item, { solid: event.target.value === '' ? null : Math.min(3200, Math.max(0, Math.round(event.target.valueAsNumber))) })"
+                      value=""
+                  /></label>
+                </div>
+              </div>
+            </div>
+            <p class="px-2 pt-1 text-xs leading-snug text-stone-500">
+              Enter switches the selected rectangles to their next state.
+            </p>
           </div>
           <div
             wf-if="state.roomBuilder.tool === 'sprite'"
@@ -615,7 +754,7 @@
               <div wf-if="state.roomBuilder.images.length" class="pb-2">
                 <div class="pb-1 text-xs font-semibold">Right above</div>
                 <button
-                  wf-map="image of state.roomBuilder.images.toReversed()"
+                  wf-map="image of state.roomBuilder.images.filter(x =&gt; !state.roomBuilder.inStates(x)).toReversed()"
                   type="button"
                   class="block h-7 w-full truncate rounded px-2 text-left text-sm cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
                   wf-class="{{state.roomBuilder.sprites.find(x =&gt; x.id === state.roomBuilder.sprite)?.above === image.id ? 'bg-amber-200' : 'hover:bg-stone-100'}}"
@@ -709,7 +848,7 @@
             >
               <i class="nf nf-fa-clone text-xs"></i>Move to new layer</button
             ><button
-              wf-if="state.roomBuilder.images.some(x =&gt; x.visible)"
+              wf-if="state.roomBuilder.pictured()"
               type="button"
               title="Save the visible images under the selected rectangles, with the rest transparent"
               class="mb-1 mt-2 flex h-8 w-full items-center justify-center gap-2 rounded bg-stone-900 px-3 text-sm font-semibold text-white hover:bg-stone-700 active:translate-y-px cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"

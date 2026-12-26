@@ -1,13 +1,16 @@
 import { autotile } from '../helpers/autotile.js';
+import Camera from '../helpers/camera.js';
 import { slide, solidMap } from '../helpers/collision.js';
 import { emit, startBridge, stopBridge } from '../helpers/bridge.js';
 import { HEIGHT, SHEETS, frameOf, loadCharacter, showCharacter } from '../helpers/characters.js';
+import { deleteImage, getImage, imageKeys, moveImages, putImage } from '../helpers/image-store.js';
+import { fileName, packRoom, unpackRoom } from '../helpers/room-file.js';
 import { harness } from '../helpers/room-harness.js';
 
 let TILE = 32; // px
 let MAX = 100; // tiles per side
 let STEPS = 200; // to undo
-let SPEED = 80; // px a second, for walking
+let SPEED = 128; // px a second, for walking
 let ARROWS = { ArrowDown: 'down', ArrowRight: 'right', ArrowUp: 'up', ArrowLeft: 'left' };
 
 let hues = ['red', 'orange', 'amber', 'yellow', 'lime', 'green', 'emerald', 'teal', 'cyan', 'sky', 'blue', 'indigo',
@@ -102,12 +105,32 @@ function hexColor(color) {
   return '#' + [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)].map(n => n.toString(16).padStart(2, '0')).join('');
 }
 
-// Rooms live in localStorage: a list of { id, name, cols, rows }, and for each room its layers and
-// images. The images' data URIs are under keys of their own, so that drawing doesn't rewrite them.
+// Rooms live in localStorage: a list of { id, name, cols, rows }, and for each room its layers and what its images
+// are. The images' files are in IndexedDB (helpers/image-store.js), each under a key of its own.
 let LIST = 'tsukuru.rooms';
 let roomKey = id => `tsukuru.room.${id}`;
-// Image 0 is from when rooms had a single one.
-let imageKey = (id, imageId) => `tsukuru.room.${id}.image` + (imageId ? `.${imageId}` : '');
+let imagePrefix = id => `tsukuru.room.${id}.image`;
+// The key of images from before they said theirs. Image 0 is from when rooms had a single one.
+let oldKey = (id, imageId) => imagePrefix(id) + (imageId ? `.${imageId}` : '');
+let OLD_KEYS = /^tsukuru\.room\.[a-z\d]+\.image(\.\d+)?$/;
+
+let newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+let newKey = id => `${imagePrefix(id)}.${newId()}`;
+
+// Deletes what's stored of a room, other than its place on the list.
+async function forget(id) {
+  localStorage.removeItem(roomKey(id));
+  for (let key of Object.keys(localStorage)) if (OLD_KEYS.test(key) && key.startsWith(imagePrefix(id))) localStorage.removeItem(key);
+  for (let key of await imageKeys(imagePrefix(id))) await deleteImage(key);
+}
+
+// Deletes the files of images that a room doesn't have any more. Deleting an image leaves its file until then, for undo.
+async function sweep(id) {
+  let keys = await imageKeys(imagePrefix(id)), saved = read(roomKey(id));
+  if (!saved?.images) return;
+  let used = saved.images.map(x => x.key ?? oldKey(id, x.id));
+  for (let key of keys) if (!used.includes(key)) await deleteImage(key);
+}
 
 let read = (key, fallback) => {
   try {
@@ -117,7 +140,6 @@ let read = (key, fallback) => {
   }
 };
 
-let SPARE = 200_000; // characters to leave free for drawing, of the 5 million or so browsers give a site
 let SMALL_SIDE = 1600; // px
 
 async function loadImage(uri) {
@@ -127,46 +149,46 @@ async function loadImage(uri) {
   return img;
 }
 
-// Reads an image file, and gives data URIs of it to try storing, best first: `exact` ones have every pixel
-// as it was, and the last ones are compressed.
+// Gives versions of an image file to try storing, best first: `exact` ones have every pixel as it was, and the
+// last ones are compressed. Throws if it isn't an image.
 async function* imageVersions(file) {
-  let uri = await new Promise((resolve, reject) => {
-    let reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
-  let img = await loadImage(uri);
-  let redraw = (scale, quality) => {
-    let canvas = document.createElement('canvas');
-    canvas.width = Math.round(img.naturalWidth * scale);
-    canvas.height = Math.round(img.naturalHeight * scale);
-    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-    let webp = canvas.toDataURL('image/webp', quality);
-    // Browsers that can't write WebP answer with a PNG.
-    return webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/jpeg', quality);
-  };
-
-  yield { uri, exact: true };
-  yield { uri: redraw(1, 0.9), exact: false };
-  yield { uri: redraw(Math.min(1, SMALL_SIDE / Math.max(img.naturalWidth, img.naturalHeight)), 0.8), exact: false };
-}
-
-// Stores an image if it fits with room to spare. If not, what was there stays.
-function storeImage(key, uri) {
-  let old = localStorage.getItem(key), spare = key + '.spare';
+  let uri = URL.createObjectURL(file);
   try {
-    localStorage.setItem(key, uri);
-    localStorage.setItem(spare, ' '.repeat(SPARE));
-    return true;
-  } catch {
-    if (old === null) localStorage.removeItem(key);
-    else localStorage.setItem(key, old);
-    return false;
+    let img = await loadImage(uri);
+    let redraw = async (scale, quality) => {
+      let canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.naturalWidth * scale);
+      canvas.height = Math.round(img.naturalHeight * scale);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      let as = type => new Promise(resolve => canvas.toBlob(resolve, type, quality));
+      let webp = await as('image/webp');
+      // Browsers that can't write WebP answer with a PNG.
+      return webp?.type === 'image/webp' ? webp : as('image/jpeg');
+    };
+
+    yield { blob: new Blob([file], { type: file.type }), exact: true };
+    yield { blob: await redraw(1, 0.9), exact: false };
+    yield { blob: await redraw(Math.min(1, SMALL_SIDE / Math.max(img.naturalWidth, img.naturalHeight)), 0.8), exact: false };
   } finally {
-    localStorage.removeItem(spare);
+    URL.revokeObjectURL(uri);
   }
 }
+
+// Stores the best version of an image file that fits, and gives it, or null if none does.
+async function storeBest(key, file) {
+  for await (let version of imageVersions(file)) {
+    try {
+      await putImage(key, version.blob);
+      return version;
+    } catch (err) {
+      console.error(err);
+    }
+  }
+  return null;
+}
+
+let noRoomFor = name => `"${name}" doesn't fit in the browser's storage. Try a smaller image, or delete others.`;
+let onlyACopyOf = name => `There wasn't enough storage for the exact "${name}", so it's a compressed copy, and so are cutouts of it. To keep every pixel, delete other images and add it again.`;
 
 // A copy of a list with an item swapped with the one `by` places on, if there is one.
 function moved(list, item, by) {
@@ -179,7 +201,7 @@ export default class RoomBuilder {
     setup: { name: '', cols: 20, rows: 15 },
     rooms: read(LIST, []),
     room: null, // the open one: { id, name, cols, rows }
-    images: [], // under the tiles, bottom to top: { id, name, visible, uri }
+    images: [], // under the tiles, bottom to top: { id, name, visible, key, blob, uri }, with the file's key in storage
     hideTiles: false, // to see only the images
     copied: false,
     error: '',
@@ -195,12 +217,22 @@ export default class RoomBuilder {
     // whole pixels, and above is the id of the image it's right on top of, or null for under all of them.
     sprites: [],
     sprite: 0, // the selected one's id
+    zoom: 1, // or 2
+    importing: false,
     sheets: SHEETS,
     placing: '', // the sheet that the next click in the room places
-    spritesOn: image => {
-      let { sprites, images } = this.state;
-      return sprites.filter(s => (images.some(i => i.id === s.above) ? s.above : null) === image);
-    },
+    spritesOn: image => this.state.sprites.filter(s => this._baseOf(s.above) === image),
+    // Rectangles can have states, like a lever's: { ..., states: [{ name, image, solid }], state }, where state is the
+    // index of the current one. It shows the part of that image (an id, or null for nothing) that's under the
+    // rectangle. solid is how many px of it characters can't walk on, from its bottom, or null to go by its color.
+    // Images that states use don't show otherwise.
+    inStates: image => this.state.layers.some(l => l.rects.some(r => r.states?.some(s => s.image === image.id))),
+    shows: image => image.visible && !this.state.inStates(image),
+    pictured: () => this.state.images.some(this.state.shows) || [null, ...this.state.images].some(i => this.state.partsOn(i?.id ?? null).length),
+    // What states show right above an image, or under all of them: { rect, image, front }. With front, characters
+    // further up than its bottom are behind it.
+    partsOn: base => this.state.layers.filter(l => l.visible).flatMap(l => l.rects).map(r => this._partOf(r)).filter(p => p && this._baseOf(p.image.id) === base),
+    get stateful() { return this.selected.length === 1 ? this.selected[0] : null; },
     selected: [], // rectangles, on any layers
     menu: '',
     // Bottom to top. A layer's tiles are colored rectangles, { x, y, w, h, color }, that never overlap.
@@ -219,6 +251,48 @@ export default class RoomBuilder {
   };
 
   _shapes = new WeakMap(); // by list of rectangles
+  _parts = new WeakMap(); // by rectangle
+
+  _partOf(rect) {
+    let now = rect.states?.[rect.state], image = now && this.state.images.find(i => i.id === now.image);
+    if (!image) return null;
+    let part = this._parts.get(rect);
+    if (part?.image !== image) this._parts.set(rect, (part = { rect, image, front: now.solid > 0 }));
+    return part;
+  }
+
+  // The image that something right above this one is drawn with: itself, or if it's only for states, the next one
+  // under it that isn't. null is under all of them.
+  _baseOf(id) {
+    let { images, inStates } = this.state;
+    return images.slice(0, images.findIndex(i => i.id === id) + 1).findLast(i => !inStates(i))?.id ?? null;
+  }
+
+  // Puts others in place of rectangles, which never change in place. changes is a Map from old to new.
+  _replace(changes) {
+    for (let layer of this.state.layers) if (layer.rects.some(r => changes.has(r))) layer.rects = layer.rects.map(r => changes.get(r) || r);
+    let was = this.state.selected;
+    if (!was.some(r => changes.has(r))) return;
+    // Not with _select, which would change what undo selects.
+    this.state.selected = was.map(r => changes.get(r) || r);
+    this._under = new Map();
+    this._nudges = null;
+  }
+
+  // Goes on to the next state of each selected rectangle that has several.
+  _nextState() {
+    let several = this.state.selected.filter(r => r.states?.length > 1);
+    if (!several.length) return false;
+    this._replace(new Map(several.map(r => [r, { ...r, state: (r.state + 1) % r.states.length }])));
+    this._save();
+    return true;
+  }
+
+  _setStates(rect, states, state = rect.state ?? 0) {
+    let { states: _, state: __, ...plain } = rect;
+    this._replace(new Map([[rect, states.length ? { ...plain, states, state: clamp(state, 0, states.length - 1) } : plain]]));
+    this._save();
+  }
 
   _lastId = 0;
   _lastImageId = 0;
@@ -226,6 +300,8 @@ export default class RoomBuilder {
   _lastSpriteId = 0;
   _elements = new Map(); // by sprite id
   _sheets = new Map(); // by name, once loaded
+  _camera = new Camera();
+  _pan = null; // { x, y }, where the mouse was, while panning
   _carry = null; // { sprite, dx, dy }, while dragging one
   _keys = new Set(); // the arrow keys being held, as directions, last pressed last
   _walk = null; // { sprite, x, y, at, moving, goal }, while one walks. x and y have fractions
@@ -269,9 +345,26 @@ export default class RoomBuilder {
     return sprite;
   }
 
+  // What the camera keeps in view: about the middle of the selected character
+  get _followed() {
+    let sprite = this.state.tool === 'sprite' && this._sprite;
+    return sprite && { x: sprite.x, y: sprite.y - Math.round(sprite.height / 3) };
+  }
+
+  _followSprite() {
+    if (!this._followed) return;
+    this._camera.follow(this._followed);
+    if (!this._walk) this._settle();
+  }
+
+  // Finishes catching up with someone who isn't walking.
+  _settle = () => {
+    if (this.state.room && !this._walk && this._followed && this._camera.track(this._followed)) requestAnimationFrame(this._settle);
+  };
+
   _roomPoint(ev) {
     let box = document.querySelector('[data-room]').getBoundingClientRect();
-    return { x: Math.round(ev.clientX - box.left), y: Math.round(ev.clientY - box.top) };
+    return { x: Math.round((ev.clientX - box.left) / this.state.zoom), y: Math.round((ev.clientY - box.top) / this.state.zoom) };
   }
 
   _keepInRoom({ x, y }) {
@@ -307,7 +400,17 @@ export default class RoomBuilder {
       let over = color => (ctx.globalCompositeOperation = solid.includes(color) ? 'source-over' : 'destination-out');
       for (let layer of shown) {
         if (layer.autotile) for (let { color, d } of this.state.shapesOf(layer)) over(color), ctx.fill(new Path2D(d));
-        else for (let { x, y, w, h, color } of layer.rects) over(color), ctx.fillRect(x * TILE, y * TILE, w * TILE, h * TILE);
+        for (let { x, y, w, h, color, states, state } of layer.rects) {
+          let high = states?.[state].solid ?? null; // px. Above that, what's under it counts
+          if (high === null && layer.autotile) continue;
+          if (high === null) over(color), ctx.fillRect(x * TILE, y * TILE, w * TILE, h * TILE);
+          else {
+            if (layer.autotile) (ctx.globalCompositeOperation = 'destination-out'), ctx.fillRect(x * TILE, y * TILE, w * TILE, h * TILE);
+            let tall = Math.min(high, h * TILE);
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.fillRect(x * TILE, (y + h) * TILE - tall, w * TILE, tall);
+          }
+        }
       }
     }));
   }
@@ -317,6 +420,7 @@ export default class RoomBuilder {
   _startWalk(sprite, goal) {
     if (this._walk) this._stopWalk();
     this._walk = { sprite, x: sprite.x, y: sprite.y, at: performance.now(), goal };
+    if (sprite === this._sprite) this._followSprite();
     if (!goal) {
       this._walk.at -= 1000 / SPEED; // the first pixel at once, so that a tap moves it by one
       return this._step(performance.now());
@@ -341,6 +445,7 @@ export default class RoomBuilder {
     sprite.x = Math.round(walk.x);
     sprite.y = Math.round(walk.y);
     this._showSprite(sprite);
+    if (sprite === this._sprite && this._followed) this._camera.track(this._followed);
     walk.frame = requestAnimationFrame(this._step);
   };
 
@@ -352,6 +457,7 @@ export default class RoomBuilder {
     cancelAnimationFrame(walk.frame);
     this._walk = null;
     this._showSprite(walk.sprite);
+    this._settle();
     if (this._lastWalk?.sprite !== walk.sprite || Date.now() - this._lastWalk.at > 1000) this._lastWalk = { sprite: walk.sprite };
     this._lastWalk.at = Date.now();
     this._save(this._lastWalk);
@@ -359,7 +465,56 @@ export default class RoomBuilder {
     walk.goal?.done();
   }
 
+  _opening = null; // the last room asked for
+  _ready = null; // once images from before are in IndexedDB
+  _uris = []; // the open room's images' addresses, undone ones' too
+  _ahead = new Map(); // by address, a promise of its Image
+  _loaded = new Map(); // by address, its Image once loaded, so that states can switch without a blink
+
+  // An image's file as an address that elements can show
+  _withUri(image) {
+    let uri = URL.createObjectURL(image.blob);
+    this._uris.push(uri);
+    this._ahead.set(uri, loadImage(uri).then(img => {
+      if (this._ahead.has(uri)) this._loaded.set(uri, img); // unless the room was left meanwhile
+      return img;
+    }));
+    this._ahead.get(uri).catch(() => {});
+    return { ...image, uri };
+  }
+
+  // A saved room, as { room, layers, layer, images, ... }
+  async _read(id) {
+    await this._ready;
+    let room = read(LIST, []).find(x => x.id === id), saved = read(roomKey(id));
+    if (!room || !saved) {
+      this.state.error = "That room isn't in this browser's storage any more.";
+      return null;
+    }
+    let images = [];
+    for (let x of saved.images || [{ id: 0, name: 'Image', visible: true }]) {
+      let key = x.key ?? oldKey(id, x.id), old = localStorage.getItem(oldKey(id, x.id)), blob;
+      try {
+        blob = await getImage(key);
+        blob ??= old ? await (await fetch(old)).blob() : null; // couldn't be moved
+      } catch (err) {
+        // Opening it without the image would save it that way.
+        console.error(err);
+        this.state.error = `"${room.name}" can't be opened now, because its images couldn't be read. Reload the page to try again.`;
+        return null;
+      }
+      if (blob) images.push({ ...x, key, blob });
+    }
+    return { room, ...saved, images };
+  }
+
+  async _pack({ id }) {
+    let saved = await this._read(id);
+    return saved && packRoom({ ...saved, name: saved.room.name, cols: saved.room.cols, rows: saved.room.rows });
+  }
+
   _saved = ''; // the open room as last saved
+  _unsaved = false; // whether saving failed
   _byHarness = false; // whether an outside program is making changes (helpers/room-harness.js)
 
   // Every change goes through here, so this is also what makes the steps to undo. Changes in a row that have
@@ -408,18 +563,15 @@ export default class RoomBuilder {
     this.state.canRedo = this._redo.length > 0;
   }
 
-  // Puts the room back as it was in a copy. False if an image that was deleted doesn't fit in storage any more.
+  // Puts the room back as it was in a copy.
   _restore(copy) {
     let { room, layers, images, sprites, tool } = this.state;
-    let key = x => imageKey(room.id, x.id), without = (a, b) => a.filter(x => !b.some(y => y.id === x.id));
-    let gone = without(images, copy.images), back = without(copy.images, images);
-    for (let x of gone) localStorage.removeItem(key(x));
-    if (!back.every(x => storeImage(key(x), x.uri))) {
-      for (let x of back) localStorage.removeItem(key(x));
-      for (let x of gone) localStorage.setItem(key(x), x.uri);
-      this.state.error = "An image doesn't fit in the browser's storage any more, so it can't come back. Delete other images first.";
-      return false;
-    }
+    // A deleted image's file is normally still there, but another tab can have swept it.
+    let back = copy.images.filter(x => !images.some(y => y.id === x.id));
+    for (let x of back) putImage(x.key, x.blob).catch(() => {
+      this.state.error = `"${x.name}" couldn't be saved again, so it'll be gone once you leave this room.`;
+      d.update();
+    });
     // Keeps the objects there are, so that the page only redraws what differs.
     let into = (list, copies) => copies.map(x => Object.assign(list.find(y => y.id === x.id) || {}, x));
     room.name = copy.name;
@@ -433,7 +585,7 @@ export default class RoomBuilder {
     if (!this._layer) this.state.layer = copy.layers.at(-1).id;
     this._now = copy;
     this._group = this._nudges = null;
-    let selectable = tool === 'select' && !this.state.hideTiles;
+    let selectable = tool === 'select';
     this.state.selected = selectable ? copy.selected : [];
     this._under = selectable ? copy.under : new Map();
     this._store();
@@ -456,7 +608,7 @@ export default class RoomBuilder {
 
   _store() {
     let { room, layers, layer, sprites, solid } = this.state;
-    let images = this.state.images.map(({ id, name, visible }) => ({ id, name, visible }));
+    let images = this.state.images.map(({ id, name, visible, key }) => ({ id, name, visible, key }));
     let { id, name, cols, rows } = room;
     let json = JSON.stringify({ layers, layer, images, sprites, solid });
     if (json + name === this._saved) return;
@@ -467,9 +619,11 @@ export default class RoomBuilder {
       this._saveList(rooms.some(x => x.id === id) ? rooms.map(x => (x.id === id ? entry : x)) : [...rooms, entry]);
       emit('edit', { room: name, by: this._byHarness ? 'harness' : 'user' });
       this._saved = json + name;
+      this._unsaved = false;
       this.state.error = '';
     } catch {
-      this.state.error = "Your last changes aren't saved: the browser's storage is full. Remove an image or a room.";
+      this._unsaved = true;
+      this.state.error = "Your last changes aren't saved: the browser's storage is full. Remove a room.";
     }
   }
 
@@ -479,6 +633,10 @@ export default class RoomBuilder {
   }
 
   _open(room, { layers, layer, images = [], sprites = [], solid = [] }) {
+    for (let uri of this._uris.splice(0)) URL.revokeObjectURL(uri);
+    this._ahead.clear();
+    this._loaded.clear();
+    images = images.map(x => this._withUri(x));
     layers = layers.map(x => ({ ...x, autotile: !!x.autotile })); // rooms from before it don't say
     Object.assign(this.state, { room, layers, layer, images, sprites, solid, sprite: 0, placing: '', hideTiles: false, menu: '', error: '' });
     this._select([]);
@@ -488,6 +646,7 @@ export default class RoomBuilder {
     this._elements.clear();
     if (this.state.tool === 'sprite') this.actions.pickTool('sprite');
     this._saved = '';
+    this._unsaved = false;
     this._undo = [];
     this._redo = [];
     this._group = null;
@@ -496,8 +655,8 @@ export default class RoomBuilder {
   }
 
   _tileAt(ev) {
-    let box = document.querySelector('[data-room]').getBoundingClientRect();
-    return { x: Math.floor((ev.clientX - box.left) / TILE), y: Math.floor((ev.clientY - box.top) / TILE) };
+    let box = document.querySelector('[data-room]').getBoundingClientRect(), tile = TILE * this.state.zoom;
+    return { x: Math.floor((ev.clientX - box.left) / tile), y: Math.floor((ev.clientY - box.top) / tile) };
   }
 
   _inRoom({ x, y }) {
@@ -534,8 +693,9 @@ export default class RoomBuilder {
 
   // Selects the frontmost rectangle under the mouse, and its layer. With Shift, adds it to the selection or takes it out.
   _selectAt(ev) {
-    let box = document.querySelector('[data-room]').getBoundingClientRect();
-    let x = (ev.clientX - box.left) / TILE, y = (ev.clientY - box.top) / TILE;
+    document.activeElement?.blur(); // so that the keys are for the selection
+    let box = document.querySelector('[data-room]').getBoundingClientRect(), tile = TILE * this.state.zoom;
+    let x = (ev.clientX - box.left) / tile, y = (ev.clientY - box.top) / tile;
     let { selected, layers } = this.state;
     for (let layer of layers.filter(l => l.visible).toReversed()) {
       let rect = layer.rects.find(r => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h);
@@ -610,8 +770,8 @@ export default class RoomBuilder {
   // The parts of the visible images under the selected rectangles as one PNG, in their places, with
   // everything else transparent. It has the images' own size, or the largest one's if they differ.
   async _cutoutCanvas() {
-    let { room, selected, images } = this.state;
-    let shown = await Promise.all(images.filter(x => x.visible).map(x => loadImage(x.uri)));
+    let { room, selected } = this.state;
+    let stack = await this._stack(), shown = stack.map(x => x.img);
     if (!shown.length || !selected.length) return null;
     let largest = shown.reduce((a, b) => (b.naturalWidth * b.naturalHeight > a.naturalWidth * a.naturalHeight ? b : a));
     let canvas = document.createElement('canvas');
@@ -623,26 +783,41 @@ export default class RoomBuilder {
     let scale = cover(canvas.width, canvas.height);
     let onImage = (tiles, roomTiles, size) => Math.round(((tiles - roomTiles / 2) * TILE) / scale + size / 2);
     let ctx = canvas.getContext('2d');
-    ctx.beginPath();
-    for (let { x, y, w, h } of selected) {
+    let trace = ({ x, y, w, h }) => {
       let left = onImage(x, room.cols, canvas.width), right = onImage(x + w, room.cols, canvas.width);
       let top = onImage(y, room.rows, canvas.height), bottom = onImage(y + h, room.rows, canvas.height);
       ctx.rect(left, top, right - left, bottom - top);
-    }
+    };
+    ctx.beginPath();
+    selected.forEach(trace);
     ctx.clip();
     ctx.imageSmoothingEnabled = false;
-    for (let img of shown) {
+    for (let { img, rect } of stack) {
+      ctx.save();
+      if (rect) ctx.beginPath(), trace(rect), ctx.clip();
       let by = cover(img.naturalWidth, img.naturalHeight) / scale;
       let width = img.naturalWidth * by, height = img.naturalHeight * by;
       ctx.drawImage(img, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+      ctx.restore();
     }
     return canvas;
   }
 
+  // The pictures that show, bottom to top, without characters: { img, rect }, with a rect if only that part does.
+  async _stack() {
+    let { images, partsOn, shows } = this.state;
+    let list = [null, ...images].flatMap(i => [...(i && shows(i) ? [{ image: i }] : []), ...partsOn(i?.id ?? null)]);
+    return Promise.all(list.map(async ({ image, rect }) => ({ img: await loadImage(image.uri), rect })));
+  }
+
+  // Characters whose feet are further down than this are in front.
+  _depth = ({ rect, front }) => (front ? Math.round((rect.y + rect.h) * TILE) : 0);
+
   // The room as it looks on the page.
   async _pictureCanvas() {
-    let { images, sprites, hideTiles } = this.state;
-    let pictures = await Promise.all(images.map(x => x.visible && loadImage(x.uri)));
+    let { images, sprites, hideTiles, partsOn, spritesOn, shows, pictured } = this.state;
+    let loaded = new Map();
+    for (let x of images) loaded.set(x, await loadImage(x.uri));
     for (let x of sprites) await this._loadSheet(x.sheet);
     let tiles = await this._tilesCanvas();
     let canvas = document.createElement('canvas');
@@ -651,22 +826,32 @@ export default class RoomBuilder {
     let ctx = canvas.getContext('2d');
     ctx.fillStyle = 'white';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    let people = on => {
-      for (let x of this.state.spritesOn(on).sort((a, b) => a.y - b.y)) {
-        let { img } = this._sheets.get(x.sheet), f = frameOf(this._sheets.get(x.sheet), x), by = 1 / f.scale;
-        ctx.drawImage(img, -f.offsetX(f.still) * by, -f.offsetY * by, f.width * by, f.height * by, x.x + f.x, x.y + f.y, f.width, f.height);
+    let picture = (image, rect) => {
+      let img = loaded.get(image), by = Math.max(canvas.width / img.naturalWidth, canvas.height / img.naturalHeight);
+      let width = img.naturalWidth * by, height = img.naturalHeight * by;
+      ctx.save();
+      if (rect) {
+        ctx.beginPath();
+        ctx.rect(rect.x * TILE, rect.y * TILE, rect.w * TILE, rect.h * TILE);
+        ctx.clip();
       }
+      ctx.drawImage(img, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+      ctx.restore();
     };
-    people(null);
-    for (let [i, img] of pictures.entries()) {
-      if (img) {
-        let by = Math.max(canvas.width / img.naturalWidth, canvas.height / img.naturalHeight);
-        let width = img.naturalWidth * by, height = img.naturalHeight * by;
-        ctx.drawImage(img, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
-      }
-      people(images[i].id);
+    let person = x => {
+      let { img } = this._sheets.get(x.sheet), f = frameOf(this._sheets.get(x.sheet), x), by = 1 / f.scale;
+      ctx.drawImage(img, -f.offsetX(f.still) * by, -f.offsetY * by, f.width * by, f.height * by, x.x + f.x, x.y + f.y, f.width, f.height);
+    };
+    for (let image of [null, ...images]) {
+      let on = image?.id ?? null;
+      if (image && shows(image)) picture(image);
+      let things = [
+        ...partsOn(on).map(p => ({ at: this._depth(p), draw: () => picture(p.image, p.rect) })),
+        ...spritesOn(on).map(s => ({ at: s.y, draw: () => person(s) })),
+      ];
+      for (let x of things.sort((a, b) => a.at - b.at)) x.draw();
     }
-    if (pictures.some(Boolean)) ctx.globalAlpha = 0.4;
+    if (pictured()) ctx.globalAlpha = 0.4;
     if (!hideTiles) ctx.drawImage(tiles, 0, 0);
     return canvas;
   }
@@ -698,9 +883,13 @@ export default class RoomBuilder {
       this.state.error = "The PNG couldn't be made.";
       return;
     }
+    this._saveFile(blob, name, '.png');
+  }
+
+  _saveFile(blob, name, ext) {
     let link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    link.download = (name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'room') + '.png';
+    link.download = (fileName(name) || 'room') + ext;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 10000);
   }
@@ -737,6 +926,13 @@ export default class RoomBuilder {
       d.update();
       return;
     }
+    if (this.state.room && !this._drag && !this._carry && ev.button === 0 && (ev.ctrlKey || ev.metaKey) && ev.target.closest?.('[data-stage]')) {
+      document.activeElement?.blur();
+      this._pan = { x: ev.clientX, y: ev.clientY };
+      this._showCursor(null);
+      document.querySelector('[data-stage]').style.cursor = 'grabbing';
+      return;
+    }
     if (this.state.room && this.state.tool === 'sprite') {
       if (ev.button === 0 && ev.target.closest?.('[data-stage]')) {
         document.activeElement?.blur(); // so that the arrow keys walk
@@ -745,14 +941,14 @@ export default class RoomBuilder {
       }
       return;
     }
-    if (!this.state.room || this.state.hideTiles || this._drag || ![0, 2].includes(ev.button) || !ev.target.closest?.('[data-stage]')) return;
+    if (!this.state.room || this._drag || ![0, 2].includes(ev.button) || !ev.target.closest?.('[data-stage]')) return;
     if (this.state.tool === 'select') {
       if (ev.button === 0) this._selectAt(ev);
       d.update();
       return;
     }
     let tile = this._tileAt(ev);
-    if (!this._inRoom(tile)) return;
+    if (this.state.hideTiles || !this._inRoom(tile)) return;
     this._drag = tile;
     this.state.erasing = ev.button === 2;
     this._showCursor(this._dragArea(ev));
@@ -761,6 +957,11 @@ export default class RoomBuilder {
 
   _onPointerMove = ev => {
     if (!this.state.room) return;
+    if (this._pan) {
+      this._camera.pan(ev.clientX - this._pan.x, ev.clientY - this._pan.y);
+      this._pan = { x: ev.clientX, y: ev.clientY };
+      return;
+    }
     if (this._carry) {
       let { sprite, dx, dy } = this._carry, { x, y } = this._roomPoint(ev);
       Object.assign(sprite, this._keepInRoom({ x: x + dx, y: y + dy }));
@@ -777,7 +978,14 @@ export default class RoomBuilder {
     d.update();
   }
 
+  _endPan() {
+    this._pan = null;
+    let stage = document.querySelector('[data-stage]');
+    if (stage) stage.style.cursor = '';
+  }
+
   _onPointerUp = ev => {
+    if (this._pan && ev.button === 0) return this._endPan();
     if (this._carry && ev.button === 0) return this._putDown();
     if (!this._drag || ev.button !== (this.state.erasing ? 2 : 0)) return;
     this._draw(this._dragArea(ev), this.state.erasing ? null : this.state.color);
@@ -786,6 +994,7 @@ export default class RoomBuilder {
   };
 
   _onPointerCancel = () => {
+    if (this._pan) this._endPan();
     if (this._carry) this._putDown();
     if (this._drag) this._endDrag();
     this._showCursor(null);
@@ -812,6 +1021,7 @@ export default class RoomBuilder {
         if (!ev.repeat) {
           this._keys.delete(ARROWS[ev.key]);
           this._keys.add(ARROWS[ev.key]);
+          if (this._walk) this._followSprite(); // again, if it was panned away
         }
         if (!this._walk) this._startWalk(this._sprite);
         return;
@@ -823,7 +1033,12 @@ export default class RoomBuilder {
         return;
       }
     }
-    if (this.state.selected.length && !ev.target.closest?.('input') && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
+    if (ev.key === 'Enter' && !ev.repeat && !ev.target.closest?.('input, button, select') && !ev.ctrlKey && !ev.altKey && !ev.metaKey && this._nextState()) {
+      ev.preventDefault();
+      d.update();
+      return;
+    }
+    if (this.state.selected.length && !ev.target.closest?.('input, select') && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
       let step = ev.shiftKey ? TILE : 1;
       let move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[ev.key];
       if (move || ev.key === 'Delete' || ev.key === 'Backspace') {
@@ -858,6 +1073,10 @@ export default class RoomBuilder {
     if (this._walk && !this._walk.goal) this._stopWalk();
   };
 
+  _onResize = () => {
+    if (this.state.room) this._camera.resized();
+  };
+
   _onPageHide = () => this._save(); // a name being typed
 
   _listeners = {
@@ -870,11 +1089,13 @@ export default class RoomBuilder {
     keyup: this._onKeyUp,
     blur: this._onBlur,
     pagehide: this._onPageHide,
+    resize: this._onResize,
   };
 
   actions = {
     init: () => {
       for (let [type, fn] of Object.entries(this._listeners)) window.addEventListener(type, fn);
+      this._ready ||= moveImages(OLD_KEYS);
       startBridge(harness(this));
     },
 
@@ -889,7 +1110,7 @@ export default class RoomBuilder {
     create: () => {
       let size = n => clamp(Math.round(Number(n)) || 1, 1, MAX);
       let cols = size(this.state.setup.cols), rows = size(this.state.setup.rows);
-      let id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      let id = newId();
       let name = this.state.setup.name.trim() || `Room ${this.state.rooms.length + 1}`;
       let ground = { id: 1, name: 'Ground', visible: true, autotile: false, rects: [{ x: 0, y: 0, w: cols, h: rows, color: 'green-500' }] };
       this._open({ id, name, cols, rows }, { layers: [ground], layer: ground.id });
@@ -897,32 +1118,65 @@ export default class RoomBuilder {
       this._save();
     },
 
-    openRoom: ({ id }) => {
-      let room = read(LIST, []).find(x => x.id === id), saved = read(roomKey(id));
-      if (!room || !saved) {
-        this.state.error = "That room isn't in this browser's storage any more.";
-        return;
+    openRoom: async ({ id }) => {
+      let opening = (this._opening = {}), saved = await this._read(id);
+      if (!saved || opening !== this._opening || this.state.room) return; // another was picked meanwhile
+      this._open(saved.room, saved);
+      sweep(id).catch(console.error);
+    },
+
+    exportRoom: async room => {
+      let blob = await this._pack(room);
+      if (blob) this._saveFile(blob, room.name, '.zip');
+    },
+
+    // Adds the room in a ZIP file that exportRoom made, and opens it. Never replaces another.
+    importRoom: async file => {
+      if (!file || this.state.importing) return;
+      this.state.importing = true;
+      this.state.error = '';
+      let id = newId(), notes, images = [];
+      try {
+        let { name, cols, rows, images: files, ...saved } = await unpackRoom(file, this.state.palette.flatMap(hue => hue.colors));
+        notes = saved.notes;
+        for (let { file, ...image } of files) {
+          let key = newKey(id), stored = await storeBest(key, file).catch(() => notes.push(`"${image.name}" couldn't be read as an image.`) && 0);
+          if (stored === 0) continue;
+          if (!stored) notes.push(noRoomFor(image.name));
+          else images.push({ ...image, key, blob: stored.blob });
+          if (stored && !stored.exact) notes.push(onlyACopyOf(image.name));
+        }
+        if (this.state.room) throw new Error('another room was opened meanwhile');
+        let names = read(LIST, []).map(x => x.name), free = name;
+        for (let n = 2; names.includes(free); n++) free = `${name} (${n})`;
+        this._open({ id, name: free, cols, rows }, { ...saved, images });
+        this._save();
+        if (this._unsaved) {
+          this.state.room = null; // before anyone draws on it
+          throw new Error("the browser's storage is full. Delete a room first");
+        }
+        this.state.error = notes.join(' ');
+      } catch (err) {
+        forget(id).catch(console.error);
+        this.state.error = `"${file.name}" couldn't be imported: ${err.message}.`;
+      } finally {
+        this.state.importing = false;
       }
-      let images = (saved.images || [{ id: 0, name: 'Image', visible: true }])
-        .map(x => ({ ...x, uri: localStorage.getItem(imageKey(id, x.id)) }))
-        .filter(x => x.uri);
-      this._open(room, { ...saved, images });
     },
 
     closeRoom: sure => {
       this._stopWalk();
       this._save();
-      if (this.state.error && !sure && !confirm("Your last changes aren't saved, and will be lost. Leave this room?")) return;
+      if (this._unsaved && !sure && !confirm("Your last changes aren't saved, and will be lost. Leave this room?")) return;
       this._showCursor(null);
       this._select([]);
+      sweep(this.state.room.id).catch(console.error);
       Object.assign(this.state, { room: null, images: [], sprites: [], sprite: 0, menu: '', error: '', rooms: read(LIST, []) });
     },
 
     removeRoom: (room, sure) => {
       if (!sure && !confirm(`Delete "${room.name}"? This can't be undone.`)) return;
-      localStorage.removeItem(roomKey(room.id));
-      let images = imageKey(room.id, 0);
-      for (let key of Object.keys(localStorage)) if (key === images || key.startsWith(images + '.')) localStorage.removeItem(key);
+      forget(room.id).catch(console.error);
       this._saveList(read(LIST, []).filter(x => x.id !== room.id));
     },
 
@@ -935,30 +1189,24 @@ export default class RoomBuilder {
     addImages: async files => {
       let { room } = this.state, errors = [], group = {};
       for (let file of files) {
-        let id = ++this._lastImageId, key = imageKey(room.id, id), stored = null;
+        let id = ++this._lastImageId, key = newKey(room.id), stored = null;
         try {
-          for await (let version of imageVersions(file)) {
-            if (!storeImage(key, version.uri)) continue;
-            stored = version;
-            break;
-          }
+          stored = await storeBest(key, file);
         } catch {
           errors.push(`"${file.name}" couldn't be read as an image.`);
           continue;
         }
         if (this.state.room !== room) { // left meanwhile
-          localStorage.removeItem(key);
+          deleteImage(key).catch(console.error);
           return;
         }
         if (!stored) {
-          errors.push(`"${file.name}" doesn't fit in the browser's storage. Try a smaller image, or delete others.`);
+          errors.push(noRoomFor(file.name));
           continue;
         }
-        if (!stored.exact) {
-          errors.push(`There wasn't enough storage for the exact "${file.name}", so it's a compressed copy, and so are cutouts of it. To keep every pixel, delete other images and add it again.`);
-        }
+        if (!stored.exact) errors.push(onlyACopyOf(file.name));
         let name = file.name.replace(/\.[^.]+$/, '');
-        this.state.images = [...this.state.images, { id, name, visible: true, uri: stored.uri }];
+        this.state.images = [...this.state.images, this._withUri({ id, name, visible: true, key, blob: stored.blob })];
         this._save(group);
       }
       if (errors.length) this.state.error = errors.join(' ');
@@ -977,13 +1225,55 @@ export default class RoomBuilder {
 
     removeImage: (image, sure) => {
       if (!sure && !confirm(`Delete the image "${image.name}" from this room?`)) return;
-      localStorage.removeItem(imageKey(this.state.room.id, image.id));
       let { images } = this.state, i = images.indexOf(image);
       this.state.images = images.filter(x => x !== image);
+      let without = r => ({ ...r, states: r.states.map(s => (s.image === image.id ? { ...s, image: null } : s)) });
+      this._replace(new Map(this.state.layers.flatMap(l => l.rects).filter(r => r.states?.some(s => s.image === image.id)).map(r => [r, without(r)])));
       // Its characters go on the one under it.
       for (let x of this.state.spritesOn(null)) if (x.above === image.id) x.above = (images[i - 1] || images[i + 1])?.id ?? null;
       if (!this.state.images.length) this.state.hideTiles = false;
-      this._save(); // may fit now
+      this._save();
+    },
+
+    // Shows the part of an image that a state does, in place on an element with a canvas.
+    mountPart: (el, part) => {
+      let { rect: { x, y, w, h }, image: { uri } } = part, { cols, rows } = this.state.room, canvas = el.querySelector('canvas');
+      Object.assign(el.style, { left: x * TILE + 'px', top: y * TILE + 'px', width: w * TILE + 'px', height: h * TILE + 'px', zIndex: this._depth(part) });
+      let draw = img => {
+        // The image covers the room, centered, as object-cover does. The canvas has as many pixels as that part of it.
+        let by = Math.max((cols * TILE) / img.naturalWidth, (rows * TILE) / img.naturalHeight);
+        let left = (img.naturalWidth - (cols * TILE) / by) / 2 + (x * TILE) / by, top = (img.naturalHeight - (rows * TILE) / by) / 2 + (y * TILE) / by;
+        // Whole pixels, so none are blended: it can reach a bit past the rectangle, where the element cuts it off.
+        let x1 = Math.floor(left), y1 = Math.floor(top);
+        canvas.width = Math.ceil(left + (w * TILE) / by) - x1;
+        canvas.height = Math.ceil(top + (h * TILE) / by) - y1;
+        canvas.getContext('2d').drawImage(img, -x1, -y1);
+        Object.assign(canvas.style, { left: (x1 - left) * by + 'px', top: (y1 - top) * by + 'px', width: canvas.width * by + 'px', height: canvas.height * by + 'px' });
+      };
+      let img = this._loaded.get(uri);
+      if (img) draw(img);
+      else this._ahead.get(uri)?.then(draw, () => {});
+    },
+
+    // The rest are for the states of the selected rectangle.
+    nextState: () => this._nextState(),
+
+    addState: () => {
+      let rect = this.state.stateful, states = rect.states || [];
+      this._setStates(rect, [...states, { name: `State ${states.length + 1}`, image: null, solid: null }], states.length);
+    },
+
+    pickState: state => this._setStates(this.state.stateful, this.state.stateful.states, this.state.stateful.states.indexOf(state)),
+
+    // values: { name, image, solid }
+    setState: (state, values) => {
+      let { states } = this.state.stateful;
+      this._setStates(this.state.stateful, states.map(s => (s === state ? { ...s, ...values } : s)));
+    },
+
+    removeState: state => {
+      let rect = this.state.stateful, i = rect.states.indexOf(state);
+      this._setStates(rect, rect.states.filter(s => s !== state), rect.state - (i < rect.state ? 1 : 0));
     },
 
     pickTool: tool => {
@@ -1027,7 +1317,7 @@ export default class RoomBuilder {
     },
 
     toggleTiles: () => {
-      this._select([]);
+      if (this.state.selected.length) document.activeElement?.blur(); // so that Enter goes on to their next state, not here
       this.state.hideTiles = !this.state.hideTiles;
     },
 
@@ -1059,19 +1349,21 @@ export default class RoomBuilder {
       this.state.error = '';
     },
 
-    // Sizes the map, leaving space around it to scroll big rooms out from under the menus.
-    mountRoom: async canvas => {
-      let width = this.state.room.cols * TILE, height = this.state.room.rows * TILE;
-      canvas.style.width = `max(100%, ${width + 576}px)`;
-      canvas.style.height = `max(100%, ${height + 128}px)`;
-      let room = canvas.querySelector('[data-room]');
-      room.style.width = width + 'px';
-      room.style.height = height + 'px';
+    toggleZoom: () => {
+      this.state.zoom = this.state.zoom === 1 ? 2 : 1;
+      this._showCursor(null);
+      this._camera.zoom(this.state.zoom, this._followed);
+    },
+
+    mountRoom: async () => {
+      let { room, zoom } = this.state;
+      this._camera.layout({ x: room.cols * TILE, y: room.rows * TILE }, zoom);
       // The stage only scrolls once Tailwind has built its classes, which it starts after this.
       await new Promise(resolve => setTimeout(resolve));
       await window.wfTailwindIdle?.();
-      let stage = canvas.parentElement;
-      stage.scrollTo((stage.scrollWidth - stage.clientWidth) / 2, (stage.scrollHeight - stage.clientHeight) / 2);
+      if (this.state.room !== room) return;
+      this._camera.center();
+      if (this._followed) this._camera.follow(this._followed, true);
     },
 
     toggleMenu: name => {

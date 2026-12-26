@@ -31,7 +31,7 @@ async function toBase64(blob) {
 export function harness(app) {
   let { state, actions } = app;
   let room = () => state.room || fail('No room is open. See rooms.list, then room.open or room.create');
-  let tilesShown = () => { room(); if (state.hideTiles) fail('The tiles are hidden, so they can\'t be changed. Use tiles.show first'); };
+  let tilesShown = () => { room(); if (state.hideTiles) fail('The tiles are hidden, so they can\'t be drawn on. Use tiles.show first'); };
   let layer = x => { room(); return x === undefined ? app._layer : pick(state.layers, x, 'layer'); };
   let image = x => { room(); return pick(state.images, x, 'image'); };
   let color = x => (state.palette.some(hue => hue.colors.includes(x)) ? x : fail(`"${x}" isn't a color here. Use a Tailwind one, like green-500, or black or white`));
@@ -49,11 +49,14 @@ export function harness(app) {
   };
   let areas = a => (a.rects === undefined ? [a] : Array.isArray(a.rects) && a.rects.length ? a.rects : fail('rects should be a list'));
 
-  let rect = r => ({ x: px(r.x), y: px(r.y), w: px(r.w), h: px(r.h), color: r.color });
+  let rect = r => ({
+    x: px(r.x), y: px(r.y), w: px(r.w), h: px(r.h), color: r.color,
+    ...(r.states && { state: r.states[r.state].name, states: r.states.map(s => ({ ...s, image: state.images.find(i => i.id === s.image)?.name ?? null })) }),
+  });
   let selection = () => state.selected.map(r => ({ layer: state.layers.find(l => l.rects.includes(r))?.name, ...rect(r) }));
-  let picked = () => { tilesShown(); if (!state.selected.length) fail('Nothing is selected. Use select.set first'); };
+  let picked = () => { room(); if (!state.selected.length) fail('Nothing is selected. Use select.set first'); };
   let about = l => ({ id: l.id, name: l.name, visible: l.visible, autotile: l.autotile, current: l.id === state.layer, rects: l.rects.length });
-  let aboutImage = ({ id, name, visible }) => ({ id, name, visible });
+  let aboutImage = i => ({ id: i.id, name: i.name, visible: state.shows(i), ...(state.inStates(i) && { onlyForStates: true }) });
   let aboutRoom = () => ({ id: room().id, name: room().name, width: px(room().cols), height: px(room().rows), cols: room().cols, rows: room().rows });
   let file = async (canvas, name) => {
     let blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
@@ -70,7 +73,7 @@ export function harness(app) {
   let leave = sure => {
     if (!state.room) return;
     app._save();
-    if (state.error && !sure) fail(`${state.error} Leaving the room would lose them. Pass sure: true to do it anyway`);
+    if (app._unsaved && !sure) fail(`${state.error} Leaving the room would lose them. Pass sure: true to do it anyway`);
     actions.closeRoom(true);
   };
 
@@ -107,9 +110,13 @@ export function harness(app) {
   let ops = {
     'state.get': ['() the open room, its layers and images (bottom to top), selection, color, tool, and any message shown', () => ({
       ...(state.room
-        ? { room: aboutRoom(), layers: state.layers.map(about), images: state.images.map(aboutImage), sprites: state.sprites.map(aboutSprite), selected: selection(), tool: state.tool, color: state.color, solid: state.solid, tilesHidden: state.hideTiles, canUndo: app._undo.length, canRedo: app._redo.length }
+        ? { room: aboutRoom(), layers: state.layers.map(about), images: state.images.map(aboutImage), sprites: state.sprites.map(aboutSprite), selected: selection(), zoom: state.zoom, tool: state.tool, color: state.color, solid: state.solid, tilesHidden: state.hideTiles, canUndo: app._undo.length, canRedo: app._redo.length }
         : { room: null, rooms: ops['rooms.list'][1]() }),
     })],
+    'storage.get': ['() how much space this site uses in the browser, and may use, in MB', async () => {
+      let { usage, quota } = await navigator.storage.estimate();
+      return { usedMB: Math.round(usage / 1e5) / 10, limitMB: Math.round(quota / 1e6) };
+    }],
     'message.dismiss': ['() closes the red message', () => { actions.dismissError(); return {}; }],
 
     'rooms.list': ['() the saved rooms', () => state.rooms.map(({ id, name, cols, rows }) => ({ id, name, cols, rows }))],
@@ -121,17 +128,29 @@ export function harness(app) {
       Object.assign(state.setup, { cols: 20, rows: 15 });
       return aboutRoom();
     }],
-    'room.open': ['{room} opens a saved room', a => {
+    'room.open': ['{room} opens a saved room', async a => {
       let entry = pick(state.rooms, a.room, 'room');
       if (state.room?.id !== entry.id) {
         leave();
-        actions.openRoom(entry);
-        if (!state.room) fail(state.error);
+        await actions.openRoom(entry);
+        if (state.room?.id !== entry.id) fail(state.error || 'Another room was opened meanwhile');
       }
       return ops['state.get'][1]();
     }],
     'room.close': ['{sure?} saves it and goes back to the list. sure: true leaves even if saving failed', a => { room(); leave(a.sure); return {}; }],
     'room.rename': ['{name} renames the open room', a => { room().name = text(a.name, 'name'); app._save(); return aboutRoom(); }],
+    'room.export': ['{room?} a saved room, or else the open one, as a ZIP with everything in it (use --out)', async a => {
+      let entry = a.room === undefined ? room() : pick(state.rooms, a.room, 'room');
+      if (state.room?.id === entry.id) app._save();
+      let blob = await app._pack(entry);
+      return blob ? { name: `${entry.name}.zip`, mime: blob.type, base64: await toBase64(blob) } : fail(state.error);
+    }],
+    'room.import': ['{name, base64} adds the room in a ZIP that room.export made, and opens it (with the command: room.import --file x.zip)', async a => {
+      if (!a.base64) fail('Give a file: room.import --file x.zip');
+      leave();
+      await actions.importRoom(new File([Uint8Array.from(atob(a.base64), c => c.charCodeAt(0))], `${a.name || 'room'}.zip`));
+      return state.room ? { ...aboutRoom(), notes: state.error || undefined } : fail(state.error);
+    }],
     'room.delete': ['{room, sure: true} deletes a saved room for good, with its images', a => {
       let entry = pick(state.rooms, a.room, 'room');
       if (state.room?.id === entry.id) fail('That room is open. Use room.close first');
@@ -173,6 +192,12 @@ export function harness(app) {
       for (let r of list) app._draw(r, null, l);
       return about(l);
     }],
+    'view.zoom': ['{scale: 1 | 2} makes the map that big on the page, around the selected character if there is one', a => {
+      room();
+      if (![1, 2].includes(a.scale)) fail('scale is 1 or 2');
+      if (state.zoom !== a.scale) actions.toggleZoom();
+      return { zoom: state.zoom };
+    }],
     'tiles.show': ['{visible} shows all tiles, or hides them to see only the images', a => {
       room();
       if (!flag(a.visible, 'visible') && !state.images.length) fail('The tiles can only be hidden when there are images');
@@ -181,7 +206,7 @@ export function harness(app) {
     }],
 
     'select.set': ['{at: {x, y}} the frontmost rectangle there, or every one that matches all of {layer?, color?, in: {x, y, w, h}?, rects: [{x, y, w, h}]?} on visible layers. mode: "set" (default), "add" or "remove". tiles?', a => {
-      tilesShown();
+      room();
       let mode = ['set', 'add', 'remove'].includes(a.mode ?? 'set') ? a.mode ?? 'set' : fail('mode is set, add or remove');
       let hits, front = state.layers.filter(l => l.visible).toReversed();
       if (a.at) {
@@ -222,6 +247,20 @@ export function harness(app) {
       return about(app._layer);
     }],
 
+    'states.set': ['{states: [{name, image?, solid?}, ...], state?} gives the selected rectangles these states, or none with []. A state shows the part of its image that\'s under the rectangle. solid is how many px from its bottom can\'t be walked on (0: none), or by its color if not given. state is the name of the current one, or else the first', a => {
+      picked();
+      let states = (Array.isArray(a.states) ? a.states : fail('states should be a list')).map(s => ({
+        name: text(s.name, 'name'),
+        image: (s.image ?? null) === null ? null : image(s.image).id,
+        solid: (s.solid ?? null) === null ? null : Number.isInteger(s.solid) && s.solid >= 0 && s.solid <= 3200 ? s.solid : fail('solid should be whole pixels, from 0'),
+      }));
+      let now = a.state === undefined ? 0 : states.findIndex(s => same(s.name, a.state));
+      if (now < 0) fail(`There's no state "${a.state}"`);
+      for (let r of [...state.selected]) app._setStates(r, states, now);
+      return selection();
+    }],
+    'states.next': ['() goes on to the next state of the selected rectangles, as Enter does', () => { picked(); if (!app._nextState()) fail('None of them has several states'); return selection(); }],
+
     'layer.add': ['{name?} adds a layer on top, and draws on it from now on', a => {
       room();
       if (a.name !== undefined) text(a.name, 'name');
@@ -255,11 +294,11 @@ export function harness(app) {
       return aboutImage(added);
     }],
     'image.get': ['{image} gives an image\'s file, as stored (use --out)', async a => {
-      let { name, uri } = image(a.image);
-      return { name, mime: uri.slice(5, uri.indexOf(';')), base64: uri.slice(uri.indexOf(',') + 1) };
+      let { name, blob } = image(a.image);
+      return { name, mime: blob.type, base64: await toBase64(blob) };
     }],
     'image.rename': ['{image, name}', a => { let i = image(a.image); i.name = text(a.name, 'name'); app._save(); return aboutImage(i); }],
-    'image.show': ['{image, visible}', a => { let i = image(a.image); if (i.visible !== flag(a.visible, 'visible')) actions.toggleImage(i); return aboutImage(i); }],
+    'image.show': ['{image, visible}', a => { let i = image(a.image); if (state.inStates(i)) fail(`"${i.name}" is for states, so it only shows through them`); if (i.visible !== flag(a.visible, 'visible')) actions.toggleImage(i); return aboutImage(i); }],
     'image.move': ['{image, by | to} like layer.move', a => shift(() => state.images, image(a.image), a, actions.moveImage)],
     'image.delete': ['{image, sure: true} deletes it from the room', a => {
       let i = image(a.image);
@@ -283,6 +322,7 @@ export function harness(app) {
       if (state.tool !== 'sprite') actions.pickTool('sprite');
       state.sprite = s.id;
       state.placing = '';
+      app._followSprite();
       return aboutSprite(s);
     }],
     'sprite.walk': ['{sprite?, dx = 0, dy = 0} walks it that many pixels across, then up or down, sliding along solid colors, and answers where it got to', async ({ dx = 0, dy = 0, ...a }) => {
@@ -302,12 +342,11 @@ export function harness(app) {
     }],
     'export.json': ['() the visible tiles as JSON, as Copy JSON copies', async () => { room(); return app._json(); }],
     'view.picture': ['() a PNG of the room as it looks now, images and tiles, without the selection (use --out)', async () => file(await app._pictureCanvas(), room().name + ' view')],
-    'view.scroll': ['{x, y, tiles?} scrolls so that this spot is in the middle, as far as it can', a => {
+    'view.scroll': ['{x, y, tiles?} scrolls so that this spot is in the middle, as far as it can, until the selected character walks', a => {
       room();
-      let x = px(length(a.x, 'x', a.tiles)), y = px(length(a.y, 'y', a.tiles));
-      let stage = document.querySelector('[data-stage]'), box = document.querySelector('[data-room]').getBoundingClientRect(), view = stage.getBoundingClientRect();
-      stage.scrollBy(box.left + x - view.left - view.width / 2, box.top + y - view.top - view.height / 2);
-      return { left: Math.round(stage.scrollLeft), top: Math.round(stage.scrollTop) };
+      app._camera.center({ x: px(length(a.x, 'x', a.tiles)), y: px(length(a.y, 'y', a.tiles)) });
+      let { x, y } = app._camera.middle;
+      return { x: Math.round(x), y: Math.round(y) };
     }],
 
     'history.undo': ['{steps = 1} undoes. Each operation or batch is one step, and so is each thing the user did. Gives who made each step undone, last first', a => travel('undo', a)],
@@ -316,7 +355,7 @@ export function harness(app) {
     batch: ['{ops: [[op, args], ...]} runs several in the open room as one undo step, all or nothing: if one fails, those before it are undone. Not for room.*, image.add, image.delete, history.* or exports', async a => {
       room();
       let list = Array.isArray(a.ops) ? a.ops : fail('ops should be a list of [op, args]');
-      for (let [op] of list) if (!/^(tiles|select|layer|color|tool)\.|^image\.(rename|show|move)$|^sprite\.(add|set|select|delete)$/.test(op) || !ops[op]) fail(`"${op}" can't be in a batch`);
+      for (let [op] of list) if (!/^(tiles|select|states|layer|color|tool)\.|^image\.(rename|show|move)$|^sprite\.(add|set|select|delete)$/.test(op) || !ops[op]) fail(`"${op}" can't be in a batch`);
       let { tool, color, hideTiles, layer } = state, undo = [...app._undo], redo = [...app._redo], now = { ...app._now, layer }, results = [];
       for (let [i, [op, args = {}]] of list.entries()) {
         try {

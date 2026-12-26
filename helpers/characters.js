@@ -2,11 +2,11 @@
 import { loadSheet } from './spritesheet.js';
 
 // Pages can't list a folder, so new sheets go here.
-export let SHEETS = ['hero'];
+export let SHEETS = ['hero', 'bimbo'];
 export let DIRS = ['down', 'right', 'up', 'left'];
 export let HEIGHT = 56; // px, a frame's usual height
 let ORIGIN = 10; // px from the bottom of a frame that high to the sprite's position, between its feet
-let CYCLE = 600; // ms for the 4 frames
+let CYCLE = 480; // ms for the 4 frames
 let STILL = 2; // the frame with the legs together, for standing
 
 let sheets = new Map();
