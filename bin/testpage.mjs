@@ -31,7 +31,7 @@ await new Promise(done => server.on('listening', done));
 children.push(spawn('node', [path.join(root, 'bin/bridge.mjs')], { env, stdio: 'ignore' }));
 let chrome = ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'].find(name => !spawnSync('which', [name]).status);
 if (!chrome) { console.error('ERROR There is no Chrome or Chromium'); stop(1); }
-else children.push(spawn(chrome, ['--headless=new', '--no-first-run', `--user-data-dir=${profile}`, '--window-size=1400,900', `http://localhost:${server.address().port}/room-builder.html?bridgePort=${port}`], { stdio: 'ignore' }));
+else children.push(spawn(chrome, ['--headless=new', '--no-first-run', '--disable-component-update', '--disable-background-networking', '--disable-features=OptimizationGuideModelDownloading,OptimizationHints', '--disk-cache-size=10000000', `--user-data-dir=${profile}`, '--window-size=1400,900', `http://localhost:${server.address().port}/room-builder.html?bridgePort=${port}`], { stdio: 'ignore' }));
 
 let run = (...args) => spawnSync('node', [path.join(root, 'bin/tsukuru.mjs'), ...args], { env, encoding: 'utf8' });
 let ready = false;

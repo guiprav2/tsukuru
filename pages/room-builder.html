@@ -211,6 +211,10 @@
                     <div data-figure="" class="absolute"></div>
                   </div>
                 </div>
+                <canvas
+                  class="pointer-events-none absolute inset-0 size-full mix-blend-screen [image-rendering:pixelated]"
+                  wf-onattach="post('roomBuilder.mountAmbience', _1)"
+                ></canvas>
                 <div
                   class="absolute inset-0"
                   wf-class="{{state.roomBuilder.pictured() ? 'opacity-40' : ''}} {{state.roomBuilder.hideTiles ? 'invisible' : ''}}"

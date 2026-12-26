@@ -1,4 +1,5 @@
 // Rooms as ZIP files: room.json, and the images as they're stored, in images/.
+import { cleanEffect } from './ambience.js';
 import { DIRS, SHEETS } from './characters.js';
 import { unzip, zip } from './zip.js';
 
@@ -7,8 +8,8 @@ let TYPES = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', gif: 'ima
 
 export let fileName = name => name.replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').trim();
 
-// room: { name, cols, rows, layers, layer, solid, sprites, images: [{ id, name, visible, blob }] }
-export async function packRoom({ name, cols, rows, layers, layer, solid = [], sprites = [], images }) {
+// room: { name, cols, rows, layers, layer, solid, sprites, effects, images: [{ id, name, visible, blob }] }
+export async function packRoom({ name, cols, rows, layers, layer, solid = [], sprites = [], effects = [], images }) {
   let files = [], list = [];
   for (let [i, { id, name, visible, blob }] of images.entries()) {
     let ext = Object.keys(TYPES).find(x => TYPES[x] === blob.type) || 'png';
@@ -16,7 +17,7 @@ export async function packRoom({ name, cols, rows, layers, layer, solid = [], sp
     files.push([file, new Uint8Array(await blob.arrayBuffer())]);
     list.push({ id, name, visible, file });
   }
-  let json = { format: 'tsukuru-room', version: 1, name, cols, rows, layers, layer, solid, sprites, images: list };
+  let json = { format: 'tsukuru-room', version: 1, name, cols, rows, layers, layer, solid, sprites, effects, images: list };
   return zip([['room.json', JSON.stringify(json, null, 1)], ...files]);
 }
 
@@ -51,10 +52,11 @@ export async function unpackRoom(blob, colors) {
       ok(list(states, 'states').length && Number.isInteger(state) && state in states, 'states');
       return {
         x, y, w, h, color, state,
-        states: states.map(({ name, image, solid }, i) => {
+        states: states.map(({ name, image, solid, frames, fps }, i) => {
           ok((image ?? null) === null || Number.isSafeInteger(image), 'states');
           ok((solid ?? null) === null || (Number.isInteger(solid) && solid >= 0 && solid <= MAX * TILE), 'states');
-          return { name: label(name, `State ${i + 1}`), image: image ?? null, solid: solid ?? null };
+          ok(frames === undefined || (Array.isArray(frames) && frames.every(Number.isSafeInteger) && fps > 0 && fps <= 30), 'states');
+          return { name: label(name, `State ${i + 1}`), image: image ?? null, solid: solid ?? null, ...(frames?.length && { frames, fps }) };
         }),
       };
     }),
@@ -72,7 +74,12 @@ export async function unpackRoom(blob, colors) {
     images.push({ id, name: label(name, 'Image'), visible: visible !== false, file: new File([await read()], file, { type }) });
   }
   ids(images, 'images');
-  for (let s of layers.flatMap(l => l.rects).flatMap(r => r.states || [])) if (!images.some(i => i.id === s.image)) s.image = null;
+  for (let s of layers.flatMap(l => l.rects).flatMap(r => r.states || [])) {
+    let there = [s.image, ...(s.frames || [])].filter(id => images.some(i => i.id === id));
+    s.image = there[0] ?? null;
+    if (there.length > 1) s.frames = there.slice(1);
+    else delete s.frames, delete s.fps;
+  }
 
   let sprites = [];
   for (let { id, sheet, x, y, dir, height, above } of list(json.sprites ?? [], 'characters')) {
@@ -83,8 +90,11 @@ export async function unpackRoom(blob, colors) {
   }
   ids(sprites, 'characters');
 
+  let effects = list(json.effects ?? [], 'effects').map(e => cleanEffect(e, cols * TILE, rows * TILE));
+  ok(effects.length <= 100 && effects.every(Boolean), 'effects');
+
   return {
     name: label(json.name, 'Room'), cols, rows, layers, layer: layers.some(l => l.id === json.layer) ? json.layer : layers[0].id,
-    solid: colors.filter(c => Array.isArray(json.solid) && json.solid.includes(c)), sprites, images, notes: [...new Set(notes)],
+    solid: colors.filter(c => Array.isArray(json.solid) && json.solid.includes(c)), sprites, effects, images, notes: [...new Set(notes)],
   };
 }

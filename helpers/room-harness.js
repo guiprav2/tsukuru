@@ -1,3 +1,4 @@
+import { KINDS, cleanEffect } from './ambience.js';
 import { DIRS, HEIGHT } from './characters.js';
 
 // Operations for an outside program, through the bridge: everything a user can do in the room builder (controllers/
@@ -49,9 +50,10 @@ export function harness(app) {
   };
   let areas = a => (a.rects === undefined ? [a] : Array.isArray(a.rects) && a.rects.length ? a.rects : fail('rects should be a list'));
 
+  let named = id => state.images.find(i => i.id === id)?.name ?? null;
   let rect = r => ({
     x: px(r.x), y: px(r.y), w: px(r.w), h: px(r.h), color: r.color,
-    ...(r.states && { state: r.states[r.state].name, states: r.states.map(s => ({ ...s, image: state.images.find(i => i.id === s.image)?.name ?? null })) }),
+    ...(r.states && { state: r.states[r.state].name, states: r.states.map(s => ({ ...s, image: named(s.image), ...(s.frames && { frames: s.frames.map(named) }) })) }),
   });
   let selection = () => state.selected.map(r => ({ layer: state.layers.find(l => l.rects.includes(r))?.name, ...rect(r) }));
   let picked = () => { room(); if (!state.selected.length) fail('Nothing is selected. Use select.set first'); };
@@ -110,7 +112,7 @@ export function harness(app) {
   let ops = {
     'state.get': ['() the open room, its layers and images (bottom to top), selection, color, tool, and any message shown', () => ({
       ...(state.room
-        ? { room: aboutRoom(), layers: state.layers.map(about), images: state.images.map(aboutImage), sprites: state.sprites.map(aboutSprite), selected: selection(), zoom: state.zoom, tool: state.tool, color: state.color, solid: state.solid, tilesHidden: state.hideTiles, canUndo: app._undo.length, canRedo: app._redo.length }
+        ? { room: aboutRoom(), layers: state.layers.map(about), images: state.images.map(aboutImage), sprites: state.sprites.map(aboutSprite), selected: selection(), zoom: state.zoom, tool: state.tool, color: state.color, solid: state.solid, effects: state.effects, tilesHidden: state.hideTiles, canUndo: app._undo.length, canRedo: app._redo.length }
         : { room: null, rooms: ops['rooms.list'][1]() }),
     })],
     'storage.get': ['() how much space this site uses in the browser, and may use, in MB', async () => {
@@ -247,12 +249,13 @@ export function harness(app) {
       return about(app._layer);
     }],
 
-    'states.set': ['{states: [{name, image?, solid?}, ...], state?} gives the selected rectangles these states, or none with []. A state shows the part of its image that\'s under the rectangle. solid is how many px from its bottom can\'t be walked on (0: none), or by its color if not given. state is the name of the current one, or else the first', a => {
+    'states.set': ['{states: [{name, image?, solid?, frames?, fps?}, ...], state?} gives the selected rectangles these states, or none with []. A state shows the part of its image that\'s under the rectangle. solid is how many px from its bottom can\'t be walked on (0: none), or by its color if not given. frames is a list of more images that follow the first in a loop, fps (6 if not given, up to 30) of them a second. state is the name of the current one, or else the first', a => {
       picked();
       let states = (Array.isArray(a.states) ? a.states : fail('states should be a list')).map(s => ({
         name: text(s.name, 'name'),
         image: (s.image ?? null) === null ? null : image(s.image).id,
         solid: (s.solid ?? null) === null ? null : Number.isInteger(s.solid) && s.solid >= 0 && s.solid <= 3200 ? s.solid : fail('solid should be whole pixels, from 0'),
+        ...(s.frames?.length && { frames: (Array.isArray(s.frames) && (s.image ?? null) !== null ? s.frames : fail('frames should be a list, after an image')).map(x => image(x).id), fps: s.fps === undefined ? 6 : s.fps > 0 && s.fps <= 30 ? s.fps : fail('fps should be from 1 to 30') }),
       }));
       let now = a.state === undefined ? 0 : states.findIndex(s => same(s.name, a.state));
       if (now < 0) fail(`There's no state "${a.state}"`);
@@ -260,6 +263,14 @@ export function harness(app) {
       return selection();
     }],
     'states.next': ['() goes on to the next state of the selected rectangles, as Enter does', () => { picked(); if (!app._nextState()) fail('None of them has several states'); return selection(); }],
+
+    'effects.set': ['{effects: [{kind, x, y, w, h, color, strength?, when?}, ...]} puts these moving lights over the room, in place of those there were, or none with []. kind is glow (flickers, like a fire\'s light), mist (drifts), fireflies, embers (sparks that rise from the bottom of the area), smoke (from the middle of the bottom), leaves (blow across), eyes (one pair, that blinks) or glimmer (glints on water). color is like "#ffa040", strength from 0 to 1. when is the name of a state, to show it only while a rectangle is in it. state.get lists them', a => {
+      let { cols, rows } = room();
+      let all = (Array.isArray(a.effects) && a.effects.length <= 100 ? a.effects : fail('effects should be a list, of up to 100')).map((e, i) => cleanEffect(e || {}, px(cols), px(rows)) || fail(`Effect ${i + 1} can't be right: kind should be one of ${KINDS.join(', ')}, positions whole px inside the room, color like "#ffa040" and strength from 0 to 1`));
+      state.effects = all;
+      app._save();
+      return all;
+    }],
 
     'layer.add': ['{name?} adds a layer on top, and draws on it from now on', a => {
       room();
@@ -341,7 +352,7 @@ export function harness(app) {
       return file((await app._cutoutCanvas()) || fail('No image is visible'), room().name + ' cutout');
     }],
     'export.json': ['() the visible tiles as JSON, as Copy JSON copies', async () => { room(); return app._json(); }],
-    'view.picture': ['() a PNG of the room as it looks now, images and tiles, without the selection (use --out)', async () => file(await app._pictureCanvas(), room().name + ' view')],
+    'view.picture': ['{at = 0} a PNG of the room as it looks now, images and tiles, without the selection (use --out). at is a time in seconds, for what moves', async ({ at = 0 }) => file(await app._pictureCanvas(at >= 0 ? at : fail('at should be 0 or more')), room().name + ' view')],
     'view.scroll': ['{x, y, tiles?} scrolls so that this spot is in the middle, as far as it can, until the selected character walks', a => {
       room();
       app._camera.center({ x: px(length(a.x, 'x', a.tiles)), y: px(length(a.y, 'y', a.tiles)) });
@@ -355,7 +366,7 @@ export function harness(app) {
     batch: ['{ops: [[op, args], ...]} runs several in the open room as one undo step, all or nothing: if one fails, those before it are undone. Not for room.*, image.add, image.delete, history.* or exports', async a => {
       room();
       let list = Array.isArray(a.ops) ? a.ops : fail('ops should be a list of [op, args]');
-      for (let [op] of list) if (!/^(tiles|select|states|layer|color|tool)\.|^image\.(rename|show|move)$|^sprite\.(add|set|select|delete)$/.test(op) || !ops[op]) fail(`"${op}" can't be in a batch`);
+      for (let [op] of list) if (!/^(tiles|select|states|effects|layer|color|tool)\.|^image\.(rename|show|move)$|^sprite\.(add|set|select|delete)$/.test(op) || !ops[op]) fail(`"${op}" can't be in a batch`);
       let { tool, color, hideTiles, layer } = state, undo = [...app._undo], redo = [...app._redo], now = { ...app._now, layer }, results = [];
       for (let [i, [op, args = {}]] of list.entries()) {
         try {

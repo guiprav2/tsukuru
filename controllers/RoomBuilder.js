@@ -1,3 +1,4 @@
+import { SCALE, drawAmbience } from '../helpers/ambience.js';
 import { autotile } from '../helpers/autotile.js';
 import Camera from '../helpers/camera.js';
 import { slide, solidMap } from '../helpers/collision.js';
@@ -217,6 +218,7 @@ export default class RoomBuilder {
     // whole pixels, and above is the id of the image it's right on top of, or null for under all of them.
     sprites: [],
     sprite: 0, // the selected one's id
+    effects: [], // moving lights over everything, bottom to top (helpers/ambience.js). Replaced, never changed in place
     zoom: 1, // or 2
     importing: false,
     sheets: SHEETS,
@@ -225,8 +227,9 @@ export default class RoomBuilder {
     // Rectangles can have states, like a lever's: { ..., states: [{ name, image, solid }], state }, where state is the
     // index of the current one. It shows the part of that image (an id, or null for nothing) that's under the
     // rectangle. solid is how many px of it characters can't walk on, from its bottom, or null to go by its color.
+    // A state can also have frames, more images that follow the first in a loop, fps of them a second.
     // Images that states use don't show otherwise.
-    inStates: image => this.state.layers.some(l => l.rects.some(r => r.states?.some(s => s.image === image.id))),
+    inStates: image => this.state.layers.some(l => l.rects.some(r => r.states?.some(s => s.image === image.id || s.frames?.includes(image.id)))),
     shows: image => image.visible && !this.state.inStates(image),
     pictured: () => this.state.images.some(this.state.shows) || [null, ...this.state.images].some(i => this.state.partsOn(i?.id ?? null).length),
     // What states show right above an image, or under all of them: { rect, image, front }. With front, characters
@@ -256,8 +259,8 @@ export default class RoomBuilder {
   _partOf(rect) {
     let now = rect.states?.[rect.state], image = now && this.state.images.find(i => i.id === now.image);
     if (!image) return null;
-    let part = this._parts.get(rect);
-    if (part?.image !== image) this._parts.set(rect, (part = { rect, image, front: now.solid > 0 }));
+    let part = this._parts.get(rect), frames = [image, ...(now.frames || []).map(id => this.state.images.find(i => i.id === id)).filter(Boolean)];
+    if (part?.frames.length !== frames.length || frames.some((x, i) => x !== part.frames[i])) this._parts.set(rect, (part = { rect, image, frames, fps: now.fps || 6, front: now.solid > 0 }));
     return part;
   }
 
@@ -277,6 +280,13 @@ export default class RoomBuilder {
     this.state.selected = was.map(r => changes.get(r) || r);
     this._under = new Map();
     this._nudges = null;
+  }
+
+  // A state without an image that's going away
+  _without(state, id) {
+    if (state.image !== id && !state.frames?.includes(id)) return state;
+    let { frames = [], fps, ...rest } = state, left = [state.image, ...frames].filter(x => x !== id && x !== null);
+    return { ...rest, image: left[0] ?? null, ...(left.length > 1 && { frames: left.slice(1), fps }) };
   }
 
   // Goes on to the next state of each selected rectangle that has several.
@@ -539,7 +549,7 @@ export default class RoomBuilder {
     return {
       name: room.name, layers: layers.map(x => ({ ...x })), layer, images: images.map(x => ({ ...x })),
       sprites: sprites.map(x => ({ ...x })),
-      solid: this.state.solid,
+      solid: this.state.solid, effects: this.state.effects,
       selected, under: this._under, by: this._byHarness ? 'harness' : 'user',
     };
   }
@@ -547,7 +557,7 @@ export default class RoomBuilder {
   _record(group) {
     let same = (a, b) => a.length === b.length && a.every((x, i) => Object.keys(x).every(k => x[k] === b[i][k]));
     let was = this._now, now = this._copy();
-    if (now.name === was.name && same(now.layers, was.layers) && same(now.images, was.images) && same(now.sprites, was.sprites) && now.solid === was.solid) return;
+    if (now.name === was.name && same(now.layers, was.layers) && same(now.images, was.images) && same(now.sprites, was.sprites) && now.solid === was.solid && now.effects === was.effects) return;
     if (!group || group !== this._group) {
       this._undo.push(was);
       if (this._undo.length > STEPS) this._undo.shift();
@@ -579,6 +589,7 @@ export default class RoomBuilder {
     this.state.images = into(images, copy.images);
     this.state.sprites = into(sprites, copy.sprites);
     this.state.solid = copy.solid;
+    this.state.effects = copy.effects;
     for (let x of this.state.sprites) this._showSprite(x);
     if (!copy.images.length) this.state.hideTiles = false;
     this.state.layer = copy.layer;
@@ -607,10 +618,10 @@ export default class RoomBuilder {
   }
 
   _store() {
-    let { room, layers, layer, sprites, solid } = this.state;
+    let { room, layers, layer, sprites, solid, effects } = this.state;
     let images = this.state.images.map(({ id, name, visible, key }) => ({ id, name, visible, key }));
     let { id, name, cols, rows } = room;
-    let json = JSON.stringify({ layers, layer, images, sprites, solid });
+    let json = JSON.stringify({ layers, layer, images, sprites, solid, effects });
     if (json + name === this._saved) return;
     try {
       localStorage.setItem(roomKey(id), json);
@@ -632,13 +643,13 @@ export default class RoomBuilder {
     this.state.rooms = rooms;
   }
 
-  _open(room, { layers, layer, images = [], sprites = [], solid = [] }) {
+  _open(room, { layers, layer, images = [], sprites = [], solid = [], effects = [] }) {
     for (let uri of this._uris.splice(0)) URL.revokeObjectURL(uri);
     this._ahead.clear();
     this._loaded.clear();
     images = images.map(x => this._withUri(x));
     layers = layers.map(x => ({ ...x, autotile: !!x.autotile })); // rooms from before it don't say
-    Object.assign(this.state, { room, layers, layer, images, sprites, solid, sprite: 0, placing: '', hideTiles: false, menu: '', error: '' });
+    Object.assign(this.state, { room, layers, layer, images, sprites, solid, effects, sprite: 0, placing: '', hideTiles: false, menu: '', error: '' });
     this._select([]);
     this._lastId = Math.max(...layers.map(x => x.id));
     this._lastImageId = Math.max(0, ...images.map(x => x.id));
@@ -813,8 +824,41 @@ export default class RoomBuilder {
   // Characters whose feet are further down than this are in front.
   _depth = ({ rect, front }) => (front ? Math.round((rect.y + rect.h) * TILE) : 0);
 
-  // The room as it looks on the page.
-  async _pictureCanvas() {
+  // Which picture a part shows at a time in seconds
+  _frameAt = ({ frames, fps }, t) => Math.floor(t * fps) % frames.length;
+
+  // The effects that show now, the same list while nothing changes
+  _shownEffects() {
+    let { effects, layers } = this.state;
+    if (!effects.some(e => e.when)) return effects;
+    let on = effects.map(e => !e.when || layers.some(l => l.rects.some(r => r.states?.[r.state].name === e.when))), key = on.join();
+    if (this._lit?.effects !== effects || this._lit.key !== key) this._lit = { effects, key, shown: effects.filter((e, i) => on[i]) };
+    return this._lit.shown;
+  }
+
+  _moving = new Set(); // { el, show } for each part with frames on the page
+  _ambience = null; // the canvas that effects are drawn on
+  _motion = 0; // the running loop's
+
+  // Plays frames and effects while a room is open. The browser pauses it in tabs that don't show.
+  _animate() {
+    cancelAnimationFrame(this._motion);
+    let still = matchMedia('(prefers-reduced-motion: reduce)'), last = -1, drawn;
+    let step = now => {
+      if (!this.state.room) return;
+      this._motion = requestAnimationFrame(step);
+      let t = still.matches ? 0 : now / 1000, tick = Math.floor(t * 15), effects = this._shownEffects();
+      for (let x of this._moving) if (x.el.isConnected) x.show(t); else this._moving.delete(x);
+      if (!this._ambience || (tick === last && drawn === effects)) return;
+      if (effects.length || drawn?.length) drawAmbience(this._ambience, effects, t);
+      last = tick;
+      drawn = effects;
+    };
+    this._motion = requestAnimationFrame(step);
+  }
+
+  // The room as it looks on the page, at a time in seconds for what moves.
+  async _pictureCanvas(t = 0) {
     let { images, sprites, hideTiles, partsOn, spritesOn, shows, pictured } = this.state;
     let loaded = new Map();
     for (let x of images) loaded.set(x, await loadImage(x.uri));
@@ -846,10 +890,20 @@ export default class RoomBuilder {
       let on = image?.id ?? null;
       if (image && shows(image)) picture(image);
       let things = [
-        ...partsOn(on).map(p => ({ at: this._depth(p), draw: () => picture(p.image, p.rect) })),
+        ...partsOn(on).map(p => ({ at: this._depth(p), draw: () => picture(p.frames[this._frameAt(p, t)], p.rect) })),
         ...spritesOn(on).map(s => ({ at: s.y, draw: () => person(s) })),
       ];
       for (let x of things.sort((a, b) => a.at - b.at)) x.draw();
+    }
+    let effects = this._shownEffects();
+    if (effects.length) {
+      let over = Object.assign(document.createElement('canvas'), { width: canvas.width * SCALE, height: canvas.height * SCALE });
+      drawAmbience(over, effects, t);
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(over, 0, 0, canvas.width, canvas.height);
+      ctx.restore();
     }
     if (pictured()) ctx.globalAlpha = 0.4;
     if (!hideTiles) ctx.drawImage(tiles, 0, 0);
@@ -1227,8 +1281,8 @@ export default class RoomBuilder {
       if (!sure && !confirm(`Delete the image "${image.name}" from this room?`)) return;
       let { images } = this.state, i = images.indexOf(image);
       this.state.images = images.filter(x => x !== image);
-      let without = r => ({ ...r, states: r.states.map(s => (s.image === image.id ? { ...s, image: null } : s)) });
-      this._replace(new Map(this.state.layers.flatMap(l => l.rects).filter(r => r.states?.some(s => s.image === image.id)).map(r => [r, without(r)])));
+      let without = r => ({ ...r, states: r.states.map(s => this._without(s, image.id)) });
+      this._replace(new Map(this.state.layers.flatMap(l => l.rects).filter(r => r.states?.some(s => this._without(s, image.id) !== s)).map(r => [r, without(r)])));
       // Its characters go on the one under it.
       for (let x of this.state.spritesOn(null)) if (x.above === image.id) x.above = (images[i - 1] || images[i + 1])?.id ?? null;
       if (!this.state.images.length) this.state.hideTiles = false;
@@ -1237,7 +1291,7 @@ export default class RoomBuilder {
 
     // Shows the part of an image that a state does, in place on an element with a canvas.
     mountPart: (el, part) => {
-      let { rect: { x, y, w, h }, image: { uri } } = part, { cols, rows } = this.state.room, canvas = el.querySelector('canvas');
+      let { rect: { x, y, w, h }, frames } = part, { cols, rows } = this.state.room, canvas = el.querySelector('canvas');
       Object.assign(el.style, { left: x * TILE + 'px', top: y * TILE + 'px', width: w * TILE + 'px', height: h * TILE + 'px', zIndex: this._depth(part) });
       let draw = img => {
         // The image covers the room, centered, as object-cover does. The canvas has as many pixels as that part of it.
@@ -1250,9 +1304,24 @@ export default class RoomBuilder {
         canvas.getContext('2d').drawImage(img, -x1, -y1);
         Object.assign(canvas.style, { left: (x1 - left) * by + 'px', top: (y1 - top) * by + 'px', width: canvas.width * by + 'px', height: canvas.height * by + 'px' });
       };
-      let img = this._loaded.get(uri);
-      if (img) draw(img);
-      else this._ahead.get(uri)?.then(draw, () => {});
+      let shown = -1;
+      let show = t => {
+        let i = this._frameAt(part, t), { uri } = frames[i], img = this._loaded.get(uri);
+        if (i === shown) return;
+        if (img) draw(img);
+        else if (shown >= 0) return; // until it's loaded, the one before stays
+        else this._ahead.get(uri)?.then(draw, () => {});
+        shown = i;
+      };
+      show(0);
+      if (frames.length > 1) this._moving.add({ el, show });
+    },
+
+    mountAmbience: el => {
+      let { cols, rows } = this.state.room;
+      Object.assign(el, { width: cols * TILE * SCALE, height: rows * TILE * SCALE });
+      this._ambience = el;
+      this._animate();
     },
 
     // The rest are for the states of the selected rectangle.
