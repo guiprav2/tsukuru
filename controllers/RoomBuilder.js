@@ -10,9 +10,10 @@ import { Living, isScreen, mountLiving, mountRising, shakeAt, shakes, shownOn, s
 import { fileName, packRoom, unpackRoom } from '../helpers/room-file.js';
 import { HEADROOM, MAX, RADIUS, TILE, VERSION, frameOf, isTile, mostTiles, sizeOf, upgradeRoom, wrongFrame } from '../helpers/room-format.js';
 import { harness } from '../helpers/room-harness.js';
-import { RISE } from '../helpers/model.js';
+import { RISE, inState, statesOf } from '../helpers/model.js';
 import { listModels, loadModel, loadSwatches, newModelId, saveModel, savePictures } from '../helpers/models.js';
-import { Space } from '../helpers/space.js';
+import { LIMITS, USUAL, cleanCamera, hitOf, middleOf, sameCamera, viewThrough } from '../helpers/lens.js';
+import { Space, spaceIn } from '../helpers/space.js';
 import { areaOfPerson, areaOfThing, arrange, bottomOf, bounds, cutOf, FADE, floorCut, groundAt, groundOf, heightsOf, isPlace, outline, pictureOf, pieceOf, placeOf, placesOf, settle, sides, startOf, swell, tileTops, viewOf, within } from '../helpers/view.js';
 import { deleteRoom, imagePrefix, listRooms, moveOldRooms, oldKey, readRoom, saveRoom, sweep } from '../helpers/room-store.js';
 
@@ -241,7 +242,12 @@ export default class RoomBuilder {
     lightsIn: part => (part.cover ? this._livingOn(part.image).filter(e => shownOn(e, bounds(this._shapeOf(part)))) : []),
     zoom: 1, // or 2
     space: false, // whether an isometric room shows in 3D (helpers/space.js), where it can be turned
-    turn: 0, // the quarters that it's turned by, from 0 to 3
+    turn: 0, // the quarters that it's turned by, from 0 to 3: the nearest ones, if it's between them
+    camera: USUAL, // where the 3D view is seen from (helpers/lens.js)
+    homeCamera: USUAL, // the same as the room opens with, which is saved with it
+    aim: { x: 0, y: 0, up: 0, ...USUAL }, // the camera as the fields for it have it
+    aimLimits: LIMITS,
+    get cameraMoved() { return !sameCamera(this.camera, this.homeCamera); },
     importing: false,
     sheets: SHEETS,
     placing: '', // the sheet that the next click in the room places
@@ -394,9 +400,9 @@ export default class RoomBuilder {
 
   // The same as it's seen now, which can be from another side in 3D. The mouse, the camera and the arrow keys go by this one.
   get _seen() {
-    let { room, turn } = this.state;
-    if (!turn) return this._view;
-    if (this._turned?.room !== room || this._turned.turn !== turn) this._turned = { room, turn, view: viewOf(room, turn) };
+    let { room, camera, space } = this.state;
+    if (!space) return this._view;
+    if (this._turned?.room !== room || this._turned.camera !== camera) this._turned = { room, camera, view: viewThrough(room, camera) };
     return this._turned.view;
   }
 
@@ -405,8 +411,32 @@ export default class RoomBuilder {
 
   _spaceFailed = err => { this.state.error = `The 3D view didn't work: ${err.message}`; this._spaceReady = false; console.error(err); d.update(); };
   _space = null; // the 3D view, while it shows
-  _yaw = 0; // how far it's turned, in quarters, on its way to _yawTo
-  _yawTo = 0;
+  _eye = null; // the camera as it's drawn, on its way to _eyeTo. Both always have an `at`, and their yaw goes on past 360 and under 0
+  _eyeTo = null;
+
+  // Takes the camera to other values than it has, some or all. It goes there smoothly, unless now.
+  _aim(values, now) {
+    let { room } = this.state, was = this._eyeTo, { at, ...camera } = cleanCamera({ ...was, ...values }, room);
+    this.state.camera = at ? { ...camera, at } : camera;
+    // The shorter way around, unless it says how far to go
+    let by = values.yaw === undefined || !was ? 0 : values.yaw - was.yaw;
+    if (Math.abs(by) > 180) by -= Math.round(by / 360) * 360;
+    this._eyeTo = { ...camera, yaw: was ? was.yaw + by : camera.yaw, at: at || middleOf(room) };
+    if (now || !this._eye) this._eye = this._eyeTo;
+    this._showCamera();
+  }
+
+  // What else on the page goes by the camera
+  _showCamera() {
+    let { room, camera, space } = this.state, [x, y, up] = camera.at || middleOf(room);
+    this.state.turn = space ? Math.round(camera.yaw / 90) % 4 : 0;
+    this.state.aim = { ...camera, x, y, up };
+    this._showCursor(null);
+    let floor = document.querySelector('[data-cursor]')?.parentElement;
+    if (floor) this.actions.mountFloor(floor);
+    for (let [el, rect] of this._outlined) if (el.isConnected) this.actions.mountSelected(el, rect); else this._outlined.delete(el);
+    this._followSprite();
+  }
 
   // Gives the 3D view what's in the room now, if that changed. Says whether it's there.
   async _loadSpace() {
@@ -416,16 +446,18 @@ export default class RoomBuilder {
     if (!space) return false;
     if (this._spaceFrom?.length === from.length && from.every((x, i) => x === this._spaceFrom[i])) return this._spaceReady;
     this._spaceFrom = from;
-    return (this._spaceReady = this._inSpace(side).then(what => {
-      if (this._spaceFrom !== from) return this._spaceReady; // it changed again meanwhile
+    let ready = (this._spaceReady = this._inSpace(side).then(what => {
+      // It changed again meanwhile, or the view was closed, and then there's nothing newer to wait for.
+      if (this._spaceFrom !== from) return this._spaceReady === ready ? false : this._spaceReady;
       space.load(what);
       this._spaceDrawn = null;
       return true;
     }));
+    return ready;
   }
 
   // The side whose paintings show: the nearest one while it turns
-  get _side() { return ((Math.round(this._yaw) % 4) + 4) % 4; }
+  get _side() { return ((Math.round(this._eye.yaw / 90) % 4) + 4) % 4; }
 
   // The visible paintings of a side of the room. Each side only shows its own, because stretched onto others they look bad,
   // except for floors, which borrow those of the usual side.
@@ -451,7 +483,7 @@ export default class RoomBuilder {
       // An upper floor that isn't painted from this side yet doesn't get the ground's picture.
       let bare = side && !own && pictureOf(images.filter(i => i.from && !i.side), rect);
       let picture = own ? pictureOn(own) : now || bare ? null : under, lent = side && !picture && isFloor(rect) && pictureOf(usual.filter(i => i.from), rect);
-      return { rect, floor: lent ? pictureOn(lent, { side: 0 }) : side && !picture && !bare && isFloor(rect) ? borrowed : null, rgb: [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), start: startOf(rect), model: models.get(rect.model)?.parts.length ? models.get(rect.model) : null, picture };
+      return { rect, floor: lent ? pictureOn(lent, { side: 0 }) : side && !picture && !bare && isFloor(rect) ? borrowed : null, rgb: [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), start: startOf(rect), model: models.get(rect.model)?.parts.length ? inState(models.get(rect.model), rect.states?.[rect.state].name) : null, picture };
     });
     return { swatches: models.size ? await loadSwatches() : null, view, side, tile: room.tile, flats, rects: shown.filter(l => !l.autotile).flatMap(l => onFloor(l)), boxes, floorPicture: under || borrowed, slab: room.footroom || 0 };
   }
@@ -472,7 +504,7 @@ export default class RoomBuilder {
   }
 
   // What the 3D view shows at a time in ms. done: as it is at the end of turning, without the ring around who's selected
-  _spaceLook(now, done) {
+  _spaceLook(now, done, t) {
     let { hideTiles, lines, sprites, pictured, tool, sprite: chosen } = this.state;
     let figures = sprites.flatMap(s => {
       let sheet = this._sheets.get(s.sheet);
@@ -481,30 +513,45 @@ export default class RoomBuilder {
       return { x: s.x, y: s.y, up: this._groundAt(s.x, s.y, s.up), height: s.height, sheet: sheet.img, column, row: DIRS.indexOf(this._dirOf(s.dir, -1)), chosen: !done && tool === 'sprite' && chosen === s.id };
     });
     let side = done ? this.state.turn : this._side, painted = (side && this._paintingsOf(side).length > 0) || pictured();
-    return { yaw: done ? this._yawTo : this._yaw, cut: this._cut(), painted, tint: painted && !hideTiles ? 0.4 : 0, lines, figures };
+    return { camera: this._cameraOf(done ? this._eyeTo : this._eye), cut: this._cut(), painted, tint: painted && !hideTiles ? 0.4 : 0, lines, figures, t };
   }
 
-  // Draws the 3D view if something changed. still: turns at once
-  _drawSpace(now, still) {
+  // Without its `at` if that's the usual one, so that it can be the usual camera
+  _cameraOf({ at, ...camera }) { return at.some((n, i) => n !== middleOf(this.state.room)[i]) ? { ...camera, at } : camera; }
+
+  // Draws the 3D view if something changed. still: turns at once. t: seconds, for what moves by itself
+  _drawSpace(now, still, t) {
     let space = this._space;
     if (!space) return;
     this._loadSpace().catch(this._spaceFailed);
     if (!space.view) return;
-    let left = this._yawTo - this._yaw;
-    this._yaw = still || Math.abs(left) < 0.002 ? this._yawTo : this._yaw + left * (1 - Math.exp(-Math.min(50, now - (this._yawAt ?? now)) / 90));
+    let to = this._eyeTo, part = still ? 1 : 1 - Math.exp(-Math.min(50, now - (this._yawAt ?? now)) / 90);
+    if (this._eye !== to) {
+      let near = (a, b, by) => Math.abs(a - b) < by, go = (a, b) => a + (b - a) * part, was = this._eye;
+      let there = part === 1 || (['yaw', 'pitch', 'fov'].every(k => near(was[k], to[k], 0.15)) && near(was.scale, to.scale, 0.002) && was.at.every((n, i) => near(n, to.at[i], 0.3)));
+      this._eye = there ? to : { ...Object.fromEntries(['yaw', 'pitch', 'fov', 'scale'].map(k => [k, go(was[k], to[k])])), at: was.at.map((n, i) => go(n, to.at[i])) };
+    }
     this._yawAt = now;
-    let look = this._spaceLook(now), key = JSON.stringify({ ...look, figures: look.figures.map(f => ({ ...f, sheet: f.sheet.src })) });
+    let look = this._spaceLook(now, false, t), key = JSON.stringify({ ...look, t: space.phase(t), figures: look.figures.map(f => ({ ...f, sheet: f.sheet.src })) });
     if (key === this._spaceDrawn) return;
     this._spaceDrawn = space.draw({ ...look, now }) ? null : key;
   }
 
+  // Whether the 3D view on the page itself is fine. See Space.check.
+  _checkSpace() {
+    let space = this._space, el = space?.canvas, box = el?.getBoundingClientRect(), now = performance.now();
+    if (!space) return { mounted: false };
+    return { ...space.check({ ...this._spaceLook(now, false, now / 1000), now }), onPage: el.isConnected && [box.width, box.height].map(Math.round), hidden: document.hidden, frame: Math.round(now - (this._yawAt ?? 0)) };
+  }
+
   // The same as a picture, also while the page is in the background. In a canvas of its own, so that the page's isn't disturbed
-  async _spaceCanvas() {
+  async _spaceCanvas(t = 0) {
     for (let x of this.state.sprites) await this._loadSheet(x.sheet);
-    let what = await this._inSpace(this.state.turn), space = new Space(document.createElement('canvas')), out = Object.assign(document.createElement('canvas'), { width: this._view.width, height: this._view.height });
+    let what = await this._inSpace(this.state.turn), space = new Space(document.createElement('canvas')), out = document.createElement('canvas');
     try {
       space.load(what);
-      space.draw({ ...this._spaceLook(0, true), now: Infinity });
+      space.draw({ ...this._spaceLook(0, true, t), now: Infinity });
+      Object.assign(out, { width: space.canvas.width, height: space.canvas.height });
       out.getContext('2d').drawImage(space.canvas, 0, 0); // right away, before the browser clears it
     } finally {
       space.close();
@@ -536,7 +583,7 @@ export default class RoomBuilder {
     if (!x || !this.state.room || !this._view.iso) return;
     let z = this._groundAt(x.x, x.y, x.up), { turned } = this._seen, { list } = this._heights();
     if (turned && this._turnedBoxes?.list !== list) this._turnedBoxes = { list };
-    let boxes = turned ? (this._turnedBoxes[this.state.turn] ||= list.map(turned)) : list, { x: px, y: py } = turned ? turned({ x: x.x, y: x.y }) : x, cut = cutOf({ x: px, y: py, z }, x.height, boxes);
+    let boxes = turned ? (this._turnedBoxes[this.state.turn] ||= list.map(turned)) : list, { x: px, y: py } = turned ? turned({ x: x.x, y: x.y }) : x, cut = cutOf({ x: px, y: py, z }, x.height, boxes, this.state.space ? Math.tan((Math.min(89.9, this.state.camera.pitch) * Math.PI) / 180) * Math.sqrt(3) : 1);
     let paintings = this._paintingsOf(this.state.turn);
     // On the other sides, floors without a painting yet come off as boxes.
     return paintings.some(i => !i.from) ? (floorCut(paintings, cut, z) ?? (this.state.turn ? cut : undefined)) : cut;
@@ -934,7 +981,7 @@ export default class RoomBuilder {
     let { room, layers, layer, sprites, solid, effects } = this.state;
     let images = this.state.images.map(({ id, name, visible, key, from, side, at }) => ({ id, name, visible, key, from, side, at }));
     let { id, name } = room;
-    let json = JSON.stringify({ version: VERSION, layers, layer, images, sprites, solid, effects });
+    let json = JSON.stringify({ version: VERSION, layers, layer, images, sprites, solid, effects, look: this._look() });
     if (json + name === this._saved && !blobs.length) return;
     this._saved = json + name;
     this._writes++;
@@ -959,14 +1006,22 @@ export default class RoomBuilder {
     emit('edit', { room: name, by: this._byHarness ? 'harness' : 'user' });
   }
 
-  _open(room, { layers, layer, images = [], sprites = [], solid = [], effects = [] }) {
+  // How the room shows when it's opened. Changing that is no step to undo.
+  _look() {
+    let { zoom, space, hideTiles, homeCamera } = this.state;
+    return { zoom, space, tilesHidden: hideTiles, camera: homeCamera };
+  }
+
+  _open(room, { layers, layer, images = [], sprites = [], solid = [], effects = [], look = {} }) {
     for (let uri of this._uris.splice(0)) URL.revokeObjectURL(uri);
     this._ahead.clear();
     this._loaded.clear();
     images = images.map(x => this._withUri(x));
     layers = layers.map(x => ({ ...x, autotile: !!x.autotile })); // rooms from before it don't say
-    Object.assign(this.state, { room, layers, layer, images, sprites, solid, effects, sprite: 0, placing: '', fitting: 0, lighting: null, hideTiles: false, menu: '', error: '', space: false, turn: 0 });
-    this._yaw = this._yawTo = 0;
+    Object.assign(this.state, { room, layers, layer, images, sprites, solid, effects, sprite: 0, placing: '', fitting: 0, lighting: null, hideTiles: !!look.tilesHidden, menu: '', error: '', zoom: look.zoom === 2 ? 2 : 1, space: room.view === 'isometric' && !!look.space, homeCamera: cleanCamera(look.camera, room) });
+    this._eye = this._eyeTo = null;
+    this._outlined.clear();
+    this._aim(this.state.homeCamera, true);
     this._select([]);
     this._lastId = Math.max(...layers.map(x => x.id));
     this._lastImageId = Math.max(0, ...images.map(x => x.id));
@@ -1049,7 +1104,8 @@ export default class RoomBuilder {
     let { selected, layers, iso } = this.state, spot = this._spot(ev), view = this._seen, [x, y] = view.from(...spot);
     // Boxes hide what's behind them, on any layer.
     let boxes = iso && !this.state.hideTiles ? this._boxes() : [];
-    let box = arrange(boxes, r => (view.turned ? view.turned(r) : r)).findLast(r => within(outline(view, r), ...spot))?.of;
+    let hits = view.lens && boxes.map(r => [r, hitOf(view, r, ...spot)]).filter(h => h[1] !== undefined).sort((a, b) => a[1] - b[1]);
+    let box = (hits ? hits.at(view.lens.up < 0 ? 0 : -1)?.[0] : arrange(boxes, r => (view.turned ? view.turned(r) : r)).findLast(r => within(outline(view, r), ...spot)))?.of;
     for (let layer of layers.filter(l => l.visible).toReversed()) {
       let rect = box ? layer.rects.find(r => r === box) : layer.rects.find(r => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h);
       if (!rect) continue;
@@ -1276,11 +1332,15 @@ export default class RoomBuilder {
   // Plays frames and effects while a room is open. The browser pauses it in tabs that don't show.
   _animate() {
     cancelAnimationFrame(this._motion);
-    let still = matchMedia('(prefers-reduced-motion: reduce)'), pace = new Pace(), drawn;
+    let still = matchMedia('(prefers-reduced-motion: reduce)'), pace = new Pace(), drawn, beat = 0;
     let step = now => {
       if (!this.state.room) return;
       this._motion = requestAnimationFrame(step);
-      if (this.state.space) return void this._drawSpace(now, still.matches && this._yaw !== this._yawTo);
+      if (this.state.space) {
+        if (still.matches) beat = 0;
+        else if (this._space?.moves && !this.state.paused && pace.due(now)) beat = now / 1000;
+        return void this._drawSpace(now, still.matches, beat);
+      }
       let t = still.matches ? 0 : now / 1000, effects = this._shownEffects(), fresh = drawn !== effects || [...this._moving].some(x => x.fresh);
       if ((!pace.due(now) || this.state.paused) && !fresh) return;
       for (let x of this._moving) {
@@ -1299,7 +1359,7 @@ export default class RoomBuilder {
 
   // The room as it looks on the page, at a time in seconds for what moves.
   async _pictureCanvas(t = 0) {
-    if (this.state.space) return this._spaceCanvas();
+    if (this.state.space) return this._spaceCanvas(t);
     let { images, sprites, hideTiles, partsOn, spritesOn, shows, pictured, iso, boxes } = this.state, among = !pictured(), cut = this._cut();
     let loaded = new Map();
     for (let x of images) loaded.set(x, await loadImage(x.uri));
@@ -1470,6 +1530,14 @@ export default class RoomBuilder {
       d.update();
       return;
     }
+    if (this.state.space && !this._drag && !this._carry && (ev.button === 1 || (ev.button === 0 && ev.altKey)) && ev.target.closest?.('[data-stage]')) {
+      ev.preventDefault();
+      document.activeElement?.blur();
+      this._orbit = { x: ev.clientX, y: ev.clientY, button: ev.button };
+      this._showCursor(null);
+      document.querySelector('[data-stage]').style.cursor = 'move';
+      return;
+    }
     if (this.state.room && !this._drag && !this._carry && ev.button === 0 && (ev.ctrlKey || ev.metaKey) && ev.target.closest?.('[data-stage]')) {
       document.activeElement?.blur();
       this._pan = { x: ev.clientX, y: ev.clientY };
@@ -1501,6 +1569,13 @@ export default class RoomBuilder {
 
   _onPointerMove = ev => {
     if (!this.state.room) return;
+    if (this._orbit) {
+      let { x, y, button } = this._orbit, { yaw, pitch } = this._eyeTo;
+      this._orbit = { x: ev.clientX, y: ev.clientY, button };
+      this._aim({ yaw: yaw - (ev.clientX - x) * 0.4, pitch: pitch + (ev.clientY - y) * 0.3 }, true);
+      d.update();
+      return;
+    }
     if (this._pan) {
       this._camera.pan(ev.clientX - this._pan.x, ev.clientY - this._pan.y);
       this._pan = { x: ev.clientX, y: ev.clientY };
@@ -1522,13 +1597,16 @@ export default class RoomBuilder {
     d.update();
   }
 
+  _orbit = null; // { x, y, button }, where the mouse was, while it moves the 3D view's camera around
+
   _endPan() {
-    this._pan = null;
+    this._pan = this._orbit = null;
     let stage = document.querySelector('[data-stage]');
     if (stage) stage.style.cursor = '';
   }
 
   _onPointerUp = ev => {
+    if (this._orbit && ev.button === this._orbit.button) return this._endPan();
     if (this._pan && ev.button === 0) return this._endPan();
     if (this._carry && ev.button === 0) return this._putDown();
     if (!this._drag || ev.button !== (this.state.erasing ? 2 : 0)) return;
@@ -1538,7 +1616,7 @@ export default class RoomBuilder {
   };
 
   _onPointerCancel = () => {
-    if (this._pan) this._endPan();
+    if (this._pan || this._orbit) this._endPan();
     if (this._carry) this._putDown();
     if (this._drag) this._endDrag();
     this._showCursor(null);
@@ -1937,8 +2015,8 @@ export default class RoomBuilder {
 
     // Lays an element flat on the floor, so that what's in it can go by the floor's pixels.
     mountFloor: el => {
-      let { iso, floor, matrix } = el.querySelector('[data-cursor]') ? this._seen : this._view;
-      if (iso) Object.assign(el.style, { inset: 'auto', left: 0, top: 0, width: floor.width + 'px', height: floor.height + 'px', transformOrigin: '0 0', transform: `matrix(${matrix})` });
+      let { iso, floor, matrix, css } = el.querySelector('[data-cursor]') ? this._seen : this._view;
+      if (iso) Object.assign(el.style, { inset: 'auto', left: 0, top: 0, width: floor.width + 'px', height: floor.height + 'px', transformOrigin: '0 0', transform: css || `matrix(${matrix})` });
       if (iso && !el.querySelector('[data-cursor]')) Object.assign(el.style, { overflow: 'hidden', borderRadius: this._view.radius + 'px' }), el.setAttribute('data-floor', ''); // autotiled shapes go on past the room's edges
       // Rectangles go on for half a px, or there'd be thin lines where they meet. A transparent border has the background's color.
       if (iso && el.hasAttribute('data-floor')) el.classList.add('[&>div>div]:box-content', '[&>div>div]:border', '[&>div>div]:border-transparent', '[&>div>div]:-m-px', '[&>div>div]:[clip-path:inset(0.5px)]');
@@ -1984,10 +2062,12 @@ export default class RoomBuilder {
       else this.state.under = Math.min(n, below(this.state));
     },
 
-    // Has the selected boxes show as a 3D model, or as themselves with ''. facing: quarters it's turned
-    setModel: (model, facing) => {
-      let list = this.state.selected.filter(r => r.tall);
-      this._replace(new Map(list.map(({ ...r }, i) => { let { model: was, facing: way, ...rest } = r, now = (facing ?? way ?? 0) % 4; return [list[i], model ? { ...rest, model, ...(now && { facing: now }) } : rest]; })));
+    // Has the selected boxes show as a 3D model, or as themselves with ''. facing: quarters it's turned. Boxes get the states
+    // that the model has, unless they have some, and then they block characters as far as they're wide.
+    setModel: async (model, facing) => {
+      let list = this.state.selected.filter(r => r.tall), names = model ? await loadModel(model).then(statesOf, () => []) : [];
+      let states = r => (names.length && !r.states ? { states: names.map(name => ({ name, image: null, solid: Math.min(r.w, r.h) })), state: 0 } : {});
+      this._replace(new Map(list.map(({ ...r }, i) => { let { model: was, facing: way, ...rest } = r, now = (facing ?? way ?? 0) % 4; return [list[i], model ? { ...rest, ...states(r), model, ...(now && { facing: now }) } : rest]; })));
       this._save();
     },
 
@@ -2004,7 +2084,7 @@ export default class RoomBuilder {
         let pictures = await this._picturesAround(box).catch(err => (console.error(err), {}));
         await saveModel(id, { name, size, parts: [] });
         await savePictures(id, pictures);
-        this.actions.setModel(id, 0);
+        await this.actions.setModel(id, 0);
       }
       await this._written;
       let port = new URLSearchParams(location.search).get('bridgePort'), folder = location.pathname.slice(0, location.pathname.lastIndexOf('/') + 1);
@@ -2165,6 +2245,7 @@ export default class RoomBuilder {
     toggleTiles: () => {
       if (this.state.selected.length) document.activeElement?.blur(); // so that Enter goes on to their next state, not here
       this.state.hideTiles = !this.state.hideTiles;
+      this._store();
     },
 
     // From the side that it's seen from
@@ -2202,51 +2283,57 @@ export default class RoomBuilder {
       this.state.zoom = this.state.zoom === 1 ? 2 : 1;
       this._showCursor(null);
       this._camera.zoom(this.state.zoom, this._followed);
+      this._store();
     },
 
     // Shows an isometric room in 3D, or as the flat picture again.
     toggleSpace: () => {
       this.state.space = !this.state.space && this.state.iso;
-      if (!this.state.space && this.state.turn) this.actions.turnTo(0);
-      this._yaw = this._yawTo;
-      this._showCursor(null);
+      this._eye = this._eyeTo;
+      if (this.state.menu === 'camera') this.state.menu = '';
+      this._showCamera();
+      this._store();
     },
 
-    // Turns the 3D view by quarters: 1 is clockwise, -1 is back.
+    // Turns the 3D view to the next quarter: 1 is clockwise, -1 is back.
     turnBy: by => {
       if (!this.state.space) return;
-      this._yawTo += by;
-      this.state.turn = ((this._yawTo % 4) + 4) % 4;
-      this._showCursor(null);
-      let floor = document.querySelector('[data-cursor]')?.parentElement;
-      if (floor) this.actions.mountFloor(floor);
-      for (let [el, rect] of this._outlined) if (el.isConnected) this.actions.mountSelected(el, rect); else this._outlined.delete(el);
-      this._followSprite();
+      let at = this._eyeTo.yaw / 90;
+      this._aim({ yaw: (by > 0 ? Math.floor(at + 0.001) + 1 : Math.ceil(at - 0.001) - 1) * 90 });
     },
 
-    turnTo: turn => {
-      let by = (turn - this.state.turn + 4) % 4, was = this.state.space;
-      this.state.space = true;
-      if (by) this.actions.turnBy(by === 3 ? -1 : by);
-      this.state.space = was;
+    turnTo: turn => { this._aim({ yaw: turn * 90 }); },
+
+    // values: some of yaw, pitch, fov, scale and at, as in helpers/lens.js
+    aimCamera: (values, now) => { if (this.state.space) this._aim(values, now); },
+    // The same from the fields, which are text
+    aimField: (key, value) => {
+      let { x, y, up } = this.state.aim, n = Number(value);
+      if (String(value).trim() === '' || !Number.isFinite(n)) return void this._showCamera();
+      // 360 is 0, where the slider would jump to
+      this.actions.aimCamera(key in LIMITS ? { [key]: key === 'yaw' && n === 360 ? 359 : n } : { at: Object.values({ x, y, up, [key]: n }).map(Number) }, key in LIMITS);
     },
+    // Has the room open like this from now on
+    keepCamera: () => { this.state.homeCamera = this.state.camera; this._store(); },
+    homeCamera: () => { this.actions.aimCamera({ at: null, ...this.state.homeCamera }); },
+    usualCamera: () => { this.actions.aimCamera({ ...USUAL, at: null, yaw: Math.round(this._eyeTo.yaw / 90) * 90 }); },
 
     mountSpace: async el => {
       this._space?.close();
       this._space = this._spaceFrom = null;
       try {
-        this._space = new Space(el);
+        this._space = spaceIn(el, () => this.actions.mountSpace(el));
         await this._loadSpace();
       } catch (err) {
         console.error(err);
         this._space = null;
-        this.actions.turnTo(0);
-        Object.assign(this.state, { space: false, error: `The 3D view didn't work: ${err.message}` });
+        Object.assign(this.state, { space: false, turn: 0, error: `The 3D view didn't work: ${err.message}` });
         d.update();
       }
     },
 
-    unmountSpace: () => {
+    unmountSpace: el => {
+      if (this._space && !el.contains(this._space.canvas)) return; // another one is there already
       this._space?.close();
       this._space = this._spaceFrom = null;
     },

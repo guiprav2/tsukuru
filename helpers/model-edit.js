@@ -15,8 +15,9 @@ export let NEW = {
   tube: { type: 'tube', radius: 4, bend: 8, sides: 12, path: [[-16, 0, 8], [16, 0, 8], [16, 0, 32]] },
   cut: { type: 'cut', axis: 'z', thick: 6, at: [0, 0, 3], outline: [[-14, -10], [14, -10], [14, 10], [-14, 10]] },
   beam: { type: 'beam', from: [-20, 0, 4], to: [20, 0, 4], size: [6, 6], bevel: 0.8 },
+  glow: { type: 'glow', at: [0, 0, 20], radius: 20, color: '#ffd98a', strength: 0.6, flicker: 0 },
 };
-export let LABELS = { box: 'Box', turned: 'Turned shape', tube: 'Tube', cut: 'Cut shape', beam: 'Beam', group: 'Group' };
+export let LABELS = { box: 'Box', turned: 'Turned shape', tube: 'Tube', cut: 'Cut shape', beam: 'Beam', glow: 'Glow', group: 'Group' };
 
 export let partAt = (model, path) => path.reduce((at, i) => at?.parts?.[i], model);
 
@@ -70,8 +71,8 @@ export function onPicture([x, y, z], yaw) {
   return [u - v, (u + v) / 2 - z * RISE, u + v + z * RISE];
 }
 
-// The path of the part that shows at a place on the picture, or null
-export function pick(model, yaw, [px, py]) {
+// The path of the part that shows at a place on the picture, in a state of the model, or null
+export function pick(model, yaw, [px, py], state) {
   let best = -Infinity, hit = null;
   for (let [i, top] of model.parts.entries()) for (let { triangles, part } of piecesOf(top)) for (let t of triangles) {
     let [[ax, ay, an], [bx, by, bn], [cx, cy, cn]] = t.map(v => onPicture(v.at, yaw)), size = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
@@ -79,12 +80,16 @@ export function pick(model, yaw, [px, py]) {
     let v = ((px - ax) * (cy - ay) - (py - ay) * (cx - ax)) / size, w = ((bx - ax) * (py - ay) - (by - ay) * (px - ax)) / size, near = an + v * (bn - an) + w * (cn - an);
     if (v < 0 || w < 0 || v + w > 1 || near <= best) continue;
     let path = pathOf(model, i, part);
-    if (!path) continue;
+    if (!path || !isIn(model, path, state)) continue;
     best = near;
     hit = { path, face: t.face };
   }
   return hit;
 }
+
+// The state that a part is only there in, itself or what it's in, or undefined
+export let whenOf = (model, path) => path.map((_, i) => partAt(model, path.slice(0, i + 1)).when).findLast(Boolean);
+let isIn = (model, path, state) => path.every((_, i) => { let { when } = partAt(model, path.slice(0, i + 1)); return !when || when === state; });
 
 // Not what's locked, or in something that is
 function pathOf(model, i, part) {
@@ -94,6 +99,7 @@ function pathOf(model, i, part) {
 
 // A box around a part as it's drawn, in its own space: [least, most]
 export function boundsOf(part) {
+  if (part.type === 'glow') { let { radius: r, height: h = r, lying } = part; return lying ? [[-r, -r, 0], [r, r, 0]] : [[-r, -r, -h], [r, r, h]]; }
   let places = piecesOf({ ...part, at: undefined, rotate: undefined, repeat: undefined, hidden: false }).flatMap(p => p.triangles.flatMap(t => t.map(v => v.at)));
   if (!places.length) return [[0, 0, 0], [0, 0, 0]];
   return [Math.min, Math.max].map(fn => [0, 1, 2].map(i => places.reduce((n, p) => fn(n, p[i]), places[0][i])));
@@ -120,6 +126,7 @@ export function sizers(part) {
       { at: at(along, to[along]), way: axis, pull: (by, snap) => { let k = least(snap(long + by)) / (long || 1); return { ...part, outline: part.outline.map(([r, t]) => [r, round(low + (t - low) * k)]) }; } },
     ];
   }
+  if (part.type === 'glow') return [{ at: at(0, to[0]), way: AXIS.x, pull: (by, snap) => ({ ...part, radius: least(snap(part.radius + by)) }) }];
   if (part.type === 'tube') return [{ at: at(2, to[2]), way: AXIS.z, pull: (by, snap) => ({ ...part, radius: least(snap(part.radius + by)) }) }];
   if (part.type === 'cut') { let i = 'xyz'.indexOf(part.axis || 'z'); return [{ at: at(i, to[i]), way: AXIS[part.axis || 'z'], pull: (by, snap) => ({ ...part, thick: least(snap(part.thick + by * 2)) }) }]; }
   if (part.type === 'beam') return ['from', 'to'].flatMap(end => ['x', 'y', 'z'].map(a => ({ at: part[end], way: AXIS[a], end: true, pull: (by, snap) => ({ ...part, [end]: add(part[end], times(AXIS[a], by)).map((n, i) => ('xyz'[i] === a ? round(snap(n)) : n)) }) })));

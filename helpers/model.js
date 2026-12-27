@@ -7,6 +7,9 @@
 //   repeat: [{ row: [n, [x, y, z]] }, { ring: n, radius? }, { mirror: 'x' }, ...]  copies, each one of all before it.
 //     Rows start where the part is, and rings go around that. Mirrors come last, across the middle of what the part is in.
 //   scale: how big the swatch is on it, 1 if not given. shift: [x, y], where it starts. quarter: 1 to 3, how it's turned
+//   when: 'On', the only state in which it's there. A room's rectangle says which one it's in, by the names of its own states.
+//   blink: [every, from, to], for parts that come and go: a round takes `every` seconds, and it's there between those shares of it
+//     (0 to 1). With [1, 0, 0.5] and [1, 0.5, 1], two parts take turns. From 0.75 to 0.25 goes on into the next round. Parts in a group go by the group's, without one of their own.
 //   hidden: true, only while editing. locked: true, so that clicks don't pick it
 // The types:
 //   box: size [w, d, h], bevel, faces { 'z+': swatch, ... }. Stands on its `at`, in the middle.
@@ -15,12 +18,14 @@
 //   cut: outline [[x, y], ...], thick, axis (z). A flat shape with thickness.
 //   beam: from, to, size [w, h], bevel
 //   group: parts
+//   glow: light in the air, without a shape: radius, height (as radius if not given), color '#rrggbb', strength and flicker (0 to 1),
+//     lying: 1 if it lies on what's under it. It only lightens, and has no swatch.
 // A model can also have `outline`, how thick the dark lines around parts are (1.1), `light`, how bright it is (1),
 // `soft`: 0 to 1, how much light reaches its dark sides, for clean and cozy places (0), and
 // `cutaway`: 1, for walls that only show while their front, the y+ side, faces the viewer, as in a dollhouse.
 // Parts are never changed in place: what's been worked out for one is kept by the object.
 export let RISE = Math.sqrt(3 / 2);
-export let TYPES = ['box', 'turned', 'tube', 'cut', 'beam', 'group'];
+export let TYPES = ['box', 'turned', 'tube', 'cut', 'beam', 'glow', 'group'];
 export let isModelName = x => typeof x === 'string' && /^[\w-]{1,60}$/.test(x);
 export let STRIDE = 13; // numbers per corner: place 3, normal 3, outward 3 (for outlines), on the swatch 2, swatch, shine
 
@@ -148,7 +153,9 @@ function beam({ from, to, size: [w, h], bevel = 0 }) {
   return box({ size: [w, long, h], bevel }).map(t => Object.assign(t.map(v => ({ ...v, at: add(middle, on([v.at[0], v.at[1], v.at[2] - h / 2])), normal: on(v.normal) })), { face: t.face }));
 }
 
-let SHAPES = { box, turned, tube, cut, beam };
+// Only a place, which goes through turns and copies like any shape. See glowsOf.
+let glow = () => { let v = { at: [0, 0, 0], normal: [0, 0, 1], uv: [0, 0], shine: 0 }; return [[v, v, v]]; };
+let SHAPES = { box, turned, tube, cut, beam, glow };
 let map = (list, place, way = place) => list.map(({ triangles, ...x }) => ({ ...x, triangles: triangles.map(t => Object.assign(t.map(v => ({ ...v, at: place(v.at), normal: way(v.normal) })), { face: t.face })) }));
 
 // A part's pieces: [{ triangles, part }], one for each thing that gets an outline of its own. part is the one it's a shape of.
@@ -171,6 +178,45 @@ function makePieces(part) {
   for (let { mirror } of repeat) if (mirror) { let i = 'xyz'.indexOf(mirror), other = p => p.map((n, j) => (i === j ? -n : n)); list = [...list, ...map(list, other)]; }
   return list;
 }
+
+// The names of a model's states, in the order of its parts
+export function statesOf(model) {
+  let out = new Set(), look = p => { if (p.when) out.add(p.when); p.parts?.forEach(look); };
+  model.parts.forEach(look);
+  return [...out];
+}
+// The model with only what's there in a state: the first one, if none is given. Parts without a state are always there.
+let inStates = new WeakMap();
+export function inState(model, state = statesOf(model)[0]) {
+  let known = inStates.get(model) || inStates.set(model, new Map()).get(model);
+  let only = parts => { let left = parts.filter(p => !p.when || p.when === state).map(p => { let inner = p.parts && only(p.parts); return inner === p.parts ? p : { ...p, parts: inner }; }); return left.length === parts.length && left.every((p, i) => p === parts[i]) ? parts : left; };
+  if (!known.has(state)) { let parts = only(model.parts); known.set(state, parts === model.parts ? model : { ...model, parts }); }
+  return known.get(state);
+}
+// A model in pieces that come and go together: [{ blink, model }]. What's always there has no blink.
+let blinks = new WeakMap();
+export function blinksOf(model) {
+  if (blinks.has(model)) return blinks.get(model);
+  let found = new Map(), look = (p, of) => { let b = p.blink || of; if (p.parts) p.parts.forEach(q => look(q, b)); else found.set(`${b}`, b); };
+  model.parts.forEach(p => look(p));
+  let only = (parts, key, of) => parts.flatMap(p => {
+    let b = p.blink || of;
+    if (!p.parts) return `${b}` === key ? [p] : [];
+    let left = only(p.parts, key, b);
+    return !left.length ? [] : left.length === p.parts.length && left.every((q, i) => q === p.parts[i]) ? [p] : [{ ...p, parts: left }];
+  });
+  let list = found.size < 2 ? [{ blink: [...found.values()][0], model }] : [...found].map(([key, blink]) => ({ blink, model: { ...model, parts: only(model.parts, key) } }));
+  blinks.set(model, list);
+  return list;
+}
+// Whether something with that blink is there, at a time in seconds
+export function isThere(blink, t = 0) {
+  if (!blink) return true;
+  let [every, from, to] = blink, share = (t / every) % 1;
+  return from <= to ? share >= from && share < to : share >= from || share < to;
+}
+// Its glows: { at, part }, one for each copy
+export let glowsOf = model => model.parts.flatMap(piecesOf).filter(p => p.part.type === 'glow').map(({ triangles, part }) => ({ at: triangles[0][0].at, part }));
 
 // How a mesh stands in a rectangle on a room's floor: in its middle, on what's under it, turned by `facing` quarters and as big as
 // fits. Changes the places to the room's, and normals with them.
@@ -247,9 +293,18 @@ export function cleanModel(x) {
     if (['turned', 'tube'].includes(p.type)) has('sides', n => { ok(Number.isInteger(n) && n >= 3 && n <= 64, `The sides of ${what}`); return n; });
     if (['turned', 'cut'].includes(p.type)) has('axis', a => { ok(a in AXES, `The axis of ${what}`); return a; });
     if (['box', 'beam'].includes(p.type)) has('bevel', n => number(n, `The bevel of ${what}`, 0)), has('faces', f => { ok(typeof f === 'object', `The faces of ${what}`); return Object.fromEntries(Object.entries(f).filter(([k, v]) => /^[xyz][+-]$/.test(k) && v).map(([k, v]) => [k, label(v, 'A swatch')])); });
+    if (p.type === 'glow') {
+      out.radius = number(p.radius, `The radius of ${what}`, 0.5, 500);
+      ok(p.color === undefined || /^#[\da-f]{6}$/i.test(p.color), `The color of ${what}`);
+      if (p.color) out.color = p.color;
+      has('height', n => number(n, `The height of ${what}`, 0.5, 500));
+      for (let key of ['strength', 'flicker', 'lying']) has(key, n => number(n, `The ${key} of ${what}`, 0, 1));
+    }
+    has('blink', v => { ok(Array.isArray(v) && v.length === 3, `The blinking of ${what}`); return [number(v[0], `The blinking of ${what}`, 0.1, 600), ...v.slice(1).map(n => number(n, `The blinking of ${what}`, 0, 1))]; });
+    if (p.when) out.when = label(p.when, `The state of ${what}`);
     has('at', v => numbers(v, 3, `The place of ${what}`));
     has('rotate', v => numbers(v, 3, `The turn of ${what}`, -360, 360));
-    if (p.type !== 'group') has('swatch', s => label(s, 'A swatch')), has('scale', n => number(n, `The swatch of ${what}`, 0.1, 20)), has('shift', v => numbers(v, 2, `The swatch of ${what}`)), has('quarter', n => { ok([0, 1, 2, 3].includes(n), `The swatch of ${what}`); return n; });
+    if (!['group', 'glow'].includes(p.type)) has('swatch', s => label(s, 'A swatch')), has('scale', n => number(n, `The swatch of ${what}`, 0.1, 20)), has('shift', v => numbers(v, 2, `The swatch of ${what}`)), has('quarter', n => { ok([0, 1, 2, 3].includes(n), `The swatch of ${what}`); return n; });
     has('repeat', list => {
       ok(Array.isArray(list) && list.length <= MOST.repeats, `The copies of ${what}`);
       let some = n => { ok(Number.isInteger(n) && n >= 1 && n <= MOST.copies, `The copies of ${what}`); return n; };

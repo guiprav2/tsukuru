@@ -226,7 +226,7 @@
           >
             <div data-room="" class="absolute inset-0 m-auto touch-none">
               <div
-                class="absolute inset-0 overflow-hidden rounded-3xl bg-white shadow-2xl isolate [&amp;:has(~canvas)]:hidden"
+                class="absolute inset-0 overflow-hidden rounded-3xl bg-white shadow-2xl isolate [&amp;:has(~.Space-view)]:hidden"
               >
                 <div class="absolute inset-0 isolate">
                   <div
@@ -345,12 +345,12 @@
                   ></div>
                 </div>
               </div>
-              <canvas
+              <div
                 wf-if="state.roomBuilder.space"
-                class="pointer-events-none absolute inset-0 size-full"
+                class="pointer-events-none absolute inset-0 size-full Space-view"
                 wf-onattach="post('roomBuilder.mountSpace', _1)"
-                wf-ondetach="post('roomBuilder.unmountSpace')"
-              ></canvas>
+                wf-ondetach="post('roomBuilder.unmountSpace', _1)"
+              ></div>
               <div
                 class="pointer-events-none absolute inset-0"
                 wf-onattach="post('roomBuilder.mountFloor', _1)"
@@ -475,6 +475,177 @@
               >
                 <i class="nf nf-fa-rotate_left text-xs"></i>
               </button>
+              <div class="menu relative">
+                <button
+                  type="button"
+                  title="Camera: angle, perspective, and where it looks"
+                  aria-label="Camera"
+                  class="View-camera flex h-8 items-center rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px active:shadow-[0_1px_0_#78716c] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+                  wf-class="{{state.roomBuilder.menu === 'camera' ? 'bg-stone-900 text-white' : 'bg-stone-200 hover:bg-white'}}"
+                  wf-onclick="post('roomBuilder.toggleMenu', 'camera')"
+                  value=""
+                >
+                  <i class="nf nf-fa-video_camera text-xs"></i>
+                </button>
+                <div
+                  wf-if="state.roomBuilder.menu === 'camera'"
+                  hidden=""
+                  class="Camera-panel absolute left-0 top-10 w-72 rounded-md bg-white p-3 text-sm shadow-lg"
+                >
+                  <div class="flex flex-col gap-1.5">
+                    <label
+                      class="Camera-yaw flex items-center gap-2"
+                      title="Degrees around the room. Drag with Alt or the middle button to turn and tilt"
+                      ><span class="w-12 shrink-0">Turn</span
+                      ><input
+                        type="range"
+                        class="min-w-0 flex-1 cursor-pointer accent-amber-500"
+                        min="0"
+                        max="360"
+                        step="1"
+                        wf-value="state.roomBuilder.aim.yaw"
+                        wf-oninput="post('roomBuilder.aimField', 'yaw', event.target.value)"
+                        value="180" /><input
+                        type="number"
+                        class="h-6 min-w-0 rounded bg-stone-100 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500 w-16"
+                        min="0"
+                        max="360"
+                        step="1"
+                        wf-value="state.roomBuilder.aim.yaw"
+                        wf-onchange="post('roomBuilder.aimField', 'yaw', event.target.value)"
+                        value="" /></label
+                    ><label
+                      class="Camera-pitch flex items-center gap-2"
+                      title="Degrees over the floor: 30 is the usual, 90 straight down, less than 0 from below"
+                      ><span class="w-12 shrink-0">Tilt</span
+                      ><input
+                        type="range"
+                        class="min-w-0 flex-1 cursor-pointer accent-amber-500"
+                        min="-90"
+                        max="90"
+                        step="1"
+                        wf-value="state.roomBuilder.aim.pitch"
+                        wf-oninput="post('roomBuilder.aimField', 'pitch', event.target.value)"
+                        value="0" /><input
+                        type="number"
+                        class="h-6 min-w-0 rounded bg-stone-100 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500 w-16"
+                        min="-90"
+                        max="90"
+                        step="1"
+                        wf-value="state.roomBuilder.aim.pitch"
+                        wf-onchange="post('roomBuilder.aimField', 'pitch', event.target.value)"
+                        value="" /></label
+                    ><label
+                      class="Camera-fov flex items-center gap-2"
+                      title="Field of view, in degrees. 0 is without perspective"
+                      ><span class="w-12 shrink-0">FOV</span
+                      ><input
+                        type="range"
+                        class="min-w-0 flex-1 cursor-pointer accent-amber-500"
+                        min="0"
+                        max="120"
+                        step="1"
+                        wf-value="state.roomBuilder.aim.fov"
+                        wf-oninput="post('roomBuilder.aimField', 'fov', event.target.value)"
+                        value="60" /><input
+                        type="number"
+                        class="h-6 min-w-0 rounded bg-stone-100 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500 w-16"
+                        min="0"
+                        max="120"
+                        step="1"
+                        wf-value="state.roomBuilder.aim.fov"
+                        wf-onchange="post('roomBuilder.aimField', 'fov', event.target.value)"
+                        value="" /></label
+                    ><label
+                      class="Camera-scale flex items-center gap-2"
+                      title="How big things are where it looks"
+                      ><span class="w-12 shrink-0">Closer</span
+                      ><input
+                        type="range"
+                        class="min-w-0 flex-1 cursor-pointer accent-amber-500"
+                        min="0.25"
+                        max="4"
+                        step="0.05"
+                        wf-value="state.roomBuilder.aim.scale"
+                        wf-oninput="post('roomBuilder.aimField', 'scale', event.target.value)"
+                        value="2.15" /><input
+                        type="number"
+                        class="h-6 min-w-0 rounded bg-stone-100 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500 w-16"
+                        min="0.25"
+                        max="4"
+                        step="0.05"
+                        wf-value="state.roomBuilder.aim.scale"
+                        wf-onchange="post('roomBuilder.aimField', 'scale', event.target.value)"
+                        value=""
+                    /></label>
+                    <div
+                      class="flex items-center gap-2"
+                      title="The place that the camera looks at: x and y on the floor, and height"
+                    >
+                      <span class="w-12 shrink-0">Look at</span
+                      ><input
+                        type="number"
+                        step="8"
+                        title="Look at x on the floor, in px"
+                        aria-label="Look at x on the floor, in px"
+                        class="h-6 min-w-0 rounded bg-stone-100 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500 w-0 flex-1"
+                        wf-value="state.roomBuilder.aim.x"
+                        wf-onchange="post('roomBuilder.aimField', 'x', event.target.value)"
+                        value=""
+                      /><input
+                        type="number"
+                        step="8"
+                        title="Look at y on the floor, in px"
+                        aria-label="Look at y on the floor, in px"
+                        class="h-6 min-w-0 rounded bg-stone-100 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500 w-0 flex-1"
+                        wf-value="state.roomBuilder.aim.y"
+                        wf-onchange="post('roomBuilder.aimField', 'y', event.target.value)"
+                        value=""
+                      /><input
+                        type="number"
+                        step="8"
+                        title="Look at this height, in px"
+                        aria-label="Look at this height, in px"
+                        class="h-6 min-w-0 rounded bg-stone-100 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500 w-0 flex-1"
+                        wf-value="state.roomBuilder.aim.up"
+                        wf-onchange="post('roomBuilder.aimField', 'up', event.target.value)"
+                        value=""
+                      />
+                    </div>
+                  </div>
+                  <div class="mt-3 flex gap-1">
+                    <button
+                      type="button"
+                      title="Have the room open like this"
+                      class="Camera-save h-7 flex-1 whitespace-nowrap rounded px-2 text-xs font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                      wf-class="{{state.roomBuilder.cameraMoved ? 'bg-amber-300 hover:bg-amber-200' : 'bg-stone-100 text-stone-400'}}"
+                      wf-onclick="post('roomBuilder.keepCamera')"
+                      value=""
+                    >
+                      Save as default</button
+                    ><button
+                      type="button"
+                      title="Go back to how the room opens"
+                      class="Camera-default h-7 flex-1 whitespace-nowrap rounded px-2 text-xs font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 bg-stone-100 hover:bg-stone-200"
+                      wf-onclick="post('roomBuilder.homeCamera')"
+                      value=""
+                    >
+                      Default</button
+                    ><button
+                      type="button"
+                      title="Go to the angle of the flat picture"
+                      class="Camera-usual h-7 flex-1 whitespace-nowrap rounded px-2 text-xs font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 bg-stone-100 hover:bg-stone-200"
+                      wf-onclick="post('roomBuilder.usualCamera')"
+                      value=""
+                    >
+                      Usual
+                    </button>
+                  </div>
+                  <p class="mt-2 text-xs text-stone-500">
+                    Alt+drag or middle-drag turns and tilts it.
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
           <div class="menu relative">

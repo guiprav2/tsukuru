@@ -1,13 +1,14 @@
-// Isometric rooms in 3D, with plain WebGL 2: the same boxes, seen from any side. The camera is the one of helpers/view.js, so
-// from the usual side everything is where the flat picture has it, to the pixel.
+// Isometric rooms in 3D, with plain WebGL 2: the same boxes, seen from anywhere. The camera is described in helpers/lens.js. The usual
+// one is that of helpers/view.js, so with that, everything is where the flat picture has it, to the pixel.
 //
 // Paintings are for one side each, and projected onto the boxes from there, so they're exact once the room is turned to it.
 // What they can't reach, while it turns, shows its color instead. Only floors take another side's painting where they have none
 // of their own: they're flat and seen from above on every side, so it lies on them as it would for real.
 //
-// Places are in the room's px: x and y on the floor, z up. On the picture, turned by an angle around the floor's middle,
-// they're at (u - v, (u + v) / 2 - z), and u + v + z says how near they are: going 1 px toward the viewer adds 1 to each.
-import { STRIDE, meshOf, stand } from './model.js';
+// Places are in the room's px: x and y on the floor, z up. On paintings, turned by an angle around the floor's middle,
+// they're at (u - v, (u + v) / 2 - z). How near they are is as in helpers/lens.js: 1 px toward the viewer on each of them adds 3.
+import { STRIDE, blinksOf, glowsOf, isThere, meshOf, stand } from './model.js';
+import { DEEP, lensOf } from './lens.js';
 import { heightAt } from './view.js';
 
 let DARK = { 'x+': 0.13, 'y+': 0.1, 'x-': 0.05, 'y-': 0.07 }; // the tops of ramps, as in helpers/view.js
@@ -47,37 +48,43 @@ export function linesOf(rect, tile) {
 
 let HEAD = `#version 300 es
 precision highp float; precision highp int;
-uniform vec2 turn; uniform vec4 middle; uniform vec3 size;
-// middle: of the floor, and where that is on the picture. size: the picture's, and how far places can be from it
-vec3 onPicture(vec3 p, vec2 turn) {
-  p.xy -= middle.xy;
-  vec2 q = vec2(turn.x * p.x - turn.y * p.y, turn.y * p.x + turn.x * p.y);
-  return vec3(middle.zw + vec2(q.x - q.y, (q.x + q.y) * 0.5 - p.z), q.x + q.y + p.z);
+const float HALF = 0.70710678, RISE = 1.22474487;
+uniform vec2 turn; uniform vec4 middle;
+// The camera: what it looks at, where that is on the picture, how big things are there and how much they shrink further away,
+// sine and cosine of its pitch, what depth is made of, and which part of the picture the canvas has. See lensOf in lens.js
+uniform vec3 aim; uniform vec4 mid; uniform vec2 tilt, depth; uniform vec4 window;
+vec3 turnedBy(vec3 n, vec2 by) { return vec3(by.x * n.x - by.y * n.y, by.y * n.x + by.x * n.y, n.z); }
+vec4 seen(vec3 p) {
+  p = turnedBy(p - aim, turn);
+  float h = (p.x + p.y) * HALF, high = p.z / RISE, near = (h * tilt.y + high * tilt.x) * ${DEEP.toFixed(8)}, w = 1.0 - near * mid.w;
+  vec2 on = (mid.xy - window.xy) / window.zw * 2.0 * w + vec2((p.x - p.y) * HALF, h * tilt.x - high * tilt.y) * mid.z / window.zw * 2.0;
+  return vec4(on.x - w, w - on.y, depth.x * near + depth.y, w);
 }
-vec4 onScreen(vec3 p) { return vec4(p.x / size.x * 2.0 - 1.0, 1.0 - p.y / size.y * 2.0, -p.z / size.z, 1.0); }
+// Moved on the picture by px, which are as big as those at the place itself, and nearer
+vec4 moved(vec4 to, vec2 px, float near) { return vec4(to.x + px.x / window.z * 2.0, to.y - px.y / window.w * 2.0, to.z + (depth.x + to.z / to.w * mid.w) * near, to.w); }
 `;
 let BOXES = [HEAD + `
 layout(location = 0) in vec3 place; layout(location = 1) in vec4 color; layout(location = 2) in vec4 about; // normal, seen, order
 uniform float nearer; uniform vec2 from; uniform int side; // where it was painted from
-out vec3 painter; out vec3 shown; out vec2 spot; flat out float seen;
+vec3 onPicture(vec3 p, vec2 turn) { p = turnedBy(vec3(p.xy - middle.xy, p.z), turn); return vec3(middle.zw + vec2(p.x - p.y, (p.x + p.y) * 0.5 - p.z), (p.x + p.y) * 1.125 + p.z * 0.75); }
+out vec3 painter; out vec3 shown; out vec2 spot; flat out float reached;
 void main() {
-  vec3 p = onPicture(place, turn);
   painter = onPicture(place, from);
   vec2 n = vec2(turn.x * about.x - turn.y * about.y, turn.y * about.x + turn.x * about.y);
   shown = color.rgb * (1.0 - (dot(about.xy, about.xy) > 0.0 ? 0.27 + 0.09 * (n.x - n.y) : color.a));
   spot = place.xy / (middle.xy * 2.0);
-  seen = float((int(about.z + 0.5) >> side) & 1);
-  gl_Position = onScreen(p + vec3(0.0, 0.0, about.w + nearer));
+  reached = float((int(about.z + 0.5) >> side) & 1);
+  gl_Position = moved(seen(place), vec2(0.0), about.w + nearer);
 }`, `#version 300 es
 precision highp float; precision highp int;
-in vec3 painter; in vec3 shown; in vec2 spot; flat in float seen;
+in vec3 painter; in vec3 shown; in vec2 spot; flat in float reached;
 uniform vec3 size; uniform sampler2D picture, hidden, flats; uniform vec4 at, ink; uniform float tint, alpha; uniform bool painted, isFloor;
 out vec4 result;
 void main() {
   vec4 plain = vec4(shown, 1.0);
   if (isFloor) plain = texture(flats, spot);
   if (ink.a > 0.0) plain = ink;
-  else if (painted && seen > 0.5) {
+  else if (painted && reached > 0.5) {
     float nearest = -(texture(hidden, vec2(painter.x / size.x, 1.0 - painter.y / size.y)).r * 2.0 - 1.0) * size.z;
     if (nearest <= painter.z + ${EPS.toFixed(1)}) {
       vec2 uv = (painter.xy - at.xy) / at.zw;
@@ -96,15 +103,15 @@ let MODELS = [HEAD + `
 layout(location = 0) in vec3 place; layout(location = 1) in vec3 normal; layout(location = 2) in vec3 outward; layout(location = 3) in vec4 look; // on the swatch, which, shine
 uniform float outline, ground;
 out vec3 facing; out vec2 uv; flat out float swatch; out float shine; out float height;
-vec3 turned(vec3 n) { return vec3(turn.x * n.x - turn.y * n.y, turn.y * n.x + turn.x * n.y, n.z); }
 void main() {
-  vec3 p = onPicture(place, turn), o = turned(outward);
-  vec2 away = vec2(o.x - o.y, (o.x + o.y) * 0.5 - o.z * 1.2247);
-  if (outline > 0.0) p += vec3(away / max(length(away), 0.001) * outline, -1.5);
-  facing = turned(normal); uv = look.xy; swatch = look.z; shine = look.w; height = (place.z - ground) / 1.2247;
-  gl_Position = onScreen(p);
+  vec4 p = seen(place); vec3 o = turnedBy(outward, turn);
+  vec2 away = vec2((o.x - o.y) * HALF, (o.x + o.y) * HALF * tilt.x - o.z * tilt.y);
+  if (outline > 0.0) p = moved(p, away / max(length(away), 0.001) * outline * max(p.w, 1.0), -1.5);
+  facing = turnedBy(normal, turn); uv = look.xy; swatch = look.z; shine = look.w; height = (place.z - ground) / 1.2247;
+  gl_Position = p;
 }`, `#version 300 es
 precision highp float; precision highp int; precision highp sampler2DArray;
+uniform vec2 tilt;
 in vec3 facing; in vec2 uv; flat in float swatch; in float shine; in float height;
 uniform sampler2DArray swatches; uniform float outline, alpha, across, bright, soft;
 out vec4 result;
@@ -118,20 +125,57 @@ void main() {
   vec3 color = paint.rgb;
   if (paint.a < 0.5) { result = vec4(color, 1.0); return; } // it shines by itself
   vec3 n = normalize(facing), sun = normalize(vec3(-0.05, 0.62, 0.78));
-  float lit = max(0.0, dot(n, sun)), gloss = pow(max(0.0, dot(n, normalize(sun + vec3(0.61237, 0.61237, 0.5)))), 28.0);
+  float lit = max(0.0, dot(n, sun)), gloss = pow(max(0.0, dot(n, normalize(sun + vec3(vec2(tilt.y * 0.70710678), tilt.x)))), 28.0);
   float light = (mix(0.34, 0.76, soft) + mix(1.2, 0.55, soft) * pow(lit, 1.3) + 0.12 * max(0.0, -0.7 * n.y - 0.2 * n.x)) * mix(0.72 + 0.28 * min(1.0, height / 22.0), 1.0, soft);
   light *= bright;
   light = (floor(light * 9.0 + dither * 0.2) + 0.6) / 9.0;
   color *= light * (1.0 + max(0.0, 1.0 - light) * vec3(-0.18, 0.0, 0.12) + max(0.0, light - 1.0) * vec3(0.1, 0.0, -0.12));
   result = vec4(color + (gloss * 0.3 + shine * lit * lit * 0.32) * vec3(1.0, 0.93, 0.74), 1.0);
 }`];
+// Light in the air. It's added to what's behind it, and also tints that, or it wouldn't show on anything white. In a few steps, with a dither between them, like the models' own light.
+let GLOWS = [HEAD + `
+layout(location = 0) in vec3 place; layout(location = 1) in vec3 off; layout(location = 2) in vec2 corner; layout(location = 3) in vec4 color;
+out vec2 uv; flat out vec4 light;
+void main() { uv = corner; light = color; gl_Position = moved(seen(place), off.xy, off.z); }`, `#version 300 es
+precision highp float; precision highp int;
+in vec2 uv; flat in vec4 light; out vec4 result;
+const float ORDER[16] = float[](0., 8., 2., 10., 12., 4., 14., 6., 3., 11., 1., 9., 15., 7., 13., 5.);
+void main() {
+  float left = max(0.0, 1.0 - length(uv)), dither = (ORDER[(int(gl_FragCoord.y) % 4) * 4 + int(gl_FragCoord.x) % 4] + 0.5) / 16.0;
+  float much = floor(left * left * (3.0 - 2.0 * left) * 10.0 + dither) / 10.0;
+  if (much <= 0.0) discard;
+  result = light * much;
+  result.a += 0.006; // so that rounding never leaves it below half of the color (see _glows)
+}`];
+// How bright something that flickers is, from 0 to 1, at a time in seconds: quick little jumps over a slow wave. seed: so that
+// two of them don't go together
+export function flickerAt(t, much, seed = 0) {
+  if (!t || !much) return 1;
+  let x = Math.sin(Math.floor(t * 24) * 12.9898 + seed * 78.233) * 43758.5453;
+  return 1 - much * (0.7 * (x - Math.floor(x)) + 0.3 * (0.5 + 0.5 * Math.sin(t * 2.3 + seed)));
+}
 let FIGURES = [HEAD + `
-layout(location = 0) in vec3 place; layout(location = 1) in vec2 corner;
+layout(location = 0) in vec3 place; layout(location = 1) in vec3 off; layout(location = 2) in vec2 corner;
+uniform bool whole; // for characters, so that their pixels lie on the picture's
 out vec2 uv;
-void main() { uv = corner; gl_Position = onScreen(place); }`, `#version 300 es
+void main() {
+  uv = corner;
+  vec4 p = seen(place);
+  if (whole && p.w > 0.0) p.xy = (floor((p.xy / p.w * vec2(0.5, -0.5) + 0.5) * window.zw + 0.5) / window.zw - 0.5) * vec2(2.0, -2.0) * p.w;
+  gl_Position = moved(p, off.xy, off.z);
+}`, `#version 300 es
 precision highp float;
 in vec2 uv; uniform sampler2D sheet; out vec4 result;
 void main() { result = texture(sheet, uv); if (result.a < 0.02) discard; }`]; // premultiplied
+
+// A view in an element of the page, in a new canvas each time: one that was closed can't show anything again, and wf-if puts
+// the same elements back. again: called if the browser took the canvas' graphics away, as it may, to open another.
+export function spaceIn(host, again) {
+  let canvas = Object.assign(document.createElement('canvas'), { className: 'block size-full' }), space = new Space(canvas);
+  canvas.addEventListener('webglcontextlost', () => setTimeout(() => !space.closed && host.isConnected && again(), 500));
+  host.replaceChildren(canvas);
+  return space;
+}
 
 export class Space {
   // Throws if the browser has no WebGL 2
@@ -142,6 +186,7 @@ export class Space {
     this.boxes = this._program(BOXES);
     this.figures = this._program(FIGURES);
     this.shapes = this._program(MODELS);
+    this.glows = this._program(GLOWS);
     this.models = [];
     this.textures = new Map(); // by image, canvas or sheet
     this.groups = [];
@@ -149,10 +194,15 @@ export class Space {
     this.figureArray = gl.createVertexArray();
     gl.bindVertexArray(this.figureArray);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.figureBuffer);
-    for (let [i, n, from] of [[0, 3, 0], [1, 2, 12]]) gl.enableVertexAttribArray(i), gl.vertexAttribPointer(i, n, gl.FLOAT, false, 20, from);
-    let ring = Object.assign(document.createElement('canvas'), { width: 48, height: 24 }), c = ring.getContext('2d');
-    c.ellipse(24, 12, 21.5, 9.5, 0, 0, 7);
-    Object.assign(c, { fillStyle: '#fcd34d66', strokeStyle: '#fbbf24', lineWidth: 4 }), c.fill(), c.stroke();
+    for (let [i, n, from] of [[0, 3, 0], [1, 3, 12], [2, 2, 24]]) gl.enableVertexAttribArray(i), gl.vertexAttribPointer(i, n, gl.FLOAT, false, 32, from);
+    this.glowBuffer = gl.createBuffer();
+    this.glowArray = gl.createVertexArray();
+    gl.bindVertexArray(this.glowArray);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.glowBuffer);
+    for (let [i, n, from] of [[0, 3, 0], [1, 3, 12], [2, 2, 24], [3, 4, 32]]) gl.enableVertexAttribArray(i), gl.vertexAttribPointer(i, n, gl.FLOAT, false, 48, from);
+    let ring = Object.assign(document.createElement('canvas'), { width: 48, height: 48 }), c = ring.getContext('2d');
+    c.arc(24, 24, 20.5, 0, 7);
+    Object.assign(c, { fillStyle: '#fcd34d66', strokeStyle: '#fbbf24', lineWidth: 6 }), c.fill(), c.stroke();
     this.ring = ring;
     let dark = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }), s = dark.getContext('2d');
     for (let i = 0; i < 12; i++) s.fillStyle = 'rgb(0 0 0 / 0.085)', s.beginPath(), s.roundRect(1 + i, 1 + i, 62 - 2 * i, 62 - 2 * i, 12 - i * 0.8), s.fill();
@@ -200,7 +250,7 @@ export class Space {
     let { gl } = this, { floor } = view, groups = new Map(), old = this.groups;
     this._drop();
     Object.assign(this, { view, side, middle: [floor.width / 2, floor.height / 2, ...view.to(floor.width / 2, floor.height / 2)], size: [view.width, view.height, view.width + view.height + 2000] });
-    Object.assign(this.canvas, { width: view.width, height: view.height });
+    this._window({ x: 0, y: 0, w: view.width, h: view.height });
     // of: the picture that they hide things in, also where it isn't on them
     let groupOf = (picture, start, isFloor, of = picture) => {
       let key = `${picture?.key ?? ''} ${of?.key ?? ''} ${start} ${isFloor}`;
@@ -254,20 +304,31 @@ export class Space {
       this.swatches = { from: swatches, texture, size };
     }
     this.models = boxes.map(({ rect, start, model }) => {
-      let mesh = stand(meshOf(model, swatches.names), model, rect), array = gl.createVertexArray(), buffer = gl.createBuffer(), key = `${model.name} ${rect.x} ${rect.y} ${start}`;
+      let split = blinksOf(model), meshes = split.map(s => stand(meshOf(s.model, swatches.names), model, rect)), corners = 0;
+      let pieces = meshes.map((m, i) => { let from = corners; corners += m.length / STRIDE; return { blink: split[i].blink, from, count: m.length / STRIDE }; }), mesh = new Float32Array(corners * STRIDE);
+      meshes.forEach((m, i) => mesh.set(m, pieces[i].from * STRIDE));
+      let array = gl.createVertexArray(), buffer = gl.createBuffer(), key = `${model.name} ${rect.x} ${rect.y} ${start}`;
       gl.bindVertexArray(array);
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
       gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.STATIC_DRAW);
       for (let [i, n, from] of [[0, 3, 0], [1, 3, 3], [2, 3, 6], [3, 4, 9]]) gl.enableVertexAttribArray(i), gl.vertexAttribPointer(i, n, gl.FLOAT, false, STRIDE * 4, from * 4);
-      return { outline: model.outline ?? 1.1, light: model.light ?? 1, soft: model.soft || 0, cutaway: model.cutaway, key, rect, start, array, buffer, count: mesh.length / STRIDE, alpha: had.find(m => m.key === key)?.alpha };
+      // Where its glows are, and next to that 1 px further, for how much bigger or smaller it stands there
+      let glows = split.flatMap(({ blink, model }) => glowsOf(model).map(g => ({ ...g, blink }))), spots = new Float32Array(glows.length * STRIDE * 2);
+      glows.forEach(({ at }, i) => { spots.set(at, i * STRIDE * 2); spots.set([at[0] + 1, at[1], at[2]], (i * 2 + 1) * STRIDE); });
+      spots = stand(spots, model, rect);
+      glows = glows.map(({ blink, part: { radius, height = radius, color = '#ffd98a', strength = 0.6, flicker = 0, lying } }, i) => {
+        let [a, b] = [0, 1].map(j => [...spots.subarray((i * 2 + j) * STRIDE, (i * 2 + j) * STRIDE + 3)]), by = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        return { at: a, radius: radius * by, height: height * by, light: [...[1, 3, 5].map(n => (parseInt(color.slice(n, n + 2), 16) / 255) * strength), strength * 0.5], flicker, lying, blink, seed: rect.x * 0.37 + rect.y * 0.71 }; // all of a lamp's together
+      });
+      return { glows, outline: model.outline ?? 1.1, light: model.light ?? 1, soft: model.soft || 0, cutaway: model.cutaway, key, rect, start, array, buffer, pieces, alpha: had.find(m => m.key === key)?.alpha };
     });
   }
 
-  _models(turn) {
+  _models(lens, t) {
     let { gl } = this, shown = this.models.filter(m => m.alpha > 0), { to } = this.shapes;
     if (!shown.length) return;
-    let shadows = shown.filter(m => m.alpha === 1).map(({ soft, rect: { x, y, w, h, under, bottom } }) => ({ source: soft > 0.4 ? this.softShadow : this.shadow, corners: [[x - 7, y - 7], [x + w + 7, y - 7], [x + w + 7, y + h + 7], [x - 7, y + h + 7]].map(([px, py], i) => [...this._onPicture(px, py, under || bottom || 0, turn, 1), ...[[0, 0], [1, 0], [1, 1], [0, 1]][i]]) }));
-    this._use(turn, this.shapes);
+    let shadows = shown.filter(m => m.alpha === 1).map(({ soft, rect: { x, y, w, h, under, bottom } }) => ({ source: soft > 0.4 ? this.softShadow : this.shadow, corners: [[x - 7, y - 7, 0, 0], [x + w + 7, y - 7, 1, 0], [x + w + 7, y + h + 7, 1, 1], [x - 7, y + h + 7, 0, 1]].map(([px, py, u, v]) => [px, py, under || bottom || 0, 0, 0, 1, u, v]) }));
+    this._use(lens, this.shapes);
     gl.disable(gl.BLEND);
     gl.enable(gl.CULL_FACE);
     gl.activeTexture(gl.TEXTURE0);
@@ -280,26 +341,66 @@ export class Space {
       gl.uniform1f(to.ground, m.rect.under || m.rect.bottom || 0);
       gl.uniform1f(to.bright, m.light);
       gl.uniform1f(to.soft, m.soft);
-      for (let [outline, side] of [[m.outline, gl.FRONT], [0, gl.BACK]]) (outline || side === gl.BACK) && (gl.uniform1f(to.outline, outline), gl.cullFace(side), gl.drawArrays(gl.TRIANGLES, 0, m.count));
+      for (let [outline, side] of [[m.outline, gl.FRONT], [0, gl.BACK]]) (outline || side === gl.BACK) && (gl.uniform1f(to.outline, outline), gl.cullFace(side), m.pieces.forEach(p => isThere(p.blink, t) && gl.drawArrays(gl.TRIANGLES, p.from, p.count)));
     }
     gl.cullFace(gl.BACK);
     // After what they fall on, which can be other models, and without getting in the way of what's drawn later
     gl.depthMask(false);
-    this._quads(shadows, turn);
+    this._quads(shadows, lens);
     gl.depthMask(true);
   }
 
-  // Where a place is on the picture, and how near
-  _onPicture(x, y, z, turn, nearer = 0) {
-    let [cx, cy, mx, my] = this.middle, u = turn[0] * (x - cx) - turn[1] * (y - cy), v = turn[1] * (x - cx) + turn[0] * (y - cy);
-    return [mx + u - v, my + (u + v) / 2 - z, u + v + z + nearer];
+  // Whether anything that shows moves by itself
+  get moves() { return this.models.some(m => m.alpha > 0 && (m.pieces.some(p => p.blink) || m.glows.some(g => g.flicker))); }
+  // Something that's only the same for two times, in seconds, if everything looks the same at both
+  phase(t) {
+    let shown = this.models.filter(m => m.alpha > 0);
+    if (shown.some(m => m.glows.some(g => g.flicker && isThere(g.blink, t)))) return t;
+    return shown.flatMap(m => m.pieces.filter(p => p.blink).map(p => +isThere(p.blink, t))).join('');
+  }
+
+  // After everything else, because it changes how that looks
+  _glows(lens, t) {
+    let { gl } = this, data = [], wide = lens.big, { standing } = this._slopes(lens); // a ball's radius on the picture
+    for (let m of this.models) if (m.alpha > 0) for (let { at: [x, y, z], radius, height, light, flicker, lying, seed, blink } of m.glows) {
+      if (!isThere(blink, t)) continue;
+      let color = light.map(n => n * m.alpha * flickerAt(t, flicker, seed)), w = radius * wide, h = height * wide;
+      let corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [...(lying ? [x + u * radius, y + v * radius, z, 0, 0, 1.5] : [x, y, z, u * w, v * h, -v * h * standing]), u, v, ...color]);
+      for (let i of [0, 1, 2, 0, 2, 3]) data.push(...corners[i]);
+    }
+    if (!data.length) return;
+    this._use(lens, this.glows);
+    gl.enable(gl.BLEND);
+    gl.depthMask(false);
+    gl.bindVertexArray(this.glowArray);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.glowBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.DYNAMIC_DRAW);
+    gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE);
+    gl.drawArrays(gl.TRIANGLES, 0, data.length / 12);
+    // Where nothing's behind it, its opacity has to be as high as its color, twice what it tints with, or the color comes out wrong.
+    gl.colorMask(false, false, false, true);
+    gl.drawArrays(gl.TRIANGLES, 0, data.length / 12);
+    gl.colorMask(true, true, true, true);
+    gl.depthMask(true);
+  }
+
+  // How much nearer something gets per px up on the picture, if it stands, and per px down, if it lies on the floor
+  _slopes({ up, flat, scale }) {
+    let within = n => Math.min(4, Math.max(-4, n)), by = DEEP / Math.SQRT2 / scale;
+    return { standing: within((by * up) / Math.max(flat, 0.01)), lying: within((by * flat) / (Math.abs(up) < 0.01 ? 0.01 : up)) };
+  }
+
+  // Which part of the picture's plane the canvas shows, for cameras that see more than the picture has room for
+  _window({ x, y, w, h }) {
+    let { canvas, view } = this, all = w === view.width && h === view.height && !x && !y;
+    if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
+    Object.assign(canvas.style, all ? { position: '', maxWidth: '', left: '', top: '', width: '', height: '' } : { position: 'absolute', maxWidth: 'none', left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
   }
 
   // For each picture, how near its frontmost thing is at every pixel, from where it was painted
   _hide() {
     let { gl } = this, [width, height] = this.size, frame = gl.createFramebuffer();
     this.hidden = new Map();
-    this._use(QUARTERS[this.side]);
     gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
     gl.drawBuffers([gl.NONE]);
     gl.viewport(0, 0, width, height);
@@ -313,7 +414,7 @@ export class Space {
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, texture, 0);
       gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.bindTexture(gl.TEXTURE_2D, null); // it's what's drawn to
-      gl.uniform2f(this.boxes.to.turn, ...QUARTERS[picture.side ?? this.side]);
+      this._use(lensOf(this.view, { yaw: (picture.side ?? this.side) * 90 }));
       gl.uniform1i(this.boxes.to.painted, 0);
       gl.uniform1i(this.boxes.to.isFloor, 0);
       gl.uniform4f(this.boxes.to.ink, 1, 1, 1, 1); // all of it, whatever its color
@@ -324,18 +425,23 @@ export class Space {
     gl.deleteFramebuffer(frame);
   }
 
-  _use(turn, { program, to } = this.boxes) {
+  _use(lens, { program, to } = this.boxes) {
     let { gl } = this;
     gl.useProgram(program);
-    gl.uniform2f(to.turn, ...turn);
-    gl.uniform4f(to.middle, ...this.middle);
-    gl.uniform3f(to.size, ...this.size);
+    gl.uniform2f(to.turn, lens.cos, lens.sin);
+    gl.uniform3f(to.aim, ...lens.at);
+    gl.uniform4f(to.mid, ...lens.mid, lens.big, lens.shrink);
+    gl.uniform2f(to.tilt, lens.up, lens.flat);
+    gl.uniform2f(to.depth, lens.a, lens.b);
+    gl.uniform4f(to.window, lens.window.x, lens.window.y, lens.window.w, lens.window.h);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
     gl.frontFace(gl.CW);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     if (program !== this.boxes.program) return void gl.disable(gl.CULL_FACE);
     gl.enable(gl.CULL_FACE);
+    gl.uniform4f(to.middle, ...this.middle);
+    gl.uniform3f(to.size, ...this.size);
     gl.bindVertexArray(this.array);
     for (let [name, i] of [['picture', 0], ['flats', 1], ['hidden', 2]]) gl.uniform1i(to[name], i);
     gl.uniform1f(to.nearer, 0);
@@ -347,9 +453,9 @@ export class Space {
 
   // yaw: in quarter turns. cut: from how high up everything is off, or undefined. painted: whether paintings show, with
   // tint from 0 to 1 of the colors over them. figures: { x, y, up, height, sheet: an image, column, row, chosen }.
-  // whole: walls with a cutaway show from behind too. now: ms, for fading, or Infinity to be done with it. Says whether it's still fading.
-  draw({ yaw = 0, cut, painted, tint = 0, lines = false, figures = [], whole, now }) {
-    let { gl } = this, angle = (yaw * Math.PI) / 2, turn = [Math.cos(angle), Math.sin(angle)], passed = Math.min(1, (now - (this.last ?? now)) / FADE), busy = false;
+  // whole: walls with a cutaway show from behind too. t: seconds, for what flickers and blinks, or none for it to be still. now: ms, for fading, or Infinity to be done with it. Says whether it's still fading.
+  draw({ camera, yaw = 0, cut, painted, tint = 0, lines = false, figures = [], whole, now, t }) {
+    let { gl } = this, lens = lensOf(this.view, camera || { yaw: yaw * 90 }), passed = Math.min(1, (now - (this.last ?? now)) / FADE), busy = false;
     if (now === Infinity) passed = 1;
     else this.last = now;
     for (let g of this.groups) {
@@ -359,12 +465,14 @@ export class Space {
       if (g.alpha !== to) busy = true;
     }
     for (let m of this.models) {
-      let to = (cut !== undefined && m.start >= cut) || (m.cutaway && !whole && !showsFront(m.rect.facing, turn)) ? 0 : 1;
+      let to = (cut !== undefined && m.start >= cut) || (m.cutaway && !whole && !lens.sees(m.rect, m.rect.facing)) ? 0 : 1;
       m.alpha ??= to;
       m.alpha = to ? Math.min(1, m.alpha + passed) : Math.max(0, m.alpha - passed);
       if (m.alpha !== to) busy = true;
     }
     if (!busy) this.last = undefined;
+    if (!camera) lens.window = { x: 0, y: 0, w: this.view.width, h: this.view.height };
+    this._window(lens.window);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -398,46 +506,43 @@ export class Space {
       gl.uniform4f(to.ink, 0, 0, 0, 0);
     };
     if (painted) for (let g of this.groups) if (g.picture) this._texture(g.picture.source); // before anything's bound for drawing
-    this._use(turn);
+    this._use(lens);
     gl.disable(gl.BLEND);
     for (let g of this.groups) if (g.alpha === 1) group(g), ink(g);
-    this._models(turn);
-    this._figures(figures, turn);
+    this._models(lens, t);
+    this._figures(figures, lens);
     // What's fading is drawn as a whole, so that its own insides don't show through it.
-    this._use(turn);
+    this._use(lens);
     let fading = this.groups.filter(g => g.alpha > 0 && g.alpha < 1);
     gl.colorMask(false, false, false, false);
     fading.forEach(group);
     gl.colorMask(true, true, true, true);
     gl.enable(gl.BLEND);
     for (let g of fading) group(g), ink(g);
+    this._glows(lens, t);
     return busy;
   }
 
   // Characters stand upright and always face the camera. What of them is below their position, the tips of their feet, lies on
   // the ground in front of them.
-  _figures(list, turn) {
-    let quads = [];
-    let quad = (source, left, right, top, bottom, nearTop, nearBottom, [u0, v0, u1, v1]) => {
-      quads.push({ source, small: source !== this.ring, corners: [[left, top, nearTop, u0, v0], [right, top, nearTop, u1, v0], [right, bottom, nearBottom, u1, v1], [left, bottom, nearBottom, u0, v1]] });
-    };
+  _figures(list, lens) {
+    let quads = [], { standing, lying } = this._slopes(lens), by = lens.scale;
     for (let { x, y, up, height, sheet, column, row, chosen } of list) {
-      let [across, along, near] = this._onPicture(x, y, up, turn), px = Math.round(across), py = Math.round(along), wide = (height * sheet.naturalWidth) / sheet.naturalHeight / 2;
-      let above = Math.round((height * 46) / 56), below = height - above, split = (row + above / height) / 4;
-      if (chosen) quad(this.ring, px - 12, px + 12, py - 6, py + 6, near - 12 + 8, near + 12 + 8, [0, 0, 1, 1]);
-      let front = near + 3 * NEAR;
-      quad(sheet, px - wide, px + wide, py - above, py, front + above, front, [column / 4, row / 4, (column + 1) / 4, split]);
-      quad(sheet, px - wide, px + wide, py, py + below, front, front + 2 * below, [column / 4, split, (column + 1) / 4, (row + 1) / 4]);
+      let wide = ((height * sheet.naturalWidth) / sheet.naturalHeight / 2) * by, above = Math.round((height * 46) / 56), below = height - above, split = (row + above / height) / 4, front = 3 * NEAR;
+      if (chosen) quads.push({ source: this.ring, corners: [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [x + u * 8.5, y + v * 8.5, up, 0, 0, 8, (u + 1) / 2, (v + 1) / 2]) });
+      let quad = (top, bottom, nearTop, nearBottom, v0, v1) => quads.push({ source: sheet, small: true, corners: [[-wide, top, nearTop, column / 4, v0], [wide, top, nearTop, (column + 1) / 4, v0], [wide, bottom, nearBottom, (column + 1) / 4, v1], [-wide, bottom, nearBottom, column / 4, v1]].map(c => [x, y, up, ...c]) });
+      quad(-above * by, 0, front + above * by * standing, front, row / 4, split);
+      quad(0, below * by, front, front + below * by * Math.abs(lying), split, (row + 1) / 4);
     }
-    this._quads(quads, turn);
+    this._quads(quads, lens, true);
   }
 
-  // Flat pictures: { source, small, corners: four [x, y, how near, u, v], on the picture and on the source }
-  _quads(quads, turn) {
+  _quads(quads, lens, whole = false) {
     if (!quads.length) return;
     let { gl } = this, data = quads.flatMap(({ corners: [a, b, c, e] }) => [...a, ...b, ...c, ...a, ...c, ...e]);
     let textures = quads.map(({ source, small }) => this._texture(source, { small, premultiplied: true }));
-    this._use(turn, this.figures);
+    this._use(lens, this.figures);
+    gl.uniform1i(this.figures.to.whole, whole);
     gl.enable(gl.BLEND);
     gl.bindVertexArray(this.figureArray);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.figureBuffer);
@@ -456,5 +561,19 @@ export class Space {
   }
 
   // Gives the graphics memory back at once
-  close() { this.gl.getExtension('WEBGL_lose_context')?.loseContext(); }
+  // What's really on the canvas, to find out why nothing shows: draws it once more, and counts what it covers
+  check(look) {
+    let { gl } = this, { width, height } = this.canvas, pixels = new Uint8Array(width * height * 4), shown = 0;
+    if (gl.isContextLost()) return { lost: true };
+    if (!this.view) return { loaded: false };
+    while (gl.getError());
+    this.draw(look);
+    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    for (let i = 3; i < pixels.length; i += 4) if (pixels[i]) shown++;
+    let info = gl.getExtension('WEBGL_debug_renderer_info');
+    return { width, height, covered: +(shown / width / height).toFixed(3), error: gl.getError(), camera: look.camera, boxes: this.groups.length, models: this.models.length, renderer: gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) };
+  }
+
+  closed = false;
+  close() { this.closed = true; this.gl.getExtension('WEBGL_lose_context')?.loseContext(); }
 }

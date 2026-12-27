@@ -2,12 +2,13 @@
 // the same to outside programs.
 import { startBridge, stopBridge } from '../helpers/bridge.js';
 import { DIRS, loadCharacter } from '../helpers/characters.js';
-import { RISE, cleanModel, frameOf } from '../helpers/model.js';
+import { RISE, cleanModel, frameOf, inState, statesOf } from '../helpers/model.js';
 import * as edit from '../helpers/model-edit.js';
 import { modelHarness } from '../helpers/model-harness.js';
 import { SWATCH, deleteModel, deleteSwatch, listModels, loadModel, newModelId, loadPictures, loadSwatches, saveModel, savePictures, saveSwatch } from '../helpers/models.js';
+import { BEAT } from '../helpers/ambience.js';
 import { hear } from '../helpers/db.js';
-import { Space } from '../helpers/space.js';
+import { Space, spaceIn } from '../helpers/space.js';
 import { viewOf } from '../helpers/view.js';
 
 let TILE = 48, AXES = ['x', 'y', 'z'], COLORS = { x: '#ef4444', y: '#22c55e', z: '#3b82f6' };
@@ -30,6 +31,7 @@ export default class ModelEditor {
     zoom: 3,
     snap: 1, // px, or 0.1
     mode: 'move', // or 'size'
+    shown: '', // the state that the model shows in, if it has any
     guide: true, // whether the box that it should fit in shows
     person: false, // whether someone stands beside it, for scale
     swatches: [], // { name, url, own }
@@ -49,6 +51,7 @@ export default class ModelEditor {
     isSelected: path => this.state.selected.some(p => edit.same(p, path)),
     // The one selected part, or undefined
     part: () => (this.state.selected.length === 1 ? edit.partAt(this.state.model, this.state.selected[0]) : undefined),
+    states: () => (this.state.model ? statesOf(this.state.model) : []),
     picture: () => this.state.pictures[this.state.turn],
     missing: () => this._missing(),
     canUngroup: () => this.state.selected.length === 1 && !!edit.ungroup(this.state.model, this.state.selected[0]),
@@ -123,6 +126,8 @@ export default class ModelEditor {
   _refresh() {
     let { model, state = this.state } = this.state;
     if (!model) return;
+    let states = statesOf(model);
+    if (!states.includes(state.shown)) state.shown = states[0] || '';
     state.canUndo = this._undo.length;
     state.name = model.name;
     state.partName = state.part()?.name || '';
@@ -162,13 +167,16 @@ export default class ModelEditor {
     if (part.type === 'tube') list.push({ title: 'Tube', closes: true, fields: [field('Radius', ['radius'], part.radius), field('Bend', ['bend'], part.bend ?? part.radius * 1.5), field('Sides', ['sides'], part.sides ?? 12, { step: 1 })] });
     if (part.type === 'turned') list.push({ title: 'Around', axis: true, fields: [field('Sides', ['sides'], part.sides ?? 20, { step: 1 })] });
     if (part.type === 'cut') list.push({ title: 'Through', axis: true, fields: [field('Thick', ['thick'], part.thick)] });
+    if (part.type === 'glow') list.push({ title: 'Light', color: part.color || '#ffd98a', fields: [field('Radius', ['radius'], part.radius), field('Height', ['height'], part.height ?? part.radius), field('Strength', ['strength'], part.strength ?? 0.6, { step: 0.05 }), field('Flicker', ['flicker'], part.flicker ?? 0, { step: 0.05 }), field('Lies flat', ['lying'], part.lying ?? 0, { step: 1 })] });
     if (points) list.push({ title: `Point ${point + 1} of ${points.places.length}`, drawn: true, fields: points.names.map((n, i) => field(n, ['point', i], points.places[point][i])) });
     (part.repeat || []).forEach((r, i) => {
       if (r.row) list.push({ title: 'Row', repeat: i, fields: [field('Copies', ['repeat', i, 'row', 0], r.row[0], { step: 1 }), ...AXES.map((n, j) => field(n, ['repeat', i, 'row', 1, j], r.row[1][j]))] });
       else if (r.ring) list.push({ title: 'Ring', repeat: i, fields: [field('Copies', ['repeat', i, 'ring'], r.ring, { step: 1 }), field('Radius', ['repeat', i, 'radius'], r.radius || 0)] });
       else list.push({ title: `Mirrored across ${r.mirror}`, repeat: i, fields: [] });
     });
-    if (part.type !== 'group') list.push({ title: 'Swatch', swatch: true, fields: [field('Scale', ['scale'], part.scale ?? 1, { step: 0.1 }), field('Right', ['shift', 0], part.shift?.[0] ?? 0), field('Down', ['shift', 1], part.shift?.[1] ?? 0)] });
+    list.push({ title: 'Blinks: seconds, from, to', fields: [field('Every', ['blink', 0], part.blink?.[0] ?? 0, { step: 0.1 }), field('From', ['blink', 1], part.blink?.[1] ?? 0, { step: 0.1 }), field('To', ['blink', 2], part.blink?.[2] ?? 0.5, { step: 0.1 })] });
+    list.push({ title: 'Only in state', states: true, when: part.when || '', fields: [] });
+    if (!['group', 'glow'].includes(part.type)) list.push({ title: 'Swatch', swatch: true, fields: [field('Scale', ['scale'], part.scale ?? 1, { step: 0.1 }), field('Right', ['shift', 0], part.shift?.[0] ?? 0), field('Down', ['shift', 1], part.shift?.[1] ?? 0)] });
     return list;
   }
 
@@ -195,7 +203,7 @@ export default class ModelEditor {
       for (let x = 0; x < width; x += TILE) for (let y = 0; y < height; y += TILE) c.fillStyle = (x + y) / TILE % 2 ? '#78736e' : '#807b75', c.fillRect(x, y, TILE, TILE);
       space.load({ view, tile: TILE, flats, rects: [], boxes: [], floorPicture: null, slab: 0 });
     }
-    space.shape([{ rect: { x: (width - w) / 2, y: (height - d) / 2, w, h: d, tall: model.size[2] * RISE }, start: 0, model }], this._swatches);
+    space.shape([{ rect: { x: (width - w) / 2, y: (height - d) / 2, w, h: d, tall: model.size[2] * RISE }, start: 0, model: inState(model, this.state.shown || undefined) }], this._swatches);
   }
 
   _look(yaw) {
@@ -213,11 +221,14 @@ export default class ModelEditor {
       this._dirty = true;
     }
     this._yawAt = now;
-    if (!this._dirty) return;
+    // What blinks or flickers does here too, without touching the handles over it
+    let t = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : Math.floor((now / 1000) * BEAT) / BEAT, phase = this._space.view && this._space.phase(t), moved = phase !== this._phase;
+    this._phase = phase;
+    if (!this._dirty) return void (moved && this._space.view && this._space.draw({ ...this._look(this._yaw), t }));
     this._dirty = false;
     try {
       if (this._drawn || this._space.view !== this._view) this._load(this._space), this._drawn = false;
-      this._space.draw(this._look(this._yaw));
+      this._space.draw({ ...this._look(this._yaw), t });
     } catch (err) {
       console.error(err);
       this.state.error = `It couldn't be drawn: ${err.message}`;
@@ -227,11 +238,11 @@ export default class ModelEditor {
   }
 
   // As a picture, also while the page is in the background
-  async _canvas(turn = this.state.turn, painting = false) {
+  async _canvas(turn = this.state.turn, painting = false, t = 0) {
     let space = new Space(document.createElement('canvas')), { width, height } = this._view, out = Object.assign(document.createElement('canvas'), { width, height });
     try {
       this._load(space);
-      space.draw(this._look(turn));
+      space.draw({ ...this._look(turn), t });
       let ctx = out.getContext('2d'), over = painting && this.state.pictures[turn], [mx, my] = this._middle;
       ctx.drawImage(space.canvas, 0, 0); // right away, before the browser clears it
       ctx.globalAlpha = this.state.opacity;
@@ -300,7 +311,7 @@ export default class ModelEditor {
       let path = this.state.selected[0];
       return void this._follow(ev, (dx, dy) => this._change(edit.changePart(this.state.model, path, handle.drag([dx / zoom, dy / zoom])), { group }));
     }
-    let box = this._stage.getBoundingClientRect(), [mx, my] = this._middle, hit = edit.pick(model, this._yaw, [(ev.clientX - box.left) / zoom - mx, (ev.clientY - box.top) / zoom - my]);
+    let box = this._stage.getBoundingClientRect(), [mx, my] = this._middle, hit = edit.pick(model, this._yaw, [(ev.clientX - box.left) / zoom - mx, (ev.clientY - box.top) / zoom - my], this.state.shown);
     if (brush) return void (hit && this.actions.paint(hit.path, brush, this.state.onlyFace ? hit.face : undefined));
     if (!hit) return void (ev.shiftKey || this.actions.select([]));
     // At the level that's selected now, or a part of the model itself
@@ -469,13 +480,14 @@ export default class ModelEditor {
 
     mountSpace: el => {
       try {
-        this._space = new Space(el);
+        this._space?.close();
+        this._space = spaceIn(el, () => this.actions.mountSpace(el));
         this._dirty = this._drawn = true;
       } catch (err) {
         this.state.error = err.message;
       }
     },
-    unmountSpace: () => { this._space?.close(); this._space = null; },
+    unmountSpace: () => { if (this._space?.canvas.isConnected) return; this._space?.close(); this._space = null; }, // not if another one is there already
     // The canvas and what's over it, with its size on the page
     mountStage: el => { this._stage = el; el.onpointerdown = ev => { this._press(ev); d.update(); }; this._dirty = true; },
     mountPoints: el => { this._sheet = el; el.onpointerdown = ev => { ev.preventDefault(); this._pressPoint(ev); d.update(); }; this._drawPoints(); },
@@ -507,13 +519,14 @@ export default class ModelEditor {
     },
     renameModel: name => name.trim() && this._change({ ...this.state.model, name: name.trim().slice(0, 60) }),
 
-    select: paths => { Object.assign(this.state, { selected: paths, point: 0 }); if (!this._opGroup) this._group = null; this._refresh(); },
+    // Also shows the state that the part is only there in
+    select: paths => { Object.assign(this.state, { selected: paths, point: 0 }); if (paths.length === 1) this.state.shown = edit.whenOf(this.state.model, paths[0]) || this.state.shown; if (!this._opGroup) this._group = null; this._refresh(); },
     pickRow: (row, more) => this.actions.select(more ? (this.state.isSelected(row.path) ? this.state.selected.filter(p => !edit.same(p, row.path)) : [...this.state.selected, row.path]) : [row.path]),
     toggleOpen: row => { let name = row.part.name || ''; this._closed.has(name) ? this._closed.delete(name) : this._closed.add(name); this._refresh(); },
 
     // In the selected group, or beside the selected part
     addPart: (type, more = {}) => {
-      let { model, selected } = this.state, at = selected[0], into = at && edit.partAt(model, at).type === 'group' ? at : at?.slice(0, -1) || [], part = { ...edit.NEW[type], swatch: this.state.brush || this.state.swatches[0]?.name || '', ...more };
+      let { model, selected } = this.state, at = selected[0], into = at && edit.partAt(model, at).type === 'group' ? at : at?.slice(0, -1) || [], part = { ...edit.NEW[type], ...(type !== 'glow' && { swatch: this.state.brush || this.state.swatches[0]?.name || '' }), ...more };
       let next = edit.addPart(model, into, part);
       this._change(next, { selected: [[...into, edit.partAt(next, into).parts.length - 1]] });
     },
@@ -538,7 +551,7 @@ export default class ModelEditor {
       let n = String(value).trim() === '' ? NaN : Number(value), { model, selected } = this.state;
       if (!Number.isFinite(n)) return this._refresh();
       if (path[0] === 'point') return this._setPoint(this.state.points.places[this.state.point].with(path[1], n));
-      let next = p => { let whole = { at: [0, 0, 0], rotate: [0, 0, 0], shift: [0, 0] }[path[0]]; return put(whole ? { ...p, [path[0]]: p[path[0]] || whole } : p, path, ['sides', 'ring'].includes(path.at(-1)) || (path[2] === 'row' && path[3] === 0) ? Math.round(n) : n); };
+      let next = p => { let whole = { at: [0, 0, 0], rotate: [0, 0, 0], shift: [0, 0], blink: [1, 0, 0.5] }[path[0]]; if (path[0] === 'blink' && path[1] === 0 && n <= 0) { let { blink, ...rest } = p; return rest; } return put(whole ? { ...p, [path[0]]: p[path[0]] || whole } : p, path, ['sides', 'ring'].includes(path.at(-1)) || (path[2] === 'row' && path[3] === 0) ? Math.round(n) : n); };
       try {
         let changed = selected.length ? edit.changePart(model, selected[0], next) : next(model);
         cleanModel(changed);
@@ -548,6 +561,10 @@ export default class ModelEditor {
         this._refresh();
       }
     },
+    setColor: color => this._set(p => ({ ...p, color })),
+    // The state that a part is only there in, or '' for all
+    setWhen: when => { when = String(when).trim().slice(0, 60); this._set(({ when: _, ...p }) => (when ? { ...p, when } : p)); this.state.shown = when || this.state.shown; this._refresh(); },
+    showState: state => { this.state.shown = state; this._refresh(); },
     setAxis: axis => this._set(p => ({ ...p, axis })),
     toggleClosed: () => this._set(({ closed, ...p }) => (closed ? p : { ...p, closed: true })),
     turnPart: axis => this._set(p => ({ ...p, rotate: (p.rotate || [0, 0, 0]).map((n, i) => (AXES[i] === axis ? (n + 90) % 360 : n)) })),
@@ -582,7 +599,7 @@ export default class ModelEditor {
     toggleFace: () => { this.state.onlyFace = !this.state.onlyFace; },
     // path: of a part, or several. A group's parts all get it. face: of a box or beam, like 'z+', for only that one
     paint: (paths, swatch, face) => {
-      let all = p => { if (p.type === 'group') return { ...p, parts: p.parts.map(all) }; if (face && ['box', 'beam'].includes(p.type)) return { ...p, faces: { ...p.faces, [face]: swatch } }; let { faces, ...rest } = p; return { ...rest, swatch }; };
+      let all = p => { if (p.type === 'glow') return p; if (p.type === 'group') return { ...p, parts: p.parts.map(all) }; if (face && ['box', 'beam'].includes(p.type)) return { ...p, faces: { ...p.faces, [face]: swatch } }; let { faces, ...rest } = p; return { ...rest, swatch }; };
       this._change((Array.isArray(paths[0]) ? paths : [paths]).reduce((m, path) => edit.changePart(m, path, all), this.state.model));
     },
     quarter: () => this._set(p => ({ ...p, quarter: ((p.quarter || 0) + 1) % 4 })),

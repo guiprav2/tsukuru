@@ -38,7 +38,7 @@
     5,
     0
    ],
-   "swatch": "lacquer"
+   "swatch": "painted wood"
   },
   {
    "name": "Rail",
@@ -198,7 +198,7 @@
     7.8,
     8.5
    ],
-   "swatch": "lacquer"
+   "swatch": "painted wood"
   },
   {
    "name": "Panels",
@@ -214,7 +214,7 @@
     7.8,
     8.5
    ],
-   "swatch": "lacquer"
+   "swatch": "painted wood"
   },
   {
    "name": "Panels",
@@ -230,7 +230,7 @@
     7.8,
     8.5
    ],
-   "swatch": "lacquer"
+   "swatch": "painted wood"
   },
   {
    "name": "Panels",
@@ -246,7 +246,7 @@
     7.8,
     8.5
    ],
-   "swatch": "lacquer"
+   "swatch": "painted wood"
   },
   {
    "name": "Panels",
@@ -262,7 +262,7 @@
     7.8,
     8.5
    ],
-   "swatch": "lacquer"
+   "swatch": "painted wood"
   },
   {
    "name": "Panels",
@@ -278,7 +278,7 @@
     7.8,
     8.5
    ],
-   "swatch": "lacquer"
+   "swatch": "painted wood"
   },
   {
    "name": "Crown",
@@ -349,8 +349,8 @@
      "swatch": "dusk",
      "scale": 1.219,
      "shift": [
-      0,
-      0
+      32,
+      32
      ]
     },
     {
@@ -842,8 +842,8 @@
      "swatch": "dusk",
      "scale": 1.219,
      "shift": [
-      0,
-      0
+      32,
+      32
      ]
     },
     {
@@ -1303,7 +1303,297 @@
    "type": "group",
    "parts": [
     {
-     "name": "Neon",
+     "name": "Pink tube, lit",
+     "type": "group",
+     "blink": [
+      1.8,
+      0,
+      0.75
+     ],
+     "parts": [
+      {
+       "name": "Neon",
+       "type": "tube",
+       "path": [
+        [
+         0,
+         8,
+         101.38
+        ],
+        [
+         0.52,
+         8,
+         103.84
+        ],
+        [
+         3.75,
+         8,
+         109.36
+        ],
+        [
+         10.61,
+         8,
+         113.76
+        ],
+        [
+         19.49,
+         8,
+         113.56
+        ],
+        [
+         27.04,
+         8,
+         108.14
+        ],
+        [
+         30,
+         8,
+         99.5
+        ],
+        [
+         27.04,
+         8,
+         90.22
+        ],
+        [
+         19.49,
+         8,
+         81.69
+        ],
+        [
+         10.61,
+         8,
+         73.99
+        ],
+        [
+         3.75,
+         8,
+         67.14
+        ],
+        [
+         0.52,
+         8,
+         62.05
+        ],
+        [
+         0,
+         8,
+         60.12
+        ],
+        [
+         -0.52,
+         8,
+         62.05
+        ],
+        [
+         -3.75,
+         8,
+         67.14
+        ],
+        [
+         -10.61,
+         8,
+         73.99
+        ],
+        [
+         -19.49,
+         8,
+         81.69
+        ],
+        [
+         -27.04,
+         8,
+         90.22
+        ],
+        [
+         -30,
+         8,
+         99.5
+        ],
+        [
+         -27.04,
+         8,
+         108.14
+        ],
+        [
+         -19.49,
+         8,
+         113.56
+        ],
+        [
+         -10.61,
+         8,
+         113.76
+        ],
+        [
+         -3.75,
+         8,
+         109.36
+        ],
+        [
+         -0.52,
+         8,
+         103.84
+        ]
+       ],
+       "radius": 1.5,
+       "closed": true,
+       "sides": 6,
+       "at": [
+        0,
+        0,
+        0
+       ],
+       "swatch": "neon"
+      },
+      {
+       "name": "Halo",
+       "type": "glow",
+       "radius": 8,
+       "color": "#ff4fb0",
+       "strength": 0.45,
+       "at": [
+        0,
+        10,
+        101.38
+       ]
+      },
+      {
+       "name": "Halo",
+       "type": "glow",
+       "radius": 8,
+       "color": "#ff4fb0",
+       "strength": 0.45,
+       "at": [
+        3.75,
+        10,
+        109.36
+       ]
+      },
+      {
+       "name": "Halo",
+       "type": "glow",
+       "radius": 8,
+       "color": "#ff4fb0",
+       "strength": 0.45,
+       "at": [
+        19.49,
+        10,
+        113.56
+       ]
+      },
+      {
+       "name": "Halo",
+       "type": "glow",
+       "radius": 8,
+       "color": "#ff4fb0",
+       "strength": 0.45,
+       "at": [
+        30,
+        10,
+        99.5
+       ]
+      },
+      {
+       "name": "Halo",
+       "type": "glow",
+       "radius": 8,
+       "color": "#ff4fb0",
+       "strength": 0.45,
+       "at": [
+        19.49,
+        10,
+        81.69
+       ]
+      },
+      {
+       "name": "Halo",
+       "type": "glow",
+       "radius": 8,
+       "color": "#ff4fb0",
+       "strength": 0.45,
+       "at": [
+        3.75,
+        10,
+        67.14
+       ]
+      },
+      {
+       "name": "Halo",
+       "type": "glow",
+       "radius": 8,
+       "color": "#ff4fb0",
+       "strength": 0.45,
+       "at": [
+        0,
+        10,
+        60.12
+       ]
+      },
+      {
+       "name": "Halo",
+       "type": "glow",
+       "radius": 8,
+       "color": "#ff4fb0",
+       "strength": 0.45,
+       "at": [
+        -3.75,
+        10,
+        67.14
+       ]
+      },
+      {
+       "name": "Halo",
+       "type": "glow",
+       "radius": 8,
+       "color": "#ff4fb0",
+       "strength": 0.45,
+       "at": [
+        -19.49,
+        10,
+        81.69
+       ]
+      },
+      {
+       "name": "Halo",
+       "type": "glow",
+       "radius": 8,
+       "color": "#ff4fb0",
+       "strength": 0.45,
+       "at": [
+        -30,
+        10,
+        99.5
+       ]
+      },
+      {
+       "name": "Halo",
+       "type": "glow",
+       "radius": 8,
+       "color": "#ff4fb0",
+       "strength": 0.45,
+       "at": [
+        -19.49,
+        10,
+        113.56
+       ]
+      },
+      {
+       "name": "Halo",
+       "type": "glow",
+       "radius": 8,
+       "color": "#ff4fb0",
+       "strength": 0.45,
+       "at": [
+        -3.75,
+        10,
+        109.36
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Pink tube, dark",
      "type": "tube",
      "path": [
       [
@@ -1430,15 +1720,310 @@
      "radius": 1.5,
      "closed": true,
      "sides": 6,
+     "blink": [
+      1.8,
+      0.75,
+      1
+     ],
      "at": [
       0,
       0,
       0
      ],
-     "swatch": "neon"
+     "swatch": "satin"
     },
     {
-     "name": "Neon",
+     "name": "Warm tube, lit",
+     "type": "group",
+     "blink": [
+      1.8,
+      0.5,
+      0.25
+     ],
+     "parts": [
+      {
+       "name": "Neon",
+       "type": "tube",
+       "path": [
+        [
+         0,
+         8,
+         98.75
+        ],
+        [
+         0.37,
+         8,
+         100.52
+        ],
+        [
+         2.7,
+         8,
+         104.5
+        ],
+        [
+         7.64,
+         8,
+         107.67
+        ],
+        [
+         14.03,
+         8,
+         107.53
+        ],
+        [
+         19.47,
+         8,
+         103.62
+        ],
+        [
+         21.6,
+         8,
+         97.4
+        ],
+        [
+         19.47,
+         8,
+         90.72
+        ],
+        [
+         14.03,
+         8,
+         84.58
+        ],
+        [
+         7.64,
+         8,
+         79.03
+        ],
+        [
+         2.7,
+         8,
+         74.1
+        ],
+        [
+         0.37,
+         8,
+         70.44
+        ],
+        [
+         0,
+         8,
+         69.05
+        ],
+        [
+         -0.37,
+         8,
+         70.44
+        ],
+        [
+         -2.7,
+         8,
+         74.1
+        ],
+        [
+         -7.64,
+         8,
+         79.03
+        ],
+        [
+         -14.03,
+         8,
+         84.57
+        ],
+        [
+         -19.47,
+         8,
+         90.72
+        ],
+        [
+         -21.6,
+         8,
+         97.4
+        ],
+        [
+         -19.47,
+         8,
+         103.62
+        ],
+        [
+         -14.03,
+         8,
+         107.53
+        ],
+        [
+         -7.64,
+         8,
+         107.67
+        ],
+        [
+         -2.7,
+         8,
+         104.5
+        ],
+        [
+         -0.37,
+         8,
+         100.52
+        ]
+       ],
+       "radius": 1.1,
+       "closed": true,
+       "sides": 6,
+       "at": [
+        0,
+        0,
+        0
+       ],
+       "swatch": "warm bulb"
+      },
+      {
+       "name": "Halo",
+       "type": "glow",
+       "radius": 8,
+       "color": "#ffc458",
+       "strength": 0.45,
+       "at": [
+        0,
+        10,
+        98.75
+       ]
+      },
+      {
+       "name": "Halo",
+       "type": "glow",
+       "radius": 8,
+       "color": "#ffc458",
+       "strength": 0.45,
+       "at": [
+        2.7,
+        10,
+        104.5
+       ]
+      },
+      {
+       "name": "Halo",
+       "type": "glow",
+       "radius": 8,
+       "color": "#ffc458",
+       "strength": 0.45,
+       "at": [
+        14.03,
+        10,
+        107.53
+       ]
+      },
+      {
+       "name": "Halo",
+       "type": "glow",
+       "radius": 8,
+       "color": "#ffc458",
+       "strength": 0.45,
+       "at": [
+        21.6,
+        10,
+        97.4
+       ]
+      },
+      {
+       "name": "Halo",
+       "type": "glow",
+       "radius": 8,
+       "color": "#ffc458",
+       "strength": 0.45,
+       "at": [
+        14.03,
+        10,
+        84.58
+       ]
+      },
+      {
+       "name": "Halo",
+       "type": "glow",
+       "radius": 8,
+       "color": "#ffc458",
+       "strength": 0.45,
+       "at": [
+        2.7,
+        10,
+        74.1
+       ]
+      },
+      {
+       "name": "Halo",
+       "type": "glow",
+       "radius": 8,
+       "color": "#ffc458",
+       "strength": 0.45,
+       "at": [
+        0,
+        10,
+        69.05
+       ]
+      },
+      {
+       "name": "Halo",
+       "type": "glow",
+       "radius": 8,
+       "color": "#ffc458",
+       "strength": 0.45,
+       "at": [
+        -2.7,
+        10,
+        74.1
+       ]
+      },
+      {
+       "name": "Halo",
+       "type": "glow",
+       "radius": 8,
+       "color": "#ffc458",
+       "strength": 0.45,
+       "at": [
+        -14.03,
+        10,
+        84.57
+       ]
+      },
+      {
+       "name": "Halo",
+       "type": "glow",
+       "radius": 8,
+       "color": "#ffc458",
+       "strength": 0.45,
+       "at": [
+        -21.6,
+        10,
+        97.4
+       ]
+      },
+      {
+       "name": "Halo",
+       "type": "glow",
+       "radius": 8,
+       "color": "#ffc458",
+       "strength": 0.45,
+       "at": [
+        -14.03,
+        10,
+        107.53
+       ]
+      },
+      {
+       "name": "Halo",
+       "type": "glow",
+       "radius": 8,
+       "color": "#ffc458",
+       "strength": 0.45,
+       "at": [
+        -2.7,
+        10,
+        104.5
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Warm tube, dark",
      "type": "tube",
      "path": [
       [
@@ -1565,12 +2150,17 @@
      "radius": 1.1,
      "closed": true,
      "sides": 6,
+     "blink": [
+      1.8,
+      0.25,
+      0.5
+     ],
      "at": [
       0,
       0,
       0
      ],
-     "swatch": "bulb"
+     "swatch": "lining"
     }
    ]
   },
@@ -1629,174 +2219,448 @@
      "swatch": "lacquer"
     },
     {
-     "name": "Fairy lights",
-     "type": "turned",
-     "outline": [
-      [
-       0,
-       -1.7
-      ],
-      [
-       1.2,
-       -1.2
-      ],
-      [
-       1.7,
-       0
-      ],
-      [
-       1.2,
-       1.2
-      ],
-      [
-       0,
-       1.7
-      ]
+     "name": "Warm lights, lit",
+     "type": "group",
+     "blink": [
+      1.8,
+      0.5,
+      0.25
      ],
-     "sides": 7,
-     "axis": "z",
-     "at": [
-      -26.67,
-      7.4,
-      127.18
-     ],
-     "swatch": "bulb"
+     "parts": [
+      {
+       "name": "Bulb",
+       "type": "turned",
+       "outline": [
+        [
+         0,
+         -1.9
+        ],
+        [
+         1.34,
+         -1.34
+        ],
+        [
+         1.9,
+         0
+        ],
+        [
+         1.34,
+         1.34
+        ],
+        [
+         0,
+         1.9
+        ]
+       ],
+       "sides": 7,
+       "axis": "z",
+       "at": [
+        -26.67,
+        7.4,
+        127.18
+       ],
+       "swatch": "warm bulb"
+      },
+      {
+       "name": "Bulb",
+       "type": "turned",
+       "outline": [
+        [
+         0,
+         -1.9
+        ],
+        [
+         1.34,
+         -1.34
+        ],
+        [
+         1.9,
+         0
+        ],
+        [
+         1.34,
+         1.34
+        ],
+        [
+         0,
+         1.9
+        ]
+       ],
+       "sides": 7,
+       "axis": "z",
+       "at": [
+        0,
+        7.4,
+        121.4
+       ],
+       "swatch": "warm bulb"
+      },
+      {
+       "name": "Bulb",
+       "type": "turned",
+       "outline": [
+        [
+         0,
+         -1.9
+        ],
+        [
+         1.34,
+         -1.34
+        ],
+        [
+         1.9,
+         0
+        ],
+        [
+         1.34,
+         1.34
+        ],
+        [
+         0,
+         1.9
+        ]
+       ],
+       "sides": 7,
+       "axis": "z",
+       "at": [
+        26.67,
+        7.4,
+        127.18
+       ],
+       "swatch": "warm bulb"
+      },
+      {
+       "name": "Halo",
+       "type": "glow",
+       "radius": 6,
+       "color": "#ffc458",
+       "strength": 0.8,
+       "at": [
+        -26.67,
+        9.4,
+        127.18
+       ]
+      },
+      {
+       "name": "Halo",
+       "type": "glow",
+       "radius": 6,
+       "color": "#ffc458",
+       "strength": 0.8,
+       "at": [
+        0,
+        9.4,
+        121.4
+       ]
+      },
+      {
+       "name": "Halo",
+       "type": "glow",
+       "radius": 6,
+       "color": "#ffc458",
+       "strength": 0.8,
+       "at": [
+        26.67,
+        9.4,
+        127.18
+       ]
+      }
+     ]
     },
     {
-     "name": "Fairy lights",
-     "type": "turned",
-     "outline": [
-      [
-       0,
-       -1.7
-      ],
-      [
-       1.2,
-       -1.2
-      ],
-      [
-       1.7,
-       0
-      ],
-      [
-       1.2,
-       1.2
-      ],
-      [
-       0,
-       1.7
-      ]
+     "name": "Warm lights, dark",
+     "type": "group",
+     "blink": [
+      1.8,
+      0.25,
+      0.5
      ],
-     "sides": 7,
-     "axis": "z",
-     "at": [
-      -13.33,
-      7.4,
-      122.84
-     ],
-     "swatch": "neon"
+     "parts": [
+      {
+       "name": "Bulb",
+       "type": "turned",
+       "outline": [
+        [
+         0,
+         -1.7
+        ],
+        [
+         1.2,
+         -1.2
+        ],
+        [
+         1.7,
+         0
+        ],
+        [
+         1.2,
+         1.2
+        ],
+        [
+         0,
+         1.7
+        ]
+       ],
+       "sides": 7,
+       "axis": "z",
+       "at": [
+        -26.67,
+        7.4,
+        127.18
+       ],
+       "swatch": "lining"
+      },
+      {
+       "name": "Bulb",
+       "type": "turned",
+       "outline": [
+        [
+         0,
+         -1.7
+        ],
+        [
+         1.2,
+         -1.2
+        ],
+        [
+         1.7,
+         0
+        ],
+        [
+         1.2,
+         1.2
+        ],
+        [
+         0,
+         1.7
+        ]
+       ],
+       "sides": 7,
+       "axis": "z",
+       "at": [
+        0,
+        7.4,
+        121.4
+       ],
+       "swatch": "lining"
+      },
+      {
+       "name": "Bulb",
+       "type": "turned",
+       "outline": [
+        [
+         0,
+         -1.7
+        ],
+        [
+         1.2,
+         -1.2
+        ],
+        [
+         1.7,
+         0
+        ],
+        [
+         1.2,
+         1.2
+        ],
+        [
+         0,
+         1.7
+        ]
+       ],
+       "sides": 7,
+       "axis": "z",
+       "at": [
+        26.67,
+        7.4,
+        127.18
+       ],
+       "swatch": "lining"
+      }
+     ]
     },
     {
-     "name": "Fairy lights",
-     "type": "turned",
-     "outline": [
-      [
-       0,
-       -1.7
-      ],
-      [
-       1.2,
-       -1.2
-      ],
-      [
-       1.7,
-       0
-      ],
-      [
-       1.2,
-       1.2
-      ],
-      [
-       0,
-       1.7
-      ]
-     ],
-     "sides": 7,
-     "axis": "z",
-     "at": [
+     "name": "Pink lights, lit",
+     "type": "group",
+     "blink": [
+      1.8,
       0,
-      7.4,
-      121.4
+      0.75
      ],
-     "swatch": "bulb"
+     "parts": [
+      {
+       "name": "Bulb",
+       "type": "turned",
+       "outline": [
+        [
+         0,
+         -1.9
+        ],
+        [
+         1.34,
+         -1.34
+        ],
+        [
+         1.9,
+         0
+        ],
+        [
+         1.34,
+         1.34
+        ],
+        [
+         0,
+         1.9
+        ]
+       ],
+       "sides": 7,
+       "axis": "z",
+       "at": [
+        -13.33,
+        7.4,
+        122.84
+       ],
+       "swatch": "neon"
+      },
+      {
+       "name": "Bulb",
+       "type": "turned",
+       "outline": [
+        [
+         0,
+         -1.9
+        ],
+        [
+         1.34,
+         -1.34
+        ],
+        [
+         1.9,
+         0
+        ],
+        [
+         1.34,
+         1.34
+        ],
+        [
+         0,
+         1.9
+        ]
+       ],
+       "sides": 7,
+       "axis": "z",
+       "at": [
+        13.33,
+        7.4,
+        122.84
+       ],
+       "swatch": "neon"
+      },
+      {
+       "name": "Halo",
+       "type": "glow",
+       "radius": 6,
+       "color": "#ff4fb0",
+       "strength": 0.8,
+       "at": [
+        -13.33,
+        9.4,
+        122.84
+       ]
+      },
+      {
+       "name": "Halo",
+       "type": "glow",
+       "radius": 6,
+       "color": "#ff4fb0",
+       "strength": 0.8,
+       "at": [
+        13.33,
+        9.4,
+        122.84
+       ]
+      }
+     ]
     },
     {
-     "name": "Fairy lights",
-     "type": "turned",
-     "outline": [
-      [
-       0,
-       -1.7
-      ],
-      [
-       1.2,
-       -1.2
-      ],
-      [
-       1.7,
-       0
-      ],
-      [
-       1.2,
-       1.2
-      ],
-      [
-       0,
-       1.7
-      ]
+     "name": "Pink lights, dark",
+     "type": "group",
+     "blink": [
+      1.8,
+      0.75,
+      1
      ],
-     "sides": 7,
-     "axis": "z",
-     "at": [
-      13.33,
-      7.4,
-      122.84
-     ],
-     "swatch": "neon"
-    },
-    {
-     "name": "Fairy lights",
-     "type": "turned",
-     "outline": [
-      [
-       0,
-       -1.7
-      ],
-      [
-       1.2,
-       -1.2
-      ],
-      [
-       1.7,
-       0
-      ],
-      [
-       1.2,
-       1.2
-      ],
-      [
-       0,
-       1.7
-      ]
-     ],
-     "sides": 7,
-     "axis": "z",
-     "at": [
-      26.67,
-      7.4,
-      127.18
-     ],
-     "swatch": "bulb"
+     "parts": [
+      {
+       "name": "Bulb",
+       "type": "turned",
+       "outline": [
+        [
+         0,
+         -1.7
+        ],
+        [
+         1.2,
+         -1.2
+        ],
+        [
+         1.7,
+         0
+        ],
+        [
+         1.2,
+         1.2
+        ],
+        [
+         0,
+         1.7
+        ]
+       ],
+       "sides": 7,
+       "axis": "z",
+       "at": [
+        -13.33,
+        7.4,
+        122.84
+       ],
+       "swatch": "satin"
+      },
+      {
+       "name": "Bulb",
+       "type": "turned",
+       "outline": [
+        [
+         0,
+         -1.7
+        ],
+        [
+         1.2,
+         -1.2
+        ],
+        [
+         1.7,
+         0
+        ],
+        [
+         1.2,
+         1.2
+        ],
+        [
+         0,
+         1.7
+        ]
+       ],
+       "sides": 7,
+       "axis": "z",
+       "at": [
+        13.33,
+        7.4,
+        122.84
+       ],
+       "swatch": "satin"
+      }
+     ]
     }
    ]
   }

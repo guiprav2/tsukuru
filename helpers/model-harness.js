@@ -67,7 +67,7 @@ export function modelHarness(app) {
 
     'select.set': ['{parts: [...]} by name or path. [] selects nothing', a => { model(); actions.select((a.parts || []).map(path)); return chosen(); }],
     'part.get': ['{part?} all about it, or about what is selected', a => paths(a).map(about)],
-    'part.add': [`{type: ${edit.TYPES.join(' | ')}, into?: a group, ...} adds a part. Without more, it's a plain one to start from. helpers/model.js describes what each type has: size, outline, path, at, rotate, repeat, swatch, ...`, ({ type, into, ...more }) => {
+    'part.add': [`{type: ${edit.TYPES.join(' | ')}, into?: a group, ...} adds a part. Without more, it's a plain one to start from. helpers/model.js describes what each type has: size, outline, path, at, rotate, repeat, swatch, ... when: "On" makes any part only be there in that state, and glow is for light`, ({ type, into, ...more }) => {
       model();
       one(type, edit.TYPES, 'type');
       actions.select(into === undefined ? [] : [path(into)]);
@@ -76,7 +76,7 @@ export function modelHarness(app) {
       actions.addPart(type, more);
       return chosen();
     }],
-    'part.set': ['{part?, set: {...}} changes some of what it has, such as at, size, rotate, outline, path, repeat, scale, shift, quarter, faces. null takes one away', a => {
+    'part.set': ['{part?, set: {...}} changes some of what it has, such as at, size, rotate, outline, path, repeat, scale, shift, quarter, faces, when, blink, color, radius, strength, flicker. null takes one away', a => {
       let next = paths(a).reduce((m, p) => edit.changePart(m, p, was => Object.fromEntries(Object.entries({ ...was, ...a.set, type: was.type }).filter(([, v]) => v !== null))), model());
       app._change(cleanModel(next), { selected: paths(a) });
       return chosen();
@@ -112,7 +112,7 @@ export function modelHarness(app) {
     'picture.add': ['(with --file) a painting to work from, over the side that shows now', async a => { model(); await actions.addPicture(file(a, 'image/png')); let { x, y, w, h } = state.picture(); return { x, y, w, h }; }],
     'picture.place': ['{x?, y?, w?, h?} lines it up. In px on the picture, from the middle of the floor under the model', async ({ x, y, w, h }) => { if (!state.model || !state.picture()) fail('This side has no painting'); await actions.placePicture(Object.fromEntries(Object.entries({ x, y, w, h }).filter(([, v]) => v !== undefined))); let p = state.picture(); return { x: p.x, y: p.y, w: p.w, h: p.h }; }],
     'picture.delete': ["{sure: true} the painting on the side that shows", async a => { if (!state.model || !state.picture()) fail('This side has no painting'); if (!a.sure) fail("This can't be undone. Pass sure: true"); await actions.removePicture(); return {}; }],
-    'view.set': ['{turn?: 0-3, zoom?: 1-8, guide?, person?, opacity?: 0-1 of the painting, snap?: 1 | 0.1, mode?: move | size, plane?: top | front | side} changes what the user sees, not the model', a => {
+    'view.set': ['{turn?: 0-3, zoom?: 1-8, guide?, person?, opacity?: 0-1 of the painting, snap?: 1 | 0.1, mode?: move | size, plane?: top | front | side, state?: which of its states shows} changes what the user sees, not the model', a => {
       model();
       if (a.turn !== undefined) { let by = (one(a.turn, [0, 1, 2, 3], 'turn') - state.turn + 4) % 4; if (by) actions.turnBy(by === 3 ? -1 : by); }
       if (a.zoom !== undefined) actions.zoomBy(a.zoom - state.zoom);
@@ -122,9 +122,10 @@ export function modelHarness(app) {
       if (a.snap !== undefined && state.snap !== one(a.snap, [1, 0.1], 'snap')) actions.toggleSnap();
       if (a.mode !== undefined) actions.setMode(one(a.mode, ['move', 'size'], 'mode'));
       if (a.plane !== undefined) actions.setPlane(one(a.plane, ['top', 'front', 'side'], 'plane'));
-      return { turn: state.turn, zoom: state.zoom };
+      if (a.state !== undefined) actions.showState(one(a.state, state.states(), 'state'));
+      return { turn: state.turn, zoom: state.zoom, ...(state.shown && { state: state.shown }) };
     }],
-    'view.picture': ['{turn?: 0-3, painting = false} a PNG of the model (use --out). painting: with that side\'s painting over it, as strongly as it shows on the page', async a => { model(); let canvas = await app._canvas(a.turn, a.painting), blob = await new Promise(done => canvas.toBlob(done, 'image/png')); return { name: `${state.id}.png`, mime: 'image/png', width: canvas.width, height: canvas.height, base64: await toBase64(blob) }; }],
+    'view.picture': ['{turn?: 0-3, painting = false, at = 0} a PNG of the model (use --out). painting: with that side\'s painting over it, as strongly as it shows on the page. at is a time in seconds, for what blinks or flickers', async a => { model(); let canvas = await app._canvas(a.turn, a.painting, a.at), blob = await new Promise(done => canvas.toBlob(done, 'image/png')); return { name: `${state.id}.png`, mime: 'image/png', width: canvas.width, height: canvas.height, base64: await toBase64(blob) }; }],
     'ui.tip': ['{target, title?, text?, side?, duration?, wait?, id?} points at a part of the page with a box of text', a => tips.tip(a)],
     'ui.untip': ['{id?}', a => tips.untip(a.id)],
     'ui.targets': ['{prefix?} the semantic classes on the page now', a => tips.targets(a.prefix || '')],

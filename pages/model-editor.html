@@ -206,7 +206,15 @@
               wf-onclick="post('modelEditor.addPart', 'beam')"
               value=""
             >
-              <i class="nf nf-fa-minus text-xs"></i>Beam
+              <i class="nf nf-fa-minus text-xs"></i>Beam</button
+            ><button
+              type="button"
+              title="Add light in the air, such as a lamp's"
+              class="Add-part--glow flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 px-2.5 bg-white hover:bg-stone-100"
+              wf-onclick="post('modelEditor.addPart', 'glow')"
+              value=""
+            >
+              <i class="nf nf-fa-sun_o text-xs"></i>Glow
             </button>
           </div>
           <div class="flex items-center gap-1.5">
@@ -464,11 +472,11 @@
                 class="Model-stage relative touch-none select-none"
                 wf-onattach="post('modelEditor.mountStage', _1)"
               >
-                <canvas
+                <div
                   class="block size-full [image-rendering:pixelated]"
                   wf-onattach="post('modelEditor.mountSpace', _1)"
                   wf-ondetach="post('modelEditor.unmountSpace')"
-                ></canvas>
+                ></div>
                 <div data-overlay="" class="absolute inset-0"></div>
               </div>
             </div>
@@ -493,6 +501,29 @@
           <aside
             class="Part-panel w-72 shrink-0 overflow-y-auto rounded-xl bg-white p-3 shadow-2xl"
           >
+            <div
+              wf-if="state.modelEditor.states().length"
+              class="Model-states mb-3"
+            >
+              <div
+                class="text-xs font-semibold uppercase tracking-wide text-stone-500"
+              >
+                Shown as
+              </div>
+              <div class="mt-1 flex flex-wrap gap-1">
+                <button
+                  type="button"
+                  wf-map="w of state.modelEditor.states()"
+                  title="Show the model in this state"
+                  class="h-6 max-w-32 truncate rounded px-2 font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                  wf-class="{{state.modelEditor.shown === w ? 'bg-stone-900 text-white' : 'bg-stone-100'}}"
+                  wf-onclick="post('modelEditor.showState', w)"
+                  value=""
+                >
+                  {{w}}
+                </button>
+              </div>
+            </div>
             <div wf-if="state.modelEditor.selected.length === 1">
               <input
                 type="text"
@@ -695,6 +726,30 @@
                 >
                   Turn swatch
                 </button>
+              </div>
+              <div wf-if="s.color" class="mt-1.5">
+                <label class="flex items-center gap-2 text-xs text-stone-600"
+                  ><input
+                    type="color"
+                    title="The color of the light"
+                    class="Glow-color h-7 w-12 cursor-pointer rounded bg-stone-100"
+                    wf-value="s.color"
+                    wf-onchange="post('modelEditor.setColor', s.color)"
+                    value="#000000"
+                  />Color</label
+                >
+              </div>
+              <div wf-if="s.states" class="mt-1">
+                <input
+                  type="text"
+                  maxlength="60"
+                  title="The part is only there in this state of the model, such as On. Empty: always"
+                  placeholder="Always there"
+                  class="Part-state h-7 w-full rounded bg-stone-100 px-1.5 focus-visible:outline-2 focus-visible:outline-amber-500"
+                  wf-value="s.when"
+                  wf-onchange="post('modelEditor.setWhen', s.when)"
+                  value=""
+                />
               </div>
             </div>
             <div

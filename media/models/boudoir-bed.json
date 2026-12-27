@@ -206,7 +206,7 @@
     32,
     27
    ],
-   "swatch": "velvet"
+   "swatch": "duvet"
   },
   {
    "name": "Duvet sides",
@@ -222,7 +222,7 @@
     32,
     16
    ],
-   "swatch": "velvet",
+   "swatch": "duvet",
    "repeat": [
     {
      "mirror": "x"
@@ -243,7 +243,7 @@
     101,
     16
    ],
-   "swatch": "velvet"
+   "swatch": "duvet"
   },
   {
    "name": "Fold",
@@ -259,7 +259,7 @@
     -34,
     26.6
    ],
-   "swatch": "blush"
+   "swatch": "lace"
   },
   {
    "name": "Fold edge",
@@ -846,12 +846,12 @@
      "name": "Big pillows",
      "type": "group",
      "at": [
-      36,
-      -72,
-      49
+      35,
+      -67,
+      54
      ],
      "rotate": [
-      -20,
+      17,
       0,
       4
      ],
@@ -933,12 +933,12 @@
      "name": "Big pillows",
      "type": "group",
      "at": [
-      -36,
-      -72,
-      49
+      -35,
+      -67,
+      54
      ],
      "rotate": [
-      -20,
+      17,
       0,
       -4
      ],
@@ -1020,14 +1020,14 @@
      "name": "Pink pillows",
      "type": "group",
      "at": [
-      41,
-      -58,
-      46
+      40,
+      -49,
+      51.5
      ],
      "rotate": [
-      -28,
+      25,
       0,
-      -6
+      7
      ],
      "parts": [
       {
@@ -1107,14 +1107,14 @@
      "name": "Pink pillows",
      "type": "group",
      "at": [
-      -41,
-      -58,
-      46
+      -40,
+      -49,
+      51.5
      ],
      "rotate": [
-      -28,
+      25,
       0,
-      6
+      -7
      ],
      "parts": [
       {
@@ -1195,11 +1195,11 @@
      "type": "group",
      "at": [
       0,
-      -60,
-      46
+      -51,
+      50
      ],
      "rotate": [
-      -24,
+      22,
       0,
       0
      ],
@@ -1281,14 +1281,14 @@
      "name": "Round pillows",
      "type": "group",
      "at": [
-      62,
-      -46,
-      42
+      61,
+      -33,
+      46
      ],
      "rotate": [
-      -35,
+      32,
       0,
-      -12
+      14
      ],
      "parts": [
       {
@@ -1363,14 +1363,14 @@
      "name": "Round pillows",
      "type": "group",
      "at": [
-      -62,
-      -46,
-      42
+      -61,
+      -33,
+      46
      ],
      "rotate": [
-      -35,
+      32,
       0,
-      12
+      -14
      ],
      "parts": [
       {
@@ -1446,11 +1446,11 @@
      "type": "group",
      "at": [
       0,
-      -42,
-      49
+      -34,
+      51
      ],
      "rotate": [
-      -26,
+      24,
       0,
       0
      ],
@@ -2185,38 +2185,78 @@
      ]
     },
     {
-     "name": "Pearls",
+     "name": "Lights",
      "type": "turned",
      "outline": [
       [
        0,
-       -1.7
+       -2
       ],
       [
-       1.2,
-       -1.2
+       1.18,
+       -1.62
       ],
       [
-       1.7,
-       0
+       1.9,
+       -0.62
       ],
       [
-       1.2,
-       1.2
+       1.9,
+       0.62
+      ],
+      [
+       1.18,
+       1.62
       ],
       [
        0,
-       1.7
+       2
       ]
      ],
-     "sides": 8,
+     "sides": 10,
      "axis": "z",
      "at": [
       0,
       0,
       16
      ],
-     "swatch": "lacquer",
+     "swatch": "warm bulb",
+     "repeat": [
+      {
+       "ring": 10,
+       "radius": 20
+      }
+     ]
+    },
+    {
+     "name": "Halos",
+     "type": "glow",
+     "radius": 9,
+     "color": "#ffb040",
+     "strength": 0.8,
+     "at": [
+      0,
+      0,
+      16.4
+     ],
+     "repeat": [
+      {
+       "ring": 10,
+       "radius": 20
+      }
+     ]
+    },
+    {
+     "name": "Hearts",
+     "type": "glow",
+     "radius": 2.6,
+     "color": "#fff6d8",
+     "strength": 1,
+     "at": [
+      0,
+      0,
+      16.4
+     ],
      "repeat": [
       {
        "ring": 10,

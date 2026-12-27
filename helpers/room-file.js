@@ -1,6 +1,7 @@
 // Rooms as ZIP files: room.json, and the images as they're stored, in images/.
 import { cleanEffect } from './ambience.js';
 import { DIRS, SHEETS } from './characters.js';
+import { cleanCamera } from './lens.js';
 import { MAX, VERSION, frameOf, sizeOf, unitOf, wrongFrame } from './room-format.js';
 import { RISES, heightsOf, isPlace, viewOf } from './view.js';
 import { cleanExtras } from './room-extras.js';
@@ -10,8 +11,9 @@ let TYPES = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', gif: 'ima
 
 export let fileName = name => name.replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').trim();
 
-// room: { name, cols, rows, tile, view, headroom, layers, layer, solid, sprites, effects, images: [{ id, name, visible, blob }] }
-export async function packRoom({ name, layers, layer, solid = [], sprites = [], effects = [], images, ...room }) {
+// room: { name, cols, rows, tile, view, headroom, layers, layer, solid, sprites, effects, look, images: [{ id, name, visible, blob }] }
+// look: { zoom: 1 or 2, space: whether it opens in 3D, tilesHidden, camera (helpers/lens.js) }
+export async function packRoom({ name, layers, layer, solid = [], sprites = [], effects = [], images, look, ...room }) {
   let files = [], list = [];
   for (let [i, { id, name, visible, from, side, at, blob }] of images.entries()) {
     let ext = Object.keys(TYPES).find(x => TYPES[x] === blob.type) || 'png';
@@ -19,7 +21,7 @@ export async function packRoom({ name, layers, layer, solid = [], sprites = [], 
     files.push([file, new Uint8Array(await blob.arrayBuffer())]);
     list.push({ id, name, visible, ...(from && { from }), ...(side && { side }), ...(at && { at }), file });
   }
-  let json = { format: 'tsukuru-room', version: VERSION, name, ...frameOf(room), layers, layer, solid, sprites, effects, images: list };
+  let json = { format: 'tsukuru-room', version: VERSION, name, ...frameOf(room), layers, layer, solid, sprites, effects, ...(look && { look }), images: list };
   return zip([['room.json', JSON.stringify(json, null, 1)], ...files]);
 }
 
@@ -102,7 +104,9 @@ export async function unpackRoom(blob, colors) {
   let effects = list(json.effects ?? [], 'effects').map(e => cleanEffect(e, picture.width, picture.height));
   ok(effects.length <= 100 && effects.every(e => e && (e.image === undefined || images.some(i => i.id === e.image))), 'effects');
 
+  let { zoom, space, tilesHidden, camera } = Object(json.look); // how it opens
   return {
+    look: { zoom: zoom === 2 ? 2 : 1, space: space === true, tilesHidden: tilesHidden === true, camera: cleanCamera(camera, frame) },
     name: label(json.name, 'Room'), ...frame, layers, layer: layers.some(l => l.id === json.layer) ? json.layer : layers[0].id,
     solid: colors.filter(c => Array.isArray(json.solid) && json.solid.includes(c)), sprites, effects, images, notes: [...new Set(notes)],
   };

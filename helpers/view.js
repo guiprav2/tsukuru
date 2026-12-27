@@ -8,7 +8,7 @@ let HALF = Math.SQRT1_2;
 let FLAT = { down: [0, 1], right: [1, 0], up: [0, -1], left: [-1, 0] };
 let TURNED = { down: [HALF, HALF], right: [HALF, -HALF], up: [-HALF, -HALF], left: [-HALF, HALF] };
 
-// Gives { iso, radius (of an isometric floor's corners), width, height (the picture's), floor: { width, height }, to(x, y) from the floor to the picture and from(x, y)
+// Gives { iso, radius (of an isometric floor's corners), width, height (the picture's), floor: { width, height }, to(x, y, up) from the floor, or that high over it, to the picture and from(x, y, up)
 // back, matrix (the same, for CSS and canvas), step: where each direction on screen goes on the floor,
 // tiles: the same along the tiles' edges, for characters drawn facing the corners: see stepOf in helpers/characters.js }
 // turn is how many quarters the camera went around the room, from 0 to 3, for its 3D view (helpers/space.js). Then the view also
@@ -19,18 +19,18 @@ export function viewOf(room, turn = 0) {
   if (turn) {
     let { cols, rows } = room, odd = turn % 2, plain = viewOf({ ...room, cols: odd ? rows : cols, rows: odd ? cols : rows });
     let there = (x, y) => [[x, y], [h - y, x], [w - x, h - y], [y, w - x]][turn], back = (u, v) => [[u, v], [v, h - u], [w - u, h - v], [w - v, u]][turn];
-    let to = (x, y) => plain.to(...there(x, y)), [ox, oy] = to(0, 0), [ax, ay] = to(1, 0), [bx, by] = to(0, 1), ways = ['x+', 'y+', 'x-', 'y-'];
+    let to = (x, y, up) => plain.to(...there(x, y), up), [ox, oy] = to(0, 0), [ax, ay] = to(1, 0), [bx, by] = to(0, 1), ways = ['x+', 'y+', 'x-', 'y-'];
     let turned = r => {
       let [[x1, y1], [x2, y2]] = [there(r.x, r.y), there(r.x + (r.w || 0), r.y + (r.h || 0))];
       return { ...r, x: Math.min(x1, x2), y: Math.min(y1, y2), ...(r.w !== undefined && { w: Math.abs(x2 - x1), h: Math.abs(y2 - y1) }), ...(r.rises && { rises: ways[(ways.indexOf(r.rises) + turn) % 4] }) };
     };
-    return { ...viewOf(room), turn, plain, turned, to, from: (px, py) => back(...plain.from(px, py)), matrix: [ax - ox, ay - oy, bx - ox, by - oy, ox, oy] };
+    return { ...viewOf(room), turn, plain, turned, to, from: (px, py, up) => back(...plain.from(px, py, up)), matrix: [ax - ox, ay - oy, bx - ox, by - oy, ox, oy] };
   }
   let top = room.headroom || 0; // px over the floor's far corner, for walls and tall things. footroom is the same under its near one, for the sides of a slab
   return {
     iso: true, radius: Math.min(room.radius || 0, w / 2, h / 2), width: w + h, height: Math.ceil((w + h) / 2) + top + (room.footroom || 0), floor, step: TURNED, tiles: FLAT,
-    to: (x, y) => [x - y + h, (x + y) / 2 + top],
-    from: (x, y) => [(x - h) / 2 + y - top, y - top - (x - h) / 2],
+    to: (x, y, up = 0) => [x - y + h, (x + y) / 2 + top - up],
+    from: (x, y, up = 0) => [(x - h) / 2 + y + up - top, y + up - top - (x - h) / 2],
     matrix: [1, 0.5, -1, 0.5, h, top],
   };
 }
@@ -109,7 +109,7 @@ export function boxesOf(rects) {
 // floor behind it, and through the opening under a bridge
 export function groundAt(view, ground, px, py) {
   for (let up = ground?.top || 0; up > 0; up--) {
-    let [x, y] = view.from(px, py + up);
+    let [x, y] = view.from(px, py, up);
     if (ground.filled(x, y, up)) return [x, y, ground.surfaces(x, y).find(s => s.up >= up).up];
   }
   let [x, y] = view.from(px, py);
@@ -193,13 +193,11 @@ export function storeysOf(layers) {
 // What a rectangle of the floor covers on the picture, as corners, clockwise. If it's tall, with the box on it, from
 // its `bottom` if it has one.
 export function outline(view, rect) {
-  let low = corners(view, rect);
-  return view.iso && rect.tall ? hull([...low.map(p => up(p, rect.bottom || 0)), ...tops(view, rect)]) : low;
+  return view.iso && rect.tall ? hull([...corners(view, rect, rect.bottom || 0), ...tops(view, rect)]) : corners(view, rect);
 }
 
-let corners = ({ to }, { x, y, w, h }) => [to(x, y), to(x + w, y), to(x + w, y + h), to(x, y + h)];
-let up = ([x, y], tall) => [x, y - tall];
-let tops = ({ to }, r) => [[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]].map(([x, y]) => up(to(x, y), heightAt(r, x, y)));
+let corners = ({ to }, { x, y, w, h }, up = 0) => [to(x, y, up), to(x + w, y, up), to(x + w, y + h, up), to(x, y + h, up)];
+let tops = ({ to }, r) => [[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]].map(([x, y]) => to(x, y, heightAt(r, x, y)));
 let turn = ([ax, ay], [bx, by], [x, y]) => (bx - ax) * (y - ay) - (by - ay) * (x - ax);
 
 // The shape around points, without dents
@@ -219,12 +217,13 @@ function hull(points) {
 // The sides of a tall rectangle that show, as corners, and how dark each one is
 let SHADES = { 'x+': 0.13, 'y+': 0.1, 'x-': 0.05, 'y-': 0.07 }; // for the top of a ramp, so that it doesn't look flat
 export function sides(view, rect) {
-  if (view.turn) return sides(view.plain, view.turned(rect));
-  let [, right, front, left] = corners(view, rect).map(p => up(p, rect.bottom || 0)), top = tops(view, rect);
+  if (view.turn && !view.lens) return sides(view.plain, view.turned(rect));
+  let [back, right, front, left] = corners(view, rect, rect.bottom || 0), top = tops(view, rect);
   return [
     { points: top, dark: SHADES[rect.rises] || 0 },
     { points: [top[3], top[2], front, left], dark: 0.18 },
     { points: [top[2], top[1], right, front], dark: 0.36 },
+    ...(view.lens ? [{ points: [top[1], top[0], back, right], dark: 0.36 }, { points: [top[0], top[3], left, back], dark: 0.18 }] : []), // from anywhere (helpers/lens.js)
   ].filter(({ points }) => points.reduce((sum, [x, y], i) => sum + x * points[(i + 1) % 4][1] - y * points[(i + 1) % 4][0], 0) > 0.01); // the top of a steep ramp can face away
 }
 
@@ -303,14 +302,16 @@ let hides = (b, a) => compare(a, b) < 0 && (b.z !== undefined || b.thing || b.fl
 // some of them, or undefined if none does. Upper floors do, but not walls or stairs that stand on the same floor, nor on
 // the one that they're about to step onto, whose own bridge isn't over them any more. What's narrower on the picture than
 // they are, such as a cable, can't hide them: it would only make things flash as they walk past.
-export function cutOf({ x, y, z }, height, boxes) {
+// steep: how much higher the line of sight gets per px, for other cameras than the usual one
+export function cutOf({ x, y, z }, height, boxes, steep = 1) {
   let cut;
+  if (steep <= 0) return;
   for (let r of boxes) {
     let from = r.deck;
     if (r.w + r.h < height * 0.4 || from <= z || from >= cut) continue;
     // Along the line to whoever looks, which gets as much higher as it gets nearer, from their feet, waist and head
     for (let up of [0, height / 2, height * 0.8]) for (let side of [-height / 5, 0, height / 5]) {
-      let px = x + side / 2, py = y - side / 2, near = Math.max(0, r.x - px, r.y - py, from - z - up), far = Math.min(r.x + r.w - px, r.y + r.h - py, r.tall - z - up);
+      let px = x + side / 2, py = y - side / 2, near = Math.max(0, r.x - px, r.y - py, (from - z - up) / steep), far = Math.min(r.x + r.w - px, r.y + r.h - py, (r.tall - z - up) / steep);
       if (near < far) cut = from;
     }
   }
@@ -345,7 +346,7 @@ export function tileTops(view, rect, tile) {
   if (w < tile || h < tile) return out;
   for (let left = Math.floor(x / tile) * tile; left < x + w; left += tile) for (let top = Math.floor(y / tile) * tile; top < y + h; top += tile) {
     let [x1, y1, x2, y2] = [Math.max(x, left), Math.max(y, top), Math.min(x + w, left + tile), Math.min(y + h, top + tile)];
-    out.push([[x1, y1], [x2, y1], [x2, y2], [x1, y2]].map(([px, py]) => up(view.to(px, py), rect.tall ? heightAt(rect, px, py) : 0)));
+    out.push([[x1, y1], [x2, y1], [x2, y2], [x1, y2]].map(([px, py]) => view.to(px, py, rect.tall ? heightAt(rect, px, py) : 0)));
   }
   return out;
 }

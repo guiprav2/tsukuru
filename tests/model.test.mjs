@@ -103,3 +103,26 @@ test('swatches read the right way round on all sides of a box', () => {
   // Seen from outside, x goes to the right on the y+ side, and y to the left on the x+ side.
   for (let i = 0; i < mesh.length; i += STRIDE) { let [x, y, z, nx, ny, nz] = mesh.slice(i, i + 6); if (Math.abs(nz) < 0.1) { near(mesh[i + 9], ny * x - nx * y, 1e-3); near(mesh[i + 10], 5 - z, 1e-3); } }
 });
+
+test('states and glows', async () => {
+  let { cleanModel, glowsOf, inState, meshOf, statesOf, STRIDE } = await import('../helpers/model.js'), box = { type: 'box', size: [2, 2, 2] }, shine = { type: 'glow', radius: 9, at: [0, 0, 5] };
+  let m = cleanModel({ name: 'x', size: [9, 9, 9], parts: [box, { ...box, when: 'Off' }, { type: 'group', when: 'On', rotate: [0, 0, 90], parts: [box, { ...shine, at: [4, 0, 0], repeat: [{ mirror: 'x' }] }] }] });
+  assert.deepEqual(statesOf(m), ['Off', 'On']);
+  let count = x => meshOf(x, []).length / STRIDE / 36;
+  assert.deepEqual([undefined, 'Off', 'On', 'Broken'].map(s => count(inState(m, s))), [2, 2, 2, 1]);
+  assert.deepEqual([glowsOf(inState(m, 'Off')).length, glowsOf(inState(m, 'On')).map(g => g.at.map(n => Math.round(n) + 0).join())], [0, ['0,4,0', '0,-4,0']]);
+  assert.equal(inState(m, 'On'), inState(m, 'On')); // kept, so that shapes are too
+  let plain = { ...m, parts: [box] };
+  assert.equal(inState(plain), plain);
+  for (let bad of [{ radius: 0 }, { color: 'red' }, { flicker: 2 }]) assert.throws(() => cleanModel({ ...m, parts: [{ ...shine, ...bad }] }), /can't be right/);
+});
+
+test('blinking parts take turns', async () => {
+  let { blinksOf, cleanModel, isThere } = await import('../helpers/model.js'), box = { type: 'box', size: [2, 2, 2] };
+  let m = cleanModel({ name: 'x', size: [9, 9, 9], parts: [box, { type: 'group', blink: [1, 0, 0.5], parts: [box, { ...box, blink: [1, 0.5, 1] }] }] }), list = blinksOf(m);
+  assert.deepEqual(list.map(p => [p.blink, meshOf(p.model, []).length / STRIDE / 36]), [[undefined, 1], [[1, 0, 0.5], 1], [[1, 0.5, 1], 1]]);
+  for (let t of [0, 0.49, 0.5, 0.99, 7.2, 7.8]) assert.equal(list.slice(1).filter(p => isThere(p.blink, t)).length, 1, t);
+  assert.equal(isThere(undefined, 3), true);
+  assert.deepEqual([0, 0.3, 0.8].map(t => isThere([1, 0.75, 0.25], t)), [true, false, true]); // on into the next round
+  assert.throws(() => cleanModel({ ...m, parts: [{ ...box, blink: [0, 0, 1] }] }), /can't be right/);
+});

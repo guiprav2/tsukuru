@@ -19,6 +19,10 @@ Nothing here changes a room. It uses the one open in the builder, or with --room
 
                                                          x,y means the top of a bridge there, and x,y,0 the ground under it
 
+  mapkit.py floor ART OUT [--shade]                      a square floor painted from straight above, laid down as the floor of an
+                                                         isometric room. Its top edge goes to the back wall on the right (y = 0).
+                                                         --shade darkens it a little along the edges
+
   mapkit.py spot x,y ... [--from-picture]                in an isometric room, where the ground at places on the floor is on the picture,
                                                          or the other way around
 
@@ -197,6 +201,19 @@ def samples(a, size):
         out.paste(part.convert('RGB'), (x, y)); x += part.width + 40; row = max(row, part.height); wide = max(wide, x - 16)
     out.crop((0, 0, wide, y + row + 24)).save(a.out)
 
+def floor(a, size):
+    if view() is None: sys.exit('Only isometric rooms need this')
+    w, h = size; W, H = picture_size(size); k = 2; fine = 2  # out at 2x, from 4 places per pixel
+    im = np.asarray(load(a.art).convert('RGB').resize((w * k, h * k), Image.LANCZOS), dtype=np.float32); out = np.zeros((H * k, W * k, 4), dtype=np.float32)
+    for dy in range(fine):
+        for dx in range(fine):
+            X = (np.arange(W * k, dtype=np.float32)[None] + (dx + 0.5) / fine) / k - h; Y = (np.arange(H * k, dtype=np.float32)[:, None] + (dy + 0.5) / fine) / k - view()
+            x, y = X / 2 + Y, Y - X / 2; on = (x >= 0) & (x < w) & (y >= 0) & (y < h); x, y = x[on], y[on]; c = im[(y * k).astype(int), (x * k).astype(int)]
+            if a.shade: c = c * (1 - 0.16 * np.exp(-np.minimum(np.minimum(x, w - x), np.minimum(y, h - y)) / 16))[:, None]
+            out[on] += np.column_stack([c, np.full(len(c), 1, np.float32)])
+    n = out[..., 3]; out[..., :3] /= np.maximum(n, 1)[..., None]; out[..., 3] = np.where(n >= fine * fine / 2, 255, 0)
+    Image.fromarray(np.clip(out, 0, 255).round().astype(np.uint8)).save(a.out, optimize=True)
+
 def over(a, size):
     base = load(a.art).resize((size[0] * 2, size[1] * 2), 1)
     for p in a.pictures: base.alpha_composite(load(p).resize(base.size, 1))
@@ -339,6 +356,7 @@ command(pieces, ('--keep', dict(action='append', required=True)))
 command(cut, ('--shape', dict(action='append', required=True)), ('--trim', dict(action='append', default=[])))
 command(patch, ('repainted', {}), ('--box', dict(action='append', required=True)))
 command(samples, ('--box', dict(action='append', required=True)))
+command(floor, ('--shade', dict(action='store_true')))
 command(over, ('pictures', dict(nargs='+')))
 command(reach, ('--from', dict(dest='start', required=True)), ('--to', dict(action='append', required=True)), ('--height', dict(type=int, help="the first character's if not given, or else 56")), ('--state', dict(action='append', default=[])), ('--out', dict(help='a picture with where it can walk in green')), art=False, out=False)
-a = p.parse_args(); size = room_size(); a.fn(a, size if a.fn in (reach, outline, spot) else picture_size(size))
+a = p.parse_args(); size = room_size(); a.fn(a, size if a.fn in (reach, outline, spot, floor) else picture_size(size))
