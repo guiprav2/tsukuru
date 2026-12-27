@@ -226,7 +226,7 @@
           >
             <div data-room="" class="absolute inset-0 m-auto touch-none">
               <div
-                class="absolute inset-0 overflow-hidden rounded-3xl bg-white shadow-2xl isolate"
+                class="absolute inset-0 overflow-hidden rounded-3xl bg-white shadow-2xl isolate [&amp;:has(~canvas)]:hidden"
               >
                 <div class="absolute inset-0 isolate">
                   <div
@@ -345,6 +345,12 @@
                   ></div>
                 </div>
               </div>
+              <canvas
+                wf-if="state.roomBuilder.space"
+                class="pointer-events-none absolute inset-0 size-full"
+                wf-onattach="post('roomBuilder.mountSpace', _1)"
+                wf-ondetach="post('roomBuilder.unmountSpace')"
+              ></canvas>
               <div
                 class="pointer-events-none absolute inset-0"
                 wf-onattach="post('roomBuilder.mountFloor', _1)"
@@ -434,6 +440,43 @@
           >
             2x
           </button>
+          <div wf-if="state.roomBuilder.iso" class="flex items-center gap-2">
+            <button
+              type="button"
+              role="switch"
+              title="Show the room in 3D, where it can be turned"
+              class="View-space flex h-8 items-center rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px active:shadow-[0_1px_0_#78716c] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+              wf-class="{{state.roomBuilder.space ? 'bg-stone-900 text-white' : 'bg-stone-200 hover:bg-white'}}"
+              wf-onclick="post('roomBuilder.toggleSpace')"
+              value=""
+            >
+              3D
+            </button>
+            <div
+              wf-if="state.roomBuilder.space"
+              class="flex items-center gap-1"
+            >
+              <button
+                type="button"
+                title="Turn clockwise (Q)"
+                aria-label="Turn clockwise"
+                class="View-turn flex h-8 items-center rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px active:shadow-[0_1px_0_#78716c] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 bg-stone-200 hover:bg-white"
+                wf-onclick="post('roomBuilder.turnBy', 1)"
+                value=""
+              >
+                <i class="nf nf-fa-rotate_right text-xs"></i></button
+              ><button
+                type="button"
+                title="Turn the other way (E)"
+                aria-label="Turn counterclockwise"
+                class="View-turn-back flex h-8 items-center rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px active:shadow-[0_1px_0_#78716c] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 bg-stone-200 hover:bg-white"
+                wf-onclick="post('roomBuilder.turnBy', -1)"
+                value=""
+              >
+                <i class="nf nf-fa-rotate_left text-xs"></i>
+              </button>
+            </div>
+          </div>
           <div class="menu relative">
             <button
               type="button"
@@ -919,8 +962,23 @@
                       class="h-7 w-16 rounded bg-white px-1.5 font-normal tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500"
                       wf-onattach="_1.value = image.from || 0"
                       wf-onchange="post('roomBuilder.setFloor', image, event.target.value)"
-                      value=""
-                  /></label>
+                      value="" /></label
+                  ><label
+                    wf-if="state.roomBuilder.iso"
+                    title="In 3D, every side of the room has its own pictures. All but side 0 only show there, once it's turned to them"
+                    class="mt-1.5 flex items-center justify-between gap-1.5"
+                    >Painted from side<select
+                      class="h-7 w-16 rounded bg-white px-1.5 font-normal tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500"
+                      wf-onattach="_1.value = image.side || 0"
+                      wf-onchange="post('roomBuilder.setSide', image, event.target.value)"
+                      value="0"
+                    >
+                      <option value="0" selected="">0</option>
+                      <option value="1">1</option>
+                      <option value="2">2</option>
+                      <option value="3">3</option>
+                    </select></label
+                  >
                 </div>
               </div>
             </div>
@@ -1465,6 +1523,47 @@
                   wf-onchange="post('roomBuilder.setUnder', event.target.value)"
                   value=""
               /></label>
+            </div>
+            <div
+              wf-if="state.roomBuilder.iso &amp;&amp; state.roomBuilder.stateful?.tall"
+            >
+              <div
+                wf-map="rect of state.roomBuilder.selected.slice(0, 1)"
+                class="Selection-model mt-2 text-sm text-stone-900"
+              >
+                <div class="flex items-center gap-1.5">
+                  <span class="font-semibold">Model</span
+                  ><select
+                    title="Shows this box as a 3D model, in the 3D view"
+                    class="h-7 min-w-0 flex-1 cursor-pointer rounded bg-stone-100 px-1 focus-visible:outline-2 focus-visible:outline-amber-500"
+                    wf-onattach="post('roomBuilder.mountModels', _1)"
+                    wf-onchange="post('roomBuilder.setModel', event.target.value)"
+                    value=""
+                  ></select
+                  ><button
+                    type="button"
+                    title="Turn the model by a quarter"
+                    class="size-7 rounded hover:bg-black/10 cursor-pointer disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-2 focus-visible:outline-amber-500"
+                    wf-disabled="!rect.model"
+                    wf-onclick="post('roomBuilder.setModel', rect.model, (rect.facing || 0) + 1)"
+                    value=""
+                  >
+                    <i class="nf nf-fa-rotate_right text-xs"></i>
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  title="Opens the model editor, with this box as its guide and the paintings around it to work from"
+                  class="mt-1.5 flex h-8 w-full items-center justify-center gap-2 rounded bg-stone-200 px-3 font-semibold shadow-[0_2px_0_#78716c] hover:bg-stone-100 active:translate-y-px active:shadow-[0_1px_0_#78716c] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+                  wf-onclick="post('roomBuilder.editModel')"
+                  value=""
+                >
+                  <i class="nf nf-fa-cube text-xs"></i
+                  ><span class="max-w-32 truncate"
+                    >{{rect.model ? 'Edit model' : 'Make model'}}</span
+                  >
+                </button>
+              </div>
             </div>
             <button
               type="button"

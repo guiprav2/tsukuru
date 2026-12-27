@@ -1,0 +1,692 @@
+{
+ "name": "Transformer",
+ "size": [
+  68,
+  52,
+  82
+ ],
+ "parts": [
+  {
+   "name": "Rails",
+   "type": "box",
+   "size": [
+    62,
+    6,
+    5
+   ],
+   "bevel": 0.8,
+   "at": [
+    -1,
+    18,
+    0
+   ],
+   "swatch": "iron",
+   "repeat": [
+    {
+     "row": [
+      2,
+      [
+       0,
+       -38,
+       0
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Feet",
+   "type": "box",
+   "size": [
+    9,
+    12,
+    4.4
+   ],
+   "bevel": 0.8,
+   "at": [
+    27,
+    18,
+    0
+   ],
+   "swatch": "olive steel",
+   "repeat": [
+    {
+     "row": [
+      2,
+      [
+       -56,
+       0,
+       0
+      ]
+     ]
+    },
+    {
+     "row": [
+      2,
+      [
+       0,
+       -38,
+       0
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Bolts",
+   "type": "turned",
+   "outline": [
+    [
+     1.8,
+     -0.4
+    ],
+    [
+     1.62,
+     0.5
+    ],
+    [
+     0,
+     1.1
+    ]
+   ],
+   "sides": 8,
+   "axis": "z",
+   "at": [
+    27,
+    20,
+    4.4
+   ],
+   "swatch": "steel",
+   "repeat": [
+    {
+     "row": [
+      2,
+      [
+       -56,
+       0,
+       0
+      ]
+     ]
+    },
+    {
+     "row": [
+      2,
+      [
+       0,
+       -38,
+       0
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Tank",
+   "type": "box",
+   "size": [
+    57,
+    33,
+    45
+   ],
+   "bevel": 0.6,
+   "at": [
+    -1.5,
+    -6,
+    5
+   ],
+   "swatch": "olive steel"
+  },
+  {
+   "name": "Tank corners",
+   "type": "box",
+   "size": [
+    4,
+    4,
+    45
+   ],
+   "bevel": 0.7,
+   "at": [
+    26,
+    9.6,
+    5
+   ],
+   "swatch": "olive steel"
+  },
+  {
+   "name": "Tank corners",
+   "type": "box",
+   "size": [
+    4,
+    4,
+    45
+   ],
+   "bevel": 0.7,
+   "at": [
+    -29,
+    9.6,
+    5
+   ],
+   "swatch": "olive steel"
+  },
+  {
+   "name": "Tank corners",
+   "type": "box",
+   "size": [
+    4,
+    4,
+    45
+   ],
+   "bevel": 0.7,
+   "at": [
+    26,
+    -21.6,
+    5
+   ],
+   "swatch": "olive steel"
+  },
+  {
+   "name": "Tank corners",
+   "type": "box",
+   "size": [
+    4,
+    4,
+    45
+   ],
+   "bevel": 0.7,
+   "at": [
+    -29,
+    -21.6,
+    5
+   ],
+   "swatch": "olive steel"
+  },
+  {
+   "name": "Lid",
+   "type": "box",
+   "size": [
+    64,
+    39,
+    7
+   ],
+   "bevel": 1,
+   "at": [
+    -1.5,
+    -5.5,
+    50
+   ],
+   "swatch": "olive steel"
+  },
+  {
+   "name": "Lid seams",
+   "type": "box",
+   "size": [
+    0.8,
+    39.6,
+    7.4
+   ],
+   "bevel": 0,
+   "at": [
+    -18,
+    -5.5,
+    49.9
+   ],
+   "swatch": "dark",
+   "repeat": [
+    {
+     "row": [
+      2,
+      [
+       33,
+       0,
+       0
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Bolts",
+   "type": "turned",
+   "outline": [
+    [
+     1.7,
+     -0.4
+    ],
+    [
+     1.53,
+     0.5
+    ],
+    [
+     0,
+     1.1
+    ]
+   ],
+   "sides": 8,
+   "axis": "z",
+   "at": [
+    26.5,
+    10,
+    57
+   ],
+   "swatch": "steel",
+   "repeat": [
+    {
+     "row": [
+      2,
+      [
+       -56,
+       0,
+       0
+      ]
+     ]
+    },
+    {
+     "row": [
+      2,
+      [
+       0,
+       -31,
+       0
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Bolts",
+   "type": "turned",
+   "outline": [
+    [
+     1,
+     -0.4
+    ],
+    [
+     0.9,
+     0.5
+    ],
+    [
+     0,
+     1.1
+    ]
+   ],
+   "sides": 6,
+   "axis": "y",
+   "at": [
+    -28,
+    14,
+    53.5
+   ],
+   "swatch": "steel",
+   "repeat": [
+    {
+     "row": [
+      6,
+      [
+       10.6,
+       0,
+       0
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Bolts",
+   "type": "turned",
+   "outline": [
+    [
+     1,
+     -0.4
+    ],
+    [
+     0.9,
+     0.5
+    ],
+    [
+     0,
+     1.1
+    ]
+   ],
+   "sides": 6,
+   "axis": "x",
+   "at": [
+    30.5,
+    10,
+    53.5
+   ],
+   "swatch": "steel",
+   "repeat": [
+    {
+     "row": [
+      4,
+      [
+       0,
+       -10,
+       0
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Fins",
+   "type": "box",
+   "size": [
+    1.7,
+    15,
+    35
+   ],
+   "bevel": 0.5,
+   "at": [
+    -29.5,
+    17,
+    11
+   ],
+   "swatch": "olive steel",
+   "repeat": [
+    {
+     "row": [
+      10,
+      [
+       5.3,
+       0,
+       0
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Fin pipes",
+   "type": "box",
+   "size": [
+    50,
+    3,
+    3
+   ],
+   "bevel": 0.6,
+   "at": [
+    -5.6,
+    12.5,
+    18
+   ],
+   "swatch": "iron",
+   "repeat": [
+    {
+     "row": [
+      2,
+      [
+       0,
+       0,
+       22
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Back fins",
+   "type": "box",
+   "size": [
+    1.7,
+    6,
+    35
+   ],
+   "bevel": 0.5,
+   "at": [
+    -29.5,
+    -24.6,
+    11
+   ],
+   "swatch": "olive steel",
+   "repeat": [
+    {
+     "row": [
+      10,
+      [
+       5.3,
+       0,
+       0
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Insulators",
+   "type": "group",
+   "at": [
+    -18,
+    -5,
+    57
+   ],
+   "repeat": [
+    {
+     "row": [
+      3,
+      [
+       20,
+       0,
+       0
+      ]
+     ]
+    }
+   ],
+   "parts": [
+    {
+     "name": "Ceramic",
+     "type": "turned",
+     "outline": [
+      [
+       4.6,
+       0
+      ],
+      [
+       4.6,
+       2
+      ],
+      [
+       3.6,
+       2.5
+      ],
+      [
+       6.6,
+       4
+      ],
+      [
+       6.6,
+       5.4
+      ],
+      [
+       3.6,
+       7
+      ],
+      [
+       3.6,
+       8
+      ],
+      [
+       6.3,
+       9.5
+      ],
+      [
+       6.3,
+       10.9
+      ],
+      [
+       3.6,
+       12.5
+      ],
+      [
+       3.6,
+       13.5
+      ],
+      [
+       6,
+       15
+      ],
+      [
+       6,
+       16.4
+      ],
+      [
+       3.6,
+       18
+      ],
+      [
+       3,
+       18.5
+      ],
+      [
+       0,
+       18.5
+      ]
+     ],
+     "sides": 18,
+     "axis": "z",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "ceramic"
+    },
+    {
+     "name": "Tip",
+     "type": "turned",
+     "outline": [
+      [
+       2.5,
+       0
+      ],
+      [
+       2.5,
+       6
+      ],
+      [
+       1.8,
+       7
+      ],
+      [
+       0,
+       7
+      ]
+     ],
+     "sides": 10,
+     "axis": "z",
+     "at": [
+      0,
+      0,
+      18
+     ],
+     "swatch": "rust lid"
+    }
+   ]
+  },
+  {
+   "name": "Switch box",
+   "type": "box",
+   "size": [
+    9,
+    17,
+    24
+   ],
+   "bevel": 0.8,
+   "at": [
+    31,
+    -7,
+    18
+   ],
+   "swatch": "olive steel"
+  },
+  {
+   "name": "Switch box door",
+   "type": "box",
+   "size": [
+    1,
+    13.6,
+    20
+   ],
+   "bevel": 0.4,
+   "at": [
+    35.4,
+    -7,
+    20
+   ],
+   "swatch": "iron"
+  },
+  {
+   "name": "Lights",
+   "type": "box",
+   "size": [
+    1,
+    3.8,
+    3.8
+   ],
+   "bevel": 0.4,
+   "at": [
+    36,
+    -10.4,
+    28.5
+   ],
+   "swatch": "gauge",
+   "repeat": [
+    {
+     "row": [
+      2,
+      [
+       0,
+       5.4,
+       0
+      ]
+     ]
+    },
+    {
+     "row": [
+      2,
+      [
+       0,
+       0,
+       5.6
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Cable",
+   "type": "tube",
+   "path": [
+    [
+     31,
+     -6,
+     20
+    ],
+    [
+     31,
+     -6,
+     10
+    ],
+    [
+     31,
+     4,
+     10
+    ],
+    [
+     31,
+     4,
+     3
+    ]
+   ],
+   "radius": 1.3,
+   "bend": 5,
+   "sides": 8,
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "swatch": "iron"
+  }
+ ]
+}

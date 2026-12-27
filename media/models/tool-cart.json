@@ -1,0 +1,551 @@
+{
+ "name": "Tool cart",
+ "size": [
+  35,
+  53,
+  52
+ ],
+ "parts": [
+  {
+   "name": "Tray",
+   "type": "group",
+   "parts": [
+    {
+     "name": "Floor",
+     "type": "box",
+     "size": [
+      32,
+      50,
+      1.4
+     ],
+     "bevel": 0.2,
+     "at": [
+      0,
+      0,
+      12
+     ],
+     "swatch": "red"
+    },
+    {
+     "name": "Long sides",
+     "type": "box",
+     "size": [
+      2.2,
+      53,
+      6.6
+     ],
+     "bevel": 0.7,
+     "at": [
+      16.4,
+      0,
+      12
+     ],
+     "swatch": "red",
+     "repeat": [
+      {
+       "mirror": "x"
+      }
+     ]
+    },
+    {
+     "name": "Short sides",
+     "type": "box",
+     "size": [
+      30.6,
+      2.2,
+      6.6
+     ],
+     "bevel": 0.7,
+     "at": [
+      0,
+      25.4,
+      12
+     ],
+     "swatch": "red",
+     "repeat": [
+      {
+       "mirror": "y"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Tray",
+   "type": "group",
+   "parts": [
+    {
+     "name": "Floor",
+     "type": "box",
+     "size": [
+      32,
+      50,
+      1.4
+     ],
+     "bevel": 0.2,
+     "at": [
+      0,
+      0,
+      43
+     ],
+     "swatch": "iron"
+    },
+    {
+     "name": "Long sides",
+     "type": "box",
+     "size": [
+      2.2,
+      53,
+      9
+     ],
+     "bevel": 0.7,
+     "at": [
+      16.4,
+      0,
+      43
+     ],
+     "swatch": "red",
+     "repeat": [
+      {
+       "mirror": "x"
+      }
+     ]
+    },
+    {
+     "name": "Short sides",
+     "type": "box",
+     "size": [
+      30.6,
+      2.2,
+      9
+     ],
+     "bevel": 0.7,
+     "at": [
+      0,
+      25.4,
+      43
+     ],
+     "swatch": "red",
+     "repeat": [
+      {
+       "mirror": "y"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Posts",
+   "type": "box",
+   "size": [
+    3.4,
+    3.4,
+    32
+   ],
+   "bevel": 0.6,
+   "at": [
+    14.8,
+    23.8,
+    12
+   ],
+   "swatch": "red",
+   "repeat": [
+    {
+     "mirror": "x"
+    },
+    {
+     "mirror": "y"
+    }
+   ]
+  },
+  {
+   "name": "Spanners",
+   "type": "group",
+   "at": [
+    -9,
+    0,
+    44.6
+   ],
+   "repeat": [
+    {
+     "row": [
+      3,
+      [
+       9,
+       0,
+       0
+      ]
+     ]
+    }
+   ],
+   "parts": [
+    {
+     "name": "Shank",
+     "type": "box",
+     "size": [
+      2.2,
+      26,
+      1.4
+     ],
+     "bevel": 0.4,
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "steel"
+    },
+    {
+     "name": "Ring",
+     "type": "tube",
+     "path": [
+      [
+       3,
+       15.4,
+       0.8
+      ],
+      [
+       2.12,
+       17.52,
+       0.8
+      ],
+      [
+       0,
+       18.4,
+       0.8
+      ],
+      [
+       -2.12,
+       17.52,
+       0.8
+      ],
+      [
+       -3,
+       15.4,
+       0.8
+      ],
+      [
+       -2.12,
+       13.28,
+       0.8
+      ],
+      [
+       0,
+       12.4,
+       0.8
+      ],
+      [
+       2.12,
+       13.28,
+       0.8
+      ]
+     ],
+     "radius": 1,
+     "closed": true,
+     "sides": 6,
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "steel"
+    },
+    {
+     "name": "Jaw",
+     "type": "tube",
+     "path": [
+      [
+       2.06,
+       -18.25,
+       0.8
+      ],
+      [
+       3.09,
+       -16.63,
+       0.8
+      ],
+      [
+       3.01,
+       -14.71,
+       0.8
+      ],
+      [
+       1.84,
+       -13.18,
+       0.8
+      ],
+      [
+       0,
+       -12.6,
+       0.8
+      ],
+      [
+       -1.84,
+       -13.18,
+       0.8
+      ],
+      [
+       -3.01,
+       -14.71,
+       0.8
+      ],
+      [
+       -3.09,
+       -16.63,
+       0.8
+      ],
+      [
+       -2.06,
+       -18.25,
+       0.8
+      ]
+     ],
+     "radius": 1.1,
+     "bend": 0,
+     "sides": 6,
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "steel"
+    }
+   ]
+  },
+  {
+   "name": "Wheels",
+   "type": "group",
+   "at": [
+    13.4,
+    22,
+    0
+   ],
+   "repeat": [
+    {
+     "mirror": "x"
+    },
+    {
+     "mirror": "y"
+    }
+   ],
+   "parts": [
+    {
+     "name": "Tire",
+     "type": "turned",
+     "outline": [
+      [
+       0,
+       -2
+      ],
+      [
+       4.4,
+       -2
+      ],
+      [
+       5.2,
+       -1.4
+      ],
+      [
+       5.2,
+       1.4
+      ],
+      [
+       4.4,
+       2
+      ],
+      [
+       0,
+       2
+      ]
+     ],
+     "sides": 16,
+     "axis": "x",
+     "at": [
+      0,
+      0,
+      5.2
+     ],
+     "swatch": "cable"
+    },
+    {
+     "name": "Rim",
+     "type": "turned",
+     "outline": [
+      [
+       2.4,
+       1.9
+      ],
+      [
+       2.4,
+       2.4
+      ],
+      [
+       0,
+       2.7
+      ]
+     ],
+     "sides": 10,
+     "axis": "x",
+     "at": [
+      0,
+      0,
+      5.2
+     ],
+     "swatch": "steel"
+    },
+    {
+     "name": "Fork",
+     "type": "box",
+     "size": [
+      5.6,
+      3,
+      5
+     ],
+     "bevel": 0.4,
+     "at": [
+      0,
+      0,
+      7.4
+     ],
+     "swatch": "iron"
+    }
+   ]
+  },
+  {
+   "name": "Bolts",
+   "type": "turned",
+   "outline": [
+    [
+     1.2,
+     -0.4
+    ],
+    [
+     1.08,
+     0.5
+    ],
+    [
+     0,
+     1.1
+    ]
+   ],
+   "sides": 6,
+   "axis": "y",
+   "at": [
+    13.5,
+    26.5,
+    48
+   ],
+   "swatch": "steel",
+   "repeat": [
+    {
+     "mirror": "x"
+    },
+    {
+     "mirror": "y"
+    }
+   ]
+  },
+  {
+   "name": "Bolts",
+   "type": "turned",
+   "outline": [
+    [
+     1.2,
+     -0.4
+    ],
+    [
+     1.08,
+     0.5
+    ],
+    [
+     0,
+     1.1
+    ]
+   ],
+   "sides": 6,
+   "axis": "x",
+   "at": [
+    17.5,
+    22,
+    48
+   ],
+   "swatch": "steel",
+   "repeat": [
+    {
+     "mirror": "x"
+    },
+    {
+     "mirror": "y"
+    }
+   ]
+  },
+  {
+   "name": "Bolts",
+   "type": "turned",
+   "outline": [
+    [
+     1.2,
+     -0.4
+    ],
+    [
+     1.08,
+     0.5
+    ],
+    [
+     0,
+     1.1
+    ]
+   ],
+   "sides": 6,
+   "axis": "y",
+   "at": [
+    13.5,
+    26.5,
+    15
+   ],
+   "swatch": "steel",
+   "repeat": [
+    {
+     "mirror": "x"
+    },
+    {
+     "mirror": "y"
+    }
+   ]
+  },
+  {
+   "name": "Bolts",
+   "type": "turned",
+   "outline": [
+    [
+     1.2,
+     -0.4
+    ],
+    [
+     1.08,
+     0.5
+    ],
+    [
+     0,
+     1.1
+    ]
+   ],
+   "sides": 6,
+   "axis": "x",
+   "at": [
+    17.5,
+    22,
+    15
+   ],
+   "swatch": "steel",
+   "repeat": [
+    {
+     "mirror": "x"
+    },
+    {
+     "mirror": "y"
+    }
+   ]
+  }
+ ]
+}

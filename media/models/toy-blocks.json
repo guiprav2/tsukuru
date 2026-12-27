@@ -1,0 +1,491 @@
+{
+ "name": "Toy blocks",
+ "size": [
+  46,
+  34,
+  40
+ ],
+ "soft": 0.75,
+ "parts": [
+  {
+   "name": "Block",
+   "type": "group",
+   "at": [
+    -13,
+    -3,
+    0
+   ],
+   "rotate": [
+    0,
+    0,
+    6
+   ],
+   "parts": [
+    {
+     "name": "Cube",
+     "type": "box",
+     "size": [
+      13,
+      13,
+      13
+     ],
+     "bevel": 1,
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "lacquer"
+    },
+    {
+     "name": "Colors",
+     "type": "box",
+     "size": [
+      9.6,
+      13.5,
+      9.6
+     ],
+     "bevel": 0.3,
+     "at": [
+      0,
+      0,
+      1.7
+     ],
+     "swatch": "satin"
+    },
+    {
+     "name": "Colors",
+     "type": "box",
+     "size": [
+      13.5,
+      9.6,
+      9.6
+     ],
+     "bevel": 0.3,
+     "at": [
+      0,
+      0,
+      1.7
+     ],
+     "swatch": "satin"
+    },
+    {
+     "name": "Colors",
+     "type": "box",
+     "size": [
+      9.6,
+      9.6,
+      13.5
+     ],
+     "bevel": 0.3,
+     "at": [
+      0,
+      0,
+      -0.25
+     ],
+     "swatch": "satin"
+    }
+   ]
+  },
+  {
+   "name": "Block",
+   "type": "group",
+   "at": [
+    3,
+    -5,
+    0
+   ],
+   "rotate": [
+    0,
+    0,
+    -5
+   ],
+   "parts": [
+    {
+     "name": "Cube",
+     "type": "box",
+     "size": [
+      13,
+      13,
+      13
+     ],
+     "bevel": 1,
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "lacquer"
+    },
+    {
+     "name": "Colors",
+     "type": "box",
+     "size": [
+      9.6,
+      13.5,
+      9.6
+     ],
+     "bevel": 0.3,
+     "at": [
+      0,
+      0,
+      1.7
+     ],
+     "swatch": "lilac"
+    },
+    {
+     "name": "Colors",
+     "type": "box",
+     "size": [
+      13.5,
+      9.6,
+      9.6
+     ],
+     "bevel": 0.3,
+     "at": [
+      0,
+      0,
+      1.7
+     ],
+     "swatch": "lilac"
+    },
+    {
+     "name": "Colors",
+     "type": "box",
+     "size": [
+      9.6,
+      9.6,
+      13.5
+     ],
+     "bevel": 0.3,
+     "at": [
+      0,
+      0,
+      -0.25
+     ],
+     "swatch": "lilac"
+    }
+   ]
+  },
+  {
+   "name": "Block",
+   "type": "group",
+   "at": [
+    -5,
+    -4,
+    13
+   ],
+   "rotate": [
+    0,
+    0,
+    14
+   ],
+   "parts": [
+    {
+     "name": "Cube",
+     "type": "box",
+     "size": [
+      13,
+      13,
+      13
+     ],
+     "bevel": 1,
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "lacquer"
+    },
+    {
+     "name": "Colors",
+     "type": "box",
+     "size": [
+      9.6,
+      13.5,
+      9.6
+     ],
+     "bevel": 0.3,
+     "at": [
+      0,
+      0,
+      1.7
+     ],
+     "swatch": "mint"
+    },
+    {
+     "name": "Colors",
+     "type": "box",
+     "size": [
+      13.5,
+      9.6,
+      9.6
+     ],
+     "bevel": 0.3,
+     "at": [
+      0,
+      0,
+      1.7
+     ],
+     "swatch": "mint"
+    },
+    {
+     "name": "Colors",
+     "type": "box",
+     "size": [
+      9.6,
+      9.6,
+      13.5
+     ],
+     "bevel": 0.3,
+     "at": [
+      0,
+      0,
+      -0.25
+     ],
+     "swatch": "mint"
+    }
+   ]
+  },
+  {
+   "name": "Block",
+   "type": "group",
+   "at": [
+    -6,
+    -4,
+    26
+   ],
+   "rotate": [
+    0,
+    0,
+    -8
+   ],
+   "parts": [
+    {
+     "name": "Cube",
+     "type": "box",
+     "size": [
+      13,
+      13,
+      13
+     ],
+     "bevel": 1,
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "lacquer"
+    },
+    {
+     "name": "Colors",
+     "type": "box",
+     "size": [
+      9.6,
+      13.5,
+      9.6
+     ],
+     "bevel": 0.3,
+     "at": [
+      0,
+      0,
+      1.7
+     ],
+     "swatch": "lemon"
+    },
+    {
+     "name": "Colors",
+     "type": "box",
+     "size": [
+      13.5,
+      9.6,
+      9.6
+     ],
+     "bevel": 0.3,
+     "at": [
+      0,
+      0,
+      1.7
+     ],
+     "swatch": "lemon"
+    },
+    {
+     "name": "Colors",
+     "type": "box",
+     "size": [
+      9.6,
+      9.6,
+      13.5
+     ],
+     "bevel": 0.3,
+     "at": [
+      0,
+      0,
+      -0.25
+     ],
+     "swatch": "lemon"
+    }
+   ]
+  },
+  {
+   "name": "Block",
+   "type": "group",
+   "at": [
+    15,
+    8,
+    0
+   ],
+   "rotate": [
+    0,
+    0,
+    32
+   ],
+   "parts": [
+    {
+     "name": "Cube",
+     "type": "box",
+     "size": [
+      13,
+      13,
+      13
+     ],
+     "bevel": 1,
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "lacquer"
+    },
+    {
+     "name": "Colors",
+     "type": "box",
+     "size": [
+      9.6,
+      13.5,
+      9.6
+     ],
+     "bevel": 0.3,
+     "at": [
+      0,
+      0,
+      1.7
+     ],
+     "swatch": "lemon"
+    },
+    {
+     "name": "Colors",
+     "type": "box",
+     "size": [
+      13.5,
+      9.6,
+      9.6
+     ],
+     "bevel": 0.3,
+     "at": [
+      0,
+      0,
+      1.7
+     ],
+     "swatch": "lemon"
+    },
+    {
+     "name": "Colors",
+     "type": "box",
+     "size": [
+      9.6,
+      9.6,
+      13.5
+     ],
+     "bevel": 0.3,
+     "at": [
+      0,
+      0,
+      -0.25
+     ],
+     "swatch": "lemon"
+    }
+   ]
+  },
+  {
+   "name": "Block",
+   "type": "group",
+   "at": [
+    -13,
+    12,
+    0
+   ],
+   "rotate": [
+    0,
+    0,
+    -20
+   ],
+   "parts": [
+    {
+     "name": "Cube",
+     "type": "box",
+     "size": [
+      13,
+      13,
+      13
+     ],
+     "bevel": 1,
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "lacquer"
+    },
+    {
+     "name": "Colors",
+     "type": "box",
+     "size": [
+      9.6,
+      13.5,
+      9.6
+     ],
+     "bevel": 0.3,
+     "at": [
+      0,
+      0,
+      1.7
+     ],
+     "swatch": "velvet"
+    },
+    {
+     "name": "Colors",
+     "type": "box",
+     "size": [
+      13.5,
+      9.6,
+      9.6
+     ],
+     "bevel": 0.3,
+     "at": [
+      0,
+      0,
+      1.7
+     ],
+     "swatch": "velvet"
+    },
+    {
+     "name": "Colors",
+     "type": "box",
+     "size": [
+      9.6,
+      9.6,
+      13.5
+     ],
+     "bevel": 0.3,
+     "at": [
+      0,
+      0,
+      -0.25
+     ],
+     "swatch": "velvet"
+    }
+   ]
+  }
+ ]
+}

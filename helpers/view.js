@@ -11,9 +11,21 @@ let TURNED = { down: [HALF, HALF], right: [HALF, -HALF], up: [-HALF, -HALF], lef
 // Gives { iso, radius (of an isometric floor's corners), width, height (the picture's), floor: { width, height }, to(x, y) from the floor to the picture and from(x, y)
 // back, matrix (the same, for CSS and canvas), step: where each direction on screen goes on the floor,
 // tiles: the same along the tiles' edges, for characters drawn facing the corners: see stepOf in helpers/characters.js }
-export function viewOf(room) {
+// turn is how many quarters the camera went around the room, from 0 to 3, for its 3D view (helpers/space.js). Then the view also
+// has turned(rect), which gives a rectangle as if the room had been turned instead. Paintings are always from 0.
+export function viewOf(room, turn = 0) {
   let floor = sizeOf(room), { width: w, height: h } = floor;
   if (room.view !== 'isometric') return { iso: false, ...floor, floor, to: (x, y) => [x, y], from: (x, y) => [x, y], matrix: [1, 0, 0, 1, 0, 0], step: FLAT, tiles: FLAT };
+  if (turn) {
+    let { cols, rows } = room, odd = turn % 2, plain = viewOf({ ...room, cols: odd ? rows : cols, rows: odd ? cols : rows });
+    let there = (x, y) => [[x, y], [h - y, x], [w - x, h - y], [y, w - x]][turn], back = (u, v) => [[u, v], [v, h - u], [w - u, h - v], [w - v, u]][turn];
+    let to = (x, y) => plain.to(...there(x, y)), [ox, oy] = to(0, 0), [ax, ay] = to(1, 0), [bx, by] = to(0, 1), ways = ['x+', 'y+', 'x-', 'y-'];
+    let turned = r => {
+      let [[x1, y1], [x2, y2]] = [there(r.x, r.y), there(r.x + (r.w || 0), r.y + (r.h || 0))];
+      return { ...r, x: Math.min(x1, x2), y: Math.min(y1, y2), ...(r.w !== undefined && { w: Math.abs(x2 - x1), h: Math.abs(y2 - y1) }), ...(r.rises && { rises: ways[(ways.indexOf(r.rises) + turn) % 4] }) };
+    };
+    return { ...viewOf(room), turn, plain, turned, to, from: (px, py) => back(...plain.from(px, py)), matrix: [ax - ox, ay - oy, bx - ox, by - oy, ox, oy] };
+  }
   let top = room.headroom || 0; // px over the floor's far corner, for walls and tall things. footroom is the same under its near one, for the sides of a slab
   return {
     iso: true, radius: Math.min(room.radius || 0, w / 2, h / 2), width: w + h, height: Math.ceil((w + h) / 2) + top + (room.footroom || 0), floor, step: TURNED, tiles: FLAT,
@@ -207,6 +219,7 @@ function hull(points) {
 // The sides of a tall rectangle that show, as corners, and how dark each one is
 let SHADES = { 'x+': 0.13, 'y+': 0.1, 'x-': 0.05, 'y-': 0.07 }; // for the top of a ramp, so that it doesn't look flat
 export function sides(view, rect) {
+  if (view.turn) return sides(view.plain, view.turned(rect));
   let [, right, front, left] = corners(view, rect).map(p => up(p, rect.bottom || 0)), top = tops(view, rect);
   return [
     { points: top, dark: SHADES[rect.rises] || 0 },

@@ -20,6 +20,7 @@ export default class Scene {
   static async load(id, { flags, states = {}, root = 'game' }) {
     let folder = `${root}/rooms/${id}`, scene = new Scene();
     let room = upgradeRoom(await load(`${folder}/room.json`));
+    room.images = room.images.filter(i => !i.side); // the others are for the room in 3D, seen from other sides
     Object.assign(scene, { id, room, flags, states, view: viewOf(room) });
     Object.assign(scene, { width: scene.view.width, height: scene.view.height, floor: scene.view.floor }); // of the picture, and of the floor, which rectangles and people are on
     scene.images = new Map(await Promise.all(room.images.map(async x => [x.id, await keepPicture(urlOf(`${folder}/${x.file}`))])));

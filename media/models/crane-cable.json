@@ -1,0 +1,40 @@
+{
+ "name": "Crane cable",
+ "size": [
+  8,
+  8,
+  136
+ ],
+ "outline": 0.7,
+ "parts": [
+  {
+   "name": "Cables",
+   "type": "tube",
+   "path": [
+    [
+     2,
+     0,
+     0
+    ],
+    [
+     2,
+     0,
+     136
+    ]
+   ],
+   "radius": 0.9,
+   "sides": 6,
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "swatch": "cable",
+   "repeat": [
+    {
+     "mirror": "x"
+    }
+   ]
+  }
+ ]
+}

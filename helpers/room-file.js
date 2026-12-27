@@ -13,11 +13,11 @@ export let fileName = name => name.replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').trim(
 // room: { name, cols, rows, tile, view, headroom, layers, layer, solid, sprites, effects, images: [{ id, name, visible, blob }] }
 export async function packRoom({ name, layers, layer, solid = [], sprites = [], effects = [], images, ...room }) {
   let files = [], list = [];
-  for (let [i, { id, name, visible, from, at, blob }] of images.entries()) {
+  for (let [i, { id, name, visible, from, side, at, blob }] of images.entries()) {
     let ext = Object.keys(TYPES).find(x => TYPES[x] === blob.type) || 'png';
     let file = `images/${i + 1} ${fileName(name).slice(0, 80) || 'image'}.${ext}`;
     files.push([file, new Uint8Array(await blob.arrayBuffer())]);
-    list.push({ id, name, visible, ...(from && { from }), ...(at && { at }), file });
+    list.push({ id, name, visible, ...(from && { from }), ...(side && { side }), ...(at && { at }), file });
   }
   let json = { format: 'tsukuru-room', version: VERSION, name, ...frameOf(room), layers, layer, solid, sprites, effects, images: list };
   return zip([['room.json', JSON.stringify(json, null, 1)], ...files]);
@@ -70,15 +70,16 @@ export async function unpackRoom(blob, colors) {
   ids(layers, 'layers');
 
   let images = [];
-  for (let { id, name, visible, from, at, file } of list(json.images, 'images')) {
+  for (let { id, name, visible, from, side, at, file } of list(json.images, 'images')) {
     ok(from === undefined || (Number.isSafeInteger(from) && from > 0), 'images');
+    ok(side === undefined || [1, 2, 3].includes(side), 'images');
     ok(at === undefined || isPlace(at), 'images');
     let read = typeof file === 'string' && files.get(folder + file), type = TYPES[String(file).split('.').at(-1).toLowerCase()];
     if (!read || !type) {
       notes.push(`The image "${label(name, 'Image')}" isn't in the file.`);
       continue;
     }
-    images.push({ id, name: label(name, 'Image'), visible: visible !== false, ...(from && { from }), ...(at && { at: { x: at.x, y: at.y, w: at.w, h: at.h } }), file: new File([await read()], file, { type }) });
+    images.push({ id, name: label(name, 'Image'), visible: visible !== false, ...(from && { from }), ...(side && { side }), ...(at && { at: { x: at.x, y: at.y, w: at.w, h: at.h } }), file: new File([await read()], file, { type }) });
   }
   ids(images, 'images');
   for (let s of layers.flatMap(l => l.rects).flatMap(r => r.states || [])) {

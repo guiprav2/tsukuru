@@ -1,0 +1,273 @@
+// 3D models for things in isometric rooms, as plain data: { name, size: [w, d, h], parts: [...] }, in px. 0, 0, 0 is the middle
+// of the floor under the model, with x and y as on the room's floor, and z up. Shapes are true here: a ball is as high as
+// it's wide. A room's heights are of its picture, which are RISE times those.
+//
+// Every part has a type, `at` ([x, y, z], where its own 0, 0, 0 is) and a `swatch`, and may have:
+//   rotate: [x, y, z]  degrees around `at`
+//   repeat: [{ row: [n, [x, y, z]] }, { ring: n, radius? }, { mirror: 'x' }, ...]  copies, each one of all before it.
+//     Rows start where the part is, and rings go around that. Mirrors come last, across the middle of what the part is in.
+//   scale: how big the swatch is on it, 1 if not given. shift: [x, y], where it starts. quarter: 1 to 3, how it's turned
+//   hidden: true, only while editing. locked: true, so that clicks don't pick it
+// The types:
+//   box: size [w, d, h], bevel, faces { 'z+': swatch, ... }. Stands on its `at`, in the middle.
+//   turned: outline [[radius, along], ...], sides, axis (z). Spun around, like on a lathe.
+//   tube: path [[x, y, z], ...], radius, bend (the radius of its corners), sides, closed (a ring)
+//   cut: outline [[x, y], ...], thick, axis (z). A flat shape with thickness.
+//   beam: from, to, size [w, h], bevel
+//   group: parts
+// A model can also have `outline`, how thick the dark lines around parts are (1.1), `light`, how bright it is (1),
+// `soft`: 0 to 1, how much light reaches its dark sides, for clean and cozy places (0), and
+// `cutaway`: 1, for walls that only show while their front, the y+ side, faces the viewer, as in a dollhouse.
+// Parts are never changed in place: what's been worked out for one is kept by the object.
+export let RISE = Math.sqrt(3 / 2);
+export let TYPES = ['box', 'turned', 'tube', 'cut', 'beam', 'group'];
+export let isModelName = x => typeof x === 'string' && /^[\w-]{1,60}$/.test(x);
+export let STRIDE = 13; // numbers per corner: place 3, normal 3, outward 3 (for outlines), on the swatch 2, swatch, shine
+
+let sub = (a, b) => a.map((n, i) => n - b[i]), add = (a, b) => a.map((n, i) => n + b[i]), times = (a, k) => a.map(n => n * k);
+let dot = (a, b) => a.reduce((n, x, i) => n + x * b[i], 0), cross = ([a, b, c], [x, y, z]) => [b * z - c * y, c * x - a * z, a * y - b * x];
+let unit = a => { let n = Math.hypot(...a); return n > 1e-9 ? times(a, 1 / n) : [0, 0, 0]; };
+let AXES = { x: ([a, b, c]) => [c, a, b], y: ([a, b, c]) => [b, c, a], z: p => p };
+
+function turn([rx = 0, ry = 0, rz = 0]) {
+  let [a, b, c] = [rx, ry, rz].map(n => (n * Math.PI) / 180), on = (n, p, i, j) => { let q = [...p]; q[i] = p[i] * Math.cos(n) - p[j] * Math.sin(n); q[j] = p[i] * Math.sin(n) + p[j] * Math.cos(n); return q; };
+  return p => on(c, on(b, on(a, p, 1, 2), 2, 0), 0, 1);
+}
+
+// Triangles are [three corners], each { at, normal, uv, shine }. Which way round they go is settled at the end.
+let quad = (a, b, c, d) => [[a, b, c], [a, c, d]];
+let flat = (points, normal, uv, shine = 0) => points.map(at => ({ at, normal, uv: uv(at), shine }));
+
+function box({ size: [w, d, h], bevel = 0 }) {
+  let half = [w / 2, d / 2, h / 2], b = Math.min(bevel, ...half.map(n => n * 0.49)), out = [], move = p => [p[0], p[1], p[2] + h / 2];
+  for (let i of [0, 1, 2]) for (let s of [-1, 1]) {
+    let [j, k] = [(i + 1) % 3, (i + 2) % 3], n = [0, 0, 0]; n[i] = s;
+    // Upright on the sides, and not mirrored, so that screens can be read. 0, 0 is each side's middle.
+    let uv = p => (i === 2 ? [p[0], p[1]] : [i === 0 ? -s * p[1] : s * p[0], -p[2]]);
+    let point = (u, v) => { let p = [0, 0, 0]; p[i] = s * half[i]; p[j] = u * (half[j] - b); p[k] = v * (half[k] - b); return p; };
+    for (let t of quad(...flat([point(-1, -1), point(1, -1), point(1, 1), point(-1, 1)], n, uv))) out.push(Object.assign(t, { face: 'xyz'[i] + '-+'[(s + 1) / 2] }));
+  }
+  if (b) {
+    for (let i of [0, 1, 2]) for (let s of [-1, 1]) for (let t of [-1, 1]) {
+      let [j, k] = [(i + 1) % 3, (i + 2) % 3], n = [0, 0, 0]; n[j] = s; n[k] = t; n = unit(n);
+      let point = (u, onJ) => { let p = [0, 0, 0]; p[i] = u * (half[i] - b); p[j] = s * (half[j] - (onJ ? 0 : b)); p[k] = t * (half[k] - (onJ ? b : 0)); return p; };
+      out.push(...quad(...flat([point(-1, true), point(1, true), point(1, false), point(-1, false)], n, p => [p[i], p[j] + p[k]], 1)));
+    }
+    for (let x of [-1, 1]) for (let y of [-1, 1]) for (let z of [-1, 1]) {
+      let s = [x, y, z], point = i => half.map((n, j) => s[j] * (n - (i === j ? 0 : b)));
+      out.push(flat([point(0), point(1), point(2)], unit(s), p => [p[0], p[2]], 1));
+    }
+  }
+  return out.map(t => Object.assign(t.map(v => ({ ...v, at: move(v.at) })), { face: t.face }));
+}
+
+function turned({ outline, sides = 20, axis = 'z', shine = 0 }) {
+  let out = [], to = AXES[axis], widest = Math.max(...outline.map(p => p[0])), along = 0;
+  let slopes = outline.slice(1).map(([r, t], i) => unit([t - outline[i][1], outline[i][0] - r])); // each stretch's normal: outward, along
+  let soft = (i, j) => (slopes[j] && dot(slopes[i], slopes[j]) > 0.75 ? unit(add(slopes[i], slopes[j])) : slopes[i]);
+  outline.slice(1).forEach(([r2, t2], i) => {
+    let [r1, t1] = outline[i], long = Math.hypot(r2 - r1, t2 - t1), lid = Math.abs(slopes[i][1]) > 0.8, ends = [soft(i, i - 1), soft(i, i + 1)];
+    if (long < 1e-6) return;
+    for (let k = 0; k < sides; k++) {
+      let corner = (e, m) => {
+        let a = (m / sides) * 2 * Math.PI, [r, t] = e ? [r2, t2] : [r1, t1], [cos, sin] = [Math.cos(a), Math.sin(a)], [o, n] = ends[e];
+        return { at: to([r * cos, r * sin, t]), normal: to([o * cos, o * sin, n]), uv: lid ? [r * cos, r * sin] : [(m / sides) * 2 * Math.PI * widest, -(along + (e ? long : 0))], shine: shine || (long < 3 && !lid && slopes[i][0] > 0 ? 0.5 : 0) };
+      };
+      out.push(...quad(corner(0, k), corner(0, k + 1), corner(1, k + 1), corner(1, k)));
+    }
+    along += long;
+  });
+  return out;
+}
+
+// A path with its corners rounded off
+function bent(path, bend, closed) {
+  if (!bend || closed) return path;
+  let out = [path[0]];
+  for (let i = 1; i < path.length - 1; i++) {
+    let p = path[i], a = sub(path[i - 1], p), b = sub(path[i + 1], p), r = Math.min(bend, Math.hypot(...a) * (i > 1 ? 0.5 : 0.98), Math.hypot(...b) * (i < path.length - 2 ? 0.5 : 0.98));
+    let from = add(p, times(unit(a), r)), to = add(p, times(unit(b), r)), angle = Math.acos(Math.max(-1, Math.min(1, dot(unit(a), unit(b)))));
+    if (angle > 3.1) { out.push(p); continue; }
+    let middle = add(p, times(unit(add(unit(a), unit(b))), r / Math.cos(angle / 2))), size = r * Math.tan(angle / 2), u = unit(sub(from, middle)), v = unit(sub(to, middle)), sweep = Math.PI - angle, steps = Math.max(2, Math.round(sweep / 0.3));
+    for (let k = 0; k <= steps; k++) { let t = k / steps; out.push(add(middle, times(add(times(u, Math.sin((1 - t) * sweep) / Math.sin(sweep)), times(v, Math.sin(t * sweep) / Math.sin(sweep))), size))); }
+  }
+  return [...out, path.at(-1)];
+}
+
+function tube({ path, radius, bend = radius * 1.5, sides = 12, closed = false }) {
+  let line = bent(path, bend, closed), out = [], count = line.length, way = i => {
+    let [a, b] = closed ? [line[(i - 1 + count) % count], line[(i + 1) % count]] : [line[Math.max(0, i - 1)], line[Math.min(count - 1, i + 1)]];
+    return unit(sub(b, a));
+  };
+  let side = unit(cross(way(0), Math.abs(way(0)[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1])), along = 0, rings = [];
+  for (let i = 0; i < count + (closed ? 1 : 0); i++) {
+    let at = line[i % count], w = way(i % count);
+    side = unit(sub(side, times(w, dot(side, w))));
+    let up = cross(w, side);
+    if (i) along += Math.hypot(...sub(at, line[(i - 1) % count]));
+    rings.push({ w, at, corners: Array.from({ length: sides + 1 }, (_, k) => { let a = (k / sides) * 2 * Math.PI, normal = add(times(side, Math.cos(a)), times(up, Math.sin(a))); return { at: add(at, times(normal, radius)), normal, uv: [(k / sides) * 2 * Math.PI * radius, along], shine: 0 }; }) });
+  }
+  for (let i = 1; i < rings.length; i++) for (let k = 0; k < sides; k++) out.push(...quad(rings[i - 1].corners[k], rings[i - 1].corners[k + 1], rings[i].corners[k + 1], rings[i].corners[k]));
+  if (!closed) for (let [ring, s] of [[rings[0], -1], [rings.at(-1), 1]]) for (let k = 0; k < sides; k++) out.push([{ at: ring.at, uv: [0, 0] }, ring.corners[k], ring.corners[k + 1]].map(v => ({ at: v.at, uv: v.uv, normal: times(ring.w, s), shine: 0 })));
+  return out;
+}
+
+// Triangles that fill a flat outline without holes, as numbers of its points
+function fill(points) {
+  let left = points.map((_, i) => i), out = [], turnOf = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  let way = Math.sign(points.reduce((n, [x, y], i) => { let [a, b] = points[(i + 1) % points.length]; return n + x * b - y * a; }, 0)) || 1;
+  while (left.length > 3) {
+    let i = left.findIndex((b, i) => {
+      let [p, q, r] = [left.at(i - 1), b, left[(i + 1) % left.length]].map(n => points[n]);
+      if (turnOf(p, q, r) * way <= 1e-9) return false;
+      return left.every(n => { let s = points[n]; return s === p || s === q || s === r || !(turnOf(p, q, s) * way >= 0 && turnOf(q, r, s) * way >= 0 && turnOf(r, p, s) * way >= 0); });
+    });
+    if (i < 0) i = 0; // it crosses itself: anything will do
+    out.push([left.at(i - 1), left[i], left[(i + 1) % left.length]]);
+    left.splice(i, 1);
+  }
+  return [...out, left];
+}
+
+function cut({ outline, thick, axis = 'z' }) {
+  let out = [], to = AXES[axis], way = Math.sign(outline.reduce((n, [x, y], i) => { let [a, b] = outline[(i + 1) % outline.length]; return n + x * b - y * a; }, 0)) || 1, along = 0;
+  for (let s of [-1, 1]) for (let t of fill(outline)) out.push(t.map(i => ({ at: to([...outline[i], (s * thick) / 2]), normal: to([0, 0, s]), uv: outline[i], shine: 0 })));
+  outline.forEach((a, i) => {
+    let b = outline[(i + 1) % outline.length], long = Math.hypot(b[0] - a[0], b[1] - a[1]), normal = to(times(unit([b[1] - a[1], a[0] - b[0], 0]), way)), from = along;
+    if (long < 1e-6) return;
+    let corner = (p, u, s) => ({ at: to([...p, (s * thick) / 2]), normal, uv: [from + u, (s * thick) / 2], shine: 0.4 });
+    out.push(...quad(corner(a, 0, -1), corner(b, long, -1), corner(b, long, 1), corner(a, 0, 1)));
+    along += long;
+  });
+  return out;
+}
+
+function beam({ from, to, size: [w, h], bevel = 0 }) {
+  let way = unit(sub(to, from)), side = unit(cross(way, Math.abs(way[2]) > 0.95 ? [0, 1, 0] : [0, 0, 1])), up = cross(side, way), long = Math.hypot(...sub(to, from));
+  let on = ([a, b, c]) => add(add(times(side, a), times(way, b)), times(up, c)), middle = times(add(from, to), 0.5);
+  return box({ size: [w, long, h], bevel }).map(t => Object.assign(t.map(v => ({ ...v, at: add(middle, on([v.at[0], v.at[1], v.at[2] - h / 2])), normal: on(v.normal) })), { face: t.face }));
+}
+
+let SHAPES = { box, turned, tube, cut, beam };
+let map = (list, place, way = place) => list.map(({ triangles, ...x }) => ({ ...x, triangles: triangles.map(t => Object.assign(t.map(v => ({ ...v, at: place(v.at), normal: way(v.normal) })), { face: t.face })) }));
+
+// A part's pieces: [{ triangles, part }], one for each thing that gets an outline of its own. part is the one it's a shape of.
+let pieces = new WeakMap(), meshes = new WeakMap();
+export function piecesOf(part) {
+  if (!pieces.has(part)) pieces.set(part, makePieces(part));
+  return pieces.get(part);
+}
+
+function makePieces(part) {
+  let { type, at = [0, 0, 0], rotate, repeat = [], hidden } = part;
+  if (hidden) return [];
+  let list = type === 'group' ? part.parts.flatMap(piecesOf) : [{ triangles: SHAPES[type](part), part }];
+  if (rotate) list = map(list, turn(rotate));
+  for (let { row, ring, radius = 0 } of repeat) {
+    if (row) list = Array.from({ length: row[0] }, (_, i) => map(list, p => add(p, times(row[1], i)), n => n)).flat();
+    if (ring) list = Array.from({ length: ring }, (_, i) => { let by = turn([0, 0, (360 * i) / ring]); return map(list, p => by(add(p, [radius, 0, 0])), by); }).flat();
+  }
+  list = map(list, p => add(p, at), n => n);
+  for (let { mirror } of repeat) if (mirror) { let i = 'xyz'.indexOf(mirror), other = p => p.map((n, j) => (i === j ? -n : n)); list = [...list, ...map(list, other)]; }
+  return list;
+}
+
+// How a mesh stands in a rectangle on a room's floor: in its middle, on what's under it, turned by `facing` quarters and as big as
+// fits. Changes the places to the room's, and normals with them.
+export function stand(mesh, { size: [w, d] }, rect) {
+  let { facing = 0 } = rect, odd = facing % 2, by = Math.min(rect.w / (odd ? d : w), rect.h / (odd ? w : d)), out = new Float32Array(mesh);
+  let [cos, sin] = [[1, 0], [0, 1], [-1, 0], [0, -1]][facing], [x, y, z] = [rect.x + rect.w / 2, rect.y + rect.h / 2, rect.under || rect.bottom || 0];
+  for (let i = 0; i < out.length; i += STRIDE) {
+    for (let j of [i, i + 3, i + 6]) { let [a, b] = [out[j], out[j + 1]]; out[j] = cos * a - sin * b; out[j + 1] = sin * a + cos * b; }
+    out[i] = out[i] * by + x; out[i + 1] = out[i + 1] * by + y; out[i + 2] = out[i + 2] * by * RISE + z;
+  }
+  return out;
+}
+
+// Where a part is in its model: { place, way } take places and directions from its own space to the model's, and parent has the
+// same for what it's in, which is where its `at` counts. path: its number in `parts`, then in its group's, and so on. With
+// repeats, that's the first copy.
+export function frameOf(model, path) {
+  let frame = { place: p => p, way: p => p }, parent = frame, parts = model.parts;
+  for (let i of path) {
+    let { at = [0, 0, 0], rotate, repeat = [], parts: inside } = parts[i], by = rotate ? turn(rotate) : p => p, before = (parent = frame);
+    let out = repeat.reduce((n, r) => n + (r.ring ? r.radius || 0 : 0), 0);
+    frame = { place: p => before.place(add(add(by(p), [out, 0, 0]), at)), way: p => before.way(by(p)) };
+    parts = inside;
+  }
+  return { ...frame, parent };
+}
+
+function meshOfPart(part, swatches) {
+  let known = meshes.get(part);
+  if (known?.swatches === swatches) return known.data;
+  let out = [];
+  for (let { triangles, part: { swatch = '', faces, scale = 1, shift: [right, down] = [0, 0], quarter = 0 } } of piecesOf(part)) {
+    let key = p => p.map(n => Math.round(n * 50)).join(), outward = new Map(); // what sides meet at a place point, on average
+    for (let t of triangles) for (let v of t) { let k = key(v.at), list = outward.get(k) || outward.set(k, []).get(k); if (!list.some(n => dot(n, v.normal) > 0.999)) list.push(v.normal); }
+    for (let whole of triangles) {
+      let [a, b, c] = whole, t = whole, face = cross(sub(b.at, a.at), sub(c.at, a.at)), which = Math.max(0, swatches.indexOf(faces?.[whole.face] || swatch));
+      if (Math.hypot(...face) < 1e-6) continue;
+      if (dot(face, add(add(a.normal, b.normal), c.normal)) < 0) t = [a, c, b];
+      for (let v of t) {
+        let [x, y] = [v.uv[0] / scale, v.uv[1] / scale], [u, w] = [[x, y], [y, -x], [-x, -y], [-y, x]][quarter];
+        out.push(...v.at, ...v.normal, ...unit(outward.get(key(v.at)).reduce(add)), u + right, w + down, which, v.shine);
+      }
+    }
+  }
+  let data = new Float32Array(out);
+  meshes.set(part, { swatches, data });
+  return data;
+}
+
+// A model as triangles, for a graphics card: STRIDE numbers per corner, three corners each. swatches: their names in order.
+export function meshOf(model, swatches) {
+  let list = model.parts.map(p => meshOfPart(p, swatches)), out = new Float32Array(list.reduce((n, x) => n + x.length, 0)), at = 0;
+  for (let x of list) out.set(x, at), at += x.length;
+  return out;
+}
+
+let MOST = { parts: 500, triangles: 60000, points: 200, repeats: 6, copies: 60, size: 2000 };
+
+// A model with only what's right in it. Files can come from anyone, so it throws an error for users if something can't be.
+export function cleanModel(x) {
+  let ok = (is, what) => { if (!is) throw new Error(`${what} can't be right`); }, count = 0;
+  let number = (n, what, least = -MOST.size, most = MOST.size) => { ok(typeof n === 'number' && n >= least && n <= most, what); return Math.round(n * 1000) / 1000; };
+  let numbers = (list, n, what, ...limits) => { ok(Array.isArray(list) && list.length === n, what); return list.map(v => number(v, what, ...limits)); };
+  let points = (list, n, least, what) => { ok(Array.isArray(list) && list.length >= least && list.length <= MOST.points, what); return list.map(p => numbers(p, n, what)); };
+  let label = (s, what) => { ok(typeof s === 'string' && s.length <= 60, what); return s.trim(); };
+  let part = (p, deep) => {
+    ok(p && typeof p === 'object' && TYPES.includes(p.type) && deep < 12 && ++count <= MOST.parts, 'Its parts');
+    let what = p.name || p.type, out = { ...(p.name && { name: label(p.name, 'A name') }), type: p.type }, has = (key, fn) => { if (p[key] !== undefined && p[key] !== null) out[key] = fn(p[key]); };
+    if (p.type === 'box') out.size = numbers(p.size, 3, `The size of ${what}`, 0.1);
+    if (p.type === 'turned') out.outline = points(p.outline, 2, 2, `The outline of ${what}`), ok(out.outline.every(q => q[0] >= 0), `The outline of ${what}`);
+    if (p.type === 'cut') out.outline = points(p.outline, 2, 3, `The outline of ${what}`), out.thick = number(p.thick, `The thickness of ${what}`, 0.1);
+    if (p.type === 'tube') out.path = points(p.path, 3, 2, `The path of ${what}`), out.radius = number(p.radius, `The radius of ${what}`, 0.1), has('bend', n => number(n, `The bend of ${what}`, 0)), p.closed && (out.closed = true);
+    if (p.type === 'beam') out.from = numbers(p.from, 3, `The start of ${what}`), out.to = numbers(p.to, 3, `The end of ${what}`), out.size = numbers(p.size, 2, `The size of ${what}`, 0.1);
+    if (['turned', 'tube'].includes(p.type)) has('sides', n => { ok(Number.isInteger(n) && n >= 3 && n <= 64, `The sides of ${what}`); return n; });
+    if (['turned', 'cut'].includes(p.type)) has('axis', a => { ok(a in AXES, `The axis of ${what}`); return a; });
+    if (['box', 'beam'].includes(p.type)) has('bevel', n => number(n, `The bevel of ${what}`, 0)), has('faces', f => { ok(typeof f === 'object', `The faces of ${what}`); return Object.fromEntries(Object.entries(f).filter(([k, v]) => /^[xyz][+-]$/.test(k) && v).map(([k, v]) => [k, label(v, 'A swatch')])); });
+    has('at', v => numbers(v, 3, `The place of ${what}`));
+    has('rotate', v => numbers(v, 3, `The turn of ${what}`, -360, 360));
+    if (p.type !== 'group') has('swatch', s => label(s, 'A swatch')), has('scale', n => number(n, `The swatch of ${what}`, 0.1, 20)), has('shift', v => numbers(v, 2, `The swatch of ${what}`)), has('quarter', n => { ok([0, 1, 2, 3].includes(n), `The swatch of ${what}`); return n; });
+    has('repeat', list => {
+      ok(Array.isArray(list) && list.length <= MOST.repeats, `The copies of ${what}`);
+      let some = n => { ok(Number.isInteger(n) && n >= 1 && n <= MOST.copies, `The copies of ${what}`); return n; };
+      return list.map(r => {
+        if (r?.row) return ok(Array.isArray(r.row), `The copies of ${what}`), { row: [some(r.row[0]), numbers(r.row[1], 3, `The copies of ${what}`)] };
+        if (r?.ring) return { ring: some(r.ring), ...(r.radius && { radius: number(r.radius, `The copies of ${what}`) }) };
+        ok(['x', 'y', 'z'].includes(r?.mirror), `The copies of ${what}`);
+        return { mirror: r.mirror };
+      });
+    });
+    for (let key of ['hidden', 'locked']) if (p[key] === true) out[key] = true;
+    if (p.type === 'group') ok(Array.isArray(p.parts), `The parts of ${what}`), out.parts = p.parts.map(q => part(q, deep + 1));
+    return out;
+  };
+  ok(x && typeof x === 'object' && Array.isArray(x.parts), 'This model');
+  let out = { name: label(x.name || 'Model', 'Its name'), size: numbers(x.size, 3, 'Its size', 1), ...(x.outline !== undefined && { outline: number(x.outline, 'Its outline', 0, 4) }), ...(x.light !== undefined && { light: number(x.light, 'Its light', 0.2, 3) }), ...(x.soft && { soft: number(x.soft, 'Its soft light', 0, 1) }), ...(Number(x.cutaway) && { cutaway: 1 }), parts: x.parts.map(p => part(p, 0)) };
+  // Repeats of repeats add up quickly, so this counts before anything is made.
+  let sum = p => { let one = p.type === 'group' ? p.parts.reduce((n, q) => n + sum(q), 0) : p.type === 'turned' ? p.outline.length * (p.sides || 20) * 2 : p.type === 'tube' ? p.path.length * (p.sides || 12) * 8 : p.type === 'cut' ? p.outline.length * 4 : 44; return (p.repeat || []).reduce((n, r) => n * (r.row?.[0] || r.ring || 2), one); };
+  ok(out.parts.reduce((n, p) => n + sum(p), 0) <= MOST.triangles, 'The number of copies');
+  return out;
+}

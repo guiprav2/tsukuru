@@ -1,0 +1,1093 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Model Editor</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1"
+    />
+    <script>
+      // rootPrefix is the project's base URL, so the runtime loads from pages at any depth.
+      window.rootPrefix = /^\/(files|preview)\//.test(location.pathname)
+        ? location.pathname.split('/').slice(0, 4).join('/')
+        : '/';
+      for (let [src, module] of [
+        ['webfoundry/ifdesigner.js', true],
+        ['webfoundry/head.js', false],
+      ]) {
+        let s = document.createElement('script');
+        s.src = rootPrefix.replace(/\/$/, '') + '/' + src;
+        module ? (s.type = 'module') : (s.async = false);
+        document.head.append(s);
+      }
+    </script>
+  </head>
+  <body
+    class="flex flex-col [&amp;&gt;div:first-child]:flex-1 min-h-screen"
+    style="display: none"
+  >
+    <div
+      wf-ondetach="post('modelEditor.destroy')"
+      wf-onattach="post('modelEditor.init')"
+      class="Model-editor relative flex flex-col bg-gray-400 gfont-[Barlow_Semi_Condensed] text-sm text-stone-900"
+    >
+      <div
+        wf-if="!state.modelEditor.model"
+        class="Models-panel mx-auto mt-16 w-full max-w-md rounded-xl bg-white p-6 shadow-2xl"
+      >
+        <div class="flex items-center justify-between">
+          <h1 class="text-2xl font-semibold">3D models</h1>
+          <button
+            type="button"
+            title="Back to the room builder"
+            class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 bg-white hover:bg-stone-100"
+            wf-onclick="post('modelEditor.toRoom')"
+            value=""
+          >
+            <i class="nf nf-fa-arrow_left text-xs"></i>Rooms
+          </button>
+        </div>
+        <div class="mt-4 max-h-72 overflow-y-auto">
+          <div
+            wf-map="m of state.modelEditor.models"
+            class="flex items-center gap-1 rounded hover:bg-stone-100"
+          >
+            <button
+              type="button"
+              class="h-9 min-w-0 flex-1 truncate px-3 text-left font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+              wf-onclick="post('modelEditor.openModel', m.id)"
+              value=""
+            >
+              {{m.id}}
+            </button>
+            <div wf-if="m.own">
+              <button
+                type="button"
+                wf-title="m.project ? 'Undo all changes, back to the project\'s' : 'Delete this model'"
+                class="size-8 rounded hover:bg-black/10 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                wf-onclick="post('modelEditor.removeModel', m.id)"
+                value=""
+              >
+                <i
+                  class="nf text-xs"
+                  wf-class="{{m.project ? 'nf-fa-undo' : 'nf-fa-trash'}}"
+                ></i>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="mt-5 font-semibold">New model</div>
+        <input
+          type="text"
+          placeholder="Name"
+          maxlength="60"
+          class="mt-1 h-9 w-full rounded bg-stone-100 px-3 text-base focus-visible:outline-2 focus-visible:outline-amber-500"
+          wf-value="state.modelEditor.setup.name"
+          wf-onkeydown="event.key === 'Enter' &amp;&amp; post('modelEditor.create')"
+          value=""
+        />
+        <div class="mt-2 flex gap-2">
+          <label class="flex flex-1 items-center gap-1.5"
+            >Wide<input
+              type="number"
+              min="1"
+              max="800"
+              class="h-7 rounded bg-stone-100 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500 w-full min-w-0"
+              wf-value="state.modelEditor.setup.w"
+              value="" /></label
+          ><label class="flex flex-1 items-center gap-1.5"
+            >Deep<input
+              type="number"
+              min="1"
+              max="800"
+              class="h-7 rounded bg-stone-100 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500 w-full min-w-0"
+              wf-value="state.modelEditor.setup.d"
+              value="" /></label
+          ><label class="flex flex-1 items-center gap-1.5"
+            >High<input
+              type="number"
+              min="1"
+              max="800"
+              class="h-7 rounded bg-stone-100 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500 w-full min-w-0"
+              wf-value="state.modelEditor.setup.h"
+              value=""
+          /></label>
+        </div>
+        <div class="mt-4 flex gap-2">
+          <button
+            type="button"
+            title="Make a new model"
+            class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 flex-1 bg-stone-900 text-white hover:bg-stone-700"
+            wf-onclick="post('modelEditor.create')"
+            value=""
+          >
+            <i class="nf nf-fa-plus text-xs"></i>Make it</button
+          ><button
+            type="button"
+            title="Open a model from a file"
+            class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 bg-white hover:bg-stone-100"
+            wf-onclick="post('modelEditor.importModel')"
+            value=""
+          >
+            <i class="nf nf-fa-upload text-xs"></i>Import
+          </button>
+        </div>
+      </div>
+      <div wf-if="state.modelEditor.model" class="fixed inset-0 flex flex-col">
+        <div
+          class="Model-toolbar flex flex-wrap items-center gap-x-4 gap-y-2 bg-stone-300 px-3 py-2 shadow"
+        >
+          <div class="flex items-center gap-1.5">
+            <button
+              type="button"
+              title="Back to the room builder"
+              class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 bg-white hover:bg-stone-100"
+              wf-onclick="post('modelEditor.toRoom')"
+              value=""
+            >
+              <i class="nf nf-fa-arrow_left text-xs"></i></button
+            ><button
+              type="button"
+              title="All models"
+              class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 bg-white hover:bg-stone-100"
+              wf-onclick="post('modelEditor.closeModel')"
+              value=""
+            >
+              Models
+            </button>
+          </div>
+          <input
+            type="text"
+            title="The name of the model"
+            maxlength="60"
+            class="Model-name h-8 w-44 rounded bg-white px-2 font-semibold focus-visible:outline-2 focus-visible:outline-amber-500"
+            wf-value="state.modelEditor.name"
+            wf-onchange="post('modelEditor.renameModel', state.modelEditor.name)"
+            value=""
+          />
+          <div class="Add-parts flex items-center gap-1.5">
+            <button
+              type="button"
+              title="Add a box"
+              class="Add-part--box flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 px-2.5 bg-white hover:bg-stone-100"
+              wf-onclick="post('modelEditor.addPart', 'box')"
+              value=""
+            >
+              <i class="nf nf-fa-cube text-xs"></i>Box</button
+            ><button
+              type="button"
+              title="Add a shape that is spun around, such as a barrel or a wheel"
+              class="Add-part--turned flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 px-2.5 bg-white hover:bg-stone-100"
+              wf-onclick="post('modelEditor.addPart', 'turned')"
+              value=""
+            >
+              <i class="nf nf-fa-circle text-xs"></i>Turned</button
+            ><button
+              type="button"
+              title="Add a pipe or cable"
+              class="Add-part--tube flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 px-2.5 bg-white hover:bg-stone-100"
+              wf-onclick="post('modelEditor.addPart', 'tube')"
+              value=""
+            >
+              <i class="nf nf-fa-random text-xs"></i>Tube</button
+            ><button
+              type="button"
+              title="Add a flat shape with a thickness, such as a hook"
+              class="Add-part--cut flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 px-2.5 bg-white hover:bg-stone-100"
+              wf-onclick="post('modelEditor.addPart', 'cut')"
+              value=""
+            >
+              <i class="nf nf-fa-scissors text-xs"></i>Cut</button
+            ><button
+              type="button"
+              title="Add a beam from one place to another"
+              class="Add-part--beam flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 px-2.5 bg-white hover:bg-stone-100"
+              wf-onclick="post('modelEditor.addPart', 'beam')"
+              value=""
+            >
+              <i class="nf nf-fa-minus text-xs"></i>Beam
+            </button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button
+              type="button"
+              title="Drag the arrows to move the part (G)"
+              class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 px-2.5"
+              wf-class="{{state.modelEditor.mode === 'move' ? 'bg-stone-900 text-white' : 'bg-white hover:bg-stone-100'}}"
+              wf-onclick="post('modelEditor.setMode', 'move')"
+              value=""
+            >
+              Move</button
+            ><button
+              type="button"
+              title="Drag the squares to resize the part (S)"
+              class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 px-2.5"
+              wf-class="{{state.modelEditor.mode === 'size' ? 'bg-stone-900 text-white' : 'bg-white hover:bg-stone-100'}}"
+              wf-onclick="post('modelEditor.setMode', 'size')"
+              value=""
+            >
+              Size</button
+            ><button
+              type="button"
+              title="Go by tenths of a px. Holding Shift while dragging does the same"
+              class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 px-2.5"
+              wf-class="{{state.modelEditor.snap === 0.1 ? 'bg-stone-900 text-white' : 'bg-white hover:bg-stone-100'}}"
+              wf-onclick="post('modelEditor.toggleSnap')"
+              value=""
+            >
+              Fine
+            </button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button
+              type="button"
+              title="Turn left (Q)"
+              class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 px-2.5 bg-white hover:bg-stone-100"
+              wf-onclick="post('modelEditor.turnBy', 1)"
+              value=""
+            >
+              <i class="nf nf-fa-rotate_left text-xs"></i></button
+            ><button
+              type="button"
+              title="Turn right (E)"
+              class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 px-2.5 bg-white hover:bg-stone-100"
+              wf-onclick="post('modelEditor.turnBy', -1)"
+              value=""
+            >
+              <i class="nf nf-fa-rotate_right text-xs"></i></button
+            ><button
+              type="button"
+              title="Smaller (-)"
+              class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 px-2.5 bg-white hover:bg-stone-100"
+              wf-onclick="post('modelEditor.zoomBy', -1)"
+              value=""
+            >
+              <i class="nf nf-fa-search_minus text-xs"></i></button
+            ><button
+              type="button"
+              title="Bigger (+)"
+              class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 px-2.5 bg-white hover:bg-stone-100"
+              wf-onclick="post('modelEditor.zoomBy', 1)"
+              value=""
+            >
+              <i class="nf nf-fa-search_plus text-xs"></i></button
+            ><button
+              type="button"
+              title="Show the box that it should fit in"
+              class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 px-2.5"
+              wf-class="{{state.modelEditor.guide ? 'bg-stone-900 text-white' : 'bg-white hover:bg-stone-100'}}"
+              wf-onclick="post('modelEditor.toggleGuide')"
+              value=""
+            >
+              Guide</button
+            ><button
+              type="button"
+              title="Show someone beside it, for scale"
+              class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 px-2.5"
+              wf-class="{{state.modelEditor.person ? 'bg-stone-900 text-white' : 'bg-white hover:bg-stone-100'}}"
+              wf-onclick="post('modelEditor.togglePerson')"
+              value=""
+            >
+              Person
+            </button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button
+              type="button"
+              title="Undo (Ctrl+Z)"
+              class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 px-2.5 bg-white hover:bg-stone-100"
+              wf-disabled="!state.modelEditor.canUndo"
+              wf-onclick="post('modelEditor.undo')"
+              value=""
+            >
+              <i class="nf nf-fa-undo text-xs"></i></button
+            ><button
+              type="button"
+              title="Redo (Ctrl+Shift+Z)"
+              class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 px-2.5 bg-white hover:bg-stone-100"
+              wf-disabled="!state.modelEditor.canRedo"
+              wf-onclick="post('modelEditor.redo')"
+              value=""
+            >
+              <i class="nf nf-fa-repeat text-xs"></i></button
+            ><button
+              type="button"
+              title="Save the model as a file"
+              class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 px-2.5 bg-white hover:bg-stone-100"
+              wf-onclick="post('modelEditor.exportModel')"
+              value=""
+            >
+              <i class="nf nf-fa-download text-xs"></i>Export
+            </button>
+          </div>
+          <span wf-if="state.modelEditor.saving" class="text-stone-600"
+            >Saving…</span
+          >
+        </div>
+        <div class="flex min-h-0 flex-1 gap-3 p-3">
+          <aside
+            class="Parts-panel flex w-56 shrink-0 flex-col overflow-hidden rounded-xl bg-white p-3 shadow-2xl"
+          >
+            <div
+              class="text-xs font-semibold uppercase tracking-wide text-stone-500"
+            >
+              Parts
+            </div>
+            <div class="mt-1 min-h-0 flex-1 overflow-y-auto">
+              <div
+                wf-if="!state.modelEditor.rows.length"
+                class="py-3 text-stone-500"
+              >
+                Add a part from the toolbar to begin.
+              </div>
+              <div
+                wf-map="row of state.modelEditor.rows"
+                class="Part-row flex items-center rounded"
+                wf-class="{{state.modelEditor.isSelected(row.path) ? 'bg-amber-200' : 'hover:bg-stone-100'}} {{['', 'pl-3', 'pl-6', 'pl-9', 'pl-12'][Math.min(row.deep, 4)]}}"
+              >
+                <div wf-if="row.part.type === 'group'">
+                  <button
+                    type="button"
+                    title="Show or hide the list of its parts"
+                    class="size-7 shrink-0 rounded hover:bg-black/10 disabled:opacity-30 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 w-5!"
+                    wf-onclick="post('modelEditor.toggleOpen', row)"
+                    value=""
+                  >
+                    <i
+                      class="nf text-xs"
+                      wf-class="{{row.open ? 'nf-fa-caret_down' : 'nf-fa-caret_right'}}"
+                    ></i>
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  class="h-7 min-w-0 flex-1 truncate px-1.5 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                  wf-class="{{row.part.hidden ? 'opacity-40' : ''}}"
+                  wf-onclick="post('modelEditor.pickRow', row, event.shiftKey || event.ctrlKey)"
+                  value=""
+                >
+                  {{state.modelEditor.label(row.part)}}
+                </button>
+                <button
+                  type="button"
+                  title="Lock, so that clicks don’t pick it"
+                  class="size-7 shrink-0 rounded hover:bg-black/10 disabled:opacity-30 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 size-6!"
+                  wf-onclick="post('modelEditor.toggle', row.path, 'locked')"
+                  value=""
+                >
+                  <i
+                    class="nf text-xs"
+                    wf-class="{{row.part.locked ? 'nf-fa-lock' : 'nf-fa-unlock opacity-25'}}"
+                  ></i></button
+                ><button
+                  type="button"
+                  title="Show or hide"
+                  class="size-7 shrink-0 rounded hover:bg-black/10 disabled:opacity-30 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 size-6!"
+                  wf-onclick="post('modelEditor.toggle', row.path, 'hidden')"
+                  value=""
+                >
+                  <i
+                    class="nf text-xs"
+                    wf-class="{{row.part.hidden ? 'nf-fa-eye_slash' : 'nf-fa-eye opacity-40'}}"
+                  ></i>
+                </button>
+              </div>
+            </div>
+            <div
+              class="Parts-actions mt-2 flex flex-wrap gap-0.5 border-t border-stone-200 pt-2"
+            >
+              <button
+                type="button"
+                title="Copy (Ctrl+D)"
+                class="size-7 shrink-0 rounded hover:bg-black/10 disabled:opacity-30 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                wf-disabled="state.modelEditor.selected.length !== 1"
+                wf-onclick="post('modelEditor.duplicate')"
+                value=""
+              >
+                <i class="nf nf-fa-clone text-xs"></i></button
+              ><button
+                type="button"
+                title="Group (Ctrl+G). Shift+click selects several"
+                class="size-7 shrink-0 rounded hover:bg-black/10 disabled:opacity-30 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                wf-disabled="!state.modelEditor.selected.length"
+                wf-onclick="post('modelEditor.group')"
+                value=""
+              >
+                <i class="nf nf-fa-object_group text-xs"></i></button
+              ><button
+                type="button"
+                title="Ungroup (Ctrl+Shift+G)"
+                class="size-7 shrink-0 rounded hover:bg-black/10 disabled:opacity-30 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                wf-disabled="!state.modelEditor.canUngroup()"
+                wf-onclick="post('modelEditor.ungroup')"
+                value=""
+              >
+                <i class="nf nf-fa-object_ungroup text-xs"></i></button
+              ><button
+                type="button"
+                title="Up on the list"
+                class="size-7 shrink-0 rounded hover:bg-black/10 disabled:opacity-30 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                wf-disabled="state.modelEditor.selected.length !== 1"
+                wf-onclick="post('modelEditor.shift', -1)"
+                value=""
+              >
+                <i class="nf nf-fa-arrow_up text-xs"></i></button
+              ><button
+                type="button"
+                title="Down on the list"
+                class="size-7 shrink-0 rounded hover:bg-black/10 disabled:opacity-30 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                wf-disabled="state.modelEditor.selected.length !== 1"
+                wf-onclick="post('modelEditor.shift', 1)"
+                value=""
+              >
+                <i class="nf nf-fa-arrow_down text-xs"></i></button
+              ><button
+                type="button"
+                title="Delete (Del)"
+                class="size-7 shrink-0 rounded hover:bg-black/10 disabled:opacity-30 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 hover:text-red-700"
+                wf-disabled="!state.modelEditor.selected.length"
+                wf-onclick="post('modelEditor.removeSelected')"
+                value=""
+              >
+                <i class="nf nf-fa-trash text-xs"></i>
+              </button>
+            </div>
+          </aside>
+          <main
+            class="Model-view relative min-w-0 flex-1 overflow-auto rounded-xl bg-stone-500 shadow-inner"
+          >
+            <div
+              class="flex min-h-full min-w-full w-max items-center justify-center p-4"
+            >
+              <div
+                class="Model-stage relative touch-none select-none"
+                wf-onattach="post('modelEditor.mountStage', _1)"
+              >
+                <canvas
+                  class="block size-full [image-rendering:pixelated]"
+                  wf-onattach="post('modelEditor.mountSpace', _1)"
+                  wf-ondetach="post('modelEditor.unmountSpace')"
+                ></canvas>
+                <div data-overlay="" class="absolute inset-0"></div>
+              </div>
+            </div>
+            <div
+              wf-if="state.modelEditor.brush"
+              class="absolute left-3 top-3 flex items-center gap-2 rounded bg-white py-1 pl-3 pr-1 shadow"
+            >
+              <span
+                >Click parts to paint them:
+                <b>{{state.modelEditor.brush}}</b></span
+              ><button
+                type="button"
+                title="Stop painting (Esc)"
+                class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 h-7 bg-white hover:bg-stone-100"
+                wf-onclick="post('modelEditor.pickBrush', '')"
+                value=""
+              >
+                Done
+              </button>
+            </div>
+          </main>
+          <aside
+            class="Part-panel w-72 shrink-0 overflow-y-auto rounded-xl bg-white p-3 shadow-2xl"
+          >
+            <div wf-if="state.modelEditor.selected.length === 1">
+              <input
+                type="text"
+                title="The name of the part"
+                maxlength="60"
+                class="Part-name h-8 w-full rounded bg-stone-100 px-2 font-semibold focus-visible:outline-2 focus-visible:outline-amber-500"
+                wf-value="state.modelEditor.partName"
+                wf-placeholder="state.modelEditor.part() ? state.modelEditor.label(state.modelEditor.part()) : ''"
+                wf-onchange="post('modelEditor.renamePart', state.modelEditor.selected[0], state.modelEditor.partName)"
+                value=""
+              />
+            </div>
+            <div
+              wf-if="state.modelEditor.selected.length &gt; 1"
+              class="text-stone-600"
+            >
+              {{state.modelEditor.selected.length}} parts selected. Drag them,
+              or group them to change them as one.
+            </div>
+            <div
+              wf-if="!state.modelEditor.selected.length"
+              class="text-stone-600"
+            >
+              Click a part to change it. Double-click goes into a group.
+            </div>
+            <div wf-if="state.modelEditor.points" class="Points mt-3">
+              <div
+                class="text-xs font-semibold uppercase tracking-wide text-stone-500"
+              >
+                Drawing
+              </div>
+              <div
+                wf-if="state.modelEditor.points?.names.length === 3"
+                class="mt-1 flex gap-1"
+              >
+                <button
+                  type="button"
+                  title="Draw it seen from the top"
+                  class="h-6 rounded px-2 font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                  wf-class="{{state.modelEditor.plane === 'top' ? 'bg-stone-900 text-white' : 'bg-stone-100'}}"
+                  wf-onclick="post('modelEditor.setPlane', 'top')"
+                  value=""
+                >
+                  Top</button
+                ><button
+                  type="button"
+                  title="Draw it seen from the front"
+                  class="h-6 rounded px-2 font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                  wf-class="{{state.modelEditor.plane === 'front' ? 'bg-stone-900 text-white' : 'bg-stone-100'}}"
+                  wf-onclick="post('modelEditor.setPlane', 'front')"
+                  value=""
+                >
+                  Front</button
+                ><button
+                  type="button"
+                  title="Draw it seen from the side"
+                  class="h-6 rounded px-2 font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                  wf-class="{{state.modelEditor.plane === 'side' ? 'bg-stone-900 text-white' : 'bg-stone-100'}}"
+                  wf-onclick="post('modelEditor.setPlane', 'side')"
+                  value=""
+                >
+                  Side
+                </button>
+              </div>
+              <div
+                class="Points-sheet mt-1 touch-none select-none rounded bg-stone-50 ring-1 ring-stone-300"
+                wf-onattach="post('modelEditor.mountPoints', _1)"
+              ></div>
+              <div
+                wf-if="!state.modelEditor.points?.fixed"
+                class="mt-1.5 flex items-center gap-1.5"
+              >
+                <button
+                  type="button"
+                  title="Add a point after the selected one. Double-clicking a line does the same"
+                  class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 h-7 px-2 bg-white hover:bg-stone-100"
+                  wf-onclick="post('modelEditor.addPoint')"
+                  value=""
+                >
+                  <i class="nf nf-fa-plus text-xs"></i>Point</button
+                ><button
+                  type="button"
+                  title="Take the selected point away"
+                  class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 h-7 px-2 bg-white hover:bg-stone-100"
+                  wf-onclick="post('modelEditor.removePoint')"
+                  value=""
+                >
+                  <i class="nf nf-fa-minus text-xs"></i>Point
+                </button>
+              </div>
+            </div>
+            <div wf-map="s of state.modelEditor.sections" class="Section mt-3">
+              <div class="flex items-center justify-between">
+                <span
+                  class="text-xs font-semibold uppercase tracking-wide text-stone-500"
+                  >{{s.title}}</span
+                >
+                <div wf-if="s.repeat !== undefined">
+                  <button
+                    type="button"
+                    title="Take this away"
+                    class="size-7 shrink-0 rounded hover:bg-black/10 disabled:opacity-30 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 size-5!"
+                    wf-onclick="post('modelEditor.removeRepeat', s.repeat)"
+                    value=""
+                  >
+                    <i class="nf nf-fa-close text-xs"></i>
+                  </button>
+                </div>
+              </div>
+              <div class="mt-1 grid grid-cols-3 gap-1.5">
+                <label wf-map="f of s.fields" class="block min-w-0"
+                  ><span class="block truncate text-xs text-stone-600"
+                    >{{f.label}}</span
+                  ><input
+                    type="number"
+                    step="any"
+                    class="h-7 rounded bg-stone-100 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500 w-full"
+                    wf-value="f.value"
+                    wf-onchange="post('modelEditor.setField', f)"
+                    value=""
+                /></label>
+              </div>
+              <div wf-if="s.turns" class="mt-1.5 flex items-center gap-1.5">
+                <button
+                  type="button"
+                  title="Turn it by a quarter around x"
+                  class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 h-7 flex-1 px-1 bg-white hover:bg-stone-100"
+                  wf-onclick="post('modelEditor.turnPart', 'x')"
+                  value=""
+                >
+                  x 90°</button
+                ><button
+                  type="button"
+                  title="Turn it by a quarter around y"
+                  class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 h-7 flex-1 px-1 bg-white hover:bg-stone-100"
+                  wf-onclick="post('modelEditor.turnPart', 'y')"
+                  value=""
+                >
+                  y 90°</button
+                ><button
+                  type="button"
+                  title="Turn it by a quarter around z"
+                  class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 h-7 flex-1 px-1 bg-white hover:bg-stone-100"
+                  wf-onclick="post('modelEditor.turnPart', 'z')"
+                  value=""
+                >
+                  z 90°
+                </button>
+              </div>
+              <div wf-if="s.axis" class="mt-1.5 flex items-center gap-1">
+                Along
+                <button
+                  type="button"
+                  title="Along x"
+                  class="size-6 rounded font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                  wf-class="{{(state.modelEditor.part()?.axis || 'z') === 'x' ? 'bg-stone-900 text-white' : 'bg-stone-100'}}"
+                  wf-onclick="post('modelEditor.setAxis', 'x')"
+                  value=""
+                >
+                  x</button
+                ><button
+                  type="button"
+                  title="Along y"
+                  class="size-6 rounded font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                  wf-class="{{(state.modelEditor.part()?.axis || 'z') === 'y' ? 'bg-stone-900 text-white' : 'bg-stone-100'}}"
+                  wf-onclick="post('modelEditor.setAxis', 'y')"
+                  value=""
+                >
+                  y</button
+                ><button
+                  type="button"
+                  title="Along z"
+                  class="size-6 rounded font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                  wf-class="{{(state.modelEditor.part()?.axis || 'z') === 'z' ? 'bg-stone-900 text-white' : 'bg-stone-100'}}"
+                  wf-onclick="post('modelEditor.setAxis', 'z')"
+                  value=""
+                >
+                  z
+                </button>
+              </div>
+              <div wf-if="s.closes" class="mt-1.5">
+                <button
+                  type="button"
+                  title="Join its end with its start"
+                  class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 h-7 px-2"
+                  wf-class="{{state.modelEditor.part()?.closed ? 'bg-stone-900 text-white' : 'bg-white hover:bg-stone-100'}}"
+                  wf-onclick="post('modelEditor.toggleClosed')"
+                  value=""
+                >
+                  Closed ring
+                </button>
+              </div>
+              <div wf-if="s.swatch" class="mt-1.5">
+                <button
+                  type="button"
+                  title="Turn the swatch by a quarter"
+                  class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 h-7 px-2 bg-white hover:bg-stone-100"
+                  wf-onclick="post('modelEditor.quarter')"
+                  value=""
+                >
+                  Turn swatch
+                </button>
+              </div>
+            </div>
+            <div
+              wf-if="state.modelEditor.selected.length === 1"
+              class="Repeats mt-3"
+            >
+              <div
+                class="text-xs font-semibold uppercase tracking-wide text-stone-500"
+              >
+                Repeat it
+              </div>
+              <div class="mt-1 flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  title="Several in a row. Two rows make a grid"
+                  class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 h-7 px-2 bg-white hover:bg-stone-100"
+                  wf-onclick="post('modelEditor.addRepeat', 'row')"
+                  value=""
+                >
+                  Row</button
+                ><button
+                  type="button"
+                  title="Several around a middle"
+                  class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 h-7 px-2 bg-white hover:bg-stone-100"
+                  wf-onclick="post('modelEditor.addRepeat', 'ring')"
+                  value=""
+                >
+                  Ring</button
+                ><button
+                  type="button"
+                  title="A mirror image across x, from the middle of what it is in"
+                  class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 h-7 px-2 bg-white hover:bg-stone-100"
+                  wf-onclick="post('modelEditor.addRepeat', 'x')"
+                  value=""
+                >
+                  Mirror x</button
+                ><button
+                  type="button"
+                  title="A mirror image across y, from the middle of what it is in"
+                  class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 h-7 px-2 bg-white hover:bg-stone-100"
+                  wf-onclick="post('modelEditor.addRepeat', 'y')"
+                  value=""
+                >
+                  Mirror y</button
+                ><button
+                  type="button"
+                  title="A mirror image across z, from the middle of what it is in"
+                  class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 h-7 px-2 bg-white hover:bg-stone-100"
+                  wf-onclick="post('modelEditor.addRepeat', 'z')"
+                  value=""
+                >
+                  Mirror z
+                </button>
+              </div>
+            </div>
+            <div class="Swatches mt-4">
+              <div class="flex items-center justify-between">
+                <span
+                  class="text-xs font-semibold uppercase tracking-wide text-stone-500"
+                  >Swatches</span
+                ><label
+                  class="flex items-center gap-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                  title="Paint only the side of a box or beam that is clicked"
+                  ><input
+                    type="checkbox"
+                    class="accent-stone-900"
+                    wf-checked="state.modelEditor.onlyFace"
+                    value="on"
+                  />One side</label
+                >
+              </div>
+              <div class="mt-1 grid grid-cols-4 gap-1.5">
+                <div
+                  wf-map="w of state.modelEditor.swatches"
+                  class="group relative"
+                >
+                  <button
+                    type="button"
+                    wf-title="w.name + ': paints the selected parts, or what you click next'"
+                    class="block w-full overflow-hidden rounded cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                    wf-class="{{state.modelEditor.brush === w.name ? 'ring-3 ring-amber-500' : (state.modelEditor.part()?.swatch === w.name ? 'ring-3 ring-stone-900' : '')}}"
+                    wf-onclick="post('modelEditor.pickBrush', w.name)"
+                    value=""
+                  >
+                    <img
+                      alt=""
+                      class="aspect-square w-full [image-rendering:pixelated]"
+                      wf-src="w.url"
+                    /><span class="block truncate text-xs">{{w.name}}</span>
+                  </button>
+                  <div
+                    wf-if="w.own"
+                    class="absolute right-0 top-0 hidden group-hover:block group-focus-within:block"
+                  >
+                    <button
+                      type="button"
+                      title="Delete this swatch"
+                      class="size-5 rounded-bl bg-white/90 text-xs cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                      wf-onclick="post('modelEditor.removeSwatch', w.name)"
+                      value=""
+                    >
+                      <i class="nf nf-fa-close"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div
+                wf-if="state.modelEditor.missing().length"
+                class="mt-1 text-red-700"
+              >
+                Missing: {{state.modelEditor.missing().join(', ')}}
+              </div>
+              <div class="mt-2 flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  title="Cut swatches from a picture or a sheet of them"
+                  class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 h-7 px-2 bg-white hover:bg-stone-100"
+                  wf-onclick="post('modelEditor.startCutting')"
+                  value=""
+                >
+                  <i class="nf nf-fa-upload text-xs"></i>From file</button
+                ><button
+                  type="button"
+                  title="Mark an area on the painting of this side"
+                  class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 h-7 px-2 bg-white hover:bg-stone-100"
+                  wf-disabled="!state.modelEditor.picture()"
+                  wf-onclick="post('modelEditor.startCutting', 'picture')"
+                  value=""
+                >
+                  <i class="nf nf-fa-crop text-xs"></i>From painting</button
+                ><button
+                  type="button"
+                  title="Text for an image generator, that asks for the swatches that are missing"
+                  class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 h-7 px-2 bg-white hover:bg-stone-100"
+                  wf-onclick="post('modelEditor.copyPrompt')"
+                  value=""
+                >
+                  <i class="nf nf-fa-copy text-xs"></i>Copy swatch prompt
+                </button>
+              </div>
+            </div>
+            <div class="Painting mt-4">
+              <div
+                class="text-xs font-semibold uppercase tracking-wide text-stone-500"
+              >
+                Painting on this side
+              </div>
+              <div wf-if="!state.modelEditor.picture()" class="mt-1">
+                <button
+                  type="button"
+                  title="Lay a painting over the model, to work from"
+                  class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 h-7 px-2 bg-white hover:bg-stone-100"
+                  wf-onclick="post('modelEditor.addPicture')"
+                  value=""
+                >
+                  <i class="nf nf-fa-image text-xs"></i>Add painting
+                </button>
+              </div>
+              <div wf-if="state.modelEditor.picture()" class="mt-1">
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  title="How strongly it shows"
+                  class="w-full accent-stone-900"
+                  wf-value="state.modelEditor.opacity"
+                  wf-oninput="post('modelEditor.setOpacity', event.target.value)"
+                  value="0.5"
+                />
+                <div class="grid grid-cols-4 gap-1.5">
+                  <label class="block min-w-0"
+                    ><span class="block text-xs text-stone-600">x</span
+                    ><input
+                      type="number"
+                      step="any"
+                      class="h-7 rounded bg-stone-100 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500 w-full"
+                      wf-value="state.modelEditor.placing.x"
+                      wf-onchange="post('modelEditor.placePicture', { x: Number(event.target.value) })"
+                      value="" /></label
+                  ><label class="block min-w-0"
+                    ><span class="block text-xs text-stone-600">y</span
+                    ><input
+                      type="number"
+                      step="any"
+                      class="h-7 rounded bg-stone-100 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500 w-full"
+                      wf-value="state.modelEditor.placing.y"
+                      wf-onchange="post('modelEditor.placePicture', { y: Number(event.target.value) })"
+                      value="" /></label
+                  ><label class="block min-w-0"
+                    ><span class="block text-xs text-stone-600">Wide</span
+                    ><input
+                      type="number"
+                      step="any"
+                      class="h-7 rounded bg-stone-100 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500 w-full"
+                      wf-value="state.modelEditor.placing.w"
+                      wf-onchange="post('modelEditor.placePicture', { w: Number(event.target.value) })"
+                      value="" /></label
+                  ><label class="block min-w-0"
+                    ><span class="block text-xs text-stone-600">High</span
+                    ><input
+                      type="number"
+                      step="any"
+                      class="h-7 rounded bg-stone-100 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500 w-full"
+                      wf-value="state.modelEditor.placing.h"
+                      wf-onchange="post('modelEditor.placePicture', { h: Number(event.target.value) })"
+                      value=""
+                  /></label>
+                </div>
+                <div class="mt-1.5">
+                  <button
+                    type="button"
+                    title="Remove the painting from this side"
+                    class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 h-7 px-2 bg-white hover:bg-stone-100"
+                    wf-onclick="post('modelEditor.removePicture')"
+                    value=""
+                  >
+                    <i class="nf nf-fa-trash text-xs"></i>Take away
+                  </button>
+                </div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+      <div
+        wf-if="state.modelEditor.cutting"
+        class="Cutting fixed inset-0 z-30 flex items-center justify-center bg-black/60 p-6"
+        hidden=""
+      >
+        <div
+          class="flex max-h-full w-full max-w-4xl gap-4 overflow-auto rounded-xl bg-white p-4 shadow-2xl"
+        >
+          <div class="min-w-0 flex-1">
+            <div class="text-lg font-semibold">Cut swatches</div>
+            <div class="text-stone-600">
+              Drag over the area to use. For a sheet, mark all of it and say how
+              many there are.
+            </div>
+            <div
+              class="relative mt-2 w-fit touch-none select-none"
+              wf-onattach="post('modelEditor.mountCutting', _1)"
+            >
+              <img
+                alt=""
+                draggable="false"
+                class="block max-h-[70vh] max-w-full"
+                wf-src="state.modelEditor.cutting?.url"
+              />
+              <div
+                class="Cutting-area pointer-events-none absolute border-2 border-amber-400 shadow-[0_0_0_1px_black]"
+                wf-onattach="post('modelEditor.mountCuttingArea', _1)"
+              ></div>
+            </div>
+          </div>
+          <div class="w-56 shrink-0">
+            <div class="flex gap-2">
+              <label class="flex-1"
+                >Across<input
+                  type="number"
+                  min="1"
+                  max="12"
+                  class="h-7 rounded bg-stone-100 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500 w-full"
+                  wf-value="state.modelEditor.cutting.across"
+                  wf-oninput="post('modelEditor.changeCutting', {})"
+                  value="" /></label
+              ><label class="flex-1"
+                >Down<input
+                  type="number"
+                  min="1"
+                  max="12"
+                  class="h-7 rounded bg-stone-100 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500 w-full"
+                  wf-value="state.modelEditor.cutting.down"
+                  wf-oninput="post('modelEditor.changeCutting', {})"
+                  value=""
+              /></label>
+            </div>
+            <label class="mt-2 block"
+              >Names, one per line<textarea
+                rows="5"
+                class="mt-0.5 w-full rounded bg-stone-100 p-1.5 focus-visible:outline-2 focus-visible:outline-amber-500"
+                wf-value="state.modelEditor.cutting.names"
+                wf-oninput="post('modelEditor.changeCutting', {})"
+                value=""
+              ></textarea>
+            </label>
+            <label class="mt-1 flex items-center gap-1.5"
+              ><input
+                type="checkbox"
+                class="accent-stone-900"
+                wf-checked="state.modelEditor.cutting.even"
+                wf-onchange="post('modelEditor.changeCutting', {})"
+                value="on"
+              />Take light and shadow out</label
+            ><label class="mt-1 flex items-center gap-1.5"
+              ><input
+                type="checkbox"
+                class="accent-stone-900"
+                wf-checked="state.modelEditor.cutting.tile"
+                wf-onchange="post('modelEditor.changeCutting', {})"
+                value="on"
+              />Hide the seams</label
+            ><label
+              title="For lamps and screens: no light or shadow falls on it"
+              class="mt-1 flex items-center gap-1.5"
+              ><input
+                type="checkbox"
+                class="accent-stone-900"
+                wf-checked="state.modelEditor.cutting.glow"
+                wf-onchange="post('modelEditor.changeCutting', {})"
+                value="on"
+              />Shines by itself</label
+            >
+            <div class="mt-2 grid max-h-56 grid-cols-3 gap-1.5 overflow-y-auto">
+              <div wf-map="r of state.modelEditor.cutting?.results || []">
+                <img
+                  alt=""
+                  class="aspect-square w-full [image-rendering:pixelated]"
+                  wf-src="r.url"
+                /><span class="block truncate text-xs"
+                  >{{r.name || 'No name'}}</span
+                >
+              </div>
+            </div>
+            <div class="mt-3 flex gap-1.5">
+              <button
+                type="button"
+                title="Add the ones with a name"
+                class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 flex-1 bg-stone-900 text-white hover:bg-stone-700"
+                wf-onclick="post('modelEditor.saveCutting')"
+                value=""
+              >
+                Add</button
+              ><button
+                type="button"
+                title="Cancel"
+                class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 bg-white hover:bg-stone-100"
+                wf-onclick="post('modelEditor.stopCutting')"
+                value=""
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div
+        wf-if="state.modelEditor.prompt"
+        class="Prompt fixed inset-0 z-30 flex items-center justify-center bg-black/60 p-6"
+        hidden=""
+      >
+        <div class="w-full max-w-xl rounded-xl bg-white p-4 shadow-2xl">
+          <div class="text-lg font-semibold">Copied</div>
+          <div class="text-stone-600">
+            Paste it into an image generator, then use From file with what it
+            gives you.
+          </div>
+          <textarea
+            readonly=""
+            rows="12"
+            class="mt-2 w-full rounded bg-stone-100 p-2"
+            wf-value="state.modelEditor.prompt"
+            value=""
+          ></textarea>
+          <div class="mt-2 flex justify-end">
+            <button
+              type="button"
+              title="Close"
+              class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 bg-stone-900 text-white hover:bg-stone-700"
+              wf-onclick="post('modelEditor.closePrompt')"
+              value=""
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      </div>
+      <div
+        wf-if="state.modelEditor.error"
+        role="alert"
+        class="fixed inset-x-4 bottom-4 z-40 mx-auto flex w-fit max-w-lg items-center gap-3 rounded-md bg-red-700 py-2 pl-4 pr-2 text-base text-white shadow-lg"
+      >
+        <span class="max-h-24 overflow-hidden">{{state.modelEditor.error}}</span
+        ><button
+          type="button"
+          title="Dismiss"
+          class="size-7 shrink-0 rounded hover:bg-white/20 cursor-pointer"
+          wf-onclick="post('modelEditor.dismissError')"
+          value=""
+        >
+          <i class="nf nf-fa-close"></i>
+        </button>
+      </div>
+    </div>
+  </body>
+</html>

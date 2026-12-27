@@ -1,0 +1,165 @@
+// Operations for an outside program, through the bridge: everything a user can do in the model editor (controllers/
+// ModelEditor.js). Each is [help, function(args)]. When you add a feature for users, add its operation here too.
+import { cleanModel } from './model.js';
+import * as edit from './model-edit.js';
+import * as tips from './tips.js';
+
+let fail = text => { throw new Error(text); };
+let text = (x, what) => (typeof x === 'string' && x.trim() ? x.trim() : fail(`${what} should be some text`));
+let flag = (x, what) => (typeof x === 'boolean' ? x : fail(`${what} should be true or false`));
+let one = (x, list, what) => (list.includes(x) ? x : fail(`${what} is one of ${list.join(', ')}`));
+
+async function toBase64(blob) {
+  let bytes = new Uint8Array(await blob.arrayBuffer()), out = '';
+  for (let i = 0; i < bytes.length; i += 32768) out += String.fromCharCode(...bytes.subarray(i, i + 32768));
+  return btoa(out);
+}
+
+// Returns run(op, args), for the bridge.
+export function modelHarness(app) {
+  let { state, actions } = app;
+  let model = () => state.model || fail('No model is open. See models.list, then model.open or model.new');
+  // A part goes by its name, or by its path, such as "0.2" for the third part of the first one, a group.
+  let path = x => {
+    let list = edit.rowsOf(model().parts, () => true), found = list.filter(r => r.key === String(x));
+    if (!found.length) found = list.filter(r => r.part.name === x);
+    if (found.length === 1) return found[0].path;
+    fail(found.length ? `Several parts are named "${x}": ${found.map(r => r.key).join(', ')}` : `There's no part ${JSON.stringify(x)}. There's: ${list.map(r => `${r.key} ${state.label(r.part)}`).join(', ') || 'none'}`);
+  };
+  let paths = a => (a.parts ? a.parts.map(path) : a.part !== undefined ? [path(a.part)] : state.selected.length ? state.selected : fail('Say which part, or select some'));
+  let choose = a => actions.select(paths(a));
+  let about = p => { let part = edit.partAt(state.model, p); return { part: p.join('.'), ...part, ...(part.parts && { parts: part.parts.length }) }; };
+  let chosen = () => state.selected.map(about);
+  let whole = () => ({ id: state.id, ...model(), parts: edit.rowsOf(model().parts, () => true).map(r => ({ path: r.key, name: r.part.name, type: r.part.type, ...(r.part.hidden && { hidden: true }), ...(r.part.locked && { locked: true }) })) });
+  let file = (a, type) => (a.base64 ? new File([Uint8Array.from(atob(a.base64), c => c.charCodeAt(0))], a.name || 'file', { type: a.mime || type }) : fail('Give a file, with --file'));
+  let ok = () => { if (state.error) { let { error } = state; state.error = ''; fail(error); } };
+  let swatch = x => (state.swatches.some(s => s.name === x) ? x : fail(`There's no swatch "${x}". There's: ${state.swatches.map(s => s.name).join(', ')}`));
+  let travel = (way, { steps = 1 }) => { let by = []; while (by.length < steps) { let who = actions[way](); if (!who) break; by.push(who); } return { [way === 'undo' ? 'undone' : 'redone']: by, canUndo: state.canUndo, canRedo: state.canRedo }; };
+
+  let ops = {
+    'state.get': ['() the open model, its parts, what is selected, and how it is seen', () => ({ page: 'model editor', ...(state.model ? { model: whole(), selected: chosen(), turn: state.turn, zoom: state.zoom, snap: state.snap, pictures: Object.keys(state.pictures).map(Number), missingSwatches: state.missing(), saving: state.saving } : { model: null, models: state.models }), touched: tips.lastTouched() || undefined })],
+    'models.list': ['() own: whether it was made or changed on this computer. project: whether it has a file in media/models/', () => state.models],
+    'model.new': ['{name, size: [w, d, h]} makes an empty model and opens it. size is the box that it should fit in, in px', async a => {
+      Object.assign(state.setup, { name: text(a.name, 'name') }, Object.fromEntries(['w', 'd', 'h'].map((k, i) => [k, a.size?.[i] ?? 48])));
+      await actions.create();
+      return whole();
+    }],
+    'model.open': ['{model}', async a => { one(a.model, state.models.map(m => m.id), 'model'); await actions.openModel(a.model); ok(); return whole(); }],
+    'model.close': ['() back to the list', async () => { await actions.closeModel(); return state.models; }],
+    'model.rename': ['{name}', a => { model(); actions.renameModel(text(a.name, 'name')); return { name: state.model.name }; }],
+    'model.set': ['{size?, outline?, light?, soft?, cutaway?: 0 | 1} of the open model. soft, 0 to 1, lights up its dark sides and its shadow, for clean and cozy places. With cutaway, a room only shows it while its front (y+) faces the viewer: for walls, so that they never hide the room', a => {
+      let next = { ...model() };
+      for (let k of ['size', 'outline', 'light', 'soft', 'cutaway']) if (a[k] !== undefined) next[k] = a[k];
+      app._change(cleanModel(next));
+      return whole();
+    }],
+    'model.delete': ["{model, sure: true} deletes one that was made here for good. One of the project's goes back to how its file is", async a => {
+      let m = state.models.find(x => x.id === a.model) || fail(`There's no model "${a.model}"`);
+      if (!m.own) fail(`"${a.model}" is the project's own, and wasn't changed`);
+      if (state.id === a.model) fail('It is open. Use model.close first');
+      if (!a.sure) fail("This can't be undone. If that's what the user wants, pass sure: true");
+      await actions.removeModel(a.model, true);
+      return state.models;
+    }],
+    'model.export': ['() its file (use --out x.json). In media/models/, with its name in models.json there, it belongs to the project', async () => ({ name: `${state.id}.json`, mime: 'application/json', base64: await toBase64(new Blob([JSON.stringify(model(), null, 1)])) })],
+    'model.import': ['(with --file x.json) adds a model and opens it', async a => { await actions.importModel(file(a, 'application/json')); ok(); return whole(); }],
+    'room.back': ['() back to the room builder, which then answers the bridge', () => { actions.toRoom(); return {}; }],
+
+    'select.set': ['{parts: [...]} by name or path. [] selects nothing', a => { model(); actions.select((a.parts || []).map(path)); return chosen(); }],
+    'part.get': ['{part?} all about it, or about what is selected', a => paths(a).map(about)],
+    'part.add': [`{type: ${edit.TYPES.join(' | ')}, into?: a group, ...} adds a part. Without more, it's a plain one to start from. helpers/model.js describes what each type has: size, outline, path, at, rotate, repeat, swatch, ...`, ({ type, into, ...more }) => {
+      model();
+      one(type, edit.TYPES, 'type');
+      actions.select(into === undefined ? [] : [path(into)]);
+      if (into !== undefined && edit.partAt(state.model, path(into)).type !== 'group') fail(`"${into}" isn't a group`);
+      cleanModel({ ...state.model, parts: [{ ...edit.NEW[type], ...more }] });
+      actions.addPart(type, more);
+      return chosen();
+    }],
+    'part.set': ['{part?, set: {...}} changes some of what it has, such as at, size, rotate, outline, path, repeat, scale, shift, quarter, faces. null takes one away', a => {
+      let next = paths(a).reduce((m, p) => edit.changePart(m, p, was => Object.fromEntries(Object.entries({ ...was, ...a.set, type: was.type }).filter(([, v]) => v !== null))), model());
+      app._change(cleanModel(next), { selected: paths(a) });
+      return chosen();
+    }],
+    'part.move': ['{part?, by: [x, y, z]} in px: x down to the right, y down to the left, z up', a => { choose(a); if (!Array.isArray(a.by) || a.by.length !== 3 || !a.by.every(Number.isFinite)) fail('by should be three numbers'); actions.nudge(a.by); return chosen(); }],
+    'part.turn': ['{part?, axis: x | y | z} by 90 degrees', a => { choose(a); actions.turnPart(one(a.axis, ['x', 'y', 'z'], 'axis')); return chosen(); }],
+    'part.name': ['{part, name}', a => { let p = path(a.part); actions.renamePart(p, text(a.name, 'name')); return about(p); }],
+    'part.show': ['{part, visible}', a => { let p = path(a.part); if (!edit.partAt(state.model, p).hidden !== flag(a.visible, 'visible')) actions.toggle(p, 'hidden'); return about(p); }],
+    'part.lock': ["{part, locked} keeps clicks from picking it", a => { let p = path(a.part); if (!!edit.partAt(state.model, p).locked !== flag(a.locked, 'locked')) actions.toggle(p, 'locked'); return about(p); }],
+    'part.copy': ['{part?} puts a copy in the same place, and selects it', a => { choose(a); if (state.selected.length !== 1) fail('One at a time'); actions.duplicate(); return chosen(); }],
+    'part.order': ['{part?, by} up (-1) or down (1) on the list', a => { choose(a); actions.shift(a.by); return chosen(); }],
+    'part.delete': ['{part? | parts?}', a => { choose(a); actions.removeSelected(); return whole(); }],
+    'part.group': ['{parts?} puts parts that are beside each other on the list into a group', a => { choose(a); actions.group(); ok(); return chosen(); }],
+    'part.ungroup': ["{part?} not for one that's turned or repeated", a => { choose(a); if (!state.canUngroup()) fail("That can't be ungrouped: only groups that aren't turned or repeated"); actions.ungroup(); return chosen(); }],
+    'part.repeat': ['{part?, kind: row | ring | x | y | z} adds a row, a ring, or a mirror image across an axis. part.set {repeat} has the numbers', a => { choose(a); if (state.selected.length !== 1) fail('One at a time'); actions.addRepeat(one(a.kind, ['row', 'ring', 'x', 'y', 'z'], 'kind')); return chosen(); }],
+
+    'swatches.list': ['() own: whether it was added on this computer', () => ({ swatches: state.swatches.map(({ name, own }) => ({ name, own })), missing: state.missing() })],
+    'swatch.paint': ["{part? | parts?, swatch, face?: x+ | x- | y+ | y- | z+ | z-} a group's parts all get it. face is for one side of a box or beam", a => { let list = paths(a); if (a.face) one(a.face, ['x+', 'x-', 'y+', 'y-', 'z+', 'z-'], 'face'); actions.paint(list, swatch(a.swatch), a.face); return list.map(about); }],
+    'swatch.add': ['{names: [...], across = 1, down = 1, at?: {x, y, w, h}, even = true, tile = true, glow = false} cuts swatches from a picture (--file), or from the painting on the side that shows (without a file). at is the area in its pixels, all of it if not given. even takes light and shadow out, tile hides the seams, glow makes them shine by themselves', async a => {
+      if (!Array.isArray(a.names) || !a.names.length) fail('names should be a list');
+      if (!a.base64 && !state.picture?.()) fail('Give a file, or turn to a side with a painting');
+      await actions.startCutting(a.base64 ? file(a, 'image/png') : 'picture');
+      let c = state.cutting, at = a.at || { x: 0, y: 0, w: c.w, h: c.h };
+      if (!['x', 'y', 'w', 'h'].every(k => Number.isFinite(at[k])) || at.w < 1 || at.h < 1) { actions.stopCutting(); fail('at should have x, y, w and h'); }
+      actions.changeCutting({ names: a.names.join('\n'), across: a.across ?? 1, down: a.down ?? 1, even: a.even ?? true, tile: a.tile ?? true, glow: a.glow ?? false, at });
+      await actions.saveCutting();
+      ok();
+      return state.swatches.map(s => s.name);
+    }],
+    'swatch.delete': ['{swatch, sure: true} deletes one that was added on this computer', async a => { let s = state.swatches.find(x => x.name === swatch(a.swatch)); if (!s.own) fail("That's the project's own"); if (!a.sure) fail("This can't be undone. If that's what the user wants, pass sure: true"); await actions.removeSwatch(s.name, true); return state.swatches.map(x => x.name); }],
+    'swatch.prompt': ['() text for an image generator, that asks for a sheet of the swatches that are missing, or of all', async () => { await actions.copyPrompt(); let { prompt } = state; state.prompt = ''; return prompt; }],
+
+    'picture.add': ['(with --file) a painting to work from, over the side that shows now', async a => { model(); await actions.addPicture(file(a, 'image/png')); let { x, y, w, h } = state.picture(); return { x, y, w, h }; }],
+    'picture.place': ['{x?, y?, w?, h?} lines it up. In px on the picture, from the middle of the floor under the model', async ({ x, y, w, h }) => { if (!state.model || !state.picture()) fail('This side has no painting'); await actions.placePicture(Object.fromEntries(Object.entries({ x, y, w, h }).filter(([, v]) => v !== undefined))); let p = state.picture(); return { x: p.x, y: p.y, w: p.w, h: p.h }; }],
+    'picture.delete': ["{sure: true} the painting on the side that shows", async a => { if (!state.model || !state.picture()) fail('This side has no painting'); if (!a.sure) fail("This can't be undone. Pass sure: true"); await actions.removePicture(); return {}; }],
+    'view.set': ['{turn?: 0-3, zoom?: 1-8, guide?, person?, opacity?: 0-1 of the painting, snap?: 1 | 0.1, mode?: move | size, plane?: top | front | side} changes what the user sees, not the model', a => {
+      model();
+      if (a.turn !== undefined) { let by = (one(a.turn, [0, 1, 2, 3], 'turn') - state.turn + 4) % 4; if (by) actions.turnBy(by === 3 ? -1 : by); }
+      if (a.zoom !== undefined) actions.zoomBy(a.zoom - state.zoom);
+      if (a.guide !== undefined && state.guide !== flag(a.guide, 'guide')) actions.toggleGuide();
+      if (a.person !== undefined && state.person !== flag(a.person, 'person')) actions.togglePerson();
+      if (a.opacity !== undefined) actions.setOpacity(a.opacity);
+      if (a.snap !== undefined && state.snap !== one(a.snap, [1, 0.1], 'snap')) actions.toggleSnap();
+      if (a.mode !== undefined) actions.setMode(one(a.mode, ['move', 'size'], 'mode'));
+      if (a.plane !== undefined) actions.setPlane(one(a.plane, ['top', 'front', 'side'], 'plane'));
+      return { turn: state.turn, zoom: state.zoom };
+    }],
+    'view.picture': ['{turn?: 0-3, painting = false} a PNG of the model (use --out). painting: with that side\'s painting over it, as strongly as it shows on the page', async a => { model(); let canvas = await app._canvas(a.turn, a.painting), blob = await new Promise(done => canvas.toBlob(done, 'image/png')); return { name: `${state.id}.png`, mime: 'image/png', width: canvas.width, height: canvas.height, base64: await toBase64(blob) }; }],
+    'ui.tip': ['{target, title?, text?, side?, duration?, wait?, id?} points at a part of the page with a box of text', a => tips.tip(a)],
+    'ui.untip': ['{id?}', a => tips.untip(a.id)],
+    'ui.targets': ['{prefix?} the semantic classes on the page now', a => tips.targets(a.prefix || '')],
+
+    'history.undo': ['{steps = 1} gives who made each step undone, last first', a => { model(); return travel('undo', a); }],
+    'history.redo': ['{steps = 1}', a => { model(); return travel('redo', a); }],
+    batch: ['{ops: [[op, args], ...]} runs several part.*, select.*, swatch.paint and model.set as one undo step, all or nothing', async a => {
+      let was = { model: model(), selected: state.selected }, undo = [...app._undo], redo = [...app._redo], results = [];
+      for (let [i, [op, args = {}]] of (Array.isArray(a.ops) ? a.ops : fail('ops should be a list of [op, args]')).entries()) {
+        try {
+          if (!/^(part|select)\.|^(swatch\.paint|model\.set)$/.test(op) || !ops[op]) fail("it can't be in a batch");
+          results.push(await ops[op][1](args));
+        } catch (err) {
+          Object.assign(app, { _undo: undo, _redo: redo });
+          Object.assign(state, was);
+          app._save();
+          app._refresh();
+          fail(`Nothing was changed, because operation ${i + 1} (${op}) failed: ${err.message}`);
+        }
+      }
+      return results;
+    }],
+  };
+
+  return async (op, args) => {
+    if (op === 'ops') return Object.entries(ops).map(([name, [help]]) => `${name} ${help}`).join('\n');
+    if (!Object.hasOwn(ops, op)) fail(`There's no operation "${op}" in the model editor. "ops" lists them`);
+    app._byHarness = true;
+    app._opGroup = {};
+    try {
+      return await ops[op][1](args);
+    } finally {
+      app._byHarness = false;
+      app._opGroup = app._group = null;
+      d.update();
+    }
+  };
+}

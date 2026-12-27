@@ -5,6 +5,7 @@ import { imageKeys } from './image-store.js';
 import { imagePrefix, listRooms, readRoom } from './room-store.js';
 import { HEADROOM, MAX, RADIUS, TILE, TILES, VERSION, frameOf, sizeOf, wrongFrame } from './room-format.js';
 import { RISES, groundAt, heightsOf, viewOf } from './view.js';
+import { loadModel } from './models.js';
 import { ACTIONS, cleanExtras } from './room-extras.js';
 import * as tips from './tips.js';
 
@@ -81,7 +82,7 @@ export function harness(app) {
   let selection = () => state.selected.map(r => ({ layer: state.layers.find(l => l.rects.includes(r))?.name, ...rect(r) }));
   let picked = () => { room(); if (!state.selected.length) fail('Nothing is selected. Use select.set first'); };
   let about = l => ({ id: l.id, name: l.name, visible: l.visible, autotile: l.autotile, current: l.id === state.layer, rects: l.rects.length });
-  let aboutImage = i => ({ id: i.id, name: i.name, visible: state.isSeen(i), ...(i.at && { at: i.at }), ...(i.from ? { from: i.from } : state.inStates(i) && { onlyForStates: true }) });
+  let aboutImage = i => ({ id: i.id, name: i.name, visible: state.isSeen(i), ...(i.at && { at: i.at }), ...(i.side && { side: i.side }), ...(i.from ? { from: i.from } : state.inStates(i) && { onlyForStates: true }) });
   let aboutRoom = () => ({ id: room().id, name: room().name, ...size(), ...frameOf(room()), ...(state.iso && { picture: { width: picture().width, height: picture().height } }) });
   let file = async (canvas, name) => {
     let blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
@@ -299,6 +300,19 @@ export function harness(app) {
       return selection();
     }],
     'select.raise': ['{tall?, low?, rises?, under?} makes the selected rectangles stand up from the floor of an isometric room, that many px high, or lie flat with 0. rises and low make ramps of them, and under bridges, as in tiles.fill. rises: "" and under: 0 undo that. A state shows what its image has over all of that box', a => { picked(); for (let r of state.selected) heights(a, r); let given = Object.fromEntries(['tall', 'low', 'rises', 'under'].filter(k => a[k] !== undefined).map(k => [k, a[k] || (k === 'rises' ? undefined : 0)])); app._raise(given); return selection(); }],
+    'select.model': ['{model, facing?: 0-3} makes the selected boxes of an isometric room show as a 3D model, in 3D: one that was made in the model editor, or from media/models/. facing turns it by quarters. model: null shows their own shape again. They still block characters as boxes', async a => {
+      picked();
+      let list = state.selected.filter(r => r.tall);
+      if (!list.length || !state.iso) fail('Only boxes in isometric rooms can have models');
+      if (a.model !== null) await loadModel(a.model).catch(err => fail(err.message));
+      if (![undefined, 0, 1, 2, 3].includes(a.facing)) fail('facing is from 0 to 3');
+      actions.setModel(a.model || '', a.facing ?? 0);
+      return { changed: list.length };
+    }],
+    'select.editModel': ['() opens the selected box\'s 3D model in the model editor, or makes a new one of its size, with the paintings around it to work from. The model editor then answers the bridge, with operations of its own: see ops. room.back there comes back', async () => {
+      picked();
+      return { model: (await actions.editModel()) || fail('Select one box, in an isometric room') };
+    }],
     'select.delete': ['() deletes the selected rectangles, closing the gaps', () => { picked(); let n = state.selected.length; app._deleteSelected(); return { deleted: n }; }],
     'select.toLayer': ['{name?} moves them to a new layer, right above theirs', a => {
       picked();
@@ -375,7 +389,7 @@ export function harness(app) {
       return { deleted: l.name };
     }],
 
-    'image.add': ['{name, base64, mime?} adds an image on top of the others (with the command: image.add --file x.png)', async a => {
+    'image.add': ['{name, base64, mime?} adds an image on top of the others (with the command: image.add --file x.png). In a turned 3D view it is for that side: see image.side', async a => {
       room();
       if (!a.base64) fail('Give a file: image.add --file x.png');
       let bytes = Uint8Array.from(atob(a.base64), c => c.charCodeAt(0)), before = state.images;
@@ -429,7 +443,7 @@ export function harness(app) {
       app._followSprite();
       return aboutSprite(s);
     }],
-    'sprite.walk': ['{sprite?, dx = 0, dy = 0} walks it that many pixels across, then up or down, as directions on the screen (or along the tiles, for _iso sheets in isometric rooms) and pixels of the floor, sliding along solid colors, and answers where it got to', async ({ dx = 0, dy = 0, ...a }) => {
+    'sprite.walk': ['{sprite?, dx = 0, dy = 0} walks it that many pixels across, then up or down, as directions on the screen (or along the tiles, for _iso sheets in isometric rooms; a turned 3D view changes nothing about it) and pixels of the floor, sliding along solid colors, and answers where it got to', async ({ dx = 0, dy = 0, ...a }) => {
       let s = sprite(a.sprite);
       if (!Number.isInteger(dx) || !Number.isInteger(dy)) fail('dx and dy should be whole pixels');
       if (document.hidden) fail('The page is in the background, where nothing moves. Use sprite.set');
@@ -439,7 +453,17 @@ export function harness(app) {
     }],
     'sprite.delete': ['{sprite} takes it out of the room', a => { let s = sprite(a.sprite); actions.removeSprite(s); return { deleted: s.id }; }],
 
-    'export.png': ['{lines?} the visible tiles as a PNG, as Export PNG saves (use --out). lines: true draws lines around every tile and box, for a painter to follow, and is twice as big. Hide the layers of other floors to get only one', async ({ lines = false }) => file(await app._tilesCanvas({ lines: !!lines }), room().name)],
+    'image.side': ['{image, side: 0-3} says which side of an isometric room it is painted from, in quarter turns as in view.space. All but side 0 only show in 3D, turned to that side, and the room shows its colors from sides without any. Each can have its own picture per floor (image.floor). Paint over export.png with the same turn', a => {
+      let i = image(a.image);
+      if (![0, 1, 2, 3].includes(a.side)) fail('side is from 0 to 3');
+      if (a.side && !state.iso) fail('Only isometric rooms have sides');
+      actions.setSide(i, a.side);
+      return aboutImage(i);
+    }],
+    'export.png': ['{lines?, turn?} the visible tiles as a PNG, as Export PNG saves (use --out). lines: true draws lines around every tile and box, for a painter to follow, and is twice as big. Hide the layers of other floors to get only one. turn: 0-3 is the side of an isometric room to see it from, or the one that it is turned to if not given', async ({ lines = false, turn = state.turn }) => {
+      if (![0, 1, 2, 3].includes(turn) || (turn && !room().view)) fail('turn is from 0 to 3, in isometric rooms');
+      return file(await app._tilesCanvas({ lines: !!lines, turn }), room().name);
+    }],
     'export.cutout': ['() the visible images under the selected rectangles, as Export image cutout saves (use --out)', async () => {
       picked();
       return file((await app._cutoutCanvas()) || fail('No image is visible'), room().name + ' cutout');
@@ -453,6 +477,16 @@ export function harness(app) {
     }],
     'view.picture': ['{at = 0} a PNG of the room as it looks now, images and tiles, without the selection (use --out). at is a time in seconds, for what moves', async ({ at = 0 }) => file(await app._pictureCanvas(at >= 0 ? at : fail('at should be 0 or more')), room().name + ' view')],
     'view.lines': ['{visible} shows lines around every tile and box, on the page and in the PNGs that Export PNG saves there', a => { if (state.lines !== flag(a.visible, 'visible')) actions.toggleLines(); return { lines: state.lines }; }],
+    'view.space': ['{on?, turn?: 0-3} shows an isometric room in 3D, or as the flat picture again. turn is how many quarters it is turned clockwise from the side that it is painted from. What no painting reaches shows its color. view.picture gives what is seen', a => {
+      if (!room().view) fail('Only isometric rooms can be shown in 3D');
+      if (a.on !== undefined && state.space !== flag(a.on, 'on')) actions.toggleSpace();
+      if (a.turn !== undefined) {
+        if (!state.space) fail('Rooms only turn in 3D: use on: true');
+        if (![0, 1, 2, 3].includes(a.turn)) fail('turn is from 0 to 3');
+        actions.turnTo(a.turn);
+      }
+      return { space: state.space, turn: state.turn };
+    }],
     'view.motion': ['{on} plays or pauses everything that moves by itself, on the page', ({ on }) => { room(); state.paused = !on; return { playing: !state.paused }; }],
     'view.scroll': ['{x, y, tiles?} scrolls so that this spot is in the middle, as far as it can, until the selected character walks', a => {
       room();

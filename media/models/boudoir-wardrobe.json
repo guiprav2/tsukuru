@@ -1,0 +1,3427 @@
+{
+ "name": "Open wardrobe, long side",
+ "size": [
+  188,
+  46,
+  144
+ ],
+ "soft": 0.75,
+ "parts": [
+  {
+   "name": "Base",
+   "type": "box",
+   "size": [
+    188,
+    44,
+    9
+   ],
+   "bevel": 0.8,
+   "at": [
+    0,
+    -1,
+    0
+   ],
+   "swatch": "lacquer"
+  },
+  {
+   "name": "Base line",
+   "type": "box",
+   "size": [
+    188,
+    1,
+    1.4
+   ],
+   "bevel": 0.3,
+   "at": [
+    0,
+    21.4,
+    9
+   ],
+   "swatch": "gold"
+  },
+  {
+   "name": "Back",
+   "type": "box",
+   "size": [
+    188,
+    2,
+    112
+   ],
+   "bevel": 0,
+   "at": [
+    0,
+    -22,
+    9
+   ],
+   "swatch": "satin"
+  },
+  {
+   "name": "Top line",
+   "type": "box",
+   "size": [
+    191,
+    48,
+    1.6
+   ],
+   "bevel": 0.5,
+   "at": [
+    0,
+    0,
+    113.6
+   ],
+   "swatch": "gold"
+  },
+  {
+   "name": "Top",
+   "type": "box",
+   "size": [
+    190,
+    47,
+    6.4
+   ],
+   "bevel": 1.2,
+   "at": [
+    0,
+    0,
+    115.2
+   ],
+   "swatch": "lacquer"
+  },
+  {
+   "name": "Light",
+   "type": "box",
+   "size": [
+    182,
+    1.4,
+    1.4
+   ],
+   "bevel": 0,
+   "at": [
+    0,
+    19,
+    113.4
+   ],
+   "swatch": "bulb"
+  },
+  {
+   "name": "Uprights",
+   "type": "box",
+   "size": [
+    2.6,
+    45,
+    108
+   ],
+   "bevel": 0.5,
+   "at": [
+    -92.6,
+    0,
+    8
+   ],
+   "swatch": "lacquer"
+  },
+  {
+   "name": "Uprights",
+   "type": "box",
+   "size": [
+    2.6,
+    45,
+    108
+   ],
+   "bevel": 0.5,
+   "at": [
+    -46,
+    0,
+    8
+   ],
+   "swatch": "lacquer"
+  },
+  {
+   "name": "Uprights",
+   "type": "box",
+   "size": [
+    2.6,
+    45,
+    108
+   ],
+   "bevel": 0.5,
+   "at": [
+    26,
+    0,
+    8
+   ],
+   "swatch": "lacquer"
+  },
+  {
+   "name": "Uprights",
+   "type": "box",
+   "size": [
+    2.6,
+    45,
+    108
+   ],
+   "bevel": 0.5,
+   "at": [
+    92.6,
+    0,
+    8
+   ],
+   "swatch": "lacquer"
+  },
+  {
+   "name": "Upright edges",
+   "type": "box",
+   "size": [
+    2.8,
+    1,
+    106
+   ],
+   "bevel": 0.3,
+   "at": [
+    -92.6,
+    22.8,
+    9
+   ],
+   "swatch": "gold"
+  },
+  {
+   "name": "Upright edges",
+   "type": "box",
+   "size": [
+    2.8,
+    1,
+    106
+   ],
+   "bevel": 0.3,
+   "at": [
+    -46,
+    22.8,
+    9
+   ],
+   "swatch": "gold"
+  },
+  {
+   "name": "Upright edges",
+   "type": "box",
+   "size": [
+    2.8,
+    1,
+    106
+   ],
+   "bevel": 0.3,
+   "at": [
+    26,
+    22.8,
+    9
+   ],
+   "swatch": "gold"
+  },
+  {
+   "name": "Upright edges",
+   "type": "box",
+   "size": [
+    2.8,
+    1,
+    106
+   ],
+   "bevel": 0.3,
+   "at": [
+    92.6,
+    22.8,
+    9
+   ],
+   "swatch": "gold"
+  },
+  {
+   "name": "Rail",
+   "type": "tube",
+   "path": [
+    [
+     -45,
+     0,
+     98
+    ],
+    [
+     25,
+     0,
+     98
+    ]
+   ],
+   "radius": 1,
+   "sides": 8,
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "swatch": "gold"
+  },
+  {
+   "name": "Dress",
+   "type": "group",
+   "at": [
+    -39,
+    0,
+    94
+   ],
+   "parts": [
+    {
+     "name": "Dress",
+     "type": "turned",
+     "outline": [
+      [
+       0,
+       -61
+      ],
+      [
+       7,
+       -62
+      ],
+      [
+       5.6,
+       -44.64
+      ],
+      [
+       2.94,
+       -22.32
+      ],
+      [
+       4.34,
+       -4
+      ],
+      [
+       3.85,
+       -1
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     "sides": 10,
+     "axis": "z",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "sequin"
+    },
+    {
+     "name": "Hanger",
+     "type": "tube",
+     "path": [
+      [
+       0,
+       0,
+       -1
+      ],
+      [
+       0,
+       0,
+       3
+      ]
+     ],
+     "radius": 0.6,
+     "sides": 5,
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "gold"
+    },
+    {
+     "name": "Shoulders",
+     "type": "box",
+     "size": [
+      1.6,
+      13,
+      1.4
+     ],
+     "bevel": 0.4,
+     "at": [
+      0,
+      0,
+      -2.4
+     ],
+     "swatch": "gold"
+    }
+   ]
+  },
+  {
+   "name": "Dress",
+   "type": "group",
+   "at": [
+    -28.4,
+    1.4,
+    94
+   ],
+   "parts": [
+    {
+     "name": "Dress",
+     "type": "turned",
+     "outline": [
+      [
+       0,
+       -69
+      ],
+      [
+       8,
+       -70
+      ],
+      [
+       6.4,
+       -50.4
+      ],
+      [
+       3.36,
+       -25.2
+      ],
+      [
+       4.96,
+       -4
+      ],
+      [
+       4.4,
+       -1
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     "sides": 10,
+     "axis": "z",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "blush"
+    },
+    {
+     "name": "Hanger",
+     "type": "tube",
+     "path": [
+      [
+       0,
+       0,
+       -1
+      ],
+      [
+       0,
+       0,
+       3
+      ]
+     ],
+     "radius": 0.6,
+     "sides": 5,
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "gold"
+    },
+    {
+     "name": "Shoulders",
+     "type": "box",
+     "size": [
+      1.6,
+      13,
+      1.4
+     ],
+     "bevel": 0.4,
+     "at": [
+      0,
+      0,
+      -2.4
+     ],
+     "swatch": "gold"
+    },
+    {
+     "name": "Belt",
+     "type": "turned",
+     "outline": [
+      [
+       4,
+       -1
+      ],
+      [
+       4.48,
+       -0.6
+      ],
+      [
+       4.48,
+       0.6
+      ],
+      [
+       4,
+       1
+      ]
+     ],
+     "sides": 10,
+     "axis": "z",
+     "at": [
+      0,
+      0,
+      -25.2
+     ],
+     "swatch": "gold"
+    }
+   ]
+  },
+  {
+   "name": "Dress",
+   "type": "group",
+   "at": [
+    -17.8,
+    0,
+    94
+   ],
+   "parts": [
+    {
+     "name": "Dress",
+     "type": "turned",
+     "outline": [
+      [
+       0,
+       -55
+      ],
+      [
+       7,
+       -56
+      ],
+      [
+       5.6,
+       -40.32
+      ],
+      [
+       2.94,
+       -20.16
+      ],
+      [
+       4.34,
+       -4
+      ],
+      [
+       3.85,
+       -1
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     "sides": 10,
+     "axis": "z",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "velvet"
+    },
+    {
+     "name": "Hanger",
+     "type": "tube",
+     "path": [
+      [
+       0,
+       0,
+       -1
+      ],
+      [
+       0,
+       0,
+       3
+      ]
+     ],
+     "radius": 0.6,
+     "sides": 5,
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "gold"
+    },
+    {
+     "name": "Shoulders",
+     "type": "box",
+     "size": [
+      1.6,
+      13,
+      1.4
+     ],
+     "bevel": 0.4,
+     "at": [
+      0,
+      0,
+      -2.4
+     ],
+     "swatch": "gold"
+    },
+    {
+     "name": "Belt",
+     "type": "turned",
+     "outline": [
+      [
+       3.5,
+       -1
+      ],
+      [
+       3.92,
+       -0.6
+      ],
+      [
+       3.92,
+       0.6
+      ],
+      [
+       3.5,
+       1
+      ]
+     ],
+     "sides": 10,
+     "axis": "z",
+     "at": [
+      0,
+      0,
+      -20.16
+     ],
+     "swatch": "black satin"
+    }
+   ]
+  },
+  {
+   "name": "Dress",
+   "type": "group",
+   "at": [
+    -7.2,
+    1.4,
+    94
+   ],
+   "parts": [
+    {
+     "name": "Dress",
+     "type": "turned",
+     "outline": [
+      [
+       0,
+       -71
+      ],
+      [
+       8.4,
+       -72
+      ],
+      [
+       6.72,
+       -51.84
+      ],
+      [
+       3.528,
+       -25.92
+      ],
+      [
+       5.208,
+       -4
+      ],
+      [
+       4.62,
+       -1
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     "sides": 10,
+     "axis": "z",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "lilac"
+    },
+    {
+     "name": "Hanger",
+     "type": "tube",
+     "path": [
+      [
+       0,
+       0,
+       -1
+      ],
+      [
+       0,
+       0,
+       3
+      ]
+     ],
+     "radius": 0.6,
+     "sides": 5,
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "gold"
+    },
+    {
+     "name": "Shoulders",
+     "type": "box",
+     "size": [
+      1.6,
+      13,
+      1.4
+     ],
+     "bevel": 0.4,
+     "at": [
+      0,
+      0,
+      -2.4
+     ],
+     "swatch": "gold"
+    }
+   ]
+  },
+  {
+   "name": "Dress",
+   "type": "group",
+   "at": [
+    3.4,
+    0,
+    94
+   ],
+   "parts": [
+    {
+     "name": "Dress",
+     "type": "turned",
+     "outline": [
+      [
+       0,
+       -53
+      ],
+      [
+       6.6,
+       -54
+      ],
+      [
+       5.28,
+       -38.88
+      ],
+      [
+       2.772,
+       -19.44
+      ],
+      [
+       4.092,
+       -4
+      ],
+      [
+       3.63,
+       -1
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     "sides": 10,
+     "axis": "z",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "black satin"
+    },
+    {
+     "name": "Hanger",
+     "type": "tube",
+     "path": [
+      [
+       0,
+       0,
+       -1
+      ],
+      [
+       0,
+       0,
+       3
+      ]
+     ],
+     "radius": 0.6,
+     "sides": 5,
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "gold"
+    },
+    {
+     "name": "Shoulders",
+     "type": "box",
+     "size": [
+      1.6,
+      13,
+      1.4
+     ],
+     "bevel": 0.4,
+     "at": [
+      0,
+      0,
+      -2.4
+     ],
+     "swatch": "gold"
+    },
+    {
+     "name": "Belt",
+     "type": "turned",
+     "outline": [
+      [
+       3.3,
+       -1
+      ],
+      [
+       3.696,
+       -0.6
+      ],
+      [
+       3.696,
+       0.6
+      ],
+      [
+       3.3,
+       1
+      ]
+     ],
+     "sides": 10,
+     "axis": "z",
+     "at": [
+      0,
+      0,
+      -19.44
+     ],
+     "swatch": "velvet"
+    }
+   ]
+  },
+  {
+   "name": "Dress",
+   "type": "group",
+   "at": [
+    14,
+    1.4,
+    94
+   ],
+   "parts": [
+    {
+     "name": "Dress",
+     "type": "turned",
+     "outline": [
+      [
+       0,
+       -65
+      ],
+      [
+       7.6,
+       -66
+      ],
+      [
+       6.08,
+       -47.52
+      ],
+      [
+       3.192,
+       -23.76
+      ],
+      [
+       4.712,
+       -4
+      ],
+      [
+       4.18,
+       -1
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     "sides": 10,
+     "axis": "z",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "white fluff"
+    },
+    {
+     "name": "Hanger",
+     "type": "tube",
+     "path": [
+      [
+       0,
+       0,
+       -1
+      ],
+      [
+       0,
+       0,
+       3
+      ]
+     ],
+     "radius": 0.6,
+     "sides": 5,
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "gold"
+    },
+    {
+     "name": "Shoulders",
+     "type": "box",
+     "size": [
+      1.6,
+      13,
+      1.4
+     ],
+     "bevel": 0.4,
+     "at": [
+      0,
+      0,
+      -2.4
+     ],
+     "swatch": "gold"
+    }
+   ]
+  },
+  {
+   "name": "Shelf",
+   "type": "box",
+   "size": [
+    64,
+    42,
+    2
+   ],
+   "bevel": 0.4,
+   "at": [
+    59.5,
+    0,
+    30
+   ],
+   "swatch": "lacquer"
+  },
+  {
+   "name": "Shelf",
+   "type": "box",
+   "size": [
+    64,
+    42,
+    2
+   ],
+   "bevel": 0.4,
+   "at": [
+    59.5,
+    0,
+    52
+   ],
+   "swatch": "lacquer"
+  },
+  {
+   "name": "Shelf",
+   "type": "box",
+   "size": [
+    64,
+    42,
+    2
+   ],
+   "bevel": 0.4,
+   "at": [
+    59.5,
+    0,
+    76
+   ],
+   "swatch": "lacquer"
+  },
+  {
+   "name": "Heels",
+   "type": "group",
+   "at": [
+    35.7,
+    4,
+    10
+   ],
+   "repeat": [
+    {
+     "row": [
+      2,
+      [
+       4.6,
+       0,
+       0
+      ]
+     ]
+    }
+   ],
+   "parts": [
+    {
+     "name": "Sole",
+     "type": "cut",
+     "outline": [
+      [
+       6,
+       0
+      ],
+      [
+       3,
+       0
+      ],
+      [
+       -1,
+       2.6
+      ],
+      [
+       -5,
+       4.4
+      ],
+      [
+       -5,
+       5.6
+      ],
+      [
+       -1,
+       4.6
+      ],
+      [
+       4,
+       2
+      ],
+      [
+       6.4,
+       1.6
+      ]
+     ],
+     "thick": 2.8,
+     "axis": "x",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "velvet"
+    },
+    {
+     "name": "Heel",
+     "type": "box",
+     "size": [
+      1,
+      1,
+      4.6
+     ],
+     "bevel": 0.2,
+     "at": [
+      0,
+      -4.6,
+      0
+     ],
+     "swatch": "gold"
+    },
+    {
+     "name": "Strap",
+     "type": "turned",
+     "outline": [
+      [
+       1.9,
+       -2
+      ],
+      [
+       2.2,
+       0
+      ],
+      [
+       1.9,
+       2
+      ]
+     ],
+     "sides": 8,
+     "axis": "y",
+     "at": [
+      0,
+      3,
+      2
+     ],
+     "swatch": "velvet"
+    }
+   ]
+  },
+  {
+   "name": "Heels",
+   "type": "group",
+   "at": [
+    49.7,
+    4,
+    10
+   ],
+   "repeat": [
+    {
+     "row": [
+      2,
+      [
+       4.6,
+       0,
+       0
+      ]
+     ]
+    }
+   ],
+   "parts": [
+    {
+     "name": "Sole",
+     "type": "cut",
+     "outline": [
+      [
+       6,
+       0
+      ],
+      [
+       3,
+       0
+      ],
+      [
+       -1,
+       2.6
+      ],
+      [
+       -5,
+       4.4
+      ],
+      [
+       -5,
+       5.6
+      ],
+      [
+       -1,
+       4.6
+      ],
+      [
+       4,
+       2
+      ],
+      [
+       6.4,
+       1.6
+      ]
+     ],
+     "thick": 2.8,
+     "axis": "x",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "black satin"
+    },
+    {
+     "name": "Heel",
+     "type": "box",
+     "size": [
+      1,
+      1,
+      4.6
+     ],
+     "bevel": 0.2,
+     "at": [
+      0,
+      -4.6,
+      0
+     ],
+     "swatch": "gold"
+    },
+    {
+     "name": "Strap",
+     "type": "turned",
+     "outline": [
+      [
+       1.9,
+       -2
+      ],
+      [
+       2.2,
+       0
+      ],
+      [
+       1.9,
+       2
+      ]
+     ],
+     "sides": 8,
+     "axis": "y",
+     "at": [
+      0,
+      3,
+      2
+     ],
+     "swatch": "black satin"
+    }
+   ]
+  },
+  {
+   "name": "Heels",
+   "type": "group",
+   "at": [
+    63.7,
+    4,
+    10
+   ],
+   "repeat": [
+    {
+     "row": [
+      2,
+      [
+       4.6,
+       0,
+       0
+      ]
+     ]
+    }
+   ],
+   "parts": [
+    {
+     "name": "Sole",
+     "type": "cut",
+     "outline": [
+      [
+       6,
+       0
+      ],
+      [
+       3,
+       0
+      ],
+      [
+       -1,
+       2.6
+      ],
+      [
+       -5,
+       4.4
+      ],
+      [
+       -5,
+       5.6
+      ],
+      [
+       -1,
+       4.6
+      ],
+      [
+       4,
+       2
+      ],
+      [
+       6.4,
+       1.6
+      ]
+     ],
+     "thick": 2.8,
+     "axis": "x",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "satin"
+    },
+    {
+     "name": "Heel",
+     "type": "box",
+     "size": [
+      1,
+      1,
+      4.6
+     ],
+     "bevel": 0.2,
+     "at": [
+      0,
+      -4.6,
+      0
+     ],
+     "swatch": "gold"
+    },
+    {
+     "name": "Strap",
+     "type": "turned",
+     "outline": [
+      [
+       1.9,
+       -2
+      ],
+      [
+       2.2,
+       0
+      ],
+      [
+       1.9,
+       2
+      ]
+     ],
+     "sides": 8,
+     "axis": "y",
+     "at": [
+      0,
+      3,
+      2
+     ],
+     "swatch": "satin"
+    }
+   ]
+  },
+  {
+   "name": "Heels",
+   "type": "group",
+   "at": [
+    77.7,
+    4,
+    10
+   ],
+   "repeat": [
+    {
+     "row": [
+      2,
+      [
+       4.6,
+       0,
+       0
+      ]
+     ]
+    }
+   ],
+   "parts": [
+    {
+     "name": "Sole",
+     "type": "cut",
+     "outline": [
+      [
+       6,
+       0
+      ],
+      [
+       3,
+       0
+      ],
+      [
+       -1,
+       2.6
+      ],
+      [
+       -5,
+       4.4
+      ],
+      [
+       -5,
+       5.6
+      ],
+      [
+       -1,
+       4.6
+      ],
+      [
+       4,
+       2
+      ],
+      [
+       6.4,
+       1.6
+      ]
+     ],
+     "thick": 2.8,
+     "axis": "x",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "lacquer"
+    },
+    {
+     "name": "Heel",
+     "type": "box",
+     "size": [
+      1,
+      1,
+      4.6
+     ],
+     "bevel": 0.2,
+     "at": [
+      0,
+      -4.6,
+      0
+     ],
+     "swatch": "gold"
+    },
+    {
+     "name": "Strap",
+     "type": "turned",
+     "outline": [
+      [
+       1.9,
+       -2
+      ],
+      [
+       2.2,
+       0
+      ],
+      [
+       1.9,
+       2
+      ]
+     ],
+     "sides": 8,
+     "axis": "y",
+     "at": [
+      0,
+      3,
+      2
+     ],
+     "swatch": "lacquer"
+    }
+   ]
+  },
+  {
+   "name": "Heels",
+   "type": "group",
+   "at": [
+    35.7,
+    4,
+    32
+   ],
+   "repeat": [
+    {
+     "row": [
+      2,
+      [
+       4.6,
+       0,
+       0
+      ]
+     ]
+    }
+   ],
+   "parts": [
+    {
+     "name": "Sole",
+     "type": "cut",
+     "outline": [
+      [
+       6,
+       0
+      ],
+      [
+       3,
+       0
+      ],
+      [
+       -1,
+       2.6
+      ],
+      [
+       -5,
+       4.4
+      ],
+      [
+       -5,
+       5.6
+      ],
+      [
+       -1,
+       4.6
+      ],
+      [
+       4,
+       2
+      ],
+      [
+       6.4,
+       1.6
+      ]
+     ],
+     "thick": 2.8,
+     "axis": "x",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "sequin"
+    },
+    {
+     "name": "Heel",
+     "type": "box",
+     "size": [
+      1,
+      1,
+      4.6
+     ],
+     "bevel": 0.2,
+     "at": [
+      0,
+      -4.6,
+      0
+     ],
+     "swatch": "gold"
+    },
+    {
+     "name": "Strap",
+     "type": "turned",
+     "outline": [
+      [
+       1.9,
+       -2
+      ],
+      [
+       2.2,
+       0
+      ],
+      [
+       1.9,
+       2
+      ]
+     ],
+     "sides": 8,
+     "axis": "y",
+     "at": [
+      0,
+      3,
+      2
+     ],
+     "swatch": "sequin"
+    }
+   ]
+  },
+  {
+   "name": "Heels",
+   "type": "group",
+   "at": [
+    49.7,
+    4,
+    32
+   ],
+   "repeat": [
+    {
+     "row": [
+      2,
+      [
+       4.6,
+       0,
+       0
+      ]
+     ]
+    }
+   ],
+   "parts": [
+    {
+     "name": "Sole",
+     "type": "cut",
+     "outline": [
+      [
+       6,
+       0
+      ],
+      [
+       3,
+       0
+      ],
+      [
+       -1,
+       2.6
+      ],
+      [
+       -5,
+       4.4
+      ],
+      [
+       -5,
+       5.6
+      ],
+      [
+       -1,
+       4.6
+      ],
+      [
+       4,
+       2
+      ],
+      [
+       6.4,
+       1.6
+      ]
+     ],
+     "thick": 2.8,
+     "axis": "x",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "leopard"
+    },
+    {
+     "name": "Heel",
+     "type": "box",
+     "size": [
+      1,
+      1,
+      4.6
+     ],
+     "bevel": 0.2,
+     "at": [
+      0,
+      -4.6,
+      0
+     ],
+     "swatch": "gold"
+    },
+    {
+     "name": "Strap",
+     "type": "turned",
+     "outline": [
+      [
+       1.9,
+       -2
+      ],
+      [
+       2.2,
+       0
+      ],
+      [
+       1.9,
+       2
+      ]
+     ],
+     "sides": 8,
+     "axis": "y",
+     "at": [
+      0,
+      3,
+      2
+     ],
+     "swatch": "leopard"
+    }
+   ]
+  },
+  {
+   "name": "Heels",
+   "type": "group",
+   "at": [
+    63.7,
+    4,
+    32
+   ],
+   "repeat": [
+    {
+     "row": [
+      2,
+      [
+       4.6,
+       0,
+       0
+      ]
+     ]
+    }
+   ],
+   "parts": [
+    {
+     "name": "Sole",
+     "type": "cut",
+     "outline": [
+      [
+       6,
+       0
+      ],
+      [
+       3,
+       0
+      ],
+      [
+       -1,
+       2.6
+      ],
+      [
+       -5,
+       4.4
+      ],
+      [
+       -5,
+       5.6
+      ],
+      [
+       -1,
+       4.6
+      ],
+      [
+       4,
+       2
+      ],
+      [
+       6.4,
+       1.6
+      ]
+     ],
+     "thick": 2.8,
+     "axis": "x",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "lacquer"
+    },
+    {
+     "name": "Heel",
+     "type": "box",
+     "size": [
+      1,
+      1,
+      4.6
+     ],
+     "bevel": 0.2,
+     "at": [
+      0,
+      -4.6,
+      0
+     ],
+     "swatch": "gold"
+    },
+    {
+     "name": "Strap",
+     "type": "turned",
+     "outline": [
+      [
+       1.9,
+       -2
+      ],
+      [
+       2.2,
+       0
+      ],
+      [
+       1.9,
+       2
+      ]
+     ],
+     "sides": 8,
+     "axis": "y",
+     "at": [
+      0,
+      3,
+      2
+     ],
+     "swatch": "lacquer"
+    }
+   ]
+  },
+  {
+   "name": "Heels",
+   "type": "group",
+   "at": [
+    77.7,
+    4,
+    32
+   ],
+   "repeat": [
+    {
+     "row": [
+      2,
+      [
+       4.6,
+       0,
+       0
+      ]
+     ]
+    }
+   ],
+   "parts": [
+    {
+     "name": "Sole",
+     "type": "cut",
+     "outline": [
+      [
+       6,
+       0
+      ],
+      [
+       3,
+       0
+      ],
+      [
+       -1,
+       2.6
+      ],
+      [
+       -5,
+       4.4
+      ],
+      [
+       -5,
+       5.6
+      ],
+      [
+       -1,
+       4.6
+      ],
+      [
+       4,
+       2
+      ],
+      [
+       6.4,
+       1.6
+      ]
+     ],
+     "thick": 2.8,
+     "axis": "x",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "lilac"
+    },
+    {
+     "name": "Heel",
+     "type": "box",
+     "size": [
+      1,
+      1,
+      4.6
+     ],
+     "bevel": 0.2,
+     "at": [
+      0,
+      -4.6,
+      0
+     ],
+     "swatch": "gold"
+    },
+    {
+     "name": "Strap",
+     "type": "turned",
+     "outline": [
+      [
+       1.9,
+       -2
+      ],
+      [
+       2.2,
+       0
+      ],
+      [
+       1.9,
+       2
+      ]
+     ],
+     "sides": 8,
+     "axis": "y",
+     "at": [
+      0,
+      3,
+      2
+     ],
+     "swatch": "lilac"
+    }
+   ]
+  },
+  {
+   "name": "Bag",
+   "type": "group",
+   "at": [
+    42,
+    2,
+    54
+   ],
+   "parts": [
+    {
+     "name": "Body",
+     "type": "box",
+     "size": [
+      17,
+      7,
+      11
+     ],
+     "bevel": 1.6,
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "velvet"
+    },
+    {
+     "name": "Flap",
+     "type": "box",
+     "size": [
+      16.32,
+      1,
+      5.5
+     ],
+     "bevel": 0.5,
+     "at": [
+      0,
+      3.6,
+      5.06
+     ],
+     "swatch": "velvet"
+    },
+    {
+     "name": "Clasp",
+     "type": "box",
+     "size": [
+      2.4,
+      1.2,
+      2.4
+     ],
+     "bevel": 0.4,
+     "at": [
+      0,
+      4.2,
+      4.4
+     ],
+     "swatch": "gold"
+    },
+    {
+     "name": "Handle",
+     "type": "tube",
+     "path": [
+      [
+       -5.44,
+       0,
+       10
+      ],
+      [
+       -4.42,
+       0,
+       17
+      ],
+      [
+       4.42,
+       0,
+       17
+      ],
+      [
+       5.44,
+       0,
+       10
+      ]
+     ],
+     "radius": 0.7,
+     "bend": 4,
+     "sides": 6,
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "gold"
+    }
+   ]
+  },
+  {
+   "name": "Bag",
+   "type": "group",
+   "at": [
+    62,
+    3,
+    54
+   ],
+   "parts": [
+    {
+     "name": "Body",
+     "type": "box",
+     "size": [
+      14,
+      7,
+      10
+     ],
+     "bevel": 1.6,
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "leopard"
+    },
+    {
+     "name": "Flap",
+     "type": "box",
+     "size": [
+      13.44,
+      1,
+      5
+     ],
+     "bevel": 0.5,
+     "at": [
+      0,
+      3.6,
+      4.6
+     ],
+     "swatch": "leopard"
+    },
+    {
+     "name": "Clasp",
+     "type": "box",
+     "size": [
+      2.4,
+      1.2,
+      2.4
+     ],
+     "bevel": 0.4,
+     "at": [
+      0,
+      4.2,
+      4
+     ],
+     "swatch": "gold"
+    },
+    {
+     "name": "Handle",
+     "type": "tube",
+     "path": [
+      [
+       -4.48,
+       0,
+       9
+      ],
+      [
+       -3.64,
+       0,
+       16
+      ],
+      [
+       3.64,
+       0,
+       16
+      ],
+      [
+       4.48,
+       0,
+       9
+      ]
+     ],
+     "radius": 0.7,
+     "bend": 4,
+     "sides": 6,
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "gold"
+    }
+   ]
+  },
+  {
+   "name": "Bag",
+   "type": "group",
+   "at": [
+    80,
+    1,
+    54
+   ],
+   "parts": [
+    {
+     "name": "Body",
+     "type": "box",
+     "size": [
+      15,
+      7,
+      12
+     ],
+     "bevel": 1.6,
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "lacquer"
+    },
+    {
+     "name": "Flap",
+     "type": "box",
+     "size": [
+      14.4,
+      1,
+      6
+     ],
+     "bevel": 0.5,
+     "at": [
+      0,
+      3.6,
+      5.52
+     ],
+     "swatch": "lacquer"
+    },
+    {
+     "name": "Clasp",
+     "type": "box",
+     "size": [
+      2.4,
+      1.2,
+      2.4
+     ],
+     "bevel": 0.4,
+     "at": [
+      0,
+      4.2,
+      4.8
+     ],
+     "swatch": "gold"
+    },
+    {
+     "name": "Handle",
+     "type": "tube",
+     "path": [
+      [
+       -4.8,
+       0,
+       11
+      ],
+      [
+       -3.9,
+       0,
+       18
+      ],
+      [
+       3.9,
+       0,
+       18
+      ],
+      [
+       4.8,
+       0,
+       11
+      ]
+     ],
+     "radius": 0.7,
+     "bend": 4,
+     "sides": 6,
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "gold"
+    }
+   ]
+  },
+  {
+   "name": "Hat box",
+   "type": "group",
+   "at": [
+    44,
+    0,
+    78
+   ],
+   "parts": [
+    {
+     "name": "Box",
+     "type": "turned",
+     "outline": [
+      [
+       11,
+       0
+      ],
+      [
+       11,
+       14
+      ]
+     ],
+     "sides": 18,
+     "axis": "z",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "satin"
+    },
+    {
+     "name": "Lid",
+     "type": "turned",
+     "outline": [
+      [
+       9.9,
+       0
+      ],
+      [
+       11.7,
+       0
+      ],
+      [
+       11.7,
+       3
+      ],
+      [
+       11,
+       3.6
+      ],
+      [
+       0,
+       3.6
+      ]
+     ],
+     "sides": 18,
+     "axis": "z",
+     "at": [
+      0,
+      0,
+      13
+     ],
+     "swatch": "lacquer"
+    },
+    {
+     "name": "Ribbon",
+     "type": "box",
+     "size": [
+      2.4,
+      23.6,
+      0.8
+     ],
+     "bevel": 0.2,
+     "at": [
+      0,
+      0,
+      16.4
+     ],
+     "swatch": "velvet"
+    },
+    {
+     "name": "Bow",
+     "type": "turned",
+     "outline": [
+      [
+       0,
+       -2
+      ],
+      [
+       1.41,
+       -1.41
+      ],
+      [
+       2,
+       0
+      ],
+      [
+       1.41,
+       1.41
+      ],
+      [
+       0,
+       2
+      ]
+     ],
+     "sides": 8,
+     "axis": "z",
+     "at": [
+      2.2,
+      0,
+      18
+     ],
+     "swatch": "velvet",
+     "repeat": [
+      {
+       "mirror": "x"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Hat box",
+   "type": "group",
+   "at": [
+    72,
+    -1,
+    78
+   ],
+   "parts": [
+    {
+     "name": "Box",
+     "type": "turned",
+     "outline": [
+      [
+       14,
+       0
+      ],
+      [
+       14,
+       17
+      ]
+     ],
+     "sides": 18,
+     "axis": "z",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "blush"
+    },
+    {
+     "name": "Lid",
+     "type": "turned",
+     "outline": [
+      [
+       12.6,
+       0
+      ],
+      [
+       14.7,
+       0
+      ],
+      [
+       14.7,
+       3
+      ],
+      [
+       14,
+       3.6
+      ],
+      [
+       0,
+       3.6
+      ]
+     ],
+     "sides": 18,
+     "axis": "z",
+     "at": [
+      0,
+      0,
+      16
+     ],
+     "swatch": "velvet"
+    },
+    {
+     "name": "Ribbon",
+     "type": "box",
+     "size": [
+      2.4,
+      29.6,
+      0.8
+     ],
+     "bevel": 0.2,
+     "at": [
+      0,
+      0,
+      19.4
+     ],
+     "swatch": "velvet"
+    },
+    {
+     "name": "Bow",
+     "type": "turned",
+     "outline": [
+      [
+       0,
+       -2
+      ],
+      [
+       1.41,
+       -1.41
+      ],
+      [
+       2,
+       0
+      ],
+      [
+       1.41,
+       1.41
+      ],
+      [
+       0,
+       2
+      ]
+     ],
+     "sides": 8,
+     "axis": "z",
+     "at": [
+      2.2,
+      0,
+      21
+     ],
+     "swatch": "velvet",
+     "repeat": [
+      {
+       "mirror": "x"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Shelf",
+   "type": "box",
+   "size": [
+    46,
+    42,
+    2
+   ],
+   "bevel": 0.4,
+   "at": [
+    -70,
+    0,
+    60
+   ],
+   "swatch": "lacquer"
+  },
+  {
+   "name": "Shelf",
+   "type": "box",
+   "size": [
+    46,
+    42,
+    2
+   ],
+   "bevel": 0.4,
+   "at": [
+    -70,
+    0,
+    88
+   ],
+   "swatch": "lacquer"
+  },
+  {
+   "name": "Hat box",
+   "type": "group",
+   "at": [
+    -68,
+    4,
+    62
+   ],
+   "parts": [
+    {
+     "name": "Box",
+     "type": "turned",
+     "outline": [
+      [
+       13,
+       0
+      ],
+      [
+       13,
+       14
+      ]
+     ],
+     "sides": 18,
+     "axis": "z",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "lilac"
+    },
+    {
+     "name": "Lid",
+     "type": "turned",
+     "outline": [
+      [
+       11.7,
+       0
+      ],
+      [
+       13.7,
+       0
+      ],
+      [
+       13.7,
+       3
+      ],
+      [
+       13,
+       3.6
+      ],
+      [
+       0,
+       3.6
+      ]
+     ],
+     "sides": 18,
+     "axis": "z",
+     "at": [
+      0,
+      0,
+      13
+     ],
+     "swatch": "lacquer"
+    },
+    {
+     "name": "Ribbon",
+     "type": "box",
+     "size": [
+      2.4,
+      27.6,
+      0.8
+     ],
+     "bevel": 0.2,
+     "at": [
+      0,
+      0,
+      16.4
+     ],
+     "swatch": "velvet"
+    },
+    {
+     "name": "Bow",
+     "type": "turned",
+     "outline": [
+      [
+       0,
+       -2
+      ],
+      [
+       1.41,
+       -1.41
+      ],
+      [
+       2,
+       0
+      ],
+      [
+       1.41,
+       1.41
+      ],
+      [
+       0,
+       2
+      ]
+     ],
+     "sides": 8,
+     "axis": "z",
+     "at": [
+      2.2,
+      0,
+      18
+     ],
+     "swatch": "velvet",
+     "repeat": [
+      {
+       "mirror": "x"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Hat box",
+   "type": "group",
+   "at": [
+    -68,
+    4,
+    90
+   ],
+   "parts": [
+    {
+     "name": "Box",
+     "type": "turned",
+     "outline": [
+      [
+       12,
+       0
+      ],
+      [
+       12,
+       13
+      ]
+     ],
+     "sides": 18,
+     "axis": "z",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "velvet"
+    },
+    {
+     "name": "Lid",
+     "type": "turned",
+     "outline": [
+      [
+       10.8,
+       0
+      ],
+      [
+       12.7,
+       0
+      ],
+      [
+       12.7,
+       3
+      ],
+      [
+       12,
+       3.6
+      ],
+      [
+       0,
+       3.6
+      ]
+     ],
+     "sides": 18,
+     "axis": "z",
+     "at": [
+      0,
+      0,
+      12
+     ],
+     "swatch": "lacquer"
+    },
+    {
+     "name": "Ribbon",
+     "type": "box",
+     "size": [
+      2.4,
+      25.6,
+      0.8
+     ],
+     "bevel": 0.2,
+     "at": [
+      0,
+      0,
+      15.4
+     ],
+     "swatch": "velvet"
+    },
+    {
+     "name": "Bow",
+     "type": "turned",
+     "outline": [
+      [
+       0,
+       -2
+      ],
+      [
+       1.41,
+       -1.41
+      ],
+      [
+       2,
+       0
+      ],
+      [
+       1.41,
+       1.41
+      ],
+      [
+       0,
+       2
+      ]
+     ],
+     "sides": 8,
+     "axis": "z",
+     "at": [
+      2.2,
+      0,
+      17
+     ],
+     "swatch": "velvet",
+     "repeat": [
+      {
+       "mirror": "x"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Hat box",
+   "type": "group",
+   "at": [
+    -62,
+    0,
+    122
+   ],
+   "parts": [
+    {
+     "name": "Box",
+     "type": "turned",
+     "outline": [
+      [
+       14,
+       0
+      ],
+      [
+       14,
+       15
+      ]
+     ],
+     "sides": 18,
+     "axis": "z",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "satin"
+    },
+    {
+     "name": "Lid",
+     "type": "turned",
+     "outline": [
+      [
+       12.6,
+       0
+      ],
+      [
+       14.7,
+       0
+      ],
+      [
+       14.7,
+       3
+      ],
+      [
+       14,
+       3.6
+      ],
+      [
+       0,
+       3.6
+      ]
+     ],
+     "sides": 18,
+     "axis": "z",
+     "at": [
+      0,
+      0,
+      14
+     ],
+     "swatch": "lacquer"
+    },
+    {
+     "name": "Ribbon",
+     "type": "box",
+     "size": [
+      2.4,
+      29.6,
+      0.8
+     ],
+     "bevel": 0.2,
+     "at": [
+      0,
+      0,
+      17.4
+     ],
+     "swatch": "velvet"
+    },
+    {
+     "name": "Bow",
+     "type": "turned",
+     "outline": [
+      [
+       0,
+       -2
+      ],
+      [
+       1.41,
+       -1.41
+      ],
+      [
+       2,
+       0
+      ],
+      [
+       1.41,
+       1.41
+      ],
+      [
+       0,
+       2
+      ]
+     ],
+     "sides": 8,
+     "axis": "z",
+     "at": [
+      2.2,
+      0,
+      19
+     ],
+     "swatch": "velvet",
+     "repeat": [
+      {
+       "mirror": "x"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Hat box",
+   "type": "group",
+   "at": [
+    -28,
+    -3,
+    122
+   ],
+   "parts": [
+    {
+     "name": "Box",
+     "type": "turned",
+     "outline": [
+      [
+       11,
+       0
+      ],
+      [
+       11,
+       12
+      ]
+     ],
+     "sides": 18,
+     "axis": "z",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "lacquer"
+    },
+    {
+     "name": "Lid",
+     "type": "turned",
+     "outline": [
+      [
+       9.9,
+       0
+      ],
+      [
+       11.7,
+       0
+      ],
+      [
+       11.7,
+       3
+      ],
+      [
+       11,
+       3.6
+      ],
+      [
+       0,
+       3.6
+      ]
+     ],
+     "sides": 18,
+     "axis": "z",
+     "at": [
+      0,
+      0,
+      11
+     ],
+     "swatch": "velvet"
+    },
+    {
+     "name": "Ribbon",
+     "type": "box",
+     "size": [
+      2.4,
+      23.6,
+      0.8
+     ],
+     "bevel": 0.2,
+     "at": [
+      0,
+      0,
+      14.4
+     ],
+     "swatch": "velvet"
+    },
+    {
+     "name": "Bow",
+     "type": "turned",
+     "outline": [
+      [
+       0,
+       -2
+      ],
+      [
+       1.41,
+       -1.41
+      ],
+      [
+       2,
+       0
+      ],
+      [
+       1.41,
+       1.41
+      ],
+      [
+       0,
+       2
+      ]
+     ],
+     "sides": 8,
+     "axis": "z",
+     "at": [
+      2.2,
+      0,
+      16
+     ],
+     "swatch": "velvet",
+     "repeat": [
+      {
+       "mirror": "x"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Bag",
+   "type": "group",
+   "at": [
+    60,
+    0,
+    122
+   ],
+   "parts": [
+    {
+     "name": "Body",
+     "type": "box",
+     "size": [
+      22,
+      7,
+      15
+     ],
+     "bevel": 1.6,
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "satin"
+    },
+    {
+     "name": "Flap",
+     "type": "box",
+     "size": [
+      21.12,
+      1,
+      7.5
+     ],
+     "bevel": 0.5,
+     "at": [
+      0,
+      3.6,
+      6.9
+     ],
+     "swatch": "satin"
+    },
+    {
+     "name": "Clasp",
+     "type": "box",
+     "size": [
+      2.4,
+      1.2,
+      2.4
+     ],
+     "bevel": 0.4,
+     "at": [
+      0,
+      4.2,
+      6
+     ],
+     "swatch": "gold"
+    },
+    {
+     "name": "Handle",
+     "type": "tube",
+     "path": [
+      [
+       -7.04,
+       0,
+       14
+      ],
+      [
+       -5.72,
+       0,
+       21
+      ],
+      [
+       5.72,
+       0,
+       21
+      ],
+      [
+       7.04,
+       0,
+       14
+      ]
+     ],
+     "radius": 0.7,
+     "bend": 4,
+     "sides": 6,
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "gold"
+    }
+   ]
+  },
+  {
+   "name": "Heels",
+   "type": "group",
+   "at": [
+    -36.3,
+    6,
+    10
+   ],
+   "repeat": [
+    {
+     "row": [
+      2,
+      [
+       4.6,
+       0,
+       0
+      ]
+     ]
+    }
+   ],
+   "parts": [
+    {
+     "name": "Sole",
+     "type": "cut",
+     "outline": [
+      [
+       6,
+       0
+      ],
+      [
+       3,
+       0
+      ],
+      [
+       -1,
+       2.6
+      ],
+      [
+       -5,
+       4.4
+      ],
+      [
+       -5,
+       5.6
+      ],
+      [
+       -1,
+       4.6
+      ],
+      [
+       4,
+       2
+      ],
+      [
+       6.4,
+       1.6
+      ]
+     ],
+     "thick": 2.8,
+     "axis": "x",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "satin"
+    },
+    {
+     "name": "Heel",
+     "type": "box",
+     "size": [
+      1,
+      1,
+      4.6
+     ],
+     "bevel": 0.2,
+     "at": [
+      0,
+      -4.6,
+      0
+     ],
+     "swatch": "gold"
+    },
+    {
+     "name": "Strap",
+     "type": "turned",
+     "outline": [
+      [
+       1.9,
+       -2
+      ],
+      [
+       2.2,
+       0
+      ],
+      [
+       1.9,
+       2
+      ]
+     ],
+     "sides": 8,
+     "axis": "y",
+     "at": [
+      0,
+      3,
+      2
+     ],
+     "swatch": "satin"
+    }
+   ]
+  },
+  {
+   "name": "Heels",
+   "type": "group",
+   "at": [
+    -21.3,
+    6,
+    10
+   ],
+   "repeat": [
+    {
+     "row": [
+      2,
+      [
+       4.6,
+       0,
+       0
+      ]
+     ]
+    }
+   ],
+   "parts": [
+    {
+     "name": "Sole",
+     "type": "cut",
+     "outline": [
+      [
+       6,
+       0
+      ],
+      [
+       3,
+       0
+      ],
+      [
+       -1,
+       2.6
+      ],
+      [
+       -5,
+       4.4
+      ],
+      [
+       -5,
+       5.6
+      ],
+      [
+       -1,
+       4.6
+      ],
+      [
+       4,
+       2
+      ],
+      [
+       6.4,
+       1.6
+      ]
+     ],
+     "thick": 2.8,
+     "axis": "x",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "lemon"
+    },
+    {
+     "name": "Heel",
+     "type": "box",
+     "size": [
+      1,
+      1,
+      4.6
+     ],
+     "bevel": 0.2,
+     "at": [
+      0,
+      -4.6,
+      0
+     ],
+     "swatch": "gold"
+    },
+    {
+     "name": "Strap",
+     "type": "turned",
+     "outline": [
+      [
+       1.9,
+       -2
+      ],
+      [
+       2.2,
+       0
+      ],
+      [
+       1.9,
+       2
+      ]
+     ],
+     "sides": 8,
+     "axis": "y",
+     "at": [
+      0,
+      3,
+      2
+     ],
+     "swatch": "lemon"
+    }
+   ]
+  },
+  {
+   "name": "Heels",
+   "type": "group",
+   "at": [
+    -6.3,
+    6,
+    10
+   ],
+   "repeat": [
+    {
+     "row": [
+      2,
+      [
+       4.6,
+       0,
+       0
+      ]
+     ]
+    }
+   ],
+   "parts": [
+    {
+     "name": "Sole",
+     "type": "cut",
+     "outline": [
+      [
+       6,
+       0
+      ],
+      [
+       3,
+       0
+      ],
+      [
+       -1,
+       2.6
+      ],
+      [
+       -5,
+       4.4
+      ],
+      [
+       -5,
+       5.6
+      ],
+      [
+       -1,
+       4.6
+      ],
+      [
+       4,
+       2
+      ],
+      [
+       6.4,
+       1.6
+      ]
+     ],
+     "thick": 2.8,
+     "axis": "x",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "velvet"
+    },
+    {
+     "name": "Heel",
+     "type": "box",
+     "size": [
+      1,
+      1,
+      4.6
+     ],
+     "bevel": 0.2,
+     "at": [
+      0,
+      -4.6,
+      0
+     ],
+     "swatch": "gold"
+    },
+    {
+     "name": "Strap",
+     "type": "turned",
+     "outline": [
+      [
+       1.9,
+       -2
+      ],
+      [
+       2.2,
+       0
+      ],
+      [
+       1.9,
+       2
+      ]
+     ],
+     "sides": 8,
+     "axis": "y",
+     "at": [
+      0,
+      3,
+      2
+     ],
+     "swatch": "velvet"
+    }
+   ]
+  },
+  {
+   "name": "Heels",
+   "type": "group",
+   "at": [
+    8.7,
+    6,
+    10
+   ],
+   "repeat": [
+    {
+     "row": [
+      2,
+      [
+       4.6,
+       0,
+       0
+      ]
+     ]
+    }
+   ],
+   "parts": [
+    {
+     "name": "Sole",
+     "type": "cut",
+     "outline": [
+      [
+       6,
+       0
+      ],
+      [
+       3,
+       0
+      ],
+      [
+       -1,
+       2.6
+      ],
+      [
+       -5,
+       4.4
+      ],
+      [
+       -5,
+       5.6
+      ],
+      [
+       -1,
+       4.6
+      ],
+      [
+       4,
+       2
+      ],
+      [
+       6.4,
+       1.6
+      ]
+     ],
+     "thick": 2.8,
+     "axis": "x",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "mint"
+    },
+    {
+     "name": "Heel",
+     "type": "box",
+     "size": [
+      1,
+      1,
+      4.6
+     ],
+     "bevel": 0.2,
+     "at": [
+      0,
+      -4.6,
+      0
+     ],
+     "swatch": "gold"
+    },
+    {
+     "name": "Strap",
+     "type": "turned",
+     "outline": [
+      [
+       1.9,
+       -2
+      ],
+      [
+       2.2,
+       0
+      ],
+      [
+       1.9,
+       2
+      ]
+     ],
+     "sides": 8,
+     "axis": "y",
+     "at": [
+      0,
+      3,
+      2
+     ],
+     "swatch": "mint"
+    }
+   ]
+  }
+ ]
+}

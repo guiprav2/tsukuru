@@ -1,0 +1,59 @@
+{
+ "name": "Room base",
+ "size": [
+  12,
+  12,
+  1
+ ],
+ "soft": 0.75,
+ "parts": [
+  {
+   "name": "Base",
+   "type": "box",
+   "size": [
+    485,
+    485,
+    28
+   ],
+   "bevel": 0,
+   "at": [
+    0,
+    0,
+    -28.6
+   ],
+   "swatch": "lacquer"
+  },
+  {
+   "name": "Gold line",
+   "type": "box",
+   "size": [
+    487,
+    487,
+    2
+   ],
+   "bevel": 0.3,
+   "at": [
+    0,
+    0,
+    -6
+   ],
+   "swatch": "gold"
+  },
+  {
+   "name": "Foot",
+   "type": "box",
+   "size": [
+    488,
+    488,
+    6
+   ],
+   "bevel": 0.5,
+   "at": [
+    0,
+    0,
+    -29
+   ],
+   "swatch": "satin"
+  }
+ ]
+}

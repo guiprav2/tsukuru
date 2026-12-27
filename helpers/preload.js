@@ -51,7 +51,7 @@ export async function preload(configPath, onProgress = () => {}) {
     }
     if (/(^|\/)characters\.yaml$/.test(path)) for (let x of Object.values(value)) if (x.sheet) add(`media/char/${x.sheet}.png`);
     if (path.endsWith('/room.json')) {
-      for (let x of value.images || []) add(path.replace('room.json', x.file));
+      for (let x of (value.images || []).filter(i => !i.side)) add(path.replace('room.json', x.file));
       for (let x of value.sprites || []) add(`media/char/${x.sheet}.png`);
     }
     for (let x of strings(value)) add(x);

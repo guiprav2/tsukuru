@@ -36,7 +36,7 @@ let GAP = 6000;
 async function call({ op, args = {}, timeoutMs }) {
   for (let end = Date.now() + GAP; !pages.length && Date.now() < end; ) await new Promise(resolve => setTimeout(resolve, 100));
   let page = pages.at(-1), id = crypto.randomUUID(); // the newest page answers
-  if (!page) return { ok: false, error: 'No page is connected. Open pages/room-builder.html in preview; it connects within a few seconds.' };
+  if (!page) return { ok: false, error: 'No page is connected. Open pages/room-builder.html or pages/model-editor.html in preview; it connects within a few seconds.' };
   return new Promise(resolve => {
     let done = out => { clearTimeout(timer); pending.delete(id); resolve(out); };
     let timer = setTimeout(() => done({ ok: false, error: 'The page took too long to answer. The operation may still finish.' }), Math.min(Math.max(+timeoutMs || 30000, 1000), 180000));
@@ -131,7 +131,9 @@ let server = http.createServer(async (req, res) => {
       }
       case 'GET /page':
         res.writeHead(200, { 'Content-Type': 'text/event-stream' }).write(': hello\n\n');
+        res.since = Number(new URL(req.url, 'http://x').searchParams.get('since')) || 0;
         pages.push(res);
+        pages.sort((a, b) => a.since - b.since); // connections come and go, so the last to connect may be an old page
         emit('connect');
         res.on('close', () => {
           pages = pages.filter(x => x !== res);

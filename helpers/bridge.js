@@ -1,5 +1,6 @@
 // The page's end of bin/bridge.mjs, which lets a program on this computer work on the page. Only local pages look for
 // it, so a deployed site never touches its visitors' computers.
+let since = 0; // when the page started, not when it last connected
 let source = null, timer = null, run = null, queue = Promise.resolve();
 
 let chosen = () => new URLSearchParams(location.search).get('bridgePort');
@@ -15,10 +16,13 @@ let reply = msg => fetch(url('/reply'), { method: 'POST', body: JSON.stringify(m
 export function startBridge(handler) {
   stopBridge();
   run = handler;
+  since = Date.now();
   if (wanted()) connect();
 }
 
-export function stopBridge() {
+// handler: only if that's still the one. While one page replaces another, the new one may start before the old one stops.
+export function stopBridge(handler) {
+  if (handler && handler !== run) return;
   run = null;
   clearTimeout(timer);
   timer = null;
@@ -44,7 +48,7 @@ async function connect() {
   try { there = (await fetch(url('/health?' + Date.now()))).ok; } catch { /* not running */ }
   if (run !== handler || source) return; // stopped or restarted meanwhile
   if (!there) return retry();
-  source = new EventSource(url('/page?' + Date.now()));
+  source = new EventSource(url(`/page?since=${since}&${Date.now()}`));
   source.onerror = () => retry(200); // often only a pause (see GAP in bin/bridge.mjs)
   source.onmessage = ev => {
     let { id, op, args } = JSON.parse(ev.data);
