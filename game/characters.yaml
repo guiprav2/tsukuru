@@ -1,0 +1,21 @@
+# blip is the sound of their voice in dialogs, from audio.yaml
+kael: { name: Kael, sheet: hero, height: 88, portrait: media/portrait/hero.png }
+boy: { name: Boy, sheet: hero, height: 62 }
+siona: { name: Siona, sheet: siona, height: 86, portrait: media/portrait/siona.png, blip: voice_high }
+grandpa: { name: Grandpa, sheet: grandpa, height: 86, portrait: media/portrait/grandpa.png, blip: voice_low }
+grandma: { name: Grandma, sheet: grandma, height: 82, portrait: media/portrait/grandma.png, blip: voice_high }
+old_man: { name: Old Man, sheet: grandpa, height: 86, portrait: media/portrait/grandpa.png, blip: voice_low }
+old_woman: { name: Old Woman, sheet: grandma, height: 82, portrait: media/portrait/grandma.png, blip: voice_high }
+elder: { name: Elder, sheet: elder, height: 88, portrait: media/portrait/elder.png, blip: voice_low }
+innkeeper: { name: Innkeeper, sheet: innkeeper, height: 88, portrait: media/portrait/innkeeper.png, blip: voice_high }
+smith: { name: Weaponsmith, sheet: smith, height: 92, portrait: media/portrait/smith.png, blip: voice_low }
+armorer: { name: Armorer, sheet: armorer, height: 88, portrait: media/portrait/armorer.png, blip: voice_high }
+villager_man: { name: Farmer, sheet: villager_man, height: 88, portrait: media/portrait/villager_man.png }
+villager_woman: { name: Villager, sheet: villager_woman, height: 86, portrait: media/portrait/villager_woman.png, blip: voice_high }
+tock: { name: Tock, sheet: tock, height: 94, portrait: media/portrait/tock.png, blip: voice_tock }
+brenvel: { name: Brenvel, sheet: brenvel, height: 90, portrait: media/portrait/brenvel.png }
+tessa: { name: Madame Tessa, sheet: tessa, height: 88, portrait: media/portrait/tessa.png, blip: voice_low }
+roderic: { name: Sir Roderic, sheet: roderic, height: 92, portrait: media/portrait/roderic.png, blip: voice_low }
+zib: { name: Zib, sheet: acrobat, height: 84, portrait: media/portrait/acrobat.png, blip: voice_high }
+zab: { name: Zab, sheet: acrobat, height: 84, portrait: media/portrait/acrobat.png, blip: voice_high }
+bandit: { name: Bandit, sheet: bandit, height: 90, portrait: media/portrait/bandit.png, blip: voice_low }

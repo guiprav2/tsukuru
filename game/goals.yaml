@@ -1,0 +1,12 @@
+# The first whose condition holds shows in the menu.
+- { when: ended, text: "The next village is just up the road." }
+- { when: at_sprint, text: "Get past the warding stones!" }
+- { when: web_burnt, text: "Follow the road out of the forest." }
+- { when: tree_cleared, text: "Keep going east. Something is watching from the trees." }
+- { when: siona_joined, text: "Follow the forest road east with Siona." }
+- { when: wreck, text: "Search the wreck, then talk to Siona." }
+- { when: festival, text: "Enjoy the festival: Brenvel, Madame Tessa, Sir Roderic, the twins. Then see the show on the stage." }
+- { when: clock_fixed, text: "The village is getting ready for the Festival of Harvest. Rest at home until it starts." }
+- { when: sword, text: "The lever by the great clock face might set the clock going again." }
+- { when: met_tock, text: "Climb to the top of the Clock Tower. Tock will help. Probably." }
+- { text: "Everyone says to stay away from the old Clock Tower, north of the village." }

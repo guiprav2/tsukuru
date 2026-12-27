@@ -1,0 +1,19 @@
+# Roulette:EX — full game config (picked from the hub selector).
+id: roulette
+title: "Roulette:EX"
+root: game
+first:
+  module: core/tsu_loading.js
+  character: kael
+  lines: [Winding the clocks…, Counting the pies…, Waking up the elder…, Untangling cobwebs…, Hiding coins in the tall grass…, "Teaching Tock about stairs…", Sharpening a clock hand…, Lighting the lanterns…]
+  then: { module: core/tsu_title.js, file: game/title.yaml }
+rooms: [night_meadow, village_square, inn, weapon_shop, armor_shop, elders_cottage, clock_tower_road, clock_tower_1, clock_tower_2, clock_tower_3, clock_tower_top, festival_square, caravan_wreck, bandit_ambush, cobweb, monster_den, final_sprint]
+data: [characters, items, party, shops, goals]
+preload: [media/window/classic.png]
+audio: game/audio.yaml
+kits: [kits/rpg/index.js]
+menu: kits/rpg/tsu_menu.js
+view: 560
+hero: { sheet: hero, height: 88 }
+rpg: { gold: 40, party: [kael], items: {} }
+settings: { mode: Normal }

@@ -1,0 +1,27 @@
+export default async s => {
+  let { x, y } = s.hero, dark = { like: 'tessa', dir: 'up', filter: 'brightness(0.12) blur(1px)', alpha: 0.8, height: 128, float: 10 };
+  s.look({ x: 850, y: 230 });
+  for (let i = 0; i < 3; i++) await s.add({ name: 'phantom_' + i, x: 700 + i * 90, y: 420 - i * 30, ...dark });
+  s.sfx('phantom');
+  await s.walk('hero', ['up', Math.max(20, y - 100), 1.6]);
+  s.face('hero', 'down');
+  await Promise.all([0, 1, 2].map(i => s.walk('phantom_' + i, ['up', 110, 0.7])));
+  s.sfx('magic');
+  s.effect('ward', { kind: 'glow', x: 690, y: 40, w: 320, h: 230, color: '#38bdf8', strength: 1 });
+  await s.say(null, 'The stones flare. The phantoms stop, all three at once, as if the air had become a wall.');
+  await s.say('siona', "Ha! Not tonight!");
+  await s.say(null, 'The tallest one tilts its head. Slowly, it lifts a hand, and points at the rusted blade on your belt. Then backward, over its shoulder, to the way you came.');
+  for (let i = 0; i < 3; i++) s.change('phantom_' + i, { alpha: 0 });
+  await s.wait(900);
+  for (let i = 0; i < 3; i++) s.leave('phantom_' + i);
+  await s.say('kael', 'Tick… tock.');
+  await s.say('siona', 'What did you say?');
+  await s.say('kael', "Nothing. Come on. I can smell bread.");
+  s.set('ended');
+  s.effect('ward', null);
+  await s.fade(true, 1500);
+  s.music('ending');
+  await s.wait(600);
+  await s.tell('And so a boy without a yesterday, and a girl made of tricks, walked into a village that had not heard of either.', 'Behind them, in the tower, the clock went on. It was running backward.', 'ROULETTE:EX\nEnd of the first chapter', 'Thank you for playing!');
+  await s.engine.leaveGame();
+};

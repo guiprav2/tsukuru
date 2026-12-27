@@ -1,0 +1,897 @@
+{
+ "format": "tsukuru-room",
+ "version": 1,
+ "name": "Clock Tower - Floor 2",
+ "cols": 28,
+ "rows": 21,
+ "layers": [
+  {
+   "id": 1,
+   "name": "Outside",
+   "visible": true,
+   "autotile": false,
+   "rects": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 28,
+     "h": 21,
+     "color": "slate-900"
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "name": "Floor",
+   "visible": true,
+   "autotile": false,
+   "rects": [
+    {
+     "x": 1.15625,
+     "y": 3.375,
+     "w": 25.6875,
+     "h": 15.21875,
+     "color": "stone-300"
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "name": "Wall",
+   "visible": true,
+   "autotile": false,
+   "rects": [
+    {
+     "x": 0.71875,
+     "y": 0.75,
+     "w": 26.53125,
+     "h": 2.625,
+     "color": "slate-500"
+    },
+    {
+     "x": 1.53125,
+     "y": 3.375,
+     "w": 0.5,
+     "h": 0.8125,
+     "color": "slate-500"
+    },
+    {
+     "x": 3.5,
+     "y": 3.375,
+     "w": 0.5,
+     "h": 0.8125,
+     "color": "slate-500"
+    },
+    {
+     "x": 23.78125,
+     "y": 3.375,
+     "w": 0.5,
+     "h": 0.4375,
+     "color": "slate-500"
+    },
+    {
+     "x": 25.75,
+     "y": 3.375,
+     "w": 0.46875,
+     "h": 0.4375,
+     "color": "slate-500"
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "name": "Pit",
+   "visible": true,
+   "autotile": true,
+   "rects": [
+    {
+     "x": 6.6875,
+     "y": 6.375,
+     "w": 14.59375,
+     "h": 8.65625,
+     "color": "black"
+    },
+    {
+     "x": 7.5,
+     "y": 5.625,
+     "w": 13,
+     "h": 0.75,
+     "color": "black"
+    },
+    {
+     "x": 7.5,
+     "y": 15.03125,
+     "w": 13,
+     "h": 0.75,
+     "color": "black"
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "name": "Bridges",
+   "visible": true,
+   "autotile": false,
+   "rects": [
+    {
+     "x": 5.8125,
+     "y": 10.15625,
+     "w": 5.3125,
+     "h": 1.46875,
+     "color": "orange-700"
+    },
+    {
+     "x": 16.875,
+     "y": 10.15625,
+     "w": 5.28125,
+     "h": 1.46875,
+     "color": "orange-700"
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "name": "Great gear",
+   "visible": true,
+   "autotile": true,
+   "rects": [
+    {
+     "x": 12.4375,
+     "y": 8.0625,
+     "w": 3.125,
+     "h": 0.375,
+     "color": "amber-400"
+    },
+    {
+     "x": 11.84375,
+     "y": 8.4375,
+     "w": 4.3125,
+     "h": 0.375,
+     "color": "amber-400"
+    },
+    {
+     "x": 11.5,
+     "y": 8.8125,
+     "w": 5,
+     "h": 0.375,
+     "color": "amber-400"
+    },
+    {
+     "x": 11.21875,
+     "y": 9.1875,
+     "w": 5.5625,
+     "h": 0.375,
+     "color": "amber-400"
+    },
+    {
+     "x": 11.0625,
+     "y": 9.5625,
+     "w": 5.875,
+     "h": 0.375,
+     "color": "amber-400"
+    },
+    {
+     "x": 10.96875,
+     "y": 9.9375,
+     "w": 6.0625,
+     "h": 0.375,
+     "color": "amber-400"
+    },
+    {
+     "x": 10.9375,
+     "y": 10.3125,
+     "w": 6.125,
+     "h": 0.375,
+     "color": "amber-400"
+    },
+    {
+     "x": 10.9375,
+     "y": 10.6875,
+     "w": 6.125,
+     "h": 0.375,
+     "color": "amber-400"
+    },
+    {
+     "x": 10.96875,
+     "y": 11.0625,
+     "w": 6.0625,
+     "h": 0.375,
+     "color": "amber-400"
+    },
+    {
+     "x": 11.0625,
+     "y": 11.4375,
+     "w": 5.875,
+     "h": 0.375,
+     "color": "amber-400"
+    },
+    {
+     "x": 11.21875,
+     "y": 11.8125,
+     "w": 5.5625,
+     "h": 0.375,
+     "color": "amber-400"
+    },
+    {
+     "x": 11.5,
+     "y": 12.1875,
+     "w": 5,
+     "h": 0.375,
+     "color": "amber-400"
+    },
+    {
+     "x": 11.84375,
+     "y": 12.5625,
+     "w": 4.3125,
+     "h": 0.375,
+     "color": "amber-400"
+    },
+    {
+     "x": 12.4375,
+     "y": 12.9375,
+     "w": 3.125,
+     "h": 0.375,
+     "color": "amber-400"
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "name": "Gate walls",
+   "visible": true,
+   "autotile": false,
+   "rects": [
+    {
+     "x": 21.5,
+     "y": 3.375,
+     "w": 1.0625,
+     "h": 1.5625,
+     "color": "slate-900"
+    },
+    {
+     "x": 21.5,
+     "y": 4.9375,
+     "w": 1.9375,
+     "h": 0.53125,
+     "color": "slate-900"
+    },
+    {
+     "x": 25.78125,
+     "y": 4.9375,
+     "w": 1.0625,
+     "h": 0.53125,
+     "color": "slate-900"
+    },
+    {
+     "x": 21.5625,
+     "y": 5.46875,
+     "w": 1.875,
+     "h": 2.5625,
+     "color": "slate-500"
+    },
+    {
+     "x": 25.78125,
+     "y": 5.46875,
+     "w": 1.0625,
+     "h": 2.5625,
+     "color": "slate-500"
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "name": "Stairs",
+   "visible": true,
+   "autotile": false,
+   "rects": [
+    {
+     "x": 2.03125,
+     "y": 0.8125,
+     "w": 1.46875,
+     "h": 3.25,
+     "color": "lime-300"
+    },
+    {
+     "x": 24.28125,
+     "y": 0.8125,
+     "w": 1.46875,
+     "h": 2.875,
+     "color": "white"
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "name": "Props",
+   "visible": true,
+   "autotile": false,
+   "rects": [
+    {
+     "x": 8.375,
+     "y": 1.3125,
+     "w": 2.40625,
+     "h": 1.8125,
+     "color": "violet-500"
+    },
+    {
+     "x": 13.46875,
+     "y": 1.3125,
+     "w": 2.46875,
+     "h": 1.8125,
+     "color": "violet-500"
+    },
+    {
+     "x": 18.5,
+     "y": 1.3125,
+     "w": 2.375,
+     "h": 1.8125,
+     "color": "violet-500"
+    },
+    {
+     "x": 7.1875,
+     "y": 17.8125,
+     "w": 1.375,
+     "h": 0.78125,
+     "color": "sky-400"
+    },
+    {
+     "x": 18.15625,
+     "y": 17.8125,
+     "w": 1.125,
+     "h": 0.78125,
+     "color": "sky-400"
+    },
+    {
+     "x": 20.28125,
+     "y": 17.8125,
+     "w": 1.21875,
+     "h": 0.78125,
+     "color": "sky-400"
+    },
+    {
+     "x": 6.71875,
+     "y": 0.8125,
+     "w": 0.75,
+     "h": 2.90625,
+     "color": "yellow-200"
+    },
+    {
+     "x": 11.625,
+     "y": 0.8125,
+     "w": 0.75,
+     "h": 2.6875,
+     "color": "yellow-200"
+    },
+    {
+     "x": 16.90625,
+     "y": 0.8125,
+     "w": 0.75,
+     "h": 2.6875,
+     "color": "yellow-200"
+    },
+    {
+     "x": 22.25,
+     "y": 0.8125,
+     "w": 0.75,
+     "h": 2.625,
+     "color": "yellow-200"
+    },
+    {
+     "x": 1.0625,
+     "y": 10.8125,
+     "w": 0.75,
+     "h": 2.1875,
+     "color": "yellow-200"
+    },
+    {
+     "x": 26.21875,
+     "y": 9.3125,
+     "w": 0.75,
+     "h": 2.1875,
+     "color": "yellow-200"
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "name": "Gears",
+   "visible": true,
+   "autotile": true,
+   "rects": [
+    {
+     "x": 1.1875,
+     "y": 8.5,
+     "w": 1.3125,
+     "h": 1.75,
+     "color": "orange-500"
+    },
+    {
+     "x": 2.5,
+     "y": 9.125,
+     "w": 0.75,
+     "h": 1.125,
+     "color": "orange-500"
+    },
+    {
+     "x": 1.1875,
+     "y": 17.0625,
+     "w": 1.3125,
+     "h": 1.53125,
+     "color": "orange-500"
+    },
+    {
+     "x": 2.5,
+     "y": 17.5625,
+     "w": 0.625,
+     "h": 1.03125,
+     "color": "orange-500"
+    },
+    {
+     "x": 3.125,
+     "y": 18,
+     "w": 0.5625,
+     "h": 0.59375,
+     "color": "orange-500"
+    },
+    {
+     "x": 12.5,
+     "y": 17.8125,
+     "w": 1,
+     "h": 0.78125,
+     "color": "orange-500"
+    },
+    {
+     "x": 13.5,
+     "y": 17.1875,
+     "w": 1.3125,
+     "h": 1.40625,
+     "color": "orange-500"
+    },
+    {
+     "x": 14.8125,
+     "y": 17.75,
+     "w": 0.75,
+     "h": 0.84375,
+     "color": "orange-500"
+    },
+    {
+     "x": 25.75,
+     "y": 16.375,
+     "w": 1.09375,
+     "h": 2.21875,
+     "color": "orange-500"
+    },
+    {
+     "x": 25,
+     "y": 17.125,
+     "w": 0.75,
+     "h": 1.46875,
+     "color": "orange-500"
+    },
+    {
+     "x": 24.25,
+     "y": 17.875,
+     "w": 0.75,
+     "h": 0.71875,
+     "color": "orange-500"
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "name": "Objects",
+   "visible": true,
+   "autotile": false,
+   "rects": [
+    {
+     "x": 2.3125,
+     "y": 5.65625,
+     "w": 1.9375,
+     "h": 2.21875,
+     "color": "lime-500",
+     "states": [
+      {
+       "name": "Up",
+       "image": 6,
+       "solid": 28
+      },
+      {
+       "name": "Pulled",
+       "image": 7,
+       "solid": 28
+      }
+     ],
+     "state": 0,
+     "name": "Lever north",
+     "onaction": "game/actions/lever.js",
+     "params": {
+      "which": "north"
+     }
+    },
+    {
+     "x": 1.9375,
+     "y": 14.84375,
+     "w": 2,
+     "h": 2.21875,
+     "color": "lime-500",
+     "states": [
+      {
+       "name": "Up",
+       "image": 6,
+       "solid": 28
+      },
+      {
+       "name": "Pulled",
+       "image": 7,
+       "solid": 28
+      }
+     ],
+     "state": 0,
+     "name": "Lever south",
+     "onaction": "game/actions/lever.js",
+     "params": {
+      "which": "south"
+     }
+    },
+    {
+     "x": 12.8125,
+     "y": 9.3125,
+     "w": 2.0625,
+     "h": 2.25,
+     "color": "lime-500",
+     "states": [
+      {
+       "name": "Up",
+       "image": 6,
+       "solid": 28
+      },
+      {
+       "name": "Pulled",
+       "image": 7,
+       "solid": 28
+      }
+     ],
+     "state": 0,
+     "name": "Lever heart",
+     "onaction": "game/actions/lever.js",
+     "params": {
+      "which": "heart"
+     }
+    },
+    {
+     "x": 23.0625,
+     "y": 4.9375,
+     "w": 3.28125,
+     "h": 3.125,
+     "color": "red-600",
+     "states": [
+      {
+       "name": "Closed",
+       "image": 8,
+       "solid": null
+      },
+      {
+       "name": "Open",
+       "image": null,
+       "solid": 0
+      }
+     ],
+     "state": 0,
+     "name": "Gate",
+     "onaction": "core/actions/talk.js",
+     "when": "!gate_2",
+     "params": {
+      "pages": [
+       {
+        "who": null,
+        "text": [
+         "Locked. Behind the bars, something counts to three and waits."
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "x": 4.84375,
+     "y": 4.21875,
+     "w": 1.5,
+     "h": 3.625,
+     "color": "indigo-500",
+     "states": [
+      {
+       "name": "Pillar",
+       "image": 11,
+       "solid": 28
+      }
+     ],
+     "state": 0
+    },
+    {
+     "x": 4.34375,
+     "y": 13.46875,
+     "w": 1.5,
+     "h": 3.625,
+     "color": "indigo-500",
+     "states": [
+      {
+       "name": "Pillar",
+       "image": 11,
+       "solid": 28
+      }
+     ],
+     "state": 0
+    },
+    {
+     "x": 22.125,
+     "y": 13.46875,
+     "w": 1.46875,
+     "h": 3.625,
+     "color": "indigo-500",
+     "states": [
+      {
+       "name": "Pillar",
+       "image": 11,
+       "solid": 28
+      }
+     ],
+     "state": 0
+    },
+    {
+     "x": 8.5,
+     "y": 16.78125,
+     "w": 1.09375,
+     "h": 1.8125,
+     "color": "sky-400",
+     "states": [
+      {
+       "name": "Valve",
+       "image": 11,
+       "solid": 25
+      }
+     ],
+     "state": 0
+    },
+    {
+     "x": 19.25,
+     "y": 16.78125,
+     "w": 1.09375,
+     "h": 1.8125,
+     "color": "sky-400",
+     "states": [
+      {
+       "name": "Valve",
+       "image": 11,
+       "solid": 25
+      }
+     ],
+     "state": 0
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "name": "Actions",
+   "visible": false,
+   "autotile": false,
+   "rects": [
+    {
+     "x": 1.5625,
+     "y": 1.875,
+     "w": 2.3125,
+     "h": 1.25,
+     "color": "sky-400",
+     "ontouch": "core/actions/go.js",
+     "params": {
+      "to": "clock_tower_1",
+      "at": [
+       778,
+       130
+      ],
+      "dir": "down",
+      "sfx": "stairs"
+     }
+    },
+    {
+     "x": 23.59375,
+     "y": 1.25,
+     "w": 2.375,
+     "h": 1.25,
+     "color": "sky-400",
+     "ontouch": "core/actions/go.js",
+     "params": {
+      "to": "clock_tower_3",
+      "at": [
+       88,
+       160
+      ],
+      "dir": "down",
+      "sfx": "stairs"
+     }
+    },
+    {
+     "x": 8.375,
+     "y": 1.0625,
+     "w": 2.3125,
+     "h": 1.875,
+     "color": "sky-400",
+     "onaction": "core/actions/talk.js",
+     "params": {
+      "pages": [
+       {
+        "who": null,
+        "text": [
+         "A faded diagram. Under the clock face: “FIRST, the lever that beats at the heart.”"
+        ]
+       }
+      ]
+     },
+     "name": "Diagram 1"
+    },
+    {
+     "x": 13.375,
+     "y": 1.0625,
+     "w": 2.3125,
+     "h": 1.875,
+     "color": "sky-400",
+     "onaction": "core/actions/talk.js",
+     "params": {
+      "pages": [
+       {
+        "who": null,
+        "text": [
+         "A faded diagram: “SECOND, the lever that sleeps beneath the green stairs.”"
+        ]
+       }
+      ]
+     },
+     "name": "Diagram 2"
+    },
+    {
+     "x": 18.4375,
+     "y": 1.0625,
+     "w": 2.3125,
+     "h": 1.875,
+     "color": "sky-400",
+     "onaction": "core/actions/talk.js",
+     "params": {
+      "pages": [
+       {
+        "who": null,
+        "text": [
+         "A faded diagram: “THIRD, the lever that remains. Any other order, and we begin again.”"
+        ]
+       }
+      ]
+     },
+     "name": "Diagram 3"
+    }
+   ]
+  }
+ ],
+ "layer": 10,
+ "solid": [
+  "red-600",
+  "orange-500",
+  "yellow-200",
+  "lime-500",
+  "sky-400",
+  "indigo-500",
+  "violet-500",
+  "slate-500",
+  "slate-900",
+  "black"
+ ],
+ "sprites": [
+  {
+   "id": 1,
+   "sheet": "hero",
+   "x": 268,
+   "y": 339,
+   "dir": "left",
+   "height": 88,
+   "above": 5,
+   "name": "hero"
+  }
+ ],
+ "effects": [
+  {
+   "kind": "glow",
+   "x": 185,
+   "y": 12,
+   "w": 84,
+   "h": 84,
+   "color": "#ffc46a",
+   "strength": 0.38
+  },
+  {
+   "kind": "glow",
+   "x": 342,
+   "y": 12,
+   "w": 84,
+   "h": 84,
+   "color": "#ffc46a",
+   "strength": 0.38
+  },
+  {
+   "kind": "glow",
+   "x": 510,
+   "y": 12,
+   "w": 84,
+   "h": 84,
+   "color": "#ffc46a",
+   "strength": 0.38
+  },
+  {
+   "kind": "glow",
+   "x": 682,
+   "y": 12,
+   "w": 84,
+   "h": 84,
+   "color": "#ffc46a",
+   "strength": 0.38
+  },
+  {
+   "kind": "glow",
+   "x": 3,
+   "y": 331,
+   "w": 84,
+   "h": 84,
+   "color": "#ffc46a",
+   "strength": 0.38
+  },
+  {
+   "kind": "glow",
+   "x": 810,
+   "y": 285,
+   "w": 84,
+   "h": 84,
+   "color": "#ffc46a",
+   "strength": 0.38
+  },
+  {
+   "kind": "fireflies",
+   "x": 60,
+   "y": 130,
+   "w": 620,
+   "h": 440,
+   "color": "#ffe8b0",
+   "strength": 0.25
+  }
+ ],
+ "images": [
+  {
+   "id": 5,
+   "name": "Open Stone Passageway and Brass Gear Platform",
+   "visible": true,
+   "file": "images/open_stone_passageway_and_brass_gear_platform.png"
+  },
+  {
+   "id": 6,
+   "name": "Levers up",
+   "visible": true,
+   "file": "images/levers_up.png"
+  },
+  {
+   "id": 7,
+   "name": "Levers pulled",
+   "visible": true,
+   "file": "images/levers_pulled.png"
+  },
+  {
+   "id": 8,
+   "name": "Gate closed",
+   "visible": true,
+   "file": "images/gate_closed.png"
+  },
+  {
+   "id": 11,
+   "name": "Pillars and valves",
+   "visible": true,
+   "file": "images/pillars_and_valves.png"
+  }
+ ],
+ "game": {
+  "title": "Clock Tower, 2nd Floor",
+  "music": "tower"
+ }
+}

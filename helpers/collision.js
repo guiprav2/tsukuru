@@ -23,6 +23,27 @@ export function solidMap(width, height, draw) {
   return { width, height, solid };
 }
 
+// Paints what's solid in a room's layers, bottom to top, for solidMap. The topmost color counts. A rectangle's state can
+// say how many px of it are solid, from its bottom: above that, what's under it counts. shapesOf(layer) gives an
+// autotile layer's shapes (helpers/autotile.js).
+export function paintSolids(ctx, { layers, solid, shapesOf }) {
+  let TILE = 32, over = color => (ctx.globalCompositeOperation = solid.includes(color) ? 'source-over' : 'destination-out');
+  for (let layer of layers) {
+    if (layer.autotile) for (let { color, d } of shapesOf(layer)) over(color), ctx.fill(new Path2D(d));
+    for (let { x, y, w, h, color, states, state } of layer.rects) {
+      let high = states?.[state].solid ?? null;
+      if (high === null && layer.autotile) continue;
+      if (high === null) over(color), ctx.fillRect(x * TILE, y * TILE, w * TILE, h * TILE);
+      else {
+        if (layer.autotile) (ctx.globalCompositeOperation = 'destination-out'), ctx.fillRect(x * TILE, y * TILE, w * TILE, h * TILE);
+        let tall = Math.min(high, h * TILE);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillRect(x * TILE, (y + h) * TILE - tall, w * TILE, tall);
+      }
+    }
+  }
+}
+
 // How solid the map is at a point, from 0 to 1, blending the 4 nearest pixels. The outside isn't.
 function at({ width, height, solid }, x, y) {
   x -= 0.5;

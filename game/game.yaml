@@ -1,0 +1,6 @@
+# Hub: pick which game to play. Each game has its own yaml (e.g. game/roulette.yaml).
+id: tsukuru
+title: Tsukuru
+first: { module: core/tsu_boot.js, file: game/boot.yaml }
+audio: game/audio.yaml
+settings: { mode: Normal }

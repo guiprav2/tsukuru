@@ -1,0 +1,17 @@
+weapons:
+  title: Weapon Shop
+  hello: "Don't mind the empty racks. The caravans bought everything."
+  items:
+    - { id: basic_sword, stock: 0 }
+    - { id: dagger, stock: 0 }
+    - { id: bow, stock: 0 }
+    - { id: knives, stock: 0 }
+    - { id: sharpening_oil }
+armor:
+  title: Armor Shop
+  hello: Every stitch is done by hand. Mostly mine.
+  items: [{ id: leather_vest, stock: 1 }, { id: tattered_cloak, stock: 1 }, { id: padded_gloves, stock: 1 }, { id: reinforced_boots, stock: 1 }]
+brenvel:
+  title: "Brenvel's Wares"
+  hello: "Touch anything you like! Whatever you break, you own."
+  items: [{ id: mystery_pendant, stock: 1 }, { id: travelers_toolkit, stock: 1 }, { id: strange_vial, stock: 3 }, { id: silver_coin, stock: 1 }]

@@ -1,0 +1,12 @@
+title: "Roulette:EX"
+music: title
+background: media/title/roulette.png
+menu:
+  - { label: New Game, launch: core/tsu_room.js, props: { room: night_meadow } }
+  - { label: Continue, module: core/tsu_load_game.js, when: saves }
+  - label: Options
+    menu:
+      - { label: Music, slider: music }
+      - { label: Sounds, slider: sfx }
+      - { label: Mode, switch: mode, options: [Easy, Medium, Hard] }
+  - { label: Other Games, game: game/hub.yaml }

@@ -3,10 +3,14 @@
 //   POST /rpc {op, args, timeoutMs}    run an operation (op "ops" lists them all); bin/tsukuru.mjs does this
 //   GET  /events?since=<ms>            what's been happening on the page
 //   GET  /health                       whether it runs, and how many pages are connected
+//   GET  /files?op=list&path=game      the files in a folder of the project. POST with op=write (the body is the file) or
+//                                      op=remove changes one, only in game/ and media/ (helpers/data.js)
 //   GET  /page, POST /reply            the page's end (helpers/bridge.js): operations go out as server-sent events
 // Only local programs and local pages may use it.
 import http from 'node:http';
 import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 
 let port = Number(process.env.TSUKURU_BRIDGE_PORT || 8830), MAX = 64 * 1024 * 1024;
 
@@ -41,13 +45,53 @@ async function call({ op, args = {}, timeoutMs }) {
   });
 }
 
-async function body(req) {
+let body = async req => JSON.parse(String(await bytes(req)));
+
+async function bytes(req) {
   let chunks = [], size = 0;
   for await (let c of req) {
     if ((size += c.length) > MAX) throw new Error('Too big');
     chunks.push(c);
   }
-  return JSON.parse(String(Buffer.concat(chunks)));
+  return Buffer.concat(chunks);
+}
+
+// The project's files. Links could lead out of its folder, so it goes by where paths really are.
+let root = await fs.realpath(path.resolve(import.meta.dirname, '..'));
+
+async function place(name) {
+  if (!/^(game|media)(\/|$)/.test(name) || /\\|\0|(^|\/)\.|\/\//.test(name)) throw new Error('Only files in game/ and media/');
+  let full = path.join(root, name), there = full;
+  // The closest folder that exists already
+  for (;;) {
+    try { there = await fs.realpath(there); break; } catch { there = path.dirname(there); }
+  }
+  let top = path.join(root, name.split('/')[0]);
+  if (there !== root && there !== top && !there.startsWith(top + path.sep)) throw new Error('That leads out of the project');
+  return full;
+}
+
+async function listFiles(name) {
+  let full = await place(name), out = [];
+  for (let x of await fs.readdir(full, { withFileTypes: true, recursive: true }).catch(() => [])) {
+    if (!x.isFile() || x.name.startsWith('.')) continue;
+    let file = path.join(x.parentPath, x.name), { mtimeMs, size } = await fs.stat(file);
+    out.push({ path: path.relative(root, file).split(path.sep).join('/'), changed: mtimeMs, size });
+  }
+  return out;
+}
+
+// A half-written file never takes the place of a good one.
+async function writeFile(name, data) {
+  let full = await place(name), draft = `${full}.${crypto.randomUUID()}.part`;
+  await fs.mkdir(path.dirname(full), { recursive: true });
+  try {
+    await fs.writeFile(draft, data);
+    await fs.rename(draft, full);
+  } catch (err) {
+    await fs.rm(draft, { force: true });
+    throw err;
+  }
 }
 
 let server = http.createServer(async (req, res) => {
@@ -75,6 +119,15 @@ let server = http.createServer(async (req, res) => {
         if (event) emit(event, data);
         else pending.get(id)?.done(out);
         return json(200, { ok: true });
+      }
+      case 'GET /files': return json(200, { ok: true, result: await listFiles(url.searchParams.get('path') || '') });
+      case 'POST /files': {
+        let name = url.searchParams.get('path') || '', op = url.searchParams.get('op');
+        if (op === 'write') await writeFile(name, await bytes(req));
+        else if (op === 'remove') await fs.rm(await place(name));
+        else throw new Error('op is write or remove');
+        emit('file', { op, path: name });
+        return json(200, { ok: true, result: null });
       }
       case 'GET /page':
         res.writeHead(200, { 'Content-Type': 'text/event-stream' }).write(': hello\n\n');

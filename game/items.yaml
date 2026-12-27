@@ -1,0 +1,29 @@
+# slot: what it's worn on. hp, mp, atk and def add to who wears it. heals and restores are for HP and MP.
+clock_sword: { name: Rusty Clock Pointer, about: "A clock's hand, sharp enough to be a sword.", slot: weapon, atk: 9 }
+sharpening_oil: { name: Sharpening Oil, about: "Makes a blade bite harder for three battles.", price: 15 }
+leather_vest: { name: Simple Leather Vest, about: "Plain, but better than a shirt.", slot: body, def: 4, price: 30 }
+tattered_cloak: { name: Tattered Cloak, about: "Hard to grab, harder to aim at.", slot: back, def: 2, price: 24 }
+padded_gloves: { name: Padded Gloves, about: "A softer fist hits more often.", slot: hands, atk: 2, price: 18 }
+reinforced_boots: { name: Reinforced Boots, about: "Steel toes. Nothing knocks you over easily.", slot: feet, def: 3, price: 26 }
+old_amulet: { name: Old Amulet, about: "A gift from the elder. It hums very faintly." }
+mystery_pendant: { name: Mystery Pendant, about: "Blessed by the gods, or at least by a rather convincing priest.", slot: neck, mp: 10, price: 35 }
+travelers_toolkit: { name: "Traveler's Toolkit", about: "Needles, hooks, a tiny saw. You feel more capable already.", slot: tool, hp: 20, price: 28 }
+strange_vial: { name: Strange Vial, about: "A potion, or colored water. Only one way to find out.", heals: 30, price: 8 }
+silver_coin: { name: Silver Coin, about: "Not from any kingdom you know. Some shop must take it.", price: 20 }
+healing_potion: { name: Healing Potion, about: "Gives back 60 HP.", heals: 60 }
+healing_herb: { name: Healing Herb, about: "Bitter. Gives back 25 HP.", heals: 25 }
+elixir: { name: Rare Healing Elixir, about: "Gives back all HP.", heals: 9999 }
+antidote: { name: Antidote, about: "For poison. It tastes like poison." }
+throwing_knife: { name: Throwing Knife, about: "Balanced for exactly one good throw." }
+lockpick: { name: Lockpick, about: "Opens most locks, if you're patient." }
+rope: { name: Rope, about: "You never know." }
+firestarter: { name: Firestarter, about: "Flint and steel in a tin." }
+mystery_scrap: { name: Mystery Scrap, about: "A torn piece of a drawing: a clock with no hands." }
+lamp_oil: { name: Lamp Oil, about: "Half a flask, from a rusted lantern." }
+magic_ring: { name: Lesser Magic Ring, about: "Cool to the touch. Magic comes back sooner.", slot: ring, mp: 15 }
+trinket: { name: Enchanted Trinket, about: "It's certainly enchanted. Nobody can say with what." }
+# Only ever sold out
+basic_sword: { name: Basic Iron Sword, about: "The one everybody wants.", slot: weapon, atk: 10, price: 60 }
+dagger: { name: "Traveler's Dagger", about: "Small, quick, and gone.", slot: weapon, atk: 5, price: 35 }
+bow: { name: Practice Bow, about: "For someone who keeps their distance.", slot: weapon, atk: 6, price: 45 }
+knives: { name: Throwing Knives, about: "A set of three.", price: 20 }

@@ -1,6 +1,7 @@
 // Rooms as ZIP files: room.json, and the images as they're stored, in images/.
 import { cleanEffect } from './ambience.js';
 import { DIRS, SHEETS } from './characters.js';
+import { cleanExtras } from './room-extras.js';
 import { unzip, zip } from './zip.js';
 
 let TILE = 32, MAX = 100;
@@ -46,12 +47,13 @@ export async function unpackRoom(blob, colors) {
   let whole = n => Number.isInteger(n * TILE);
   let layers = list(json.layers, 'layers').map((l, i) => ({
     id: l.id, name: label(l.name, `Layer ${i + 1}`), visible: l.visible !== false, autotile: l.autotile === true,
-    rects: list(l.rects, 'tiles').map(({ x, y, w, h, color, states, state }) => {
+    rects: list(l.rects, 'tiles').map(({ x, y, w, h, color, states, state, ...rest }) => {
+      let extras = cleanExtras(rest);
       ok([x, y, w, h].every(whole) && x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= cols && y + h <= rows && colors.includes(color), 'tiles');
-      if (states === undefined) return { x, y, w, h, color };
+      if (states === undefined) return { x, y, w, h, color, ...extras };
       ok(list(states, 'states').length && Number.isInteger(state) && state in states, 'states');
       return {
-        x, y, w, h, color, state,
+        x, y, w, h, color, ...extras, state,
         states: states.map(({ name, image, solid, frames, fps }, i) => {
           ok((image ?? null) === null || Number.isSafeInteger(image), 'states');
           ok((solid ?? null) === null || (Number.isInteger(solid) && solid >= 0 && solid <= MAX * TILE), 'states');
@@ -82,11 +84,11 @@ export async function unpackRoom(blob, colors) {
   }
 
   let sprites = [];
-  for (let { id, sheet, x, y, dir, height, above } of list(json.sprites ?? [], 'characters')) {
+  for (let { id, sheet, x, y, dir, height, above, ...rest } of list(json.sprites ?? [], 'characters')) {
     ok(whole(x / TILE) && whole(y / TILE) && x >= 0 && y >= 0 && x <= cols * TILE && y <= rows * TILE && DIRS.includes(dir), 'characters');
     ok(Number.isInteger(height) && height >= 24 && height <= 160, 'characters');
     if (!SHEETS.includes(sheet)) notes.push(`There's no character "${label(sheet, '?')}" here, so it was left out.`);
-    else sprites.push({ id, sheet, x, y, dir, height, above: images.some(i => i.id === above) ? above : null });
+    else sprites.push({ id, sheet, x, y, dir, height, above: images.some(i => i.id === above) ? above : null, ...cleanExtras(rest) });
   }
   ids(sprites, 'characters');
 

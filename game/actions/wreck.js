@@ -1,0 +1,30 @@
+// Waking up at the wreck: the wolves, and Siona
+export default async s => {
+  if (s.flags.wolves_gone) return;
+  s.change('hero', { lying: true });
+  await s.wait(900);
+  await s.say('siona', 'Hey. Hey! Festival boy. Are you dead?');
+  s.change('hero', { lying: false });
+  await s.add({ name: 'siona', x: 540, y: 390, dir: 'left' });
+  s.face('hero', 'right');
+  await s.say('kael', 'You were on the stage…');
+  await s.say('siona', 'And then I was on your wagon. Under a blanket. It was a very good trick, until the tree.');
+  s.sfx('growl');
+  s.effect('eyes_1', { kind: 'eyes', x: 180, y: 520, w: 34, h: 16 });
+  s.effect('eyes_2', { kind: 'eyes', x: 330, y: 560, w: 34, h: 16 });
+  s.effect('eyes_3', { kind: 'eyes', x: 640, y: 560, w: 34, h: 16 });
+  await s.wait(800);
+  await s.say(null, 'Eyes open in the bushes, low and yellow. Wolves. They circle the wreck.');
+  s.face('hero', 'down');
+  let pick = await s.choose('siona', 'Do you know how to use that… is that a clock hand?', ['Stand in front of her', 'Shout and swing it', 'Climb the wreck']);
+  await s.say(null, ['You plant your feet. The oldest wolf stops, and looks at the rust on the blade.', 'You make a noise that nobody has ever made before. The wolves tilt their heads.', "The wreck creaks and tips. You're back where you were, with splinters."][Math.max(0, pick)]);
+  await s.say('siona', 'Hold still. This one is not real, either.');
+  s.sfx('magic');
+  s.effect('fire', { kind: 'glow', x: 260, y: 360, w: 460, h: 300, color: '#fb923c', strength: 1 });
+  await s.say(null, 'A wall of fire goes up around the two of you, bright and hot and entirely imaginary. The wolves run from it all the same.');
+  for (let x of ['fire', 'eyes_1', 'eyes_2', 'eyes_3']) s.effect(x, null);
+  s.set('wolves_gone');
+  s.leave('siona');
+  await s.cast();
+  await s.say('siona', "That won't fool them twice. Look for anything useful in the wreck, then talk to me.");
+};

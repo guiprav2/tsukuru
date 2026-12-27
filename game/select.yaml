@@ -1,0 +1,11 @@
+title: Tsukuru
+subtitle: Choose a game
+background: media/title/roulette.png
+music: title
+footer: K confirms · L backs
+menu:
+  - { label: "Roulette:EX", game: game/roulette.yaml }
+  - label: Options
+    menu:
+      - { label: Music, slider: music }
+      - { label: Sounds, slider: sfx }

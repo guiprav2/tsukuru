@@ -1,0 +1,53 @@
+# name: { file, volume }, and for songs also length: how long the music is in seconds, without what rings on after it
+sfx:
+  cursor: { file: menu_cursor }
+  select: { file: menu_select }
+  back: { file: menu_back }
+  open: { file: menu_open }
+  save: { file: menu_select }
+  # voices, a blip every few letters. text is for everyone without one, and the narrator
+  text: { file: voice_mid, volume: 0.35 }
+  voice_high: { file: voice_high, volume: 0.35 }
+  voice_low: { file: voice_low, volume: 0.4 }
+  voice_tock: { file: voice_tock, volume: 0.45 }
+  logo: { file: logo, volume: 0.7 }
+  item: { file: item, volume: 0.55 }
+  coin: { file: coin, volume: 0.45 }
+  heal: { file: heal, volume: 0.55 }
+  magic: { file: magic, volume: 0.5 }
+  tada: { file: tada, volume: 0.6 }
+  chest: { file: chest, volume: 0.6 }
+  door: { file: door, volume: 0.55 }
+  stairs: { file: stairs, volume: 0.5 }
+  push: { file: push, volume: 0.55 }
+  plate: { file: plate, volume: 0.6 }
+  lever: { file: lever, volume: 0.6 }
+  gate: { file: gate, volume: 0.7 }
+  gears: { file: gears, volume: 0.6 }
+  bell: { file: bell, volume: 0.9 }
+  chime_1: { file: chime_1, volume: 0.6 }
+  chime_2: { file: chime_2, volume: 0.6 }
+  chime_3: { file: chime_3, volume: 0.6 }
+  chime_4: { file: chime_4, volume: 0.7 }
+  wrong: { file: wrong, volume: 0.5 }
+  organ: { file: organ, volume: 0.6 }
+  spikes: { file: spikes, volume: 0.55 }
+  creak: { file: creak, volume: 0.5 }
+  winddown: { file: winddown, volume: 0.55 }
+  lantern: { file: lantern, volume: 0.55 }
+  phantom: { file: phantom, volume: 0.8 }
+  growl: { file: growl, volume: 0.7 }
+  crash: { file: crash, volume: 0.9 }
+  clash: { file: clash, volume: 0.6 }
+  fire: { file: fire, volume: 0.7 }
+music:
+  title: { file: title, length: 48.0, volume: 0.78 } # The One-Handed Clock
+  meadow: { file: meadow, length: 62.6087, volume: 0.78 } # Ring of Small White Flowers
+  village: { file: village, length: 66.2069, volume: 0.62 } # Bread and Wood Smoke
+  indoors: { file: indoors, length: 46.4516, volume: 0.77 } # Tea for Two
+  tower: { file: tower, length: 60.8696, volume: 0.93 } # All the Clocks Stopped at Once
+  festival: { file: festival, length: 62.6087, volume: 1.04 } # Whatever You Break, You Own
+  forest: { file: forest, length: 47.0588, volume: 0.88 } # The Road Wants You
+  phantoms: { file: phantoms, length: 70.2439, volume: 0.79 } # The Hand That Points Backward
+  den: { file: den, length: 66.2069, volume: 0.88 } # Slow Breathing
+  ending: { file: ending, length: 51.8919, volume: 1.07 } # I Can Smell Bread

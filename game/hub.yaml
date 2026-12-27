@@ -1,0 +1,6 @@
+# Back to the game selector without the studio logos.
+id: tsukuru
+title: Tsukuru
+first: { module: core/tsu_title.js, file: game/select.yaml }
+audio: game/audio.yaml
+settings: { mode: Normal }

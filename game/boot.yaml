@@ -1,0 +1,15 @@
+# What comes before the game selector. See core/tsu_boot.js
+slides:
+  - text: Click or press any key
+  - image: media/boot/vessel_software.png
+    seconds: 3
+    fade: 0.8
+    skip: true
+    sounds: [{ at: 0.2, sfx: logo }]
+  - image: media/boot/webfoundry.png
+    seconds: 2.2
+    skip: true
+  - image: media/boot/sin.png
+    seconds: 2.2
+    skip: true
+then: { module: core/tsu_title.js, file: game/select.yaml }

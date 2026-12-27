@@ -1,0 +1,33 @@
+// The night the old couple finds a sleeping boy
+export default async s => {
+  if (s.flags.opening) return;
+  s.look({ x: 400, y: 290 });
+  s.change('hero', { x: 374, y: 292, height: 62, lying: true, dir: 'down' });
+  await s.say(null, 'Long ago, on a night so clear that the pond held the whole moon…');
+  await s.wait(900);
+  await s.add({ name: 'old_man', x: 750, y: 276, dir: 'left' });
+  await s.add({ name: 'old_woman', x: 790, y: 280, dir: 'left' });
+  await Promise.all([s.walk('old_man', ['left', 180], ['down', 30], ['left', 60]), s.walk('old_woman', ['left', 170])]);
+  await s.say('old_woman', "Slow down! It's only fireflies, you old fool.");
+  await s.say('old_man', "No… look there. In the ring of flowers.");
+  await s.walk('old_man', ['left', 70]);
+  await s.say('old_man', "It's a boy. He's fast asleep.");
+  await s.walk('old_woman', ['down', 26], ['left', 110]);
+  await s.say('old_woman', 'Out here? All alone? Where are his mother and father?');
+  await s.say('old_man', 'There are no footprints but ours. Not one.');
+  await s.wait(700);
+  s.change('hero', { lying: false });
+  await s.wait(600);
+  s.face('hero', 'right');
+  await s.say('old_woman', "Oh! There now, don't be afraid. What's your name, little one?");
+  await s.say('boy', '…Kael.');
+  await s.say('old_woman', "Kael. That's a fine name. Are you hungry, Kael?");
+  await s.say('old_man', "Well, we can't very well leave him here.", 'Come along, son. The village is just down the path.');
+  await Promise.all([s.walk('old_man', ['right', 150]), s.walk('old_woman', ['right', 170]), s.walk('hero', ['right', 150])]);
+  await s.fade(true, 1200);
+  await s.wait(400);
+  s.set('opening');
+  s.look(null);
+  await s.tell('They took him home, and raised him as their own.', 'The years went by, slow and quiet, as years do in a small village.');
+  await s.go('village_square', { at: [985, 878], dir: 'down' });
+};

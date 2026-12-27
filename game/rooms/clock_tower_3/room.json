@@ -1,0 +1,1279 @@
+{
+ "format": "tsukuru-room",
+ "version": 1,
+ "name": "Clock Tower - Floor 3",
+ "cols": 28,
+ "rows": 21,
+ "layers": [
+  {
+   "id": 1,
+   "name": "Outside",
+   "visible": true,
+   "autotile": false,
+   "rects": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 28,
+     "h": 21,
+     "color": "slate-900"
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "name": "Floor",
+   "visible": true,
+   "autotile": false,
+   "rects": [
+    {
+     "x": 1.0625,
+     "y": 3.96875,
+     "w": 25.875,
+     "h": 15.875,
+     "color": "stone-300"
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "name": "Wall",
+   "visible": true,
+   "autotile": false,
+   "rects": [
+    {
+     "x": 0.625,
+     "y": 0.625,
+     "w": 26.75,
+     "h": 3.34375,
+     "color": "slate-500"
+    },
+    {
+     "x": 1.34375,
+     "y": 3.96875,
+     "w": 0.53125,
+     "h": 0.71875,
+     "color": "slate-500"
+    },
+    {
+     "x": 3.5625,
+     "y": 3.96875,
+     "w": 0.5625,
+     "h": 0.71875,
+     "color": "slate-500"
+    },
+    {
+     "x": 12.5625,
+     "y": 3.96875,
+     "w": 0.5625,
+     "h": 0.09375,
+     "color": "slate-500"
+    },
+    {
+     "x": 14.90625,
+     "y": 3.96875,
+     "w": 0.5,
+     "h": 0.09375,
+     "color": "slate-500"
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "name": "Dial",
+   "visible": true,
+   "autotile": true,
+   "rects": [
+    {
+     "x": 12.5625,
+     "y": 5.5,
+     "w": 2.6875,
+     "h": 0.25,
+     "color": "yellow-300"
+    },
+    {
+     "x": 11.625,
+     "y": 5.75,
+     "w": 4.5625,
+     "h": 0.25,
+     "color": "yellow-300"
+    },
+    {
+     "x": 10.84375,
+     "y": 6,
+     "w": 6.125,
+     "h": 0.375,
+     "color": "yellow-300"
+    },
+    {
+     "x": 10.15625,
+     "y": 6.375,
+     "w": 7.5,
+     "h": 0.375,
+     "color": "yellow-300"
+    },
+    {
+     "x": 9.625,
+     "y": 6.75,
+     "w": 8.5625,
+     "h": 0.375,
+     "color": "yellow-300"
+    },
+    {
+     "x": 9.15625,
+     "y": 7.125,
+     "w": 9.5,
+     "h": 0.375,
+     "color": "yellow-300"
+    },
+    {
+     "x": 8.71875,
+     "y": 7.5,
+     "w": 10.375,
+     "h": 0.5,
+     "color": "yellow-300"
+    },
+    {
+     "x": 8.3125,
+     "y": 8,
+     "w": 11.1875,
+     "h": 0.5,
+     "color": "yellow-300"
+    },
+    {
+     "x": 7.96875,
+     "y": 8.5,
+     "w": 11.875,
+     "h": 0.5,
+     "color": "yellow-300"
+    },
+    {
+     "x": 7.625,
+     "y": 9,
+     "w": 12.5625,
+     "h": 0.75,
+     "color": "yellow-300"
+    },
+    {
+     "x": 7.34375,
+     "y": 9.75,
+     "w": 13.125,
+     "h": 0.75,
+     "color": "yellow-300"
+    },
+    {
+     "x": 7.0625,
+     "y": 10.5,
+     "w": 13.6875,
+     "h": 3.0625,
+     "color": "yellow-300"
+    },
+    {
+     "x": 7.34375,
+     "y": 13.5625,
+     "w": 13.125,
+     "h": 0.75,
+     "color": "yellow-300"
+    },
+    {
+     "x": 7.625,
+     "y": 14.3125,
+     "w": 12.5625,
+     "h": 0.75,
+     "color": "yellow-300"
+    },
+    {
+     "x": 7.96875,
+     "y": 15.0625,
+     "w": 11.875,
+     "h": 0.5,
+     "color": "yellow-300"
+    },
+    {
+     "x": 8.3125,
+     "y": 15.5625,
+     "w": 11.1875,
+     "h": 0.5,
+     "color": "yellow-300"
+    },
+    {
+     "x": 8.71875,
+     "y": 16.0625,
+     "w": 10.375,
+     "h": 0.5,
+     "color": "yellow-300"
+    },
+    {
+     "x": 9.15625,
+     "y": 16.5625,
+     "w": 9.5,
+     "h": 0.375,
+     "color": "yellow-300"
+    },
+    {
+     "x": 9.625,
+     "y": 16.9375,
+     "w": 8.5625,
+     "h": 0.375,
+     "color": "yellow-300"
+    },
+    {
+     "x": 10.15625,
+     "y": 17.3125,
+     "w": 7.5,
+     "h": 0.375,
+     "color": "yellow-300"
+    },
+    {
+     "x": 10.84375,
+     "y": 17.6875,
+     "w": 6.125,
+     "h": 0.375,
+     "color": "yellow-300"
+    },
+    {
+     "x": 11.625,
+     "y": 18.0625,
+     "w": 4.5625,
+     "h": 0.25,
+     "color": "yellow-300"
+    },
+    {
+     "x": 12.5625,
+     "y": 18.3125,
+     "w": 2.6875,
+     "h": 0.25,
+     "color": "yellow-300"
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "name": "Hour plates",
+   "visible": true,
+   "autotile": false,
+   "rects": [
+    {
+     "x": 13.3125,
+     "y": 6.40625,
+     "w": 1.34375,
+     "h": 1.1875,
+     "color": "cyan-300",
+     "states": [
+      {
+       "name": "Up",
+       "image": null,
+       "solid": 0
+      },
+      {
+       "name": "Pressed",
+       "image": 4,
+       "solid": 0
+      }
+     ],
+     "state": 0,
+     "name": "Hour XII"
+    },
+    {
+     "x": 15.84375,
+     "y": 7.21875,
+     "w": 1.375,
+     "h": 1.1875,
+     "color": "cyan-300",
+     "states": [
+      {
+       "name": "Up",
+       "image": null,
+       "solid": 0
+      },
+      {
+       "name": "Pressed",
+       "image": 4,
+       "solid": 0
+      }
+     ],
+     "state": 0,
+     "name": "Hour I"
+    },
+    {
+     "x": 17.71875,
+     "y": 8.875,
+     "w": 1.375,
+     "h": 1.21875,
+     "color": "cyan-300",
+     "states": [
+      {
+       "name": "Up",
+       "image": null,
+       "solid": 0
+      },
+      {
+       "name": "Pressed",
+       "image": 4,
+       "solid": 0
+      }
+     ],
+     "state": 0,
+     "name": "Hour II"
+    },
+    {
+     "x": 18.4375,
+     "y": 11.125,
+     "w": 1.34375,
+     "h": 1.1875,
+     "color": "cyan-300",
+     "states": [
+      {
+       "name": "Up",
+       "image": null,
+       "solid": 0
+      },
+      {
+       "name": "Pressed",
+       "image": 4,
+       "solid": 0
+      }
+     ],
+     "state": 0,
+     "name": "Hour III"
+    },
+    {
+     "x": 17.75,
+     "y": 13.4375,
+     "w": 1.375,
+     "h": 1.1875,
+     "color": "cyan-300",
+     "states": [
+      {
+       "name": "Up",
+       "image": null,
+       "solid": 0
+      },
+      {
+       "name": "Pressed",
+       "image": 4,
+       "solid": 0
+      }
+     ],
+     "state": 0,
+     "name": "Hour IV"
+    },
+    {
+     "x": 15.875,
+     "y": 15.125,
+     "w": 1.375,
+     "h": 1.21875,
+     "color": "cyan-300",
+     "states": [
+      {
+       "name": "Up",
+       "image": null,
+       "solid": 0
+      },
+      {
+       "name": "Pressed",
+       "image": 4,
+       "solid": 0
+      }
+     ],
+     "state": 0,
+     "name": "Hour V"
+    },
+    {
+     "x": 13.3125,
+     "y": 16.03125,
+     "w": 1.34375,
+     "h": 1.21875,
+     "color": "cyan-300",
+     "states": [
+      {
+       "name": "Up",
+       "image": null,
+       "solid": 0
+      },
+      {
+       "name": "Pressed",
+       "image": 4,
+       "solid": 0
+      }
+     ],
+     "state": 0,
+     "name": "Hour VI"
+    },
+    {
+     "x": 10.71875,
+     "y": 15.125,
+     "w": 1.375,
+     "h": 1.21875,
+     "color": "cyan-300",
+     "states": [
+      {
+       "name": "Up",
+       "image": null,
+       "solid": 0
+      },
+      {
+       "name": "Pressed",
+       "image": 4,
+       "solid": 0
+      }
+     ],
+     "state": 0,
+     "name": "Hour VII"
+    },
+    {
+     "x": 8.84375,
+     "y": 13.4375,
+     "w": 1.375,
+     "h": 1.1875,
+     "color": "cyan-300",
+     "states": [
+      {
+       "name": "Up",
+       "image": null,
+       "solid": 0
+      },
+      {
+       "name": "Pressed",
+       "image": 4,
+       "solid": 0
+      }
+     ],
+     "state": 0,
+     "name": "Hour VIII"
+    },
+    {
+     "x": 8.15625,
+     "y": 11.125,
+     "w": 1.375,
+     "h": 1.1875,
+     "color": "cyan-300",
+     "states": [
+      {
+       "name": "Up",
+       "image": null,
+       "solid": 0
+      },
+      {
+       "name": "Pressed",
+       "image": 4,
+       "solid": 0
+      }
+     ],
+     "state": 0,
+     "name": "Hour IX"
+    },
+    {
+     "x": 8.84375,
+     "y": 8.875,
+     "w": 1.375,
+     "h": 1.1875,
+     "color": "cyan-300",
+     "states": [
+      {
+       "name": "Up",
+       "image": null,
+       "solid": 0
+      },
+      {
+       "name": "Pressed",
+       "image": 4,
+       "solid": 0
+      }
+     ],
+     "state": 0,
+     "name": "Hour X"
+    },
+    {
+     "x": 10.75,
+     "y": 7.21875,
+     "w": 1.34375,
+     "h": 1.1875,
+     "color": "cyan-300",
+     "states": [
+      {
+       "name": "Up",
+       "image": null,
+       "solid": 0
+      },
+      {
+       "name": "Pressed",
+       "image": 4,
+       "solid": 0
+      }
+     ],
+     "state": 0,
+     "name": "Hour XI"
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "name": "Gate",
+   "visible": true,
+   "autotile": false,
+   "rects": [
+    {
+     "x": 11.9375,
+     "y": 3.96875,
+     "w": 0.4375,
+     "h": 1.65625,
+     "color": "slate-500"
+    },
+    {
+     "x": 15.625,
+     "y": 3.96875,
+     "w": 0.4375,
+     "h": 1.65625,
+     "color": "slate-500"
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "name": "Stairs",
+   "visible": true,
+   "autotile": false,
+   "rects": [
+    {
+     "x": 13.125,
+     "y": 0.625,
+     "w": 1.78125,
+     "h": 3.40625,
+     "color": "white"
+    },
+    {
+     "x": 1.875,
+     "y": 0.625,
+     "w": 1.6875,
+     "h": 3.90625,
+     "color": "lime-300"
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "name": "Props",
+   "visible": true,
+   "autotile": false,
+   "rects": [
+    {
+     "x": 5.625,
+     "y": 1.09375,
+     "w": 2.40625,
+     "h": 1.78125,
+     "color": "violet-500"
+    },
+    {
+     "x": 8.46875,
+     "y": 1.09375,
+     "w": 2.375,
+     "h": 1.78125,
+     "color": "violet-500"
+    },
+    {
+     "x": 17.15625,
+     "y": 1.09375,
+     "w": 2.40625,
+     "h": 1.78125,
+     "color": "violet-500"
+    },
+    {
+     "x": 19.9375,
+     "y": 1.09375,
+     "w": 2.4375,
+     "h": 1.78125,
+     "color": "violet-500"
+    },
+    {
+     "x": 4.625,
+     "y": 0.65625,
+     "w": 0.75,
+     "h": 2.78125,
+     "color": "yellow-200"
+    },
+    {
+     "x": 11.0625,
+     "y": 0.65625,
+     "w": 0.78125,
+     "h": 2.78125,
+     "color": "yellow-200"
+    },
+    {
+     "x": 16.21875,
+     "y": 0.65625,
+     "w": 0.71875,
+     "h": 2.78125,
+     "color": "yellow-200"
+    },
+    {
+     "x": 22.6875,
+     "y": 0.65625,
+     "w": 0.75,
+     "h": 2.78125,
+     "color": "yellow-200"
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "name": "Gears",
+   "visible": true,
+   "autotile": true,
+   "rects": [
+    {
+     "x": 1.0625,
+     "y": 17.4375,
+     "w": 1.875,
+     "h": 2.40625,
+     "color": "orange-500"
+    },
+    {
+     "x": 1.5,
+     "y": 17.21875,
+     "w": 1.125,
+     "h": 0.21875,
+     "color": "orange-500"
+    },
+    {
+     "x": 2.9375,
+     "y": 17.875,
+     "w": 0.65625,
+     "h": 1.96875,
+     "color": "orange-500"
+    },
+    {
+     "x": 3.59375,
+     "y": 18.8125,
+     "w": 0.75,
+     "h": 1.03125,
+     "color": "orange-500"
+    },
+    {
+     "x": 23.5625,
+     "y": 19.15625,
+     "w": 0.34375,
+     "h": 0.6875,
+     "color": "orange-500"
+    },
+    {
+     "x": 23.90625,
+     "y": 18.46875,
+     "w": 0.5625,
+     "h": 1.375,
+     "color": "orange-500"
+    },
+    {
+     "x": 24.46875,
+     "y": 18.3125,
+     "w": 0.53125,
+     "h": 1.53125,
+     "color": "orange-500"
+    },
+    {
+     "x": 25,
+     "y": 17.875,
+     "w": 1.9375,
+     "h": 1.96875,
+     "color": "orange-500"
+    },
+    {
+     "x": 25.375,
+     "y": 17.53125,
+     "w": 1.5,
+     "h": 0.34375,
+     "color": "orange-500"
+    },
+    {
+     "x": 23.75,
+     "y": 4.1875,
+     "w": 0.375,
+     "h": 0.5625,
+     "color": "orange-500"
+    },
+    {
+     "x": 23.5625,
+     "y": 4.75,
+     "w": 0.5625,
+     "h": 0.53125,
+     "color": "orange-500"
+    },
+    {
+     "x": 24.125,
+     "y": 3.53125,
+     "w": 1.5625,
+     "h": 0.875,
+     "color": "orange-500"
+    },
+    {
+     "x": 24.125,
+     "y": 4.40625,
+     "w": 0.84375,
+     "h": 0.59375,
+     "color": "orange-500"
+    },
+    {
+     "x": 24.125,
+     "y": 5,
+     "w": 0.5,
+     "h": 0.28125,
+     "color": "orange-500"
+    },
+    {
+     "x": 24.625,
+     "y": 5,
+     "w": 0.34375,
+     "h": 0.53125,
+     "color": "orange-500"
+    },
+    {
+     "x": 24.96875,
+     "y": 4.9375,
+     "w": 0.8125,
+     "h": 0.65625,
+     "color": "orange-500"
+    },
+    {
+     "x": 24.96875,
+     "y": 4.40625,
+     "w": 0.71875,
+     "h": 0.53125,
+     "color": "orange-500"
+    },
+    {
+     "x": 26.3125,
+     "y": 4.40625,
+     "w": 0.03125,
+     "h": 0.53125,
+     "color": "orange-500"
+    },
+    {
+     "x": 25.6875,
+     "y": 3.90625,
+     "w": 0.625,
+     "h": 1.03125,
+     "color": "orange-500"
+    },
+    {
+     "x": 26.34375,
+     "y": 4.53125,
+     "w": 0.28125,
+     "h": 0.40625,
+     "color": "orange-500"
+    },
+    {
+     "x": 25.78125,
+     "y": 4.9375,
+     "w": 1.09375,
+     "h": 0.71875,
+     "color": "orange-500"
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "name": "Objects",
+   "visible": true,
+   "autotile": false,
+   "rects": [
+    {
+     "x": 12.3125,
+     "y": 3.03125,
+     "w": 3.375,
+     "h": 2.40625,
+     "color": "red-600",
+     "states": [
+      {
+       "name": "Closed",
+       "image": 3,
+       "solid": null
+      },
+      {
+       "name": "Open",
+       "image": null,
+       "solid": 0
+      }
+     ],
+     "state": 0,
+     "name": "Gate",
+     "onaction": "core/actions/talk.js",
+     "when": "!gate_3",
+     "params": {
+      "pages": [
+       {
+        "who": null,
+        "text": [
+         "No keyhole. Just a clock face on the bars, its hands waiting to be told the time."
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "x": 4.75,
+     "y": 4.96875,
+     "w": 1.59375,
+     "h": 3.65625,
+     "color": "indigo-500",
+     "states": [
+      {
+       "name": "Pillar",
+       "image": 2,
+       "solid": 28
+      }
+     ],
+     "state": 0
+    },
+    {
+     "x": 21.59375,
+     "y": 4.96875,
+     "w": 1.59375,
+     "h": 3.65625,
+     "color": "indigo-500",
+     "states": [
+      {
+       "name": "Pillar",
+       "image": 2,
+       "solid": 28
+      }
+     ],
+     "state": 0
+    },
+    {
+     "x": 4.75,
+     "y": 14.40625,
+     "w": 1.59375,
+     "h": 3.75,
+     "color": "indigo-500",
+     "states": [
+      {
+       "name": "Pillar",
+       "image": 2,
+       "solid": 28
+      }
+     ],
+     "state": 0
+    },
+    {
+     "x": 21.59375,
+     "y": 14.40625,
+     "w": 1.59375,
+     "h": 3.75,
+     "color": "indigo-500",
+     "states": [
+      {
+       "name": "Pillar",
+       "image": 2,
+       "solid": 28
+      }
+     ],
+     "state": 0
+    },
+    {
+     "x": 13.28125,
+     "y": 10.6875,
+     "w": 1.4375,
+     "h": 1.6875,
+     "color": "amber-600",
+     "states": [
+      {
+       "name": "Post",
+       "image": 2,
+       "solid": 30
+      }
+     ],
+     "state": 0
+    },
+    {
+     "x": 24.3125,
+     "y": 8.03125,
+     "w": 2.625,
+     "h": 5.25,
+     "color": "pink-300",
+     "states": [
+      {
+       "name": "Organ",
+       "image": 2,
+       "solid": 104
+      }
+     ],
+     "state": 0,
+     "name": "Organ",
+     "onaction": "game/actions/organ.js"
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "name": "Actions",
+   "visible": false,
+   "autotile": false,
+   "rects": [
+    {
+     "x": 13.4375,
+     "y": 6.53125,
+     "w": 1.125,
+     "h": 0.9375,
+     "color": "sky-400",
+     "ontouch": "game/actions/hour.js",
+     "params": {
+      "hour": "XII"
+     },
+     "when": "!gate_3"
+    },
+    {
+     "x": 15.96875,
+     "y": 7.34375,
+     "w": 1.125,
+     "h": 0.9375,
+     "color": "sky-400",
+     "ontouch": "game/actions/hour.js",
+     "params": {
+      "hour": "I"
+     },
+     "when": "!gate_3"
+    },
+    {
+     "x": 17.84375,
+     "y": 9.0,
+     "w": 1.125,
+     "h": 0.9375,
+     "color": "sky-400",
+     "ontouch": "game/actions/hour.js",
+     "params": {
+      "hour": "II"
+     },
+     "when": "!gate_3"
+    },
+    {
+     "x": 18.5625,
+     "y": 11.25,
+     "w": 1.125,
+     "h": 0.9375,
+     "color": "sky-400",
+     "ontouch": "game/actions/hour.js",
+     "params": {
+      "hour": "III"
+     },
+     "when": "!gate_3"
+    },
+    {
+     "x": 17.875,
+     "y": 13.5625,
+     "w": 1.125,
+     "h": 0.9375,
+     "color": "sky-400",
+     "ontouch": "game/actions/hour.js",
+     "params": {
+      "hour": "IV"
+     },
+     "when": "!gate_3"
+    },
+    {
+     "x": 16.0,
+     "y": 15.25,
+     "w": 1.125,
+     "h": 0.9375,
+     "color": "sky-400",
+     "ontouch": "game/actions/hour.js",
+     "params": {
+      "hour": "V"
+     },
+     "when": "!gate_3"
+    },
+    {
+     "x": 13.4375,
+     "y": 16.15625,
+     "w": 1.125,
+     "h": 0.9375,
+     "color": "sky-400",
+     "ontouch": "game/actions/hour.js",
+     "params": {
+      "hour": "VI"
+     },
+     "when": "!gate_3"
+    },
+    {
+     "x": 10.84375,
+     "y": 15.25,
+     "w": 1.125,
+     "h": 0.9375,
+     "color": "sky-400",
+     "ontouch": "game/actions/hour.js",
+     "params": {
+      "hour": "VII"
+     },
+     "when": "!gate_3"
+    },
+    {
+     "x": 8.96875,
+     "y": 13.5625,
+     "w": 1.125,
+     "h": 0.9375,
+     "color": "sky-400",
+     "ontouch": "game/actions/hour.js",
+     "params": {
+      "hour": "VIII"
+     },
+     "when": "!gate_3"
+    },
+    {
+     "x": 8.28125,
+     "y": 11.25,
+     "w": 1.125,
+     "h": 0.9375,
+     "color": "sky-400",
+     "ontouch": "game/actions/hour.js",
+     "params": {
+      "hour": "IX"
+     },
+     "when": "!gate_3"
+    },
+    {
+     "x": 8.96875,
+     "y": 9.0,
+     "w": 1.125,
+     "h": 0.9375,
+     "color": "sky-400",
+     "ontouch": "game/actions/hour.js",
+     "params": {
+      "hour": "X"
+     },
+     "when": "!gate_3"
+    },
+    {
+     "x": 10.875,
+     "y": 7.34375,
+     "w": 1.125,
+     "h": 0.9375,
+     "color": "sky-400",
+     "ontouch": "game/actions/hour.js",
+     "params": {
+      "hour": "XI"
+     },
+     "when": "!gate_3"
+    },
+    {
+     "x": 1.5625,
+     "y": 2.1875,
+     "w": 2.3125,
+     "h": 1.25,
+     "color": "sky-400",
+     "ontouch": "core/actions/go.js",
+     "params": {
+      "to": "clock_tower_2",
+      "at": [
+       790,
+       130
+      ],
+      "dir": "down",
+      "sfx": "stairs"
+     }
+    },
+    {
+     "x": 12.65625,
+     "y": 0.9375,
+     "w": 2.6875,
+     "h": 1.25,
+     "color": "sky-400",
+     "ontouch": "core/actions/go.js",
+     "params": {
+      "to": "clock_tower_top",
+      "at": [
+       673,
+       440
+      ],
+      "dir": "up",
+      "sfx": "stairs"
+     }
+    },
+    {
+     "x": 5.75,
+     "y": 1.0625,
+     "w": 2.25,
+     "h": 2.96875,
+     "color": "sky-400",
+     "onaction": "core/actions/talk.js",
+     "params": {
+      "pages": [
+       {
+        "who": null,
+        "text": [
+         "A painting of the dawn. On the frame: “The baker rises in the FIFTH hour.”"
+        ]
+       }
+      ]
+     },
+     "name": "Dawn"
+    },
+    {
+     "x": 8.4375,
+     "y": 1.0625,
+     "w": 2.25,
+     "h": 2.96875,
+     "color": "sky-400",
+     "onaction": "core/actions/talk.js",
+     "params": {
+      "pages": [
+       {
+        "who": null,
+        "text": [
+         "A painting of noon. On the frame: “High sun, both hands together.”"
+        ]
+       }
+      ]
+     },
+     "name": "Noon"
+    },
+    {
+     "x": 17.25,
+     "y": 1.0625,
+     "w": 2.25,
+     "h": 2.96875,
+     "color": "sky-400",
+     "onaction": "core/actions/talk.js",
+     "params": {
+      "pages": [
+       {
+        "who": null,
+        "text": [
+         "A painting of dusk. On the frame: “Lamps are lit in the EIGHTH hour.”"
+        ]
+       }
+      ]
+     },
+     "name": "Dusk"
+    },
+    {
+     "x": 20.0,
+     "y": 1.0625,
+     "w": 2.25,
+     "h": 2.96875,
+     "color": "sky-400",
+     "onaction": "core/actions/talk.js",
+     "params": {
+      "pages": [
+       {
+        "who": null,
+        "text": [
+         "A painting of the moon. On the frame: “Past midnight, the SECOND hour belongs to no one.”"
+        ]
+       }
+      ]
+     },
+     "name": "Moon"
+    }
+   ]
+  }
+ ],
+ "layer": 5,
+ "solid": [
+  "red-600",
+  "orange-500",
+  "amber-600",
+  "yellow-200",
+  "indigo-500",
+  "violet-500",
+  "pink-300",
+  "slate-500",
+  "slate-900"
+ ],
+ "sprites": [
+  {
+   "id": 1,
+   "sheet": "hero",
+   "x": 692,
+   "y": 315,
+   "dir": "right",
+   "height": 88,
+   "above": 1,
+   "name": "hero"
+  }
+ ],
+ "effects": [
+  {
+   "kind": "glow",
+   "x": 118,
+   "y": 9,
+   "w": 84,
+   "h": 84,
+   "color": "#ffc46a",
+   "strength": 0.38
+  },
+  {
+   "kind": "glow",
+   "x": 326,
+   "y": 9,
+   "w": 84,
+   "h": 84,
+   "color": "#ffc46a",
+   "strength": 0.38
+  },
+  {
+   "kind": "glow",
+   "x": 488,
+   "y": 9,
+   "w": 84,
+   "h": 84,
+   "color": "#ffc46a",
+   "strength": 0.38
+  },
+  {
+   "kind": "glow",
+   "x": 696,
+   "y": 9,
+   "w": 84,
+   "h": 84,
+   "color": "#ffc46a",
+   "strength": 0.38
+  },
+  {
+   "kind": "glow",
+   "x": 388,
+   "y": 321,
+   "w": 120,
+   "h": 110,
+   "color": "#ffd27a",
+   "strength": 0.25
+  },
+  {
+   "kind": "fireflies",
+   "x": 60,
+   "y": 180,
+   "w": 770,
+   "h": 430,
+   "color": "#ffe8b0",
+   "strength": 0.25
+  }
+ ],
+ "images": [
+  {
+   "id": 1,
+   "name": "Clock Tower 3",
+   "visible": true,
+   "file": "images/clock_tower_3.png"
+  },
+  {
+   "id": 2,
+   "name": "Tall things",
+   "visible": true,
+   "file": "images/tall_things.png"
+  },
+  {
+   "id": 3,
+   "name": "Gate closed",
+   "visible": true,
+   "file": "images/gate_closed.png"
+  },
+  {
+   "id": 4,
+   "name": "Plates pressed",
+   "visible": true,
+   "file": "images/plates_pressed.png"
+  }
+ ],
+ "game": {
+  "title": "Clock Tower, 3rd Floor",
+  "music": "tower"
+ }
+}

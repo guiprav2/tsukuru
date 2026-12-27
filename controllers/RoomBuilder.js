@@ -1,12 +1,14 @@
 import { SCALE, drawAmbience } from '../helpers/ambience.js';
 import { autotile } from '../helpers/autotile.js';
 import Camera from '../helpers/camera.js';
-import { slide, solidMap } from '../helpers/collision.js';
+import { paintSolids, slide, solidMap } from '../helpers/collision.js';
 import { emit, startBridge, stopBridge } from '../helpers/bridge.js';
 import { HEIGHT, SHEETS, frameOf, loadCharacter, showCharacter } from '../helpers/characters.js';
-import { deleteImage, getImage, imageKeys, moveImages, putImage } from '../helpers/image-store.js';
+import { hear } from '../helpers/db.js';
+import { deleteImage, getImage, putImage } from '../helpers/image-store.js';
 import { fileName, packRoom, unpackRoom } from '../helpers/room-file.js';
 import { harness } from '../helpers/room-harness.js';
+import { deleteRoom, imagePrefix, listRooms, moveOldRooms, oldKey, readRoom, saveRoom, sweep } from '../helpers/room-store.js';
 
 let TILE = 32; // px
 let MAX = 100; // tiles per side
@@ -106,40 +108,8 @@ function hexColor(color) {
   return '#' + [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)].map(n => n.toString(16).padStart(2, '0')).join('');
 }
 
-// Rooms live in localStorage: a list of { id, name, cols, rows }, and for each room its layers and what its images
-// are. The images' files are in IndexedDB (helpers/image-store.js), each under a key of its own.
-let LIST = 'tsukuru.rooms';
-let roomKey = id => `tsukuru.room.${id}`;
-let imagePrefix = id => `tsukuru.room.${id}.image`;
-// The key of images from before they said theirs. Image 0 is from when rooms had a single one.
-let oldKey = (id, imageId) => imagePrefix(id) + (imageId ? `.${imageId}` : '');
-let OLD_KEYS = /^tsukuru\.room\.[a-z\d]+\.image(\.\d+)?$/;
-
 let newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 let newKey = id => `${imagePrefix(id)}.${newId()}`;
-
-// Deletes what's stored of a room, other than its place on the list.
-async function forget(id) {
-  localStorage.removeItem(roomKey(id));
-  for (let key of Object.keys(localStorage)) if (OLD_KEYS.test(key) && key.startsWith(imagePrefix(id))) localStorage.removeItem(key);
-  for (let key of await imageKeys(imagePrefix(id))) await deleteImage(key);
-}
-
-// Deletes the files of images that a room doesn't have any more. Deleting an image leaves its file until then, for undo.
-async function sweep(id) {
-  let keys = await imageKeys(imagePrefix(id)), saved = read(roomKey(id));
-  if (!saved?.images) return;
-  let used = saved.images.map(x => x.key ?? oldKey(id, x.id));
-  for (let key of keys) if (!used.includes(key)) await deleteImage(key);
-}
-
-let read = (key, fallback) => {
-  try {
-    return JSON.parse(localStorage.getItem(key)) ?? fallback;
-  } catch {
-    return fallback;
-  }
-};
 
 let SMALL_SIDE = 1600; // px
 
@@ -200,7 +170,8 @@ function moved(list, item, by) {
 export default class RoomBuilder {
   state = {
     setup: { name: '', cols: 20, rows: 15 },
-    rooms: read(LIST, []),
+    rooms: [], // the saved ones: { id, name, cols, rows }
+    saving: false,
     room: null, // the open one: { id, name, cols, rows }
     images: [], // under the tiles, bottom to top: { id, name, visible, key, blob, uri }, with the file's key in storage
     hideTiles: false, // to see only the images
@@ -406,23 +377,7 @@ export default class RoomBuilder {
     let from = [solid, ...shown.flatMap(l => [l.rects, l.autotile])];
     if (this._solidMap && from.length === this._solidFor.length && from.every((x, i) => x === this._solidFor[i])) return this._solidMap;
     this._solidFor = from;
-    return (this._solidMap = solidMap(room.cols * TILE, room.rows * TILE, ctx => {
-      let over = color => (ctx.globalCompositeOperation = solid.includes(color) ? 'source-over' : 'destination-out');
-      for (let layer of shown) {
-        if (layer.autotile) for (let { color, d } of this.state.shapesOf(layer)) over(color), ctx.fill(new Path2D(d));
-        for (let { x, y, w, h, color, states, state } of layer.rects) {
-          let high = states?.[state].solid ?? null; // px. Above that, what's under it counts
-          if (high === null && layer.autotile) continue;
-          if (high === null) over(color), ctx.fillRect(x * TILE, y * TILE, w * TILE, h * TILE);
-          else {
-            if (layer.autotile) (ctx.globalCompositeOperation = 'destination-out'), ctx.fillRect(x * TILE, y * TILE, w * TILE, h * TILE);
-            let tall = Math.min(high, h * TILE);
-            ctx.globalCompositeOperation = 'source-over';
-            ctx.fillRect(x * TILE, (y + h) * TILE - tall, w * TILE, tall);
-          }
-        }
-      }
-    }));
+    return (this._solidMap = solidMap(room.cols * TILE, room.rows * TILE, ctx => paintSolids(ctx, { layers: shown, solid, shapesOf: this.state.shapesOf })));
   }
 
   // With a goal { legs: [[dir, px], ...], done }, walks those one after the other, each until something stops it.
@@ -476,7 +431,26 @@ export default class RoomBuilder {
   }
 
   _opening = null; // the last room asked for
-  _ready = null; // once images from before are in IndexedDB
+  _ready = null; // once rooms from before are in IndexedDB, and the list has been read
+
+  async _begin() {
+    try {
+      let stuck = await moveOldRooms();
+      if (stuck.length) this.state.error = "Some rooms from before couldn't be moved to the browser's new storage. They're still in the old one. Reload the page to try again.";
+      await this._list();
+    } catch (err) {
+      console.error(err);
+      this.state.error = "The browser's storage couldn't be read. Reload the page to try again.";
+      d.update();
+      throw err;
+    }
+  }
+
+  async _list() {
+    this.state.rooms = await listRooms();
+    d.update();
+  }
+
   _uris = []; // the open room's images' addresses, undone ones' too
   _ahead = new Map(); // by address, a promise of its Image
   _loaded = new Map(); // by address, its Image once loaded, so that states can switch without a blink
@@ -496,17 +470,17 @@ export default class RoomBuilder {
   // A saved room, as { room, layers, layer, images, ... }
   async _read(id) {
     await this._ready;
-    let room = read(LIST, []).find(x => x.id === id), saved = read(roomKey(id));
+    await this._written; // what's still being saved
+    let room = (await listRooms()).find(x => x.id === id), saved = await readRoom(id);
     if (!room || !saved) {
       this.state.error = "That room isn't in this browser's storage any more.";
       return null;
     }
     let images = [];
     for (let x of saved.images || [{ id: 0, name: 'Image', visible: true }]) {
-      let key = x.key ?? oldKey(id, x.id), old = localStorage.getItem(oldKey(id, x.id)), blob;
+      let key = x.key ?? oldKey(id, x.id), blob;
       try {
         blob = await getImage(key);
-        blob ??= old ? await (await fetch(old)).blob() : null; // couldn't be moved
       } catch (err) {
         // Opening it without the image would save it that way.
         console.error(err);
@@ -578,10 +552,6 @@ export default class RoomBuilder {
     let { room, layers, images, sprites, tool } = this.state;
     // A deleted image's file is normally still there, but another tab can have swept it.
     let back = copy.images.filter(x => !images.some(y => y.id === x.id));
-    for (let x of back) putImage(x.key, x.blob).catch(() => {
-      this.state.error = `"${x.name}" couldn't be saved again, so it'll be gone once you leave this room.`;
-      d.update();
-    });
     // Keeps the objects there are, so that the page only redraws what differs.
     let into = (list, copies) => copies.map(x => Object.assign(list.find(y => y.id === x.id) || {}, x));
     room.name = copy.name;
@@ -599,7 +569,7 @@ export default class RoomBuilder {
     let selectable = tool === 'select';
     this.state.selected = selectable ? copy.selected : [];
     this._under = selectable ? copy.under : new Map();
-    this._store();
+    this._store(back);
     this._showSteps();
     return true;
   }
@@ -617,30 +587,37 @@ export default class RoomBuilder {
     return true;
   }
 
-  _store() {
+  _written = null; // done once everything so far is saved, or couldn't be. Never rejects
+  _writes = 0; // how many are on their way
+
+  // Saves in the background. blobs are images whose files are to be written again.
+  _store(blobs = []) {
     let { room, layers, layer, sprites, solid, effects } = this.state;
     let images = this.state.images.map(({ id, name, visible, key }) => ({ id, name, visible, key }));
     let { id, name, cols, rows } = room;
     let json = JSON.stringify({ layers, layer, images, sprites, solid, effects });
-    if (json + name === this._saved) return;
-    try {
-      localStorage.setItem(roomKey(id), json);
-      // Read again first, as another tab may have added rooms.
-      let rooms = read(LIST, []), entry = { id, name, cols, rows };
-      this._saveList(rooms.some(x => x.id === id) ? rooms.map(x => (x.id === id ? entry : x)) : [...rooms, entry]);
-      emit('edit', { room: name, by: this._byHarness ? 'harness' : 'user' });
-      this._saved = json + name;
+    if (json + name === this._saved && !blobs.length) return;
+    this._saved = json + name;
+    this._writes++;
+    this.state.saving = true;
+    // Only the latest result says whether the room as it is now is saved.
+    let mine = (this._latest = {}), write = saveRoom({ id, name, cols, rows }, JSON.parse(json), blobs.map(({ key, blob }) => ({ key, blob })));
+    this._written = Promise.all([this._written, write.then(() => {
+      if (mine !== this._latest) return;
+      if (this._unsaved) this.state.error = '';
       this._unsaved = false;
-      this.state.error = '';
-    } catch {
+    }, err => {
+      console.error(err);
+      if (mine !== this._latest) return;
       this._unsaved = true;
-      this.state.error = "Your last changes aren't saved: the browser's storage is full. Remove a room.";
-    }
-  }
-
-  _saveList(rooms) {
-    localStorage.setItem(LIST, JSON.stringify(rooms));
-    this.state.rooms = rooms;
+      this._saved = ''; // to try again on the next change
+      this.state.error = "Your last changes aren't saved: the browser's storage may be full. Remove a room.";
+    })]).then(async () => {
+      if (--this._writes) return;
+      this.state.saving = false;
+      await this._list().catch(console.error);
+    });
+    emit('edit', { room: name, by: this._byHarness ? 'harness' : 'user' });
   }
 
   _open(room, { layers, layer, images = [], sprites = [], solid = [], effects = [] }) {
@@ -1133,6 +1110,12 @@ export default class RoomBuilder {
 
   _onPageHide = () => this._save(); // a name being typed
 
+  // The browser asks whether to leave while something isn't saved yet.
+  _onBeforeUnload = ev => {
+    this._save();
+    if (this._writes || this._unsaved) ev.preventDefault();
+  };
+
   _listeners = {
     pointerdown: this._onPointerDown,
     pointermove: this._onPointerMove,
@@ -1143,19 +1126,23 @@ export default class RoomBuilder {
     keyup: this._onKeyUp,
     blur: this._onBlur,
     pagehide: this._onPageHide,
+    beforeunload: this._onBeforeUnload,
     resize: this._onResize,
   };
 
   actions = {
     init: () => {
       for (let [type, fn] of Object.entries(this._listeners)) window.addEventListener(type, fn);
-      this._ready ||= moveImages(OLD_KEYS);
+      this._ready ||= this._begin();
+      this._deaf ||= hear(what => what.rooms && this._list().catch(console.error));
       startBridge(harness(this));
     },
 
     destroy: () => {
       for (let [type, fn] of Object.entries(this._listeners)) window.removeEventListener(type, fn);
       stopBridge();
+      this._deaf?.();
+      this._deaf = null;
       this._drag = this._carry = null;
       this._stopWalk();
       this._save();
@@ -1201,37 +1188,41 @@ export default class RoomBuilder {
           if (stored && !stored.exact) notes.push(onlyACopyOf(image.name));
         }
         if (this.state.room) throw new Error('another room was opened meanwhile');
-        let names = read(LIST, []).map(x => x.name), free = name;
+        let names = (await listRooms()).map(x => x.name), free = name;
         for (let n = 2; names.includes(free); n++) free = `${name} (${n})`;
         this._open({ id, name: free, cols, rows }, { ...saved, images });
-        this._save();
+        this._store();
+        await this._written;
         if (this._unsaved) {
           this.state.room = null; // before anyone draws on it
           throw new Error("the browser's storage is full. Delete a room first");
         }
         this.state.error = notes.join(' ');
       } catch (err) {
-        forget(id).catch(console.error);
+        deleteRoom(id).catch(console.error);
         this.state.error = `"${file.name}" couldn't be imported: ${err.message}.`;
       } finally {
         this.state.importing = false;
       }
     },
 
-    closeRoom: sure => {
+    closeRoom: async sure => {
       this._stopWalk();
       this._save();
+      let leaving = this.state.room;
+      await this._written;
+      if (this.state.room !== leaving) return;
       if (this._unsaved && !sure && !confirm("Your last changes aren't saved, and will be lost. Leave this room?")) return;
       this._showCursor(null);
       this._select([]);
       sweep(this.state.room.id).catch(console.error);
-      Object.assign(this.state, { room: null, images: [], sprites: [], sprite: 0, menu: '', error: '', rooms: read(LIST, []) });
+      Object.assign(this.state, { room: null, images: [], sprites: [], sprite: 0, menu: '', error: '' });
     },
 
-    removeRoom: (room, sure) => {
+    removeRoom: async (room, sure) => {
       if (!sure && !confirm(`Delete "${room.name}"? This can't be undone.`)) return;
-      forget(room.id).catch(console.error);
-      this._saveList(read(LIST, []).filter(x => x.id !== room.id));
+      await deleteRoom(room.id);
+      await this._list();
     },
 
     save: () => this._save(),

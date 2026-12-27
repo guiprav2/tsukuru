@@ -1,0 +1,455 @@
+{
+ "format": "tsukuru-room",
+ "version": 1,
+ "name": "Monster Den",
+ "cols": 24,
+ "rows": 18,
+ "layers": [
+  {
+   "id": 1,
+   "name": "Rock",
+   "visible": true,
+   "autotile": false,
+   "rects": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 24,
+     "h": 18,
+     "color": "slate-900"
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "name": "Floor",
+   "visible": true,
+   "autotile": true,
+   "rects": [
+    {
+     "x": 4.21875,
+     "y": 4.375,
+     "w": 14.21875,
+     "h": 0.78125,
+     "color": "stone-400"
+    },
+    {
+     "x": 3.90625,
+     "y": 5.15625,
+     "w": 14.84375,
+     "h": 1.09375,
+     "color": "stone-400"
+    },
+    {
+     "x": 4.6875,
+     "y": 6.25,
+     "w": 16.6875,
+     "h": 1.5625,
+     "color": "stone-400"
+    },
+    {
+     "x": 5.625,
+     "y": 7.8125,
+     "w": 15.25,
+     "h": 1.75,
+     "color": "stone-400"
+    },
+    {
+     "x": 4.6875,
+     "y": 9.5625,
+     "w": 14.84375,
+     "h": 0.8125,
+     "color": "stone-400"
+    },
+    {
+     "x": 5.15625,
+     "y": 10.375,
+     "w": 13.28125,
+     "h": 1.3125,
+     "color": "stone-400"
+    },
+    {
+     "x": 6.875,
+     "y": 11.6875,
+     "w": 7.375,
+     "h": 0.5625,
+     "color": "stone-400"
+    },
+    {
+     "x": 7.25,
+     "y": 12.25,
+     "w": 6.875,
+     "h": 1.3125,
+     "color": "stone-400"
+    },
+    {
+     "x": 9.6875,
+     "y": 13.5625,
+     "w": 1.46875,
+     "h": 3.6875,
+     "color": "stone-400"
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "name": "Rock face",
+   "visible": true,
+   "autotile": false,
+   "rects": [
+    {
+     "x": 3.75,
+     "y": 1.0625,
+     "w": 15.625,
+     "h": 3.3125,
+     "color": "slate-500"
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "name": "Pool",
+   "visible": true,
+   "autotile": true,
+   "rects": [
+    {
+     "x": 2.75,
+     "y": 6.71875,
+     "w": 2,
+     "h": 2.6875,
+     "color": "blue-500"
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "name": "Webs on the floor",
+   "visible": true,
+   "autotile": true,
+   "rects": [
+    {
+     "x": 10.625,
+     "y": 4.375,
+     "w": 8.28125,
+     "h": 3.4375,
+     "color": "indigo-200"
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "name": "Things",
+   "visible": true,
+   "autotile": false,
+   "rects": [
+    {
+     "x": 4.3125,
+     "y": 3.6875,
+     "w": 4.6875,
+     "h": 2.1875,
+     "color": "red-700"
+    },
+    {
+     "x": 9.0625,
+     "y": 3.4375,
+     "w": 1.5625,
+     "h": 1.5625,
+     "color": "fuchsia-400"
+    },
+    {
+     "x": 12.34375,
+     "y": 3.125,
+     "w": 4.6875,
+     "h": 3.1875,
+     "color": "fuchsia-600"
+    },
+    {
+     "x": 6.09375,
+     "y": 6.40625,
+     "w": 1.625,
+     "h": 1,
+     "color": "rose-500"
+    },
+    {
+     "x": 8.3125,
+     "y": 9.3125,
+     "w": 2.0625,
+     "h": 1,
+     "color": "neutral-200"
+    },
+    {
+     "x": 14.9375,
+     "y": 10.1875,
+     "w": 1.9375,
+     "h": 0.9375,
+     "color": "neutral-200"
+    },
+    {
+     "x": 4.3125,
+     "y": 10.15625,
+     "w": 1.4375,
+     "h": 1.25,
+     "color": "lime-500"
+    },
+    {
+     "x": 12.4375,
+     "y": 12.375,
+     "w": 1.3125,
+     "h": 1.0625,
+     "color": "lime-500"
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "name": "Objects",
+   "visible": true,
+   "autotile": false,
+   "rects": [
+    {
+     "x": 17.1875,
+     "y": 7.375,
+     "w": 2.0625,
+     "h": 2.0625,
+     "color": "yellow-400",
+     "state": 0,
+     "states": [
+      {
+       "name": "Closed",
+       "image": 2,
+       "solid": 34
+      },
+      {
+       "name": "Open",
+       "image": 3,
+       "solid": 34
+      }
+     ],
+     "name": "Chest",
+     "onaction": "game/actions/den_chest.js"
+    },
+    {
+     "x": 10.4375,
+     "y": 9.4375,
+     "w": 2,
+     "h": 2.46875,
+     "color": "indigo-500",
+     "state": 0,
+     "states": [
+      {
+       "name": "Stalagmites",
+       "image": 2,
+       "solid": 30
+      }
+     ]
+    },
+    {
+     "x": 19.25,
+     "y": 8.625,
+     "w": 1.3125,
+     "h": 2.125,
+     "color": "indigo-500",
+     "state": 0,
+     "states": [
+      {
+       "name": "Stalagmites",
+       "image": 2,
+       "solid": 30
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "name": "Objects 2",
+   "visible": true,
+   "autotile": false,
+   "rects": [
+    {
+     "x": 18.71875,
+     "y": 5.5,
+     "w": 2.09375,
+     "h": 2.0625,
+     "color": "fuchsia-400",
+     "state": 0,
+     "states": [
+      {
+       "name": "Silk bundle",
+       "image": 2,
+       "solid": 36
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "name": "Actions",
+   "visible": false,
+   "autotile": false,
+   "rects": [
+    {
+     "x": 9.0625,
+     "y": 16.375,
+     "w": 3.125,
+     "h": 1.25,
+     "color": "sky-400",
+     "ontouch": "core/actions/go.js",
+     "params": {
+      "to": "cobweb",
+      "at": [
+       560,
+       160
+      ],
+      "dir": "down"
+     }
+    },
+    {
+     "x": 11.875,
+     "y": 4.0625,
+     "w": 5.625,
+     "h": 2.5,
+     "color": "sky-400",
+     "onaction": "core/actions/talk.js",
+     "params": {
+      "pages": [
+       {
+        "who": null,
+        "text": [
+         "A tunnel choked with silk. Something in there is breathing, slowly."
+        ]
+       }
+      ]
+     },
+     "name": "Silk tunnel"
+    },
+    {
+     "x": 4.6875,
+     "y": 3.125,
+     "w": 4.375,
+     "h": 2.8125,
+     "color": "sky-400",
+     "onaction": "core/actions/talk.js",
+     "params": {
+      "pages": [
+       {
+        "who": null,
+        "text": [
+         "What's left of a camp. Whoever slept here left in a hurry, or didn't."
+        ]
+       }
+      ]
+     },
+     "name": "Old camp"
+    }
+   ]
+  }
+ ],
+ "layer": 6,
+ "solid": [
+  "red-700",
+  "yellow-400",
+  "lime-500",
+  "blue-500",
+  "indigo-500",
+  "fuchsia-400",
+  "fuchsia-600",
+  "rose-500",
+  "slate-500",
+  "slate-900",
+  "neutral-200"
+ ],
+ "sprites": [
+  {
+   "id": 1,
+   "sheet": "hero",
+   "x": 333,
+   "y": 500,
+   "dir": "up",
+   "height": 88,
+   "above": 1,
+   "name": "hero"
+  }
+ ],
+ "effects": [
+  {
+   "kind": "glow",
+   "x": 115,
+   "y": 300,
+   "w": 84,
+   "h": 76,
+   "color": "#a8ff4a",
+   "strength": 0.45
+  },
+  {
+   "kind": "glow",
+   "x": 382,
+   "y": 375,
+   "w": 76,
+   "h": 66,
+   "color": "#a8ff4a",
+   "strength": 0.45
+  },
+  {
+   "kind": "glow",
+   "x": 177,
+   "y": 188,
+   "w": 90,
+   "h": 60,
+   "color": "#ff5a2a",
+   "strength": 0.4
+  },
+  {
+   "kind": "embers",
+   "x": 204,
+   "y": 180,
+   "w": 38,
+   "h": 40,
+   "color": "#ff9a4a",
+   "strength": 0.8
+  },
+  {
+   "kind": "glimmer",
+   "x": 92,
+   "y": 222,
+   "w": 52,
+   "h": 74,
+   "color": "#9fd0ff",
+   "strength": 0.8
+  },
+  {
+   "kind": "glimmer",
+   "x": 360,
+   "y": 140,
+   "w": 220,
+   "h": 100,
+   "color": "#e0c8ff",
+   "strength": 0.35
+  }
+ ],
+ "images": [
+  {
+   "id": 1,
+   "name": "Monster Den",
+   "visible": true,
+   "file": "images/monster_den.png"
+  },
+  {
+   "id": 2,
+   "name": "Objects",
+   "visible": true,
+   "file": "images/objects.png"
+  },
+  {
+   "id": 3,
+   "name": "Chest open",
+   "visible": true,
+   "file": "images/chest_open.png"
+  }
+ ],
+ "game": {
+  "title": "Monster Den",
+  "music": "den"
+ }
+}

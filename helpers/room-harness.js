@@ -1,5 +1,7 @@
 import { KINDS, cleanEffect } from './ambience.js';
 import { DIRS, HEIGHT } from './characters.js';
+import { ACTIONS, cleanExtras } from './room-extras.js';
+import * as tips from './tips.js';
 
 // Operations for an outside program, through the bridge: everything a user can do in the room builder (controllers/
 // RoomBuilder.js). Each is [help, function(args)]. When you add a feature for users, add its operation here too.
@@ -72,11 +74,12 @@ export function harness(app) {
     while (list().indexOf(item) !== end) step(item, Math.sign(end - list().indexOf(item)));
     return list().map(x => x.name);
   };
-  let leave = sure => {
+  let leave = async sure => {
     if (!state.room) return;
     app._save();
+    await app._written;
     if (app._unsaved && !sure) fail(`${state.error} Leaving the room would lose them. Pass sure: true to do it anyway`);
-    actions.closeRoom(true);
+    await actions.closeRoom(true);
   };
 
   let travel = (way, { steps = 1 }) => {
@@ -114,17 +117,21 @@ export function harness(app) {
       ...(state.room
         ? { room: aboutRoom(), layers: state.layers.map(about), images: state.images.map(aboutImage), sprites: state.sprites.map(aboutSprite), selected: selection(), zoom: state.zoom, tool: state.tool, color: state.color, solid: state.solid, effects: state.effects, tilesHidden: state.hideTiles, canUndo: app._undo.length, canRedo: app._redo.length }
         : { room: null, rooms: ops['rooms.list'][1]() }),
+      touched: tips.lastTouched() || undefined,
     })],
     'storage.get': ['() how much space this site uses in the browser, and may use, in MB', async () => {
       let { usage, quota } = await navigator.storage.estimate();
       return { usedMB: Math.round(usage / 1e5) / 10, limitMB: Math.round(quota / 1e6) };
     }],
+    'ui.tip': ['{target, title?, text?, side = "auto" | "top" | "bottom" | "left" | "right", duration?, wait?, id?} points at a part of the page with a box of text, until ui.untip or for some seconds (wait: answers once it is gone). target is a semantic class from ui.targets, or a CSS selector. state.get has what the user last pressed, as touched', a => tips.tip(a)],
+    'ui.untip': ['{id?} hides a tip, or all of them', a => tips.untip(a.id)],
+    'ui.targets': ['{prefix?} the semantic classes on the page now', a => tips.targets(a.prefix || '')],
     'message.dismiss': ['() closes the red message', () => { actions.dismissError(); return {}; }],
 
     'rooms.list': ['() the saved rooms', () => state.rooms.map(({ id, name, cols, rows }) => ({ id, name, cols, rows }))],
-    'room.create': ['{name?, cols = 20, rows = 15} makes a room and opens it', ({ name = '', cols = 20, rows = 15 }) => {
+    'room.create': ['{name?, cols = 20, rows = 15} makes a room and opens it', async ({ name = '', cols = 20, rows = 15 }) => {
       for (let n of [cols, rows]) if (!Number.isInteger(n) || n < 1 || n > 100) fail('cols and rows should be whole numbers from 1 to 100');
-      leave();
+      await leave();
       Object.assign(state.setup, { name: String(name), cols, rows });
       actions.create();
       Object.assign(state.setup, { cols: 20, rows: 15 });
@@ -133,31 +140,31 @@ export function harness(app) {
     'room.open': ['{room} opens a saved room', async a => {
       let entry = pick(state.rooms, a.room, 'room');
       if (state.room?.id !== entry.id) {
-        leave();
+        await leave();
         await actions.openRoom(entry);
         if (state.room?.id !== entry.id) fail(state.error || 'Another room was opened meanwhile');
       }
       return ops['state.get'][1]();
     }],
-    'room.close': ['{sure?} saves it and goes back to the list. sure: true leaves even if saving failed', a => { room(); leave(a.sure); return {}; }],
+    'room.close': ['{sure?} saves it and goes back to the list. sure: true leaves even if saving failed', async a => { room(); await leave(a.sure); return {}; }],
     'room.rename': ['{name} renames the open room', a => { room().name = text(a.name, 'name'); app._save(); return aboutRoom(); }],
     'room.export': ['{room?} a saved room, or else the open one, as a ZIP with everything in it (use --out)', async a => {
       let entry = a.room === undefined ? room() : pick(state.rooms, a.room, 'room');
-      if (state.room?.id === entry.id) app._save();
+      if (state.room?.id === entry.id) app._save(); // _pack waits for it
       let blob = await app._pack(entry);
       return blob ? { name: `${entry.name}.zip`, mime: blob.type, base64: await toBase64(blob) } : fail(state.error);
     }],
     'room.import': ['{name, base64} adds the room in a ZIP that room.export made, and opens it (with the command: room.import --file x.zip)', async a => {
       if (!a.base64) fail('Give a file: room.import --file x.zip');
-      leave();
+      await leave();
       await actions.importRoom(new File([Uint8Array.from(atob(a.base64), c => c.charCodeAt(0))], `${a.name || 'room'}.zip`));
       return state.room ? { ...aboutRoom(), notes: state.error || undefined } : fail(state.error);
     }],
-    'room.delete': ['{room, sure: true} deletes a saved room for good, with its images', a => {
+    'room.delete': ['{room, sure: true} deletes a saved room for good, with its images', async a => {
       let entry = pick(state.rooms, a.room, 'room');
       if (state.room?.id === entry.id) fail('That room is open. Use room.close first');
       if (!a.sure) fail(`This deletes "${entry.name}" for good. If that's what the user wants, pass sure: true`);
-      actions.removeRoom(entry, true);
+      await actions.removeRoom(entry, true);
       return { deleted: entry.name };
     }],
 
@@ -249,6 +256,22 @@ export function harness(app) {
       return about(app._layer);
     }],
 
+    'game.set': [`{layer?, name?, ${ACTIONS.map(x => x + '?').join(', ')}, params?, when?, about?} sets what the selected rectangles do in a game (or what a character does, with sprite: its id). The actions are paths of modules that export a function, like "game/actions/door.js": onaction runs on K in front of it, ontouch when the hero walks in, and onlook on J nearby. params is an object for them. when is a condition on the game's flags, like "sword & !festival". about describes what should be painted there. null removes one`, ({ sprite, ...a }) => {
+      room();
+      let extras = Object.fromEntries(Object.entries(a).filter(([, x]) => x !== null));
+      let wrong = Object.keys(extras).filter(k => !(k in cleanExtras(extras)));
+      if (wrong.length) fail(`This can't be right: ${wrong.join(', ')}. See ops`);
+      let change = x => { let next = { ...x, ...cleanExtras(extras) }; for (let [k, v] of Object.entries(a)) if (v === null) delete next[k]; return next; };
+      if (sprite !== undefined) {
+        if (!state.sprites.some(s => s.id === sprite)) fail(`There's no character ${sprite}`);
+        state.sprites = state.sprites.map(s => (s.id === sprite ? change(s) : s));
+      } else {
+        if (!state.selected.length) fail('Nothing is selected');
+        app._replace(new Map(state.selected.map(r => [r, change(r)])));
+      }
+      app._save();
+      return cleanExtras(extras);
+    }],
     'states.set': ['{states: [{name, image?, solid?, frames?, fps?}, ...], state?} gives the selected rectangles these states, or none with []. A state shows the part of its image that\'s under the rectangle. solid is how many px from its bottom can\'t be walked on (0: none), or by its color if not given. frames is a list of more images that follow the first in a loop, fps (6 if not given, up to 30) of them a second. state is the name of the current one, or else the first', a => {
       picked();
       let states = (Array.isArray(a.states) ? a.states : fail('states should be a list')).map(s => ({

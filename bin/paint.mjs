@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // node bin/paint.mjs --prompt <file or text> --image a.png [--image b.png ...] --out x.png [--transparent] [--quality high] [--size 1536x1152]
-//   Has OpenAI edit or repaint pictures. It costs money: about $0.06 each at high quality. The images go in the order given.
+//   Has OpenAI edit or repaint pictures, or without any --image, paint a new one. It costs money: about $0.06 each at high quality. The images go in the order given.
 //   The key comes from OPENAI_API_KEY, or from ~/.kittygpt/.env. It's never printed.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -15,7 +15,7 @@ while (argv.length) {
   else if (['prompt', 'out', 'quality', 'size', 'model'].includes(name)) opts[name] = argv.shift();
   else fail(`There's no --${name}`);
 }
-if (!opts.prompt || !opts.out || !opts.image.length) fail('Give --prompt, --image and --out');
+if (!opts.prompt || !opts.out ) fail('Give --prompt and --out');
 if (fs.existsSync(opts.out)) fail(`${opts.out} exists already. Give another name, so that no picture is lost`);
 let env = path.join(os.homedir(), '.kittygpt/.env');
 let key = process.env.OPENAI_API_KEY || (fs.existsSync(env) && fs.readFileSync(env, 'utf8').match(/^(?:export )?OPENAI_API_KEY=["']?([^"'\s]+)/m)?.[1]);
@@ -25,7 +25,8 @@ let form = new FormData();
 for (let [k, v] of Object.entries({ model: opts.model, quality: opts.quality, size: opts.size, output_format: 'png', background: opts.transparent ? 'transparent' : 'opaque' })) form.append(k, v);
 form.append('prompt', opts.prompt.length < 500 && fs.existsSync(opts.prompt) ? fs.readFileSync(opts.prompt, 'utf8') : opts.prompt);
 for (let file of opts.image) form.append('image[]', new Blob([fs.readFileSync(file)], { type: { '.webp': 'image/webp', '.jpg': 'image/jpeg' }[path.extname(file)] || 'image/png' }), path.basename(file));
-let res = await fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: form, signal: AbortSignal.timeout(280000) }).catch(err => fail(err.message));
+let fresh = !opts.image.length, headers = { Authorization: `Bearer ${key}`, ...(fresh && { 'Content-Type': 'application/json' }) };
+let res = await fetch(`https://api.openai.com/v1/images/${fresh ? 'generations' : 'edits'}`, { method: 'POST', headers, body: fresh ? JSON.stringify(Object.fromEntries(form)) : form, signal: AbortSignal.timeout(280000) }).catch(err => fail(err.message));
 let json = await res.json().catch(() => fail(`Status ${res.status}`));
 if (json.error) fail(`${json.error.code || res.status}: ${json.error.message}`);
 fs.writeFileSync(opts.out, Buffer.from(json.data[0].b64_json, 'base64'));

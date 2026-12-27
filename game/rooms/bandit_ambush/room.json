@@ -1,0 +1,917 @@
+{
+ "format": "tsukuru-room",
+ "version": 1,
+ "name": "Forest - Bandit Ambush",
+ "cols": 32,
+ "rows": 24,
+ "layers": [
+  {
+   "id": 1,
+   "name": "Trees",
+   "visible": true,
+   "autotile": false,
+   "rects": [
+    {
+     "x": 0.0,
+     "y": 0.0,
+     "w": 32.0,
+     "h": 24.0,
+     "color": "green-900"
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "name": "Grass",
+   "visible": true,
+   "autotile": true,
+   "rects": [
+    {
+     "x": 12.8125,
+     "y": 3.4375,
+     "w": 12.1875,
+     "h": 2.1875,
+     "color": "green-400"
+    },
+    {
+     "x": 12.5,
+     "y": 5.625,
+     "w": 13.75,
+     "h": 0.9375,
+     "color": "green-400"
+    },
+    {
+     "x": 12.875,
+     "y": 6.5625,
+     "w": 19.125,
+     "h": 0.78125,
+     "color": "green-400"
+    },
+    {
+     "x": 12.65625,
+     "y": 7.34375,
+     "w": 19.34375,
+     "h": 1.71875,
+     "color": "green-400"
+    },
+    {
+     "x": 12.5,
+     "y": 9.0625,
+     "w": 15.625,
+     "h": 0.625,
+     "color": "green-400"
+    },
+    {
+     "x": 2.8125,
+     "y": 9.6875,
+     "w": 24.6875,
+     "h": 1.5625,
+     "color": "green-400"
+    },
+    {
+     "x": 1.875,
+     "y": 11.25,
+     "w": 24.6875,
+     "h": 2.5,
+     "color": "green-400"
+    },
+    {
+     "x": 0.0,
+     "y": 13.75,
+     "w": 25.3125,
+     "h": 0.9375,
+     "color": "green-400"
+    },
+    {
+     "x": 0.0,
+     "y": 14.6875,
+     "w": 25.0,
+     "h": 0.625,
+     "color": "green-400"
+    },
+    {
+     "x": 0.0,
+     "y": 15.3125,
+     "w": 24.0625,
+     "h": 0.5625,
+     "color": "green-400"
+    },
+    {
+     "x": 0.0,
+     "y": 15.875,
+     "w": 23.4375,
+     "h": 0.375,
+     "color": "green-400"
+    },
+    {
+     "x": 0.0,
+     "y": 16.25,
+     "w": 18.4375,
+     "h": 0.3125,
+     "color": "green-400"
+    },
+    {
+     "x": 0.0,
+     "y": 16.5625,
+     "w": 17.65625,
+     "h": 0.78125,
+     "color": "green-400"
+    },
+    {
+     "x": 2.125,
+     "y": 17.34375,
+     "w": 14.90625,
+     "h": 1.40625,
+     "color": "green-400"
+    },
+    {
+     "x": 3.125,
+     "y": 18.75,
+     "w": 13.75,
+     "h": 1.25,
+     "color": "green-400"
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "name": "Road",
+   "visible": true,
+   "autotile": true,
+   "rects": [
+    {
+     "x": 0.0,
+     "y": 14.84375,
+     "w": 6.09375,
+     "h": 1.9375,
+     "color": "amber-200"
+    },
+    {
+     "x": 6.09375,
+     "y": 13.75,
+     "w": 5.15625,
+     "h": 1.9375,
+     "color": "amber-200"
+    },
+    {
+     "x": 11.25,
+     "y": 11.71875,
+     "w": 4.0625,
+     "h": 1.9375,
+     "color": "amber-200"
+    },
+    {
+     "x": 15.3125,
+     "y": 10.0625,
+     "w": 4.84375,
+     "h": 1.75,
+     "color": "amber-200"
+    },
+    {
+     "x": 20.15625,
+     "y": 8.0625,
+     "w": 5.625,
+     "h": 1.875,
+     "color": "amber-200"
+    },
+    {
+     "x": 25.78125,
+     "y": 7.03125,
+     "w": 6.21875,
+     "h": 1.9375,
+     "color": "amber-200"
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "name": "Side trail",
+   "visible": true,
+   "autotile": true,
+   "rects": [
+    {
+     "x": 10.78125,
+     "y": 17.03125,
+     "w": 4.6875,
+     "h": 0.5,
+     "color": "stone-400"
+    },
+    {
+     "x": 15.46875,
+     "y": 16.25,
+     "w": 2.8125,
+     "h": 0.5,
+     "color": "stone-400"
+    },
+    {
+     "x": 18.28125,
+     "y": 15.375,
+     "w": 4.6875,
+     "h": 0.5,
+     "color": "stone-400"
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "name": "Tall grass",
+   "visible": true,
+   "autotile": true,
+   "rects": [
+    {
+     "x": 2.8125,
+     "y": 9.84375,
+     "w": 4.6875,
+     "h": 2.96875,
+     "color": "lime-400"
+    },
+    {
+     "x": 11.5625,
+     "y": 17.8125,
+     "w": 5.3125,
+     "h": 2.34375,
+     "color": "lime-400"
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "name": "Things",
+   "visible": true,
+   "autotile": false,
+   "rects": [
+    {
+     "x": 17.375,
+     "y": 7.0,
+     "w": 1.8125,
+     "h": 0.9375,
+     "color": "rose-500"
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "name": "Flat things",
+   "visible": true,
+   "autotile": false,
+   "rects": [
+    {
+     "x": 15.0,
+     "y": 5.5,
+     "w": 6.25,
+     "h": 3.4375,
+     "color": "rose-500",
+     "states": [
+      {
+       "name": "Burning",
+       "image": 5,
+       "solid": 0,
+       "frames": [
+        6,
+        7,
+        8
+       ],
+       "fps": 8
+      },
+      {
+       "name": "Out",
+       "image": 4,
+       "solid": 0
+      }
+     ],
+     "state": 0,
+     "name": "Campfire",
+     "onaction": "game/actions/campfire.js"
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "name": "Objects",
+   "visible": true,
+   "autotile": false,
+   "rects": [
+    {
+     "x": 12.34375,
+     "y": 3.125,
+     "w": 4.65625,
+     "h": 3.0,
+     "color": "red-700",
+     "states": [
+      {
+       "name": "Tent",
+       "image": 2,
+       "solid": 50
+      }
+     ],
+     "state": 0
+    },
+    {
+     "x": 17.0,
+     "y": 3.125,
+     "w": 4.65625,
+     "h": 3.0,
+     "color": "red-700",
+     "states": [
+      {
+       "name": "Tent",
+       "image": 2,
+       "solid": 50
+      }
+     ],
+     "state": 0
+    },
+    {
+     "x": 21.78125,
+     "y": 3.65625,
+     "w": 2.8125,
+     "h": 2.25,
+     "color": "teal-600",
+     "states": [
+      {
+       "name": "Crates",
+       "image": 2,
+       "solid": 44
+      }
+     ],
+     "state": 0
+    },
+    {
+     "x": 8.09375,
+     "y": 10.0,
+     "w": 1.59375,
+     "h": 3.28125,
+     "color": "yellow-200",
+     "states": [
+      {
+       "name": "Lantern",
+       "image": 2,
+       "solid": 12
+      }
+     ],
+     "state": 0,
+     "name": "Lantern",
+     "onaction": "game/actions/loot.js",
+     "params": {
+      "what": "lantern"
+     }
+    },
+    {
+     "x": 15.34375,
+     "y": 13.34375,
+     "w": 2.78125,
+     "h": 2.0625,
+     "color": "stone-500",
+     "states": [
+      {
+       "name": "Boulder",
+       "image": 2,
+       "solid": 34
+      }
+     ],
+     "state": 0
+    },
+    {
+     "x": 2.28125,
+     "y": 17.21875,
+     "w": 3.59375,
+     "h": 2.28125,
+     "color": "amber-800",
+     "states": [
+      {
+       "name": "Stump",
+       "image": 2,
+       "solid": 36
+      }
+     ],
+     "state": 0,
+     "name": "Stump",
+     "onaction": "game/actions/loot.js",
+     "params": {
+      "what": "stump"
+     }
+    },
+    {
+     "x": 7.03125,
+     "y": 17.34375,
+     "w": 3.75,
+     "h": 1.375,
+     "color": "amber-700",
+     "states": [
+      {
+       "name": "Log",
+       "image": 2,
+       "solid": 26
+      }
+     ],
+     "state": 0
+    },
+    {
+     "x": 8.875,
+     "y": 18.71875,
+     "w": 1.25,
+     "h": 0.8125,
+     "color": "orange-600",
+     "states": [
+      {
+       "name": "There",
+       "image": 2,
+       "solid": 10
+      },
+      {
+       "name": "Taken",
+       "image": null,
+       "solid": 0
+      }
+     ],
+     "state": 0,
+     "name": "Satchel",
+     "onaction": "game/actions/loot.js",
+     "params": {
+      "what": "log_satchel"
+     },
+     "when": "!log_satchel"
+    },
+    {
+     "x": 26.65625,
+     "y": 4.65625,
+     "w": 3.125,
+     "h": 1.0625,
+     "color": "orange-700",
+     "states": [
+      {
+       "name": "Blocking",
+       "image": 3,
+       "solid": null
+      },
+      {
+       "name": "Cleared",
+       "image": null,
+       "solid": 0
+      }
+     ],
+     "state": 0,
+     "name": "Fallen tree",
+     "onaction": "game/actions/fallen_tree.js",
+     "when": "!tree_cleared"
+    },
+    {
+     "x": 26.375,
+     "y": 5.71875,
+     "w": 4.15625,
+     "h": 1.0625,
+     "color": "orange-700",
+     "states": [
+      {
+       "name": "Blocking",
+       "image": 3,
+       "solid": null
+      },
+      {
+       "name": "Cleared",
+       "image": null,
+       "solid": 0
+      }
+     ],
+     "state": 0,
+     "name": "Fallen tree",
+     "onaction": "game/actions/fallen_tree.js",
+     "when": "!tree_cleared"
+    },
+    {
+     "x": 25.84375,
+     "y": 6.78125,
+     "w": 4.5625,
+     "h": 1.0625,
+     "color": "orange-700",
+     "states": [
+      {
+       "name": "Blocking",
+       "image": 3,
+       "solid": null
+      },
+      {
+       "name": "Cleared",
+       "image": null,
+       "solid": 0
+      }
+     ],
+     "state": 0,
+     "name": "Fallen tree",
+     "onaction": "game/actions/fallen_tree.js",
+     "when": "!tree_cleared"
+    },
+    {
+     "x": 25.0625,
+     "y": 7.84375,
+     "w": 3.34375,
+     "h": 1.0625,
+     "color": "orange-700",
+     "states": [
+      {
+       "name": "Blocking",
+       "image": 3,
+       "solid": null
+      },
+      {
+       "name": "Cleared",
+       "image": null,
+       "solid": 0
+      }
+     ],
+     "state": 0,
+     "name": "Fallen tree",
+     "onaction": "game/actions/fallen_tree.js",
+     "when": "!tree_cleared"
+    },
+    {
+     "x": 24.375,
+     "y": 8.90625,
+     "w": 3.34375,
+     "h": 1.0625,
+     "color": "orange-700",
+     "states": [
+      {
+       "name": "Blocking",
+       "image": 3,
+       "solid": null
+      },
+      {
+       "name": "Cleared",
+       "image": null,
+       "solid": 0
+      }
+     ],
+     "state": 0,
+     "name": "Fallen tree",
+     "onaction": "game/actions/fallen_tree.js",
+     "when": "!tree_cleared"
+    },
+    {
+     "x": 23.75,
+     "y": 9.96875,
+     "w": 3.5,
+     "h": 1.0625,
+     "color": "orange-700",
+     "states": [
+      {
+       "name": "Blocking",
+       "image": 3,
+       "solid": null
+      },
+      {
+       "name": "Cleared",
+       "image": null,
+       "solid": 0
+      }
+     ],
+     "state": 0,
+     "name": "Fallen tree",
+     "onaction": "game/actions/fallen_tree.js",
+     "when": "!tree_cleared"
+    },
+    {
+     "x": 23.09375,
+     "y": 11.03125,
+     "w": 3.5,
+     "h": 1.0625,
+     "color": "orange-700",
+     "states": [
+      {
+       "name": "Blocking",
+       "image": 3,
+       "solid": null
+      },
+      {
+       "name": "Cleared",
+       "image": null,
+       "solid": 0
+      }
+     ],
+     "state": 0,
+     "name": "Fallen tree",
+     "onaction": "game/actions/fallen_tree.js",
+     "when": "!tree_cleared"
+    },
+    {
+     "x": 22.375,
+     "y": 12.09375,
+     "w": 3.6875,
+     "h": 1.0625,
+     "color": "orange-700",
+     "states": [
+      {
+       "name": "Blocking",
+       "image": 3,
+       "solid": null
+      },
+      {
+       "name": "Cleared",
+       "image": null,
+       "solid": 0
+      }
+     ],
+     "state": 0,
+     "name": "Fallen tree",
+     "onaction": "game/actions/fallen_tree.js",
+     "when": "!tree_cleared"
+    },
+    {
+     "x": 21.71875,
+     "y": 13.15625,
+     "w": 3.75,
+     "h": 2.125,
+     "color": "orange-700",
+     "states": [
+      {
+       "name": "Blocking",
+       "image": 3,
+       "solid": null
+      },
+      {
+       "name": "Cleared",
+       "image": null,
+       "solid": 0
+      }
+     ],
+     "state": 0,
+     "name": "Fallen tree",
+     "onaction": "game/actions/fallen_tree.js",
+     "when": "!tree_cleared"
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "name": "Free ground beside trunks",
+   "visible": true,
+   "autotile": false,
+   "rects": [
+    {
+     "x": 8.875,
+     "y": 12.90625,
+     "w": 0.8125,
+     "h": 0.375,
+     "color": "green-400"
+    },
+    {
+     "x": 2.28125,
+     "y": 18.375,
+     "w": 0.46875,
+     "h": 1.125,
+     "color": "green-400"
+    },
+    {
+     "x": 5.375,
+     "y": 18.375,
+     "w": 0.5,
+     "h": 1.125,
+     "color": "green-400"
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "name": "Actions",
+   "visible": false,
+   "autotile": false,
+   "rects": [
+    {
+     "x": 2.5,
+     "y": 9.6875,
+     "w": 5.625,
+     "h": 3.125,
+     "color": "sky-400",
+     "name": "Tall grass",
+     "onaction": "game/actions/loot.js",
+     "onlook": "game/actions/loot.js",
+     "params": {
+      "what": "grass"
+     }
+    },
+    {
+     "x": 11.5625,
+     "y": 17.5,
+     "w": 5.9375,
+     "h": 2.8125,
+     "color": "sky-400",
+     "name": "Tall grass 2",
+     "onaction": "game/actions/loot.js",
+     "onlook": "game/actions/loot.js",
+     "params": {
+      "what": "grass_2"
+     }
+    },
+    {
+     "x": 12.5,
+     "y": 10.3125,
+     "w": 1.875,
+     "h": 5.3125,
+     "color": "sky-400",
+     "ontouch": "game/actions/bandits.js",
+     "when": "!bandits_gone"
+    },
+    {
+     "x": 12.5,
+     "y": 15.625,
+     "w": 1.875,
+     "h": 3.75,
+     "color": "sky-400",
+     "ontouch": "game/actions/bandits.js",
+     "when": "!bandits_gone"
+    },
+    {
+     "x": 31.5,
+     "y": 5.625,
+     "w": 0.5,
+     "h": 4.375,
+     "color": "sky-400",
+     "ontouch": "core/actions/go.js",
+     "params": {
+      "to": "cobweb",
+      "at": [
+       40,
+       516
+      ],
+      "dir": "right"
+     }
+    },
+    {
+     "x": 0.0,
+     "y": 13.125,
+     "w": 0.4375,
+     "h": 4.6875,
+     "color": "sky-400",
+     "ontouch": "core/actions/go.js",
+     "params": {
+      "to": "caravan_wreck",
+      "at": [
+       980,
+       290
+      ],
+      "dir": "left"
+     }
+    }
+   ]
+  }
+ ],
+ "layer": 7,
+ "solid": [
+  "green-900",
+  "stone-500",
+  "amber-800",
+  "yellow-200",
+  "amber-700",
+  "orange-600",
+  "red-700",
+  "rose-500",
+  "teal-600",
+  "orange-700"
+ ],
+ "sprites": [
+  {
+   "id": 1,
+   "sheet": "hero",
+   "x": 40,
+   "y": 508,
+   "dir": "right",
+   "height": 88,
+   "above": 1,
+   "name": "hero"
+  },
+  {
+   "id": 2,
+   "above": 1,
+   "name": "bandit",
+   "sheet": "bandit",
+   "height": 90,
+   "x": 600,
+   "y": 330,
+   "dir": "left",
+   "when": "!bandits_gone"
+  },
+  {
+   "id": 3,
+   "above": 1,
+   "name": "bandit_2",
+   "sheet": "bandit",
+   "height": 90,
+   "x": 690,
+   "y": 300,
+   "dir": "left",
+   "when": "!bandits_gone",
+   "filter": "hue-rotate(150deg)"
+  }
+ ],
+ "images": [
+  {
+   "id": 1,
+   "name": "Bandit Ambush",
+   "visible": true,
+   "file": "images/bandit_ambush.png"
+  },
+  {
+   "id": 2,
+   "name": "Objects",
+   "visible": true,
+   "file": "images/objects.png"
+  },
+  {
+   "id": 3,
+   "name": "Fallen tree",
+   "visible": true,
+   "file": "images/fallen_tree.png"
+  },
+  {
+   "id": 4,
+   "name": "Fire out",
+   "visible": true,
+   "file": "images/fire_out.png"
+  },
+  {
+   "id": 5,
+   "name": "Campfire 1",
+   "visible": true,
+   "file": "images/campfire_1.png"
+  },
+  {
+   "id": 6,
+   "name": "Campfire 2",
+   "visible": true,
+   "file": "images/campfire_2.png"
+  },
+  {
+   "id": 7,
+   "name": "Campfire 3",
+   "visible": true,
+   "file": "images/campfire_3.png"
+  },
+  {
+   "id": 8,
+   "name": "Campfire 4",
+   "visible": true,
+   "file": "images/campfire_4.png"
+  }
+ ],
+ "effects": [
+  {
+   "kind": "glow",
+   "x": 460,
+   "y": 150,
+   "w": 240,
+   "h": 150,
+   "color": "#ff9a3c",
+   "strength": 0.5,
+   "when": "Burning"
+  },
+  {
+   "kind": "mist",
+   "x": 40,
+   "y": 50,
+   "w": 330,
+   "h": 130,
+   "color": "#7fa8e0",
+   "strength": 0.5
+  },
+  {
+   "kind": "mist",
+   "x": 60,
+   "y": 400,
+   "w": 560,
+   "h": 110,
+   "color": "#7fa8e0",
+   "strength": 0.3
+  },
+  {
+   "kind": "mist",
+   "x": 700,
+   "y": 560,
+   "w": 320,
+   "h": 130,
+   "color": "#7fa8e0",
+   "strength": 0.5
+  },
+  {
+   "kind": "fireflies",
+   "x": 80,
+   "y": 300,
+   "w": 420,
+   "h": 280,
+   "color": "#d8ff7a",
+   "strength": 1
+  },
+  {
+   "kind": "fireflies",
+   "x": 480,
+   "y": 440,
+   "w": 260,
+   "h": 190,
+   "color": "#d8ff7a",
+   "strength": 0.9
+  }
+ ],
+ "game": {
+  "title": "Deeper in the Forest",
+  "music": "forest"
+ }
+}

@@ -2,7 +2,7 @@
 import { loadSheet } from './spritesheet.js';
 
 // Pages can't list a folder, so new sheets go here.
-export let SHEETS = ['hero', 'bimbo'];
+export let SHEETS = ['hero', 'grandpa', 'grandma', 'elder', 'innkeeper', 'smith', 'armorer', 'villager_man', 'villager_woman', 'brenvel', 'tessa', 'roderic', 'acrobat', 'bandit', 'siona', 'tock'];
 export let DIRS = ['down', 'right', 'up', 'left'];
 export let HEIGHT = 56; // px, a frame's usual height
 let ORIGIN = 10; // px from the bottom of a frame that high to the sprite's position, between its feet
