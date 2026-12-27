@@ -1,4 +1,4 @@
-import { SCALE, drawAmbience } from '../helpers/ambience.js';
+import { KINDS, LIVING, Pace, SCALE, cleanEffect, drawAmbience } from '../helpers/ambience.js';
 import { autotile } from '../helpers/autotile.js';
 import Camera from '../helpers/camera.js';
 import { slide, solidMap, standAt } from '../helpers/collision.js';
@@ -6,10 +6,11 @@ import { emit, startBridge, stopBridge } from '../helpers/bridge.js';
 import { HEIGHT, SHEETS, frameOf as spriteFrame, loadCharacter, showCharacter, stepOf } from '../helpers/characters.js';
 import { hear } from '../helpers/db.js';
 import { deleteImage, getImage, putImage } from '../helpers/image-store.js';
+import { Living, isScreen, mountLiving, mountRising, shakeAt, shakes, shownOn, sourceOf, trace } from '../helpers/living.js';
 import { fileName, packRoom, unpackRoom } from '../helpers/room-file.js';
 import { HEADROOM, MAX, RADIUS, TILE, VERSION, frameOf, isTile, mostTiles, sizeOf, upgradeRoom, wrongFrame } from '../helpers/room-format.js';
 import { harness } from '../helpers/room-harness.js';
-import { areaOfPerson, areaOfThing, arrange, bottomOf, bounds, cutOf, FADE, floorCut, groundAt, groundOf, heightsOf, isPlace, outline, pictureOf, pieceOf, placeOf, placesOf, settle, sides, swell, tileTops, viewOf, within } from '../helpers/view.js';
+import { areaOfPerson, areaOfThing, arrange, bottomOf, bounds, cutOf, FADE, floorCut, groundAt, groundOf, heightsOf, isPlace, outline, pictureOf, pieceOf, placeOf, placesOf, settle, sides, startOf, swell, tileTops, viewOf, within } from '../helpers/view.js';
 import { deleteRoom, imagePrefix, listRooms, moveOldRooms, oldKey, readRoom, saveRoom, sweep } from '../helpers/room-store.js';
 
 let STEPS = 200; // to undo
@@ -19,6 +20,13 @@ let ARROWS = { ArrowDown: 'down', ArrowRight: 'right', ArrowUp: 'up', ArrowLeft:
 let hues = ['red', 'orange', 'amber', 'yellow', 'lime', 'green', 'emerald', 'teal', 'cyan', 'sky', 'blue', 'indigo',
   'violet', 'purple', 'fuchsia', 'pink', 'rose', 'slate', 'gray', 'zinc', 'neutral', 'stone'];
 let shades = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
+
+// What effects are called on the page
+let EFFECTS = {
+  pulse: 'Glowing machine', ripple: 'Shimmering water', glint: 'Glinting reflections', blink: 'Blinking lamps', shake: 'Shaking',
+  text: 'Screen: text', bars: 'Screen: bars', radar: 'Screen: radar', graph: 'Screen: graph',
+  smoke: 'Steam or smoke', glow: 'Flickering light', mist: 'Mist', embers: 'Embers', fireflies: 'Fireflies', leaves: 'Leaves', glimmer: 'Glimmer', eyes: 'Blinking eyes',
+};
 
 let clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 
@@ -209,6 +217,17 @@ export default class RoomBuilder {
     sprites: [],
     sprite: 0, // the selected one's id
     effects: [], // moving lights over everything, bottom to top (helpers/ambience.js). Replaced, never changed in place
+    lighting: null, // the effect that's open on the list
+    paused: false, // whether everything that moves by itself stands still
+    effectKinds: Object.keys(EFFECTS).map(kind => ({ kind, name: EFFECTS[kind] })),
+    effectName: ({ kind }) => EFFECTS[kind],
+    needsImage: ({ kind }) => LIVING.includes(kind),
+    isScreen: ({ kind }) => isScreen(kind),
+    imageName: ({ image }) => this.state.images.find(i => i.id === image)?.name || 'the whole room',
+    // The effects to draw right on an image, what rises from the boxes over it, and those on a part of it (helpers/living.js)
+    lightsOn: image => this._livingOn(image).filter(() => this.state.shows(image)),
+    risingOn: image => this._shownEffects().filter(e => e.image && !LIVING.includes(e.kind) && this._baseOf(e.image) === image.id),
+    lightsIn: part => (part.cover ? this._livingOn(part.image).filter(e => shownOn(e, bounds(this._shapeOf(part)))) : []),
     zoom: 1, // or 2
     importing: false,
     sheets: SHEETS,
@@ -345,7 +364,7 @@ export default class RoomBuilder {
     let image = this.state.iso && this.state.images.find(i => i.id === id);
     if (!image || !this.state.shows(image)) return [];
     let { list, covers } = this._heights();
-    let floors = this.state.images.filter(i => i.from && i.visible), key = JSON.stringify([image, ...floors].map(i => [i.id, i.from, i.at]));
+    let floors = this.state.images.filter(i => i.from && i.visible), key = JSON.stringify([image, ...floors].map(i => [i.id, i.from, i.at, this._baseOf(i.id)]));
     if (covers.get(image)?.key !== key) covers.set(image, { key, list: list.filter(r => !r.states).flatMap(rect => {
       let own = pictureOf(floors, rect);
       return own && this._baseOf(own.id) !== id ? [] : [{ rect, image: own || image, frames: [own || image], fps: 6, front: true, cover: true }];
@@ -379,21 +398,21 @@ export default class RoomBuilder {
   _cut() {
     let x = this.state.tool === 'sprite' && this._sprite;
     if (!x || !this.state.room || !this._view.iso) return;
-    let cut = cutOf({ x: x.x, y: x.y, z: this._groundAt(x.x, x.y, x.up) }, x.height, this._heights().list);
-    return this.state.images.some(this.state.shows) ? floorCut(this.state.images.filter(i => i.visible), cut) : cut;
+    let z = this._groundAt(x.x, x.y, x.up), cut = cutOf({ x: x.x, y: x.y, z }, x.height, this._heights().list);
+    return this.state.images.some(this.state.shows) ? floorCut(this.state.images.filter(i => i.visible), cut, z) : cut;
   }
 
   // Whether something isn't there any more when all from `cut` up is off
   _isOff(x, cut) {
     if (cut === undefined || (x.cover && !x.image.from)) return false;
-    let area = this._areaOf(x);
-    return (area.z ?? (area.under || area.bottom || 0)) >= cut;
+    return startOf(this._areaOf(x)) >= cut;
   }
 
   _openUp() {
     if (!this.state.room || !this._view.iso) return;
     let cut = this._cut();
     for (let [x, el] of this._placed) Object.assign(el.style, { transition: FADE, opacity: this._isOff(x, cut) ? 0 : '' });
+    this._placeRising();
   }
 
   // The area of the floor that a part, a box or a character stands on
@@ -500,7 +519,7 @@ export default class RoomBuilder {
   _roomPoint(ev) {
     // Not on floors that are off just now
     let cut = this._cut(), { ground } = this._heights();
-    if (cut !== undefined) ground = groundOf([{ visible: true, rects: this._heights().list.filter(r => (r.under || r.bottom || 0) < cut).map(r => r.of) }]);
+    if (cut !== undefined) ground = groundOf([{ visible: true, rects: this._heights().list.filter(r => startOf(r) < cut).map(r => r.of) }]);
     let [x, y, up] = groundAt(this._view, ground, ...this._spot(ev)).map(Math.round);
     return { x, y, up };
   }
@@ -792,13 +811,15 @@ export default class RoomBuilder {
     this._loaded.clear();
     images = images.map(x => this._withUri(x));
     layers = layers.map(x => ({ ...x, autotile: !!x.autotile })); // rooms from before it don't say
-    Object.assign(this.state, { room, layers, layer, images, sprites, solid, effects, sprite: 0, placing: '', fitting: 0, hideTiles: false, menu: '', error: '' });
+    Object.assign(this.state, { room, layers, layer, images, sprites, solid, effects, sprite: 0, placing: '', fitting: 0, lighting: null, hideTiles: false, menu: '', error: '' });
     this._select([]);
     this._lastId = Math.max(...layers.map(x => x.id));
     this._lastImageId = Math.max(0, ...images.map(x => x.id));
     this._lastSpriteId = Math.max(0, ...sprites.map(x => x.id));
     this._elements.clear();
     this._placed.clear();
+    this._rising.clear();
+    this._shaken.clear();
     if (this.state.tool === 'sprite') this.actions.pickTool('sprite');
     this._saved = '';
     this._unsaved = false;
@@ -1021,6 +1042,16 @@ export default class RoomBuilder {
   // Which picture a part shows at a time in seconds
   _frameAt = ({ frames, fps }, t) => Math.floor(t * fps) % frames.length;
 
+  // What the selected rectangles cover on the picture, and the id of the image that shows there. null if none are.
+  _selectedPlace() {
+    let { selected, images } = this.state, { width, height } = this._view;
+    if (!selected.length) return null;
+    let settled = this._heights().list, { x, y, w, h } = bounds(selected.flatMap(r => outline(this._view, settled.find(s => s.of === r) || r)));
+    let left = clamp(Math.floor(x), 0, width - 1), top = clamp(Math.floor(y), 0, height - 1), box = settled.find(s => s.of === selected[0]);
+    let own = (box && pictureOf(images.filter(i => i.visible), box)) || images.find(this.state.shows);
+    return { area: { x: left, y: top, w: clamp(Math.ceil(x + w) - left, 1, width - left), h: clamp(Math.ceil(y + h) - top, 1, height - top) }, image: own?.id };
+  }
+
   // The effects that show now, the same list while nothing changes
   _shownEffects() {
     let { effects, layers } = this.state;
@@ -1030,6 +1061,52 @@ export default class RoomBuilder {
     return this._lit.shown;
   }
 
+  _livingOn = image => this._shownEffects().filter(e => e.image === image.id && LIVING.includes(e.kind) && e.kind !== 'shake');
+
+  _living = new WeakMap(); // by effect, { key, living, ready }
+
+  // An effect on its picture as that is now, or undefined until it's loaded. _living has its promise.
+  _livingOf(effect) {
+    let image = this.state.images.find(i => i.id === effect.image), key = image && image.uri + JSON.stringify(image.at), had = this._living.get(effect);
+    if (!image) return;
+    if (had?.key !== key) {
+      this._living.set(effect, (had = { key }));
+      had.ready = (this._ahead.get(image.uri) || loadImage(image.uri)).then(img => (had.living = new Living(effect, img, image.at, this._view)));
+      had.ready.catch(() => {}); // the room was left meanwhile
+    }
+    return had.living;
+  }
+
+  _rising = new Map(); // by effect, its element
+
+  // The boxes that show parts of an effect's picture, back to front
+  _boxesOf(effect) {
+    return [...this._placed].filter(([x]) => x.cover && x.image.id === effect.image).sort((a, b) => a[1].style.zIndex - b[1].style.zIndex).map(([x]) => x);
+  }
+
+  // Puts steam and the like right in front of the box that it comes from.
+  _placeRising() {
+    for (let [effect, el] of this._rising) {
+      if (!el.isConnected) { this._rising.delete(effect); continue; }
+      let boxes = this._boxesOf(effect), from = sourceOf(effect, this._view, boxes.map(x => x.rect)), part = boxes.find(x => x.rect === from);
+      el.style.zIndex = part ? this._placed.get(part).style.zIndex : 0;
+      Object.assign(el.style, { transition: FADE, opacity: part ? this._placed.get(part).style.opacity : '' });
+    }
+  }
+
+  _shaken = new Set(); // the elements that are off their place
+
+  _shakesOf = part => (part.cover ? this._shownEffects().find(e => e.kind === 'shake' && e.image === part.image.id && shakes(e, outline(this._view, part.rect))) : undefined);
+
+  _shake(t) {
+    if (!this._shaken.size && !this._shownEffects().some(e => e.kind === 'shake')) return;
+    for (let [part, el] of this._placed) {
+      let effect = part.cover && this._shakesOf(part), by = effect ? shakeAt(effect, t) : [0, 0], to = by.some(Boolean) ? `${by[0]}px ${by[1]}px` : '';
+      if (el.style.translate !== to) el.style.translate = to;
+      if (effect) this._shaken.add(el); else this._shaken.delete(el);
+    }
+  }
+
   _moving = new Set(); // { el, show } for each part with frames on the page
   _ambience = null; // the canvas that effects are drawn on
   _motion = 0; // the running loop's
@@ -1037,15 +1114,21 @@ export default class RoomBuilder {
   // Plays frames and effects while a room is open. The browser pauses it in tabs that don't show.
   _animate() {
     cancelAnimationFrame(this._motion);
-    let still = matchMedia('(prefers-reduced-motion: reduce)'), last = -1, drawn;
+    let still = matchMedia('(prefers-reduced-motion: reduce)'), pace = new Pace(), drawn;
     let step = now => {
       if (!this.state.room) return;
       this._motion = requestAnimationFrame(step);
-      let t = still.matches ? 0 : now / 1000, tick = Math.floor(t * 15), effects = this._shownEffects();
-      for (let x of this._moving) if (x.el.isConnected) x.show(t); else this._moving.delete(x);
-      if (!this._ambience || (tick === last && drawn === effects)) return;
-      if (effects.length || drawn?.length) drawAmbience(this._ambience, effects, t);
-      last = tick;
+      let t = still.matches ? 0 : now / 1000, effects = this._shownEffects(), fresh = drawn !== effects || [...this._moving].some(x => x.fresh);
+      if ((!pace.due(now) || this.state.paused) && !fresh) return;
+      for (let x of this._moving) {
+        x.fresh = false;
+        if (x.el.isConnected) x.show(t); else this._moving.delete(x);
+      }
+      this._shake(t);
+      if (!this._ambience) return;
+      let free = effects.filter(e => !e.image);
+      this._ambience.style.display = free.length ? '' : 'none'; // blending takes long, even with nothing in it
+      if (free.length) drawAmbience(this._ambience, free, t);
       drawn = effects;
     };
     this._motion = requestAnimationFrame(step);
@@ -1056,6 +1139,8 @@ export default class RoomBuilder {
     let { images, sprites, hideTiles, partsOn, spritesOn, shows, pictured, iso, boxes } = this.state, among = !pictured(), cut = this._cut();
     let loaded = new Map();
     for (let x of images) loaded.set(x, await loadImage(x.uri));
+    let effects = this._shownEffects(), living = effects.filter(e => images.some(i => i.id === e.image) && LIVING.includes(e.kind) && e.kind !== 'shake');
+    for (let e of living) if (!this._livingOf(e)) await this._living.get(e).ready;
     for (let x of sprites) await this._loadSheet(x.sheet);
     let tiles = await this._tilesCanvas({ boxes: !among, lines: this.state.lines, by: 1 });
     let canvas = document.createElement('canvas');
@@ -1079,6 +1164,20 @@ export default class RoomBuilder {
         ctx.clip();
       }
       ctx.drawImage(img, x, y, w, h);
+      ctx.imageSmoothingEnabled = false;
+      for (let e of living) if (e.image === image.id && shownOn(e, shape && bounds(shape))) {
+        let it = this._livingOf(e);
+        it.draw(t);
+        ctx.drawImage(it.canvas, e.x, e.y, e.w, e.h);
+      }
+      ctx.restore();
+    };
+    let rise = effect => {
+      let over = document.createElement('canvas');
+      mountRising(over, effect)(t);
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(over, effect.x, effect.y, over.width / SCALE, over.height / SCALE);
       ctx.restore();
     };
     let person = x => {
@@ -1089,15 +1188,31 @@ export default class RoomBuilder {
       let on = image?.id ?? null;
       if (image && shows(image)) picture(image);
       let things = [
-        ...partsOn(on).map(p => ({ it: p, at: this._depth(p), draw: () => picture(p.frames[this._frameAt(p, t)], this._shapeOf(p)) })),
+        ...partsOn(on).map(p => ({ it: p, at: this._depth(p), draw: () => {
+          let off = this._shakesOf(p), by = off ? shakeAt(off, t) : [0, 0];
+          ctx.save();
+          ctx.translate(...by);
+          picture(p.frames[this._frameAt(p, t)], this._shapeOf(p));
+          ctx.restore();
+        } })),
         ...(image ? [] : boxes(false)).map(r => ({ it: r, at: 1, draw: () => this._paintBox(ctx, r, this.state.lines) })),
         ...spritesOn(on).map(s => ({ it: s, at: s.y, draw: () => person(s) })),
       ];
       if (iso) things = things.filter(x => !this._isOff(x.it, cut));
       let flat = things.filter(x => !iso && x.it.frames && !x.it.front), rest = things.filter(x => !flat.includes(x));
-      for (let x of [...flat, ...(iso ? arrange(rest, x => this._areaOf(x.it)) : rest.sort((a, b) => a.at - b.at))]) x.draw();
+      let all = [...flat, ...(iso ? arrange(rest, x => this._areaOf(x.it)) : rest.sort((a, b) => a.at - b.at))];
+      // What rises comes right after its box, or after nothing if that isn't there.
+      let from = new Map((image ? this.state.risingOn(image) : []).map(e => {
+        let boxes = partsOn(on).filter(p => p.cover && p.image.id === e.image), order = iso ? arrange(boxes, x => this._areaOf(x)) : boxes, rect = sourceOf(e, this._view, order.map(p => p.rect));
+        return [e, boxes.find(p => p.rect === rect)];
+      }));
+      for (let [e, part] of from) if (!part) rise(e);
+      for (let x of all) {
+        x.draw();
+        for (let [e, part] of from) if (part && part === x.it) rise(e);
+      }
     }
-    let effects = this._shownEffects();
+    effects = effects.filter(e => !e.image);
     if (effects.length) {
       let over = Object.assign(document.createElement('canvas'), { width: canvas.width * SCALE, height: canvas.height * SCALE });
       drawAmbience(over, effects, t);
@@ -1593,6 +1708,7 @@ export default class RoomBuilder {
       if (!sure && !confirm(`Delete the image "${image.name}" from this room?`)) return;
       let { images } = this.state, i = images.indexOf(image);
       this.state.images = images.filter(x => x !== image);
+      if (this.state.effects.some(e => e.image === image.id)) this.state.effects = this.state.effects.filter(e => e.image !== image.id);
       let without = r => ({ ...r, states: r.states.map(s => this._without(s, image.id)) });
       this._replace(new Map(this.state.layers.flatMap(l => l.rects).filter(r => r.states?.some(s => this._without(s, image.id) !== s)).map(r => [r, without(r)])));
       // Its characters go on the one under it.
@@ -1607,7 +1723,7 @@ export default class RoomBuilder {
       let shape = this._shapeOf(part), { x, y, w, h } = bounds(shape);
       Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', zIndex: this._depth(part) });
       if (view.iso) {
-        el.style.clipPath = `polygon(${shape.map(p => `${p[0] - x}px ${p[1] - y}px`).join(', ')})`;
+        if (!part.cover) el.style.clipPath = `polygon(${shape.map(p => `${p[0] - x}px ${p[1] - y}px`).join(', ')})`;
         this._placed.set(part, el);
         this._arrange();
       }
@@ -1619,7 +1735,10 @@ export default class RoomBuilder {
         let x1 = Math.floor(left), y1 = Math.floor(top);
         canvas.width = Math.ceil(left + w / byX) - x1;
         canvas.height = Math.ceil(top + h / byY) - y1;
-        canvas.getContext('2d').drawImage(img, -x1, -y1);
+        let ctx = canvas.getContext('2d');
+        // A room can have many covers, so they're cut out here once, not by the browser each time that it draws them.
+        if (part.cover) trace(ctx, shape.map(p => [(p[0] - place.x) / byX - x1, (p[1] - place.y) / byY - y1])), ctx.clip();
+        ctx.drawImage(img, -x1, -y1);
         Object.assign(canvas.style, { left: (x1 - left) * byX + 'px', top: (y1 - top) * byY + 'px', width: canvas.width * byX + 'px', height: canvas.height * byY + 'px' });
       };
       let shown = -1;
@@ -1703,6 +1822,69 @@ export default class RoomBuilder {
       Object.assign(el, { width: width * SCALE, height: height * SCALE });
       this._ambience = el;
       this._animate();
+    },
+
+    // An effect on an image, or on a part of one
+    mountLight: (el, effect, part) => {
+      let box = part && bounds(this._shapeOf(part)), was, show;
+      this._moving.add({ el, fresh: true, show: t => {
+        let living = this._livingOf(effect);
+        if (!living || (part && this._placed.get(part)?.style.opacity === '0')) return; // it hasn't loaded, or its floor is off
+        if (living !== was) show = mountLiving(el, (was = living), box, part && this._shapeOf(part));
+        show(t);
+      } });
+    },
+
+    mountRising: (el, effect) => {
+      let show = mountRising(el, effect);
+      this._rising.set(effect, el);
+      this._placeRising();
+      this._moving.add({ el, show: t => { if (el.style.opacity !== '0') show(t); } });
+    },
+
+    // Shows on the map where the effect is that's open on the list.
+    mountEffect: (el, { x, y, w, h }) => { el.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`; },
+
+    // Around what's selected, on the picture that shows there, or in the middle of the room
+    addEffect: () => {
+      let place = this._selectedPlace(), { width, height } = this._view, image = place?.image ?? this.state.images[0]?.id;
+      let effect = { kind: image ? 'pulse' : 'glow', color: '#facc15', strength: 0.6, ...(place?.area || { x: Math.round(width / 2) - 60, y: Math.round(height / 2) - 60, w: 120, h: 120 }), ...(image && { image }) };
+      if (this.state.effects.length >= 100) return void (this.state.error = 'A room can have up to 100 effects.');
+      this.state.effects = [...this.state.effects, effect];
+      this.state.lighting = effect;
+      this._save();
+    },
+
+    toggleMotion: () => { this.state.paused = !this.state.paused; },
+
+    openEffect: effect => { this.state.lighting = this.state.lighting === effect ? null : effect; },
+
+    // values has some of its fields. What can't be is left as it was.
+    setEffect: (effect, values) => {
+      let next = { ...effect, ...values }, { width, height } = this._view;
+      if (LIVING.includes(next.kind) && !next.image) next.image = this.state.images[0]?.id;
+      if (!next.image) delete next.image;
+      for (let k of ['x', 'y', 'w', 'h']) next[k] = Math.round(next[k]) || 0;
+      next.x = clamp(next.x, 0, width - 1);
+      next.y = clamp(next.y, 0, height - 1);
+      next.w = clamp(next.w, 1, width - next.x);
+      next.h = clamp(next.h, 1, height - next.y);
+      next = cleanEffect(next, width, height) || { ...effect };
+      this.state.effects = this.state.effects.map(e => (e === effect ? next : e));
+      if (this.state.lighting === effect) this.state.lighting = next;
+      this._save();
+    },
+
+    // Moves it to what's selected.
+    placeEffect: effect => {
+      let place = this._selectedPlace();
+      if (place) this.actions.setEffect(effect, { ...place.area, ...(effect.image && place.image && { image: place.image }) });
+    },
+
+    removeEffect: effect => {
+      this.state.effects = this.state.effects.filter(e => e !== effect);
+      if (this.state.lighting === effect) this.state.lighting = null;
+      this._save();
     },
 
     // The rest are for the states of the selected rectangle.

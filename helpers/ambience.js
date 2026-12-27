@@ -1,8 +1,28 @@
 // Light, moving effects over a room: { kind, x, y, w, h, color, strength }, in whole pixels, with strength from 0 to 1.
 // With `when`, a state's name, they only show while a rectangle is in a state called that.
+// With `image`, an image's id, they belong to that picture and come and go with its floor: see helpers/living.js, which also
+// draws the kinds in LIVING. Those can't do without one, and change the painting itself.
 // Everything follows from the time alone, so the same moment always looks the same. They're drawn to be blended with
 // "screen": they only ever add light.
 export let KINDS = ['glow', 'mist', 'fireflies', 'embers', 'smoke', 'leaves', 'eyes', 'glimmer'];
+export let LIVING = ['ripple', 'glint', 'pulse', 'blink', 'text', 'bars', 'radar', 'graph', 'shake'];
+// How many times a second things move. All of them do at once: each time, the browser draws the whole room again, which takes
+// long on slow computers, however small the change is.
+export let BEAT = 12;
+// Says when it's time for the next beat. Where drawing the room takes long, beats get rarer, down to about 2 a second, so that at
+// least half of the time is left for walking. Effects go by the time, so they're as fast as ever, only less smooth.
+export class Pace {
+  at = -Infinity;
+  cost = 16; // ms that a frame takes in which something moved
+  // Ask in every frame, with its time in ms.
+  due(now) {
+    if (this.drew && now - this.at < 1500) this.cost += (now - this.at - this.cost) * 0.25; // longer ones are from pauses
+    this.drew = false;
+    if (now - this.at < Math.min(500, Math.max(1000 / BEAT, this.cost * 2)) - 4) return false;
+    this.at = now;
+    return (this.drew = true);
+  }
+}
 export let SCALE = 0.5; // canvas pixels per room pixel, so that they look as chunky as pixel art
 
 let rand = n => { let x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -117,8 +137,9 @@ export function drawAmbience(canvas, effects, t) {
 }
 
 // From an outside program or a file, checked. Gives null if it can't be right.
-export function cleanEffect({ kind, x, y, w, h, color, strength = 0.5, when }, width, height) {
+export function cleanEffect({ kind, x, y, w, h, color, strength = 0.5, when, image, slope }, width, height) {
   let whole = [x, y, w, h].every(Number.isInteger), inside = x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= width && y + h <= height;
-  let fine = KINDS.includes(kind) && whole && inside && /^#[\da-f]{6}$/i.test(color) && strength >= 0 && strength <= 1 && typeof strength === 'number' && (when === undefined || (typeof when === 'string' && when.trim() && when.length <= 200));
-  return fine ? { kind, x, y, w, h, color, strength, ...(when && { when: when.trim() }) } : null;
+  let owned = LIVING.includes(kind) ? Number.isInteger(image) : KINDS.includes(kind) && (image === undefined || Number.isInteger(image));
+  let fine = owned && (slope === undefined || (Number.isFinite(slope) && Math.abs(slope) <= 2)) && whole && inside && /^#[\da-f]{6}$/i.test(color) && strength >= 0 && strength <= 1 && typeof strength === 'number' && (when === undefined || (typeof when === 'string' && when.trim() && when.length <= 200));
+  return fine ? { kind, x, y, w, h, color, strength, ...(when && { when: when.trim() }), ...(image !== undefined && { image }), ...(slope && { slope }) } : null;
 }

@@ -127,14 +127,33 @@ export function bottomOf(rect, list) {
 // Where the lowest bridge over a rectangle begins, or undefined if it's under none
 let ceilingOf = (rect, bridges) => { let over = bridges.filter(b => b !== rect && b.under >= (rect.tall || 0) && meet(b, rect)).map(b => b.under); return over.length ? Math.min(...over) : undefined; };
 
+// How high up the floor begins that a tall rectangle belongs to, by the bridge that it stands on or is. Bridges that begin
+// just below that one's underside are the same floor. Whatever belongs to a floor comes and goes with it.
+let SLAB = 24;
+let deckOf = (rect, bottom, bridges) => {
+  let from = rect.under || Math.max(0, ...bridges.filter(b => b.under <= bottom && meet(b, rect)).map(b => b.under));
+  return Math.min(from, ...bridges.filter(b => b.under > from - SLAB && b.tall > from).map(b => b.under));
+};
+
+// Something small that hangs right under another that hangs, like a hook on its cable, comes and goes with that one. This is
+// where the one at the top of them begins, or undefined for what doesn't hang so.
+let SMALL = 48;
+let hangOf = (rect, bridges) => {
+  let over = rect.under && Math.max(rect.w, rect.h) < SMALL && bridges.find(b => b.under === rect.tall && Math.max(b.w, b.h) < SMALL && meet(b, rect));
+  return over ? hangOf(over, bridges) ?? over.under : undefined;
+};
+
+// How high up something begins, as for being cut off: an area from areaOfPerson, areaOfThing or settle
+export let startOf = ({ z, hang, under, bottom }) => z ?? hang ?? (under || bottom || 0);
+
 // The tall ones among rectangles, bottom layer to top, each as a copy with the `bottom` it stands on, the `ceiling` over
-// it if it's under a bridge, and itself as `of`. They're the same copies while nothing about them changes.
+// it if it's under a bridge, the `deck` where its floor begins, what it hangs from (`hang`), and itself as `of`. They're the same copies while nothing about them changes.
 let settled = new WeakMap();
 export function settle(rects) {
   let list = rects.filter(r => r.tall), bridges = list.filter(r => r.under);
   return list.map(r => {
-    let bottom = bottomOf(r, list), ceiling = ceilingOf(r, bridges), had = settled.get(r);
-    if (!had || had.bottom !== bottom || had.ceiling !== ceiling) settled.set(r, (had = { ...r, bottom, ...(ceiling !== undefined && { ceiling }), of: r }));
+    let bottom = bottomOf(r, list), ceiling = ceilingOf(r, bridges), hang = hangOf(r, bridges), deck = hang ?? deckOf(r, bottom, bridges), had = settled.get(r);
+    if (!had || had.bottom !== bottom || had.ceiling !== ceiling || had.deck !== deck || had.hang !== hang) settled.set(r, (had = { ...r, bottom, deck, ...(hang !== undefined && { hang }), ...(ceiling !== undefined && { ceiling }), of: r }));
     return had;
   });
 }
@@ -268,12 +287,14 @@ function rise({ x, y, z }, box) {
 let hides = (b, a) => compare(a, b) < 0 && (b.z !== undefined || b.thing || b.flat || !b.tall || rise(a, b) > LEDGE);
 
 // How high the building has to be cut off for someone in it to show: where the lowest box begins that's over them and hides
-// some of them, or undefined if none does. Upper floors do, but not walls or stairs that stand on the same floor.
+// some of them, or undefined if none does. Upper floors do, but not walls or stairs that stand on the same floor, nor on
+// the one that they're about to step onto, whose own bridge isn't over them any more. What's narrower on the picture than
+// they are, such as a cable, can't hide them: it would only make things flash as they walk past.
 export function cutOf({ x, y, z }, height, boxes) {
   let cut;
   for (let r of boxes) {
-    let from = r.under || r.bottom || 0;
-    if (from <= z || from >= cut) continue;
+    let from = r.deck;
+    if (r.w + r.h < height * 0.4 || from <= z || from >= cut) continue;
     // Along the line to whoever looks, which gets as much higher as it gets nearer, from their feet, waist and head
     for (let up of [0, height / 2, height * 0.8]) for (let side of [-height / 5, 0, height / 5]) {
       let px = x + side / 2, py = y - side / 2, near = Math.max(0, r.x - px, r.y - py, from - z - up), far = Math.min(r.x + r.w - px, r.y + r.h - py, r.tall - z - up);
@@ -287,8 +308,13 @@ export function cutOf({ x, y, z }, height, boxes) {
 // than the box does. undefined if that's the room's own.
 export let pictureOf = (images, box) => images.reduce((best, i) => (i.from && i.from <= (box.under || box.bottom || 0) && !(best?.from >= i.from) ? i : best), undefined);
 
-// Where a floor's picture starts that has to go for all to show that `cut` does: whole pictures come off, not parts of them
-export let floorCut = (images, cut) => (cut === undefined ? undefined : images.reduce((most, i) => (i.from && i.from <= cut && !(most >= i.from) ? i.from : most), undefined));
+// Where a floor's picture starts that has to go for all to show that `cut` does: whole pictures come off, not parts of them.
+// Except the picture of what someone at z stands among, such as a crane's cable: only what's from `cut` up comes off that one.
+export function floorCut(images, cut, z = -1) {
+  if (cut === undefined) return;
+  let from = images.reduce((most, i) => (i.from && i.from <= cut && !(most >= i.from) ? i.from : most), undefined);
+  return from <= z + 0.5 ? cut : from;
+}
 
 // Where an image goes on a room's picture, in px: where it says (`at`), or covering all of it, centered, as object-cover does
 export function placeOf({ naturalWidth, naturalHeight }, { width, height }, at) {

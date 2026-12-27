@@ -1,4 +1,4 @@
-import { KINDS, cleanEffect } from './ambience.js';
+import { KINDS, LIVING, cleanEffect } from './ambience.js';
 import { DIRS, HEIGHT } from './characters.js';
 import { keys, remove } from './db.js';
 import { imageKeys } from './image-store.js';
@@ -339,10 +339,14 @@ export function harness(app) {
     }],
     'states.next': ['() goes on to the next state of the selected rectangles, as Enter does', () => { picked(); if (!app._nextState()) fail('None of them has several states'); return selection(); }],
 
-    'effects.set': ['{effects: [{kind, x, y, w, h, color, strength?, when?}, ...]} puts these moving lights over the room, in place of those there were, or none with []. kind is glow (flickers, like a fire\'s light), mist (drifts), fireflies, embers (sparks that rise from the bottom of the area), smoke (from the middle of the bottom), leaves (blow across), eyes (one pair, that blinks) or glimmer (glints on water). color is like "#ffa040", strength from 0 to 1. Positions are on the picture, in isometric rooms too (see spot.get). when is the name of a state, to show it only while a rectangle is in it. state.get lists them', a => {
+    'effects.set': ['{effects: [{kind, x, y, w, h, color, strength?, when?, image?, slope?}, ...]} puts these moving things over the room, in place of those there were, or none with []. With image, one belongs to that picture: it is hidden by what is in front of it and fades with its floor. These need one, and change the painting itself: ripple (light on water), glint (reflections on a floor), pulse (a machine\'s light that breathes) and blink (small lamps, each on its own) only touch pixels with the hue of color; text, bars, radar and graph fill a screen (slope: how many px it goes down per px to the right, such as -0.5); shake trembles the boxes that are all in the area. The others: glow (flickers, like a fire\'s light), mist (drifts), fireflies, embers (sparks that rise from the bottom of the area), smoke (from the middle of the bottom), leaves (blow across), eyes (one pair, that blinks) or glimmer (glints on water). color is like "#ffa040", strength from 0 to 1. Positions are on the picture, in isometric rooms too (see spot.get). when is the name of a state, to show it only while a rectangle is in it. state.get lists them', a => {
       let { width, height } = picture();
-      let all = (Array.isArray(a.effects) && a.effects.length <= 100 ? a.effects : fail('effects should be a list, of up to 100')).map((e, i) => cleanEffect(e || {}, width, height) || fail(`Effect ${i + 1} can't be right: kind should be one of ${KINDS.join(', ')}, positions whole px inside the room, color like "#ffa040" and strength from 0 to 1`));
+      let all = (Array.isArray(a.effects) && a.effects.length <= 100 ? a.effects : fail('effects should be a list, of up to 100')).map((e, i) => {
+        let own = e?.image === undefined || e.image === null ? undefined : image(e.image).id;
+        return cleanEffect({ ...e, image: own }, width, height) || fail(`Effect ${i + 1} can't be right: kind should be one of ${[...KINDS, ...LIVING].join(', ')}, positions whole px inside the room, color like "#ffa040" and strength from 0 to 1. ${LIVING.join(', ')} need an image`);
+      });
       state.effects = all;
+      state.lighting = null;
       app._save();
       return all;
     }],
@@ -449,6 +453,7 @@ export function harness(app) {
     }],
     'view.picture': ['{at = 0} a PNG of the room as it looks now, images and tiles, without the selection (use --out). at is a time in seconds, for what moves', async ({ at = 0 }) => file(await app._pictureCanvas(at >= 0 ? at : fail('at should be 0 or more')), room().name + ' view')],
     'view.lines': ['{visible} shows lines around every tile and box, on the page and in the PNGs that Export PNG saves there', a => { if (state.lines !== flag(a.visible, 'visible')) actions.toggleLines(); return { lines: state.lines }; }],
+    'view.motion': ['{on} plays or pauses everything that moves by itself, on the page', ({ on }) => { room(); state.paused = !on; return { playing: !state.paused }; }],
     'view.scroll': ['{x, y, tiles?} scrolls so that this spot is in the middle, as far as it can, until the selected character walks', a => {
       room();
       let [left, top] = picture().to(length(a.x, 'x', a.tiles), length(a.y, 'y', a.tiles));

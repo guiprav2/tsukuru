@@ -1,14 +1,15 @@
 // A room as elements, for core/tsu_room.js: its painting, things with states, characters and effects. It shows them the
 // way the room builder does.
-import { SCALE, drawAmbience, cleanEffect } from '../helpers/ambience.js';
+import { LIVING, Pace, SCALE, drawAmbience, cleanEffect } from '../helpers/ambience.js';
 import { autotile } from '../helpers/autotile.js';
 import { loadCharacter, stepOf, showCharacter } from '../helpers/characters.js';
 import { footOf, passes, slide, solidMap, standAt } from '../helpers/collision.js';
 import { load, urlOf } from '../helpers/data.js';
+import { Living, mountLiving, mountRising, shakeAt, shakes, shownOn, sourceOf, trace } from '../helpers/living.js';
 import { keepPicture } from '../helpers/pictures.js';
 import { holds } from '../helpers/room-extras.js';
 import { upgradeRoom } from '../helpers/room-format.js';
-import { areaOfPerson, areaOfThing, arrange, baseOf, bounds, cutOf, FADE, floorCut, groundOf, outline, pictureOf, placeOf, placesOf, settle, swell, viewOf } from '../helpers/view.js';
+import { areaOfPerson, areaOfThing, arrange, baseOf, bounds, cutOf, FADE, floorCut, groundOf, outline, pictureOf, placeOf, placesOf, settle, startOf, swell, viewOf } from '../helpers/view.js';
 import { slug } from '../helpers/tips.js';
 
 let COLORS = { glow: '#fbbf24', mist: '#cbd5e1', fireflies: '#d9f99d', embers: '#fb923c', smoke: '#94a3b8', leaves: '#a3a35a', eyes: '#fde047', glimmer: '#e0f2fe' }; // for effects without one
@@ -32,6 +33,8 @@ export default class Scene {
 
   covers = []; // the pieces of the painting over tall rectangles, which hide who's behind them
   parts = [];
+  shaking = [];
+  pace = new Pace();
   people = []; // { ...sprite, el, figure, sheet, walking, solid }. In isometric rooms, `up` is how high they are
   solids = null;
   lit = [];
@@ -51,6 +54,7 @@ export default class Scene {
       img.src = this.images.get(id).src;
       if (at) Object.assign(img.style, { inset: 'auto', left: at.x + 'px', top: at.y + 'px', width: at.w + 'px', height: at.h + 'px', objectFit: 'fill' });
       this.el.append(img);
+      this.light(this.el, id);
     }
     for (let r of this.rects) {
       // Also an element for things that only have a name, so that tips can point at them
@@ -67,15 +71,21 @@ export default class Scene {
       this.boxes = settle(room.layers.filter(l => l.visible).flatMap(l => l.rects));
       for (let rect of this.boxes.filter(r => !r.states)) {
         let own = pictureOf(this.floors, rect), shape = own ? swell(outline(this.view, rect)) : outline(this.view, rect), box = bounds(shape), el = d.el('div', { class: 'Room-cover absolute overflow-hidden pointer-events-none' });
-        Object.assign(el.style, { left: box.x + 'px', top: box.y + 'px', width: box.w + 'px', height: box.h + 'px', clipPath: `polygon(${shape.map(([x, y]) => `${x - box.x}px ${y - box.y}px`).join(', ')})` });
+        Object.assign(el.style, { left: box.x + 'px', top: box.y + 'px', width: box.w + 'px', height: box.h + 'px' });
         for (let img of own ? [this.images.get(own.id)] : shown) {
           let canvas = d.el('canvas', { class: 'absolute max-w-none' });
           el.append(canvas);
-          this.draw({ canvas, box }, img);
+          this.draw({ canvas, box, cut: shape }, img); // cut out once, not by the browser each time that it draws them
         }
+        for (let id of own ? [own.id] : room.images.filter(i => shown.includes(this.images.get(i.id))).map(i => i.id)) this.light(el, id, box, shape);
         this.el.append(el);
-        this.covers.push({ el, area: rect, own });
+        this.covers.push({ el, area: rect, own, shape: outline(this.view, rect) });
       }
+    }
+    for (let effect of room.effects || []) if (effect.image && !LIVING.includes(effect.kind)) {
+      let el = d.el('canvas', { class: 'Room-rising absolute max-w-none pointer-events-none' });
+      this.moving.push({ el, effect, rises: true, show: mountRising(el, effect) });
+      this.el.append(el);
     }
     this.sky = d.el('canvas', { class: 'Room-effects absolute inset-0 size-full mix-blend-screen pointer-events-none [image-rendering:pixelated]' });
     Object.assign(this.sky, { width: width * SCALE, height: height * SCALE });
@@ -84,10 +94,27 @@ export default class Scene {
     this.refresh();
   }
 
+  moving = []; // { el, effect, show(t), rises } for each effect that belongs to a picture (helpers/living.js)
+  living = new Map(); // by effect
+
+  // Puts the effects that change an image over it, or over a part of it
+  light(parent, id, box, shape) {
+    for (let effect of this.room.effects || []) {
+      if (effect.image !== id || !LIVING.includes(effect.kind) || effect.kind === 'shake' || !shownOn(effect, box)) continue;
+      let img = this.images.get(id), el = d.el('canvas', { class: 'Room-light absolute max-w-none pointer-events-none' });
+      if (!this.living.has(effect)) this.living.set(effect, new Living(effect, img, this.at.get(img), this));
+      parent.append(el);
+      this.moving.push({ el, effect, parent: box && parent, show: mountLiving(el, this.living.get(effect), box, shape) });
+    }
+  }
+
   // The effects that show in the states there are now, and things' depth
   refresh() {
     let on = new Set(this.rects.filter(r => r.states).map(r => r.states[r.state].name));
-    this.lit = [...(this.room.effects || []).filter(e => !e.when || on.has(e.when)), ...this.extra.values()];
+    let now = (this.room.effects || []).filter(e => !e.when || on.has(e.when));
+    for (let x of this.moving) x.el.style.display = now.includes(x.effect) ? '' : 'none';
+    this.shaking = now.filter(e => e.kind === 'shake');
+    this.lit = [...now.filter(e => !e.image), ...this.extra.values()];
     for (let r of this.rects) if (r.states) {
       let s = r.states[r.state];
       r.frames = [s.image, ...(s.frames || [])].map(id => this.images.get(id)).filter(Boolean);
@@ -191,11 +218,19 @@ export default class Scene {
     if (!this.view.iso) return;
     let areaOf = x => x.area || areaOfPerson(x.x - (x.follows ? 1 : 0), x.y - (x.follows ? 1 : 0), x.up || 0, this.high?.over(x.x, x.y, x.up || 0));
     arrange([...this.covers, ...this.rects.filter(r => r.states), ...this.people], areaOf).forEach((x, i) => { x.el.style.zIndex = x.z ?? i + 1; });
-    if (!this.floors.length) return;
+    if (this.floors.length) this.openUp(areaOf);
+    // What rises is right in front of the box that it comes from.
+    for (let x of this.moving) if (x.rises) {
+      let from = this.covers.filter(c => (c.own ? c.own.id === x.effect.image : !this.floors.some(f => f.id === x.effect.image))).sort((a, b) => a.el.style.zIndex - b.el.style.zIndex), source = sourceOf(x.effect, this.view, from.map(c => c.area)), cover = from.find(c => c.area === source);
+      Object.assign(x.el.style, { zIndex: cover?.el.style.zIndex ?? 0, transition: FADE, opacity: cover?.el.style.opacity ?? '' });
+    }
+  }
+
+  openUp(areaOf) {
     // Floors over the hero that hide them come off, with everything on those.
-    let hero = this.person('hero'), cut = hero && floorCut(this.floors, cutOf({ x: hero.x, y: hero.y, z: hero.up || 0 }, hero.height, this.boxes));
+    let hero = this.person('hero'), cut = hero && floorCut(this.floors, cutOf({ x: hero.x, y: hero.y, z: hero.up || 0 }, hero.height, this.boxes), hero.up || 0);
     for (let x of [...this.covers, ...this.rects.filter(r => r.states), ...this.people]) {
-      let { z, under, bottom } = areaOf(x), off = !(this.covers.includes(x) && !x.own) && (z ?? (under || bottom || 0)) >= cut;
+      let off = !(this.covers.includes(x) && !x.own) && startOf(areaOf(x)) >= cut;
       Object.assign(x.el.style, { transition: FADE, opacity: off ? 0 : '' });
     }
   }
@@ -245,19 +280,23 @@ export default class Scene {
       let img = r.frames[Math.floor(t * (r.states[r.state].fps || 6)) % r.frames.length];
       if (img !== r.shown) this.draw(r, (r.shown = img));
     }
-    let tick = Math.floor(t * 15);
-    if (tick === this.tick) return;
-    this.tick = tick;
-    drawAmbience(this.sky, this.lit, t);
+    if (!this.pace.due(performance.now()) && this.tick !== -1) return;
+    this.tick = 0;
+    for (let x of this.moving) if (x.el.style.display !== 'none' && (x.parent || x.el).style.opacity !== '0') x.show(t);
+    for (let e of this.shaking) for (let c of this.covers) if ((!c.own || c.own.id === e.image) && shakes(e, c.shape)) c.el.style.translate = shakeAt(e, t).map(n => n + 'px').join(' ');
+    this.sky.style.display = this.lit.length ? '' : 'none'; // blending takes long, even with nothing in it
+    if (this.lit.length) drawAmbience(this.sky, this.lit, t);
   }
 
   // The part of an image under a rectangle
-  draw({ canvas, box }, img) {
+  draw({ canvas, box, cut }, img) {
     let place = placeOf(img, this, this.at.get(img)), byX = place.w / img.naturalWidth, byY = place.h / img.naturalHeight;
     let left = (box.x - place.x) / byX, top = (box.y - place.y) / byY;
     let x = Math.floor(left), y = Math.floor(top), w = Math.ceil(left + box.w / byX) - x, h = Math.ceil(top + box.h / byY) - y;
     Object.assign(canvas, { width: w, height: h });
-    canvas.getContext('2d').drawImage(img, -x, -y);
+    let ctx = canvas.getContext('2d');
+    if (cut) trace(ctx, cut.map(p => [(p[0] - place.x) / byX - x, (p[1] - place.y) / byY - y])), ctx.clip();
+    ctx.drawImage(img, -x, -y);
     Object.assign(canvas.style, { left: (x - left) * byX + 'px', top: (y - top) * byY + 'px', width: w * byX + 'px', height: h * byY + 'px' });
   }
 }

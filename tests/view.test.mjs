@@ -230,6 +230,13 @@ test('floors over someone are cut off where they hide them', () => {
   assert.equal(cutOf({ x: 100, y: 100, z: 120 }, 92, boxes), 228);
   assert.equal(cutOf({ x: 300, y: 100, z: 240 }, 92, boxes), undefined); // the small top floor is behind them
   assert.equal(cutOf({ x: 470, y: 470, z: 0 }, 92, boxes), undefined); // nearer than the floors' edge hides them
+  // What stands on a floor comes and goes with it, also for someone on the last steps up to it.
+  let more = settle([floor(1), { x: 100, y: 100, w: 48, h: 48, tall: 200 }, { x: 100, y: 100, w: 20, h: 20, tall: 230 }, { x: 500, y: 100, w: 20, h: 20, under: 110, tall: 200 }, { x: 0, y: 0, w: 480, h: 480, under: 300, tall: 312 }]);
+  assert.deepEqual(more.map(r => r.deck), [108, 108, 108, 108, 300]);
+  assert.deepEqual([100, 107, 108, 114, 120].map(z => cutOf({ x: 90, y: 90, z }, 92, more)), [108, 108, 300, 300, 300]);
+  // A cable is too thin to hide anyone, but a beam isn't.
+  let hangs = w => cutOf({ x: 100, y: 100, z: 0 }, 112, settle([{ x: 110, y: 110, w, h: 8, under: 20, tall: 300 }]));
+  assert.deepEqual([hangs(8), hangs(80)], [undefined, 20]);
 });
 
 test('something far back above a floor makes no circle with the floor over both', () => {
@@ -243,6 +250,8 @@ test('each box shows the picture of its own floor', async () => {
   let own = box => pictureOf(images, box)?.id;
   assert.deepEqual([own({ tall: 108, bottom: 0 }), own({ tall: 120, under: 108 }), own({ tall: 228, bottom: 120 }), own({ tall: 240, under: 228 }), own({ tall: 432, bottom: 360 })], [undefined, 2, 2, 3, 3]);
   assert.deepEqual([undefined, 50, 108, 120, 240, 348].map(cut => floorCut(images, cut)), [undefined, undefined, 108, 108, 228, 228]);
+  assert.equal(floorCut(images, 300, 240), 300); // nobody goes off with the floor they're on
+  assert.equal(floorCut(images, 300, 120), 228);
   assert.deepEqual(swell([[0, 10], [20, 0], [40, 10], [20, 20]]), [[-1, 10], [20, -1], [41, 10], [20, 21]]);
   let pack = async from => unpackRoom(await packRoom({ name: 'R', ...room, layers: [{ id: 1, name: 'A', visible: true, autotile: false, rects: [] }], layer: 1, images: [{ id: 1, name: 'F', visible: true, from, blob: new Blob(['x'], { type: 'image/png' }) }] }), []);
   assert.equal((await pack(108)).images[0].from, 108);

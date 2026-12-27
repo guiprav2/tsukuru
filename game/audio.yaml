@@ -50,4 +50,5 @@ music:
   forest: { file: forest, length: 47.0588, volume: 0.88 } # The Road Wants You
   phantoms: { file: phantoms, length: 70.2439, volume: 0.79 } # The Hand That Points Backward
   den: { file: den, length: 66.2069, volume: 0.88 } # Slow Breathing
+  reactor: { file: reactor, length: 85.3333, volume: 0.71 } # Under the Red Crane
   ending: { file: ending, length: 51.8919, volume: 1.07 } # I Can Smell Bread

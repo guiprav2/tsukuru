@@ -99,7 +99,7 @@ export async function unpackRoom(blob, colors) {
   ids(sprites, 'characters');
 
   let effects = list(json.effects ?? [], 'effects').map(e => cleanEffect(e, picture.width, picture.height));
-  ok(effects.length <= 100 && effects.every(Boolean), 'effects');
+  ok(effects.length <= 100 && effects.every(e => e && (e.image === undefined || images.some(i => i.id === e.image))), 'effects');
 
   return {
     name: label(json.name, 'Room'), ...frame, layers, layer: layers.some(l => l.id === json.layer) ? json.layer : layers[0].id,

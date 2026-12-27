@@ -264,13 +264,22 @@
                     draggable="false"
                     class="absolute inset-0 size-full object-cover"
                     wf-onattach="post('roomBuilder.mountPicture', _1, image)"
-                  />
+                  /><canvas
+                    wf-map="effect of state.roomBuilder.lightsOn(image)"
+                    class="pointer-events-none absolute max-w-none"
+                    wf-onattach="post('roomBuilder.mountLight', _1, effect)"
+                  ></canvas>
                   <div
                     wf-map="part of state.roomBuilder.partsOn(image.id)"
                     class="visible absolute overflow-hidden"
                     wf-onattach="post('roomBuilder.mountPart', _1, part)"
                   >
                     <canvas class="absolute"></canvas>
+                    <canvas
+                      wf-map="effect of state.roomBuilder.lightsIn(part)"
+                      class="pointer-events-none absolute max-w-none"
+                      wf-onattach="post('roomBuilder.mountLight', _1, effect, part)"
+                    ></canvas>
                   </div>
                   <div
                     wf-map="sprite of state.roomBuilder.spritesOn(image.id)"
@@ -283,11 +292,21 @@
                     ></div>
                     <div data-figure="" class="absolute"></div>
                   </div>
+                  <canvas
+                    wf-map="effect of state.roomBuilder.risingOn(image)"
+                    class="visible pointer-events-none absolute max-w-none"
+                    wf-onattach="post('roomBuilder.mountRising', _1, effect)"
+                  ></canvas>
                 </div>
                 <canvas
                   class="pointer-events-none absolute inset-0 size-full mix-blend-screen [image-rendering:pixelated]"
                   wf-onattach="post('roomBuilder.mountAmbience', _1)"
                 ></canvas>
+                <div
+                  wf-map="effect of state.roomBuilder.lighting ? [state.roomBuilder.lighting] : []"
+                  class="pointer-events-none absolute border-2 border-dashed border-amber-400 shadow-[0_0_0_1px_#0008]"
+                  wf-onattach="post('roomBuilder.mountEffect', _1, effect)"
+                ></div>
                 <div
                   class="absolute inset-0"
                   wf-class="{{state.roomBuilder.pictured() ? 'opacity-40' : '-z-10'}} {{state.roomBuilder.hideTiles ? 'invisible' : ''}}"
@@ -902,6 +921,202 @@
                       wf-onchange="post('roomBuilder.setFloor', image, event.target.value)"
                       value=""
                   /></label>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="Motion mt-2 shrink-0 border-t border-stone-200 pt-2">
+            <div class="flex items-center justify-between pb-2 pl-2">
+              <h2 class="text-base font-semibold">Motion</h2>
+              <button
+                type="button"
+                title="Pause or play everything that moves"
+                aria-label="Pause or play everything that moves"
+                class="ml-auto mr-1.5 size-7 rounded hover:bg-stone-100 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                wf-onclick="post('roomBuilder.toggleMotion')"
+                value=""
+              >
+                <i
+                  class="nf text-xs"
+                  wf-class="{{state.roomBuilder.paused ? 'nf-fa-play' : 'nf-fa-pause'}}"
+                ></i></button
+              ><button
+                type="button"
+                title="Add a moving light, screen or steam, on the selected rectangles if there are any"
+                class="flex h-7 items-center gap-1.5 rounded bg-stone-200 px-2.5 font-semibold shadow-[0_2px_0_#78716c] hover:bg-stone-100 active:translate-y-px active:shadow-[0_1px_0_#78716c] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+                wf-onclick="post('roomBuilder.addEffect')"
+                value=""
+              >
+                <i class="nf nf-fa-plus text-xs"></i>Add
+              </button>
+            </div>
+            <div class="flex max-h-72 flex-col gap-1 overflow-y-auto">
+              <div
+                wf-map="effect of state.roomBuilder.effects"
+                class="shrink-0 rounded"
+                wf-class="{{state.roomBuilder.lighting === effect ? 'bg-stone-100' : ''}}"
+              >
+                <div
+                  class="flex h-9 items-center gap-2 rounded px-2 hover:bg-stone-100"
+                >
+                  <span
+                    class="size-3 shrink-0 rounded-full shadow-[inset_0_0_0_1px_#0003]"
+                    wf-onattach="_1.style.backgroundColor = effect.color"
+                  ></span
+                  ><button
+                    type="button"
+                    title="Change it, and show where it is"
+                    class="flex h-7 min-w-0 flex-1 items-baseline gap-1.5 overflow-hidden rounded text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                    wf-onclick="post('roomBuilder.openEffect', effect)"
+                    value=""
+                  >
+                    <span class="max-w-36 shrink-0 truncate"
+                      >{{state.roomBuilder.effectName(effect)}}</span
+                    ><span class="min-w-0 truncate text-xs text-stone-500"
+                      >{{state.roomBuilder.imageName(effect)}}</span
+                    ></button
+                  ><button
+                    type="button"
+                    title="Delete it"
+                    class="size-6 shrink-0 rounded hover:bg-red-600 hover:text-white cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                    wf-onclick="post('roomBuilder.removeEffect', effect)"
+                    value=""
+                  >
+                    <i class="nf nf-fa-trash text-xs"></i>
+                  </button>
+                </div>
+                <div
+                  wf-if="state.roomBuilder.lighting === effect"
+                  class="flex flex-col gap-1.5 p-2 pt-0 text-xs font-semibold"
+                >
+                  <label class="flex items-center gap-1.5"
+                    ><span class="w-12 shrink-0">Kind</span
+                    ><select
+                      class="h-7 min-w-0 flex-1 rounded bg-white px-1 font-normal focus-visible:outline-2 focus-visible:outline-amber-500"
+                      wf-onattach="setTimeout(() =&gt; _1.value = effect.kind)"
+                      wf-onchange="post('roomBuilder.setEffect', effect, { kind: event.target.value })"
+                      value="{{k.name}}"
+                    >
+                      <option
+                        wf-map="k of state.roomBuilder.effectKinds"
+                        wf-onattach="_1.value = k.kind"
+                        value="{{k.name}}"
+                        selected=""
+                      >
+                        {{k.name}}
+                      </option>
+                    </select></label
+                  >
+                  <label
+                    class="flex items-center gap-1.5"
+                    title="The picture that it belongs to. It's hidden by what's in front of that, and fades with its floor"
+                    ><span class="w-12 shrink-0">Image</span
+                    ><select
+                      class="h-7 min-w-0 flex-1 rounded bg-white px-1 font-normal focus-visible:outline-2 focus-visible:outline-amber-500"
+                      wf-onattach="setTimeout(() =&gt; _1.value = effect.image ?? '')"
+                      wf-onchange="post('roomBuilder.setEffect', effect, { image: Number(event.target.value) || undefined })"
+                      value=""
+                    >
+                      <option
+                        value=""
+                        wf-disabled="state.roomBuilder.needsImage(effect)"
+                        selected=""
+                      >
+                        The whole room
+                      </option>
+                      <option
+                        wf-map="image of state.roomBuilder.images.toReversed()"
+                        wf-onattach="_1.value = image.id"
+                        value="{{image.name}}"
+                      >
+                        {{image.name}}
+                      </option>
+                    </select></label
+                  >
+                  <label
+                    class="flex items-center gap-1.5"
+                    title="Its light. Glowing, shimmering, glinting and blinking only change parts of the picture that have about this color"
+                    ><span class="w-12 shrink-0">Color</span
+                    ><input
+                      type="color"
+                      class="h-7 w-10 shrink-0 cursor-pointer rounded bg-white p-0.5 focus-visible:outline-2 focus-visible:outline-amber-500"
+                      wf-onattach="_1.value = effect.color"
+                      wf-onchange="post('roomBuilder.setEffect', effect, { color: event.target.value })"
+                      value="#000000" /><input
+                      type="range"
+                      min="0"
+                      max="1"
+                      step="0.05"
+                      title="How strong it is"
+                      aria-label="How strong it is"
+                      class="min-w-0 flex-1 cursor-pointer accent-amber-500"
+                      wf-onattach="_1.value = effect.strength"
+                      wf-onchange="post('roomBuilder.setEffect', effect, { strength: event.target.valueAsNumber })"
+                      value="0.5"
+                  /></label>
+                  <div class="grid grid-cols-2 gap-1.5">
+                    <label class="flex items-center gap-1.5"
+                      ><span class="w-10 shrink-0">Left</span
+                      ><input
+                        type="number"
+                        step="1"
+                        class="h-7 w-full min-w-0 rounded bg-white px-1.5 font-normal tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500"
+                        wf-onattach="_1.value = effect.x"
+                        wf-onchange="post('roomBuilder.setEffect', effect, { x: event.target.valueAsNumber || 0 })"
+                        value="" /></label
+                    ><label class="flex items-center gap-1.5"
+                      ><span class="w-10 shrink-0">Top</span
+                      ><input
+                        type="number"
+                        step="1"
+                        class="h-7 w-full min-w-0 rounded bg-white px-1.5 font-normal tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500"
+                        wf-onattach="_1.value = effect.y"
+                        wf-onchange="post('roomBuilder.setEffect', effect, { y: event.target.valueAsNumber || 0 })"
+                        value="" /></label
+                    ><label class="flex items-center gap-1.5"
+                      ><span class="w-10 shrink-0">Width</span
+                      ><input
+                        type="number"
+                        step="1"
+                        class="h-7 w-full min-w-0 rounded bg-white px-1.5 font-normal tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500"
+                        wf-onattach="_1.value = effect.w"
+                        wf-onchange="post('roomBuilder.setEffect', effect, { w: event.target.valueAsNumber || 0 })"
+                        value="" /></label
+                    ><label class="flex items-center gap-1.5"
+                      ><span class="w-10 shrink-0">Height</span
+                      ><input
+                        type="number"
+                        step="1"
+                        class="h-7 w-full min-w-0 rounded bg-white px-1.5 font-normal tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500"
+                        wf-onattach="_1.value = effect.h"
+                        wf-onchange="post('roomBuilder.setEffect', effect, { h: event.target.valueAsNumber || 0 })"
+                        value=""
+                    /></label>
+                  </div>
+                  <label
+                    wf-if="state.roomBuilder.isScreen(effect) || effect.kind === 'blink'"
+                    class="flex items-center justify-between gap-1.5"
+                    title="How far it goes down for each px to the right. Negative goes up. Walls of isometric rooms have 0.5 or -0.5"
+                    >Slope<input
+                      type="number"
+                      min="-2"
+                      max="2"
+                      step="0.05"
+                      class="h-7 w-16 rounded bg-white px-1.5 font-normal tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500"
+                      wf-onattach="_1.value = effect.slope || 0"
+                      wf-onchange="post('roomBuilder.setEffect', effect, { slope: event.target.valueAsNumber || 0 })"
+                      value=""
+                  /></label>
+                  <button
+                    type="button"
+                    title="Move it to where the selected rectangles are on the picture"
+                    class="h-7 w-full rounded bg-stone-200 hover:bg-white cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 disabled:opacity-40 disabled:pointer-events-none"
+                    wf-disabled="!state.roomBuilder.selected.length"
+                    wf-onclick="post('roomBuilder.placeEffect', effect)"
+                    value=""
+                  >
+                    Put on the selection
+                  </button>
                 </div>
               </div>
             </div>
