@@ -1,12 +1,31 @@
 // Everything the browser keeps for a project is here, in IndexedDB: 'images' has rooms' image files, and 'kv' any other
 // values, by key. Nothing goes in localStorage.
-let NAME = 'tsukuru', VERSION = 2, STORES = ['images', 'kv'];
+import { TILE, upgradeRoom } from './room-format.js';
+
+let NAME = 'tsukuru', VERSION = 3, STORES = ['images', 'kv'];
 let opening = null;
+
+// Version 3 has all rooms in pixels (helpers/room-format.js). It's one transaction with the new version itself, so either
+// every room is converted or nothing changes, and pages from before it can't open the storage any more. A room that
+// doesn't come out in whole pixels stays as it was.
+function toPixels(kv) {
+  let cursor = kv.openCursor(within('room.'));
+  cursor.onsuccess = () => {
+    let at = cursor.result;
+    if (!at) return;
+    let room = at.value?.layers && upgradeRoom(at.value);
+    if (room && room !== at.value && room.layers.every(l => l.rects.every(r => [r.x, r.y, r.w, r.h].every(Number.isInteger)))) at.update(room);
+    at.continue();
+  };
+  let list = kv.get('rooms');
+  list.onsuccess = () => list.result && kv.put(list.result.map(x => ({ ...x, tile: x.tile ?? TILE })), 'rooms');
+}
 
 let open = () => (opening ||= new Promise((resolve, reject) => {
   let req = indexedDB.open(NAME, VERSION);
-  req.onupgradeneeded = () => {
+  req.onupgradeneeded = ev => {
     for (let name of STORES) if (!req.result.objectStoreNames.contains(name)) req.result.createObjectStore(name);
+    if (ev.oldVersion && ev.oldVersion < 3) toPixels(req.transaction.objectStore('kv'));
   };
   req.onsuccess = () => {
     let db = req.result;

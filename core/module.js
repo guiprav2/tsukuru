@@ -13,6 +13,11 @@ export default class Module {
     this.props = props;
   }
 
+  // The font of its text: a family (helpers/fonts.js) from whoever pushed it, or from its data. Without one, the game's.
+  // Its markup has wf-class="{{this.props.module.fontClass}}".
+  get font() { return this.props.font ?? this.data?.font; }
+  get fontClass() { return this.engine.fontClass(this.font); }
+
   // Instead of the global ones: these stand still while the module is paused, and are gone once it exits.
   setTimeout(fn, ms = 0, ...args) { return this._timers.add(() => fn(...args), ms, false); }
   setInterval(fn, ms = 0, ...args) { return this._timers.add(() => fn(...args), ms, true); }

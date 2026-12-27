@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Measures and checks maps. All positions are room pixels (a tile is 32), whatever size a picture has.
+"""Measures and checks maps. All positions are room pixels, whatever size a picture has.
 Nothing here changes a room. It uses the one open in the builder, or with --room x.zip an exported one, or with
---size 28x21 (in tiles) none at all, which is enough for pictures. These go before the command.
+--size 28x21 (in tiles, of 32 px or --tile) none at all, which is enough for pictures. These go before the command.
 
   mapkit.py ruler ART OUT --box x1,y1,x2,y2 [--zoom 6]   part of a picture, enlarged, with a labeled grid, to measure edges
   mapkit.py outline ART OUT                              a picture with the room's rectangles outlined on it, at 2x
@@ -43,12 +43,16 @@ def zipped():
                 room_file = zipfile.ZipFile(io.BytesIO(open(d + '/room.zip', 'rb').read()))
     return room_file
 
-def room(): return json.loads(zipped().read('room.json'))
+def room():
+    r = json.loads(zipped().read('room.json')); by = 32 if r.get('version', 1) < 2 else 1  # they were in tiles before
+    for l in r['layers']:
+        for t in l['rects']: t.update({n: t[n] * by for n in 'xywh'})
+    return r
 
 def room_size():
-    if a.size: cols, rows = map(int, a.size.split('x'))
-    else: cols, rows = room()['cols'], room()['rows']
-    return cols * 32, rows * 32
+    if a.size: (cols, rows), tile = map(int, a.size.split('x')), a.tile
+    else: r = room(); cols, rows, tile = r['cols'], r['rows'], r.get('tile', 32)
+    return cols * tile, rows * tile
 
 def load(path):
     if not path.startswith('image:'): data = open(path, 'rb').read()
@@ -81,7 +85,7 @@ def outline(a, size):
     colors = [(255, 0, 255), (0, 255, 255), (255, 255, 0), (0, 255, 0), (255, 80, 80), (120, 160, 255), (255, 160, 0), (255, 255, 255)]
     for i, layer in enumerate(l for l in room()['layers'] if l['visible']):
         for r in layer['rects']:
-            d.rectangle((64 * r['x'], 64 * r['y'], 64 * (r['x'] + r['w']) - 1, 64 * (r['y'] + r['h']) - 1), outline=colors[i % 8], width=2)
+            d.rectangle((2 * r['x'], 2 * r['y'], 2 * (r['x'] + r['w']) - 1, 2 * (r['y'] + r['h']) - 1), outline=colors[i % 8], width=2)
         print(layer['name'], colors[i % 8])
     im.save(a.out)
 
@@ -139,8 +143,8 @@ def over(a, size):
 def solids(size, states):
     """How solid each pixel is, from 0 to 1, made like _solids in controllers/RoomBuilder.js"""
     r = room(); shown = [l for l in r['layers'] if l['visible']]; solid = np.zeros((size[1], size[0])); fine = 4
-    code = f"let {{ autotile }} = await import({json.dumps('file://' + os.path.join(HERE, '../helpers/autotile.js'))}); let {{ layers, cols, rows }} = JSON.parse(require('fs').readFileSync(0)); console.log(JSON.stringify(layers.map(l => l.autotile ? autotile(l.rects, cols, rows) : [])))"
-    run = subprocess.run(['node', '-e', '(async () => {' + code + '})()'], input=json.dumps({**r, 'layers': shown}), capture_output=True, text=True)
+    code = f"let {{ autotile }} = await import({json.dumps('file://' + os.path.join(HERE, '../helpers/autotile.js'))}); let {{ layers, width, height, tile }} = JSON.parse(require('fs').readFileSync(0)); console.log(JSON.stringify(layers.map(l => l.autotile ? autotile(l.rects, width, height, tile) : [])))"
+    run = subprocess.run(['node', '-e', '(async () => {' + code + '})()'], input=json.dumps({'tile': 32, **r, 'layers': shown, 'width': size[0], 'height': size[1]}), capture_output=True, text=True)
     if run.returncode: sys.exit(run.stderr)
     def put(cover, on):
         nonlocal solid
@@ -167,7 +171,7 @@ def solids(size, states):
     for l, shapes in zip(shown, json.loads(run.stdout)):
         for shape in shapes: put(path(shape['d']), shape['color'] in r['solid'])
         for t in l['rects']:
-            area = [t[n] * 32 for n in 'xywh']; high = None
+            area = [t[n] for n in 'xywh']; high = None
             if t.get('states'): high = next((s for s in t['states'] if s['name'] in states), t['states'][t['state']])['solid']
             if high is None:
                 if not l['autotile']: put(box(*area), t['color'] in r['solid'])
@@ -201,7 +205,7 @@ def reach(a, size):
     if a.out:
         im = np.full((H, W, 3), 225.0); im[seen] = (90, 220, 90); im *= (1 - 0.75 * solid)[..., None]; Image.fromarray(im.astype(np.uint8)).save(a.out)
 
-p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument('--room', help='an exported room (.zip), instead of the open one'); p.add_argument('--size', help='in tiles, like 28x21, to work on pictures without a room'); s = p.add_subparsers(dest='cmd', required=True)
+p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument('--room', help='an exported room (.zip), instead of the open one'); p.add_argument('--size', help='in tiles, like 28x21, to work on pictures without a room'); p.add_argument('--tile', type=int, default=32, help='px, for --size'); s = p.add_subparsers(dest='cmd', required=True)
 def command(fn, *more, art=True, out=True):
     c = s.add_parser(fn.__name__); c.set_defaults(fn=fn)
     if art: c.add_argument('art')

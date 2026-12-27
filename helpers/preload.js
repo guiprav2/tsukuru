@@ -1,10 +1,11 @@
 // Loads everything a game uses before it starts, and keeps it, so that nothing pops in later or has to be waited for.
 // It begins at the project's config (game/game.yaml) and follows every path it finds: in .yaml and .json files, and in
 // the strings of scripts. What data only names is found too: `rooms` and `data` of the config (rooms' folders, and
-// game/<name>.yaml), characters' sheets, and the files in audio.yaml. Under `preload`, the config lists anything else.
+// game/<name>.yaml), characters' sheets, fonts, and the files in audio.yaml. Under `preload`, the config lists anything else.
 import { loadSound } from './audio.js';
 import { loadCharacter } from './characters.js';
 import { keep, load, urlOf } from './data.js';
+import { loadFont } from './fonts.js';
 import { keepPicture } from './pictures.js';
 
 let PATH = /^(media|game|games|core|kits)\/[\w\-./ ]+\.(png|jpe?g|webp|gif|mp4|webm|ogg|js|yaml|json)$/i;
@@ -16,6 +17,11 @@ function* strings(x) {
   else if (x && typeof x === 'object') for (let y of Object.values(x)) yield* strings(y);
 }
 
+// Every font family in a value: whatever is under `font`, or something like `titleFont`
+function* fonts(x) {
+  if (x && typeof x === 'object') for (let [k, y] of Object.entries(x)) if (/^font$|Font$/.test(k) && typeof y === 'string') yield y; else yield* fonts(y);
+}
+
 // onProgress(done, total) hears of each. The total grows while more is found. Gives the paths that failed.
 export async function preload(configPath, onProgress = () => {}) {
   let seen = new Set(), queue = [], failed = [], done = 0;
@@ -25,9 +31,14 @@ export async function preload(configPath, onProgress = () => {}) {
     first ? queue.unshift(path) : queue.push(path);
   };
 
+  let addFont = family => {
+    if (!seen.has('font:' + family)) seen.add('font:' + family), queue.push('font:' + family);
+  };
+
   let read = async path => {
     let value = await load(path);
     keep(path, value);
+    for (let x of fonts(value)) addFont(x);
     if (path === configPath) {
       let root = value.root || 'game';
       for (let id of value.rooms || []) add(`${root}/rooms/${id}/room.json`, true);
@@ -50,10 +61,12 @@ export async function preload(configPath, onProgress = () => {}) {
   let script = async path => {
     let blob = await fetch(urlOf(path)).then(res => (res.ok ? res.text() : Promise.reject(new Error(`There's no ${path}`))));
     for (let line of blob.split('\n')) if (!/^\s*\/\//.test(line)) for (let [, x] of line.matchAll(/['"`]([^'"`]+)['"`]/g)) add(x);
+    for (let [, x] of blob.replace(/^\s*\/\/.*$/gm, '').matchAll(/\b(?:font|\w+Font):\s*['"`]([^'"`$]+)['"`]/g)) addFont(x);
     await import(urlOf(path));
   };
 
   let one = async path => {
+    if (path.startsWith('font:')) return loadFont(path.slice(5));
     if (/\.(yaml|json)$/.test(path)) return read(path);
     if (path.endsWith('.js')) return script(path);
     if (path.endsWith('.ogg')) return loadSound(path);

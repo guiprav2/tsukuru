@@ -30,7 +30,8 @@
     <div>
       <div
         id="TsuDialog"
-        class="Dialog-screen absolute inset-0 z-10 flex cursor-pointer flex-col items-center justify-end gap-2 px-4 pb-[3vh] font-[Sonetto] text-white select-none"
+        class="Dialog-screen absolute inset-0 z-10 flex cursor-pointer flex-col items-center justify-end gap-2 px-4 pb-[3vh] text-white select-none"
+        wf-class="{{this.props.module.fontClass}}"
         wf-onclick="post('engine.call', this.props.module, 'go')"
       >
         <div
@@ -55,6 +56,7 @@
         </div>
         <div
           class="Dialog-box flex h-[clamp(150px,27vh,300px)] w-full max-w-5xl gap-5 border-solid border-[16px] [border-image-source:url('../media/window/classic.png')] [border-image-slice:16_fill] [border-image-repeat:stretch] [text-shadow:0_2px_2px_rgba(0,0,0,0.7)]"
+          wf-class="{{this.props.module.engine.fontClass(this.props.module.line.font)}}"
         >
           <img
             wf-if="this.props.module.line.portrait"

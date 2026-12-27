@@ -1,6 +1,7 @@
 // What someone says, a line at a time, over the module below. Props:
-//   lines     [{ who, text, mood }]. who is a key of game/characters.yaml, or any name, or nothing for the narrator
+//   lines     [{ who, text, portrait, font }]. who is a key of game/characters.yaml, or any name, or nothing for the narrator
 //   choices   after the last line, [text, ...]. Gives the index of the one picked
+//   font      a family for all of it, choices too. Without it, each line has its own, or its character's, or the game's
 //   cancel    what L gives instead, if it's allowed
 // Scripts have it as say() and choose() (core/script.js).
 import Module from './module.js';
@@ -16,10 +17,10 @@ export default class Dialog extends Module {
 
   async enter() {
     let cast = await this.engine.table('characters');
-    this.lines = this.props.lines.map(({ who, text, portrait }) => {
+    this.lines = this.props.lines.map(({ who, text, portrait, font }) => {
       let known = cast[who] || {};
       portrait = portrait ?? known.portrait;
-      return { name: known.name ?? who ?? '', text: String(text), portrait, blip: this.engine.hasSfx(known.blip) ? known.blip : 'text' };
+      return { name: known.name ?? who ?? '', text: String(text), portrait, font: font ?? this.props.font ?? known.font, blip: this.engine.hasSfx(known.blip) ? known.blip : 'text' };
     });
     this.next();
     return this.engine.over(renderComponent('TsuDialog', { module: this }));

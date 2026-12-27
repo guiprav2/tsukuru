@@ -30,7 +30,8 @@
     <div>
       <div
         id="TsuRoom"
-        class="Room-screen relative overflow-hidden bg-black font-[Sonetto] text-white select-none"
+        class="Room-screen relative overflow-hidden bg-black text-white select-none"
+        wf-class="{{this.props.module.fontClass}}"
       >
         <div
           data-stage=""
@@ -43,7 +44,7 @@
         ></div>
         <div
           class="Room-title pointer-events-none absolute inset-x-0 top-[7vh] flex justify-center transition-opacity duration-500"
-          wf-class="{{this.props.module.title ? 'opacity-100' : 'opacity-0'}}"
+          wf-class="{{this.props.module.engine.fontClass(this.props.module.titleFont)}} {{this.props.module.title ? 'opacity-100' : 'opacity-0'}}"
         >
           <div
             class="max-w-[80vw] truncate bg-linear-to-r from-transparent via-black/75 to-transparent px-24 py-2 text-[clamp(22px,4.4vh,46px)] text-amber-100 [text-shadow:0_2px_3px_black]"
@@ -54,6 +55,7 @@
         <div
           wf-if="this.props.module.toast"
           class="Room-toast pointer-events-none absolute inset-x-0 bottom-[8vh] flex justify-center"
+          wf-class="{{this.props.module.engine.fontClass(this.props.module.toastFont)}}"
         >
           <div
             class="max-w-[80vw] truncate rounded-full bg-black/75 px-6 py-2 text-[clamp(16px,2.8vh,28px)] ring-1 ring-amber-200/40"

@@ -17,21 +17,21 @@ export async function stats(engine, who) {
 }
 
 // Adds to scripts (core/script.js):
-//   await s.give(item, count = 1, { quiet })   s.take(item, count = 1)   s.has(item)
-//   s.gold                    how much there is. await s.earn(n), and s.pay(n), which is false without enough
-//   await s.shop(name)        opens a shop from game/shops.yaml
+//   await s.give(item, count = 1, { quiet, font })   s.take(item, count = 1)   s.has(item)
+//   s.gold                    how much there is. await s.earn(n, { quiet, font }), and s.pay(n), which is false without enough
+//   await s.shop(name, { font })   opens a shop from game/shops.yaml, which can have a font too
 //   s.rest()                  the party is as good as new.   s.recruit(who), s.dismiss(who)
 export function script(s) {
   let rpg = () => s.engine.play.rpg;
   Object.defineProperty(s, 'gold', { get: () => rpg().gold });
   Object.assign(s, {
     has: id => (rpg().items[id] || 0) > 0,
-    give: async (id, count = 1, { quiet = false } = {}) => {
+    give: async (id, count = 1, { quiet = false, font } = {}) => {
       let item = (await items(s.engine))[id];
       if (!item) throw new Error(`There's no item "${id}" in game/items.yaml`);
       rpg().items[id] = (rpg().items[id] || 0) + count;
       s.sfx('item');
-      if (!quiet) await s.say(null, `Got ${count > 1 ? `${count} × ` : ''}${item.name}!${item.about ? `\n${item.about}` : ''}`);
+      if (!quiet) await s.say(null, `Got ${count > 1 ? `${count} × ` : ''}${item.name}!${item.about ? `\n${item.about}` : ''}`, { font });
     },
     take: (id, count = 1) => {
       let { items } = rpg();
@@ -39,13 +39,13 @@ export function script(s) {
       if (!(items[id] -= count)) delete items[id];
       return true;
     },
-    earn: async (n, { quiet = false } = {}) => {
+    earn: async (n, { quiet = false, font } = {}) => {
       rpg().gold += n;
       s.sfx('coin');
-      if (!quiet) await s.say(null, `Got ${n} coins.`);
+      if (!quiet) await s.say(null, `Got ${n} coins.`, { font });
     },
     pay: n => rpg().gold >= n && ((rpg().gold -= n), s.sfx('coin'), true),
-    shop: name => s.engine.run('kits/rpg/tsu_shop.js', { shop: name }),
+    shop: (name, { font } = {}) => s.engine.run('kits/rpg/tsu_shop.js', { shop: name, font }),
     rest: () => { rpg().hurt = {}; rpg().spent = {}; },
     recruit: who => { if (!rpg().party.includes(who)) rpg().party.push(who); },
     dismiss: who => { rpg().party = rpg().party.filter(x => x !== who); },

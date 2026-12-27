@@ -27,18 +27,18 @@ export function solidMap(width, height, draw) {
 // say how many px of it are solid, from its bottom: above that, what's under it counts. shapesOf(layer) gives an
 // autotile layer's shapes (helpers/autotile.js).
 export function paintSolids(ctx, { layers, solid, shapesOf }) {
-  let TILE = 32, over = color => (ctx.globalCompositeOperation = solid.includes(color) ? 'source-over' : 'destination-out');
+  let over = color => (ctx.globalCompositeOperation = solid.includes(color) ? 'source-over' : 'destination-out');
   for (let layer of layers) {
     if (layer.autotile) for (let { color, d } of shapesOf(layer)) over(color), ctx.fill(new Path2D(d));
     for (let { x, y, w, h, color, states, state } of layer.rects) {
       let high = states?.[state].solid ?? null;
       if (high === null && layer.autotile) continue;
-      if (high === null) over(color), ctx.fillRect(x * TILE, y * TILE, w * TILE, h * TILE);
+      if (high === null) over(color), ctx.fillRect(x, y, w, h);
       else {
-        if (layer.autotile) (ctx.globalCompositeOperation = 'destination-out'), ctx.fillRect(x * TILE, y * TILE, w * TILE, h * TILE);
-        let tall = Math.min(high, h * TILE);
+        if (layer.autotile) (ctx.globalCompositeOperation = 'destination-out'), ctx.fillRect(x, y, w, h);
+        let tall = Math.min(high, h);
         ctx.globalCompositeOperation = 'source-over';
-        ctx.fillRect(x * TILE, (y + h) * TILE - tall, w * TILE, tall);
+        ctx.fillRect(x, y + h - tall, w, tall);
       }
     }
   }

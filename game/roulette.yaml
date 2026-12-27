@@ -1,6 +1,7 @@
 # Roulette:EX — full game config (picked from the hub selector).
 id: roulette
 title: "Roulette:EX"
+font: Sonetto Regular # or any family of Google Fonts, like Pirata One
 root: game
 first:
   module: core/tsu_loading.js

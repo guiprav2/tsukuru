@@ -52,7 +52,8 @@
           ></video>
           <p
             wf-if="this.props.module.slide.text"
-            class="Boot-text relative max-w-3xl max-h-96 overflow-hidden px-8 text-center font-[Sonetto] text-[clamp(20px,4vh,44px)] whitespace-pre-line text-stone-100"
+            class="Boot-text relative max-w-3xl max-h-96 overflow-hidden px-8 text-center text-[clamp(20px,4vh,44px)] whitespace-pre-line text-stone-100"
+            wf-class="{{this.props.module.engine.fontClass(this.props.module.slide.font ?? this.props.module.font)}}"
           >
             {{this.props.module.slide.text}}
           </p>

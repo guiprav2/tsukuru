@@ -1,4 +1,4 @@
-// The room builder's rooms, in IndexedDB: a list of { id, name, cols, rows }, and for each room what's in it, with the
+// The room builder's rooms, in IndexedDB: a list of { id, name, cols, rows, tile }, and for each room what's in it, with the
 // keys of its images' files (helpers/image-store.js).
 import { get, set, tell, transact, within } from './db.js';
 import { getImage, imageKeys, putImage } from './image-store.js';

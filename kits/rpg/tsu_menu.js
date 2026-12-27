@@ -1,4 +1,5 @@
-// The menu that I opens: the party, items, the current goal, saving, and leaving for the title.
+// The menu that I opens: the party, items, the current goal, saving, and leaving for the title. In the config, it's
+// `menu: kits/rpg/tsu_menu.js`, or `menu: { module: kits/rpg/tsu_menu.js, font: Pirata One }`, which is for what it opens too.
 import Module from '../../core/module.js';
 import Menu from '../../core/menu.js';
 import { items, stats } from './index.js';
@@ -48,7 +49,7 @@ export default class RpgMenu extends Module {
   }
 
   async pick(i = this.menu.at) {
-    let { id } = this.main[i], { engine } = this;
+    let { id } = this.main[i], { engine, font } = this;
     this.at = 'main';
     this.menu.at = i;
     engine.sfx('select');
@@ -56,10 +57,10 @@ export default class RpgMenu extends Module {
       this.at = 'items';
       this.bagMenu.start();
     }
-    if (id === 'save') engine.push('core/tsu_save_game.js');
-    if (id === 'load') engine.push('core/tsu_load_game.js');
+    if (id === 'save') engine.push('core/tsu_save_game.js', { font });
+    if (id === 'load') engine.push('core/tsu_load_game.js', { font });
     if (id === 'title') {
-      let sure = await engine.run('core/tsu_dialog.js', { lines: [{ text: 'Leave for the title? What isn\'t saved will be lost.' }], choices: ['Stay', 'Leave'], cancel: 0 });
+      let sure = await engine.run('core/tsu_dialog.js', { lines: [{ text: 'Leave for the title? What isn\'t saved will be lost.' }], choices: ['Stay', 'Leave'], font, cancel: 0 });
       if (sure === 1) await engine.leaveGame();
     }
   }

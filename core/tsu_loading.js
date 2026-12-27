@@ -1,6 +1,6 @@
 // The loading screen: a character walks along while everything the game uses is loaded (helpers/preload.js), and then
 // `then` takes its place. The engine shows it first, with what's under `loading` in the project's config:
-//   loading: { character: kael, lines: [Winding the clocks…, Counting the pies…] }
+//   loading: { character: kael, lines: [Winding the clocks…, Counting the pies…], font: Pirata One }
 import Module from './module.js';
 import { preload } from '../helpers/preload.js';
 import { loadCharacter, showCharacter } from '../helpers/characters.js';

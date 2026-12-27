@@ -3,6 +3,7 @@
 //   logo: media/title/logo.png                # or title: some text
 //   music: title                              # a name from the audio file
 //   footer: text at the bottom
+//   font: Pirata One                          # for all of it, and titleFont for the title alone
 //   menu:                                     # each has a label, and one of:
 //     - { label: New Game, launch: core/tsu_room.js, props: { room: meadow } }    # starts playing, from nothing
 //     - { label: Continue, module: core/tsu_load_game.js, when: saves }           # pushes a module over the title
@@ -11,7 +12,7 @@
 //     - { label: Mode, switch: mode, options: [Easy, Medium, Hard] }              # one with names
 //     - { label: Credits, action: game/actions/credits.js }                       # calls what that exports
 //     - { label: Other Game, game: game/other.yaml }                               # restarts the engine on that config
-//   `when: saves` greys an item out until there's a saved game.
+//   A menu's item can have a font too. `when: saves` greys an item out until there's a saved game.
 import Module from './module.js';
 import Menu from './menu.js';
 import { load } from '../helpers/data.js';
@@ -103,7 +104,7 @@ export default class Title extends Module {
     try {
       if (item.game) await engine.actions.start(engine._home, item.game);
       else if (item.launch) await engine.launch(item.launch, item.props);
-      else if (item.module) await engine.push(item.module, item.props);
+      else if (item.module) await engine.push(item.module, { font: this.font, ...item.props });
       else if (item.action) await (await engine.action(item.action))({ engine, module: this, params: item.params || {} });
       else this.back();
     } catch (err) {

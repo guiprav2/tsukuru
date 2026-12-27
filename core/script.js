@@ -3,6 +3,7 @@
 //   s.params, s.from, s.button       as set in the room, the rectangle or character it belongs to, and what was pressed
 //   s.play, s.flags, s.vars          the game's state, all of it saved
 //   await s.say(who, text, ...)      someone says it. More texts are more pages. who can be null
+//                                    Whatever shows text takes { font: 'Pirata One' } last, instead of the game's font
 //   await s.tell(text, ...)          the narrator, without fading the room in first
 //   await s.choose(who, text, [..])  gives the index of the choice picked, or -1 for L
 //   s.set(flag, on = true)           characters whose conditions change come and go when the script is done, or on s.cast()
@@ -12,7 +13,7 @@
 //   await s.walk(who, [dir, px], …)  someone, or 'hero', walks. s.face(who, dir) turns them
 //   await s.add({ name, sheet, x, y, .. }), s.leave(who)  someone who's only in this scene. s.change(who, {...}) changes how
 //                                    they are: x, y, dir, height, lying, float (px up), filter (CSS), alpha, z (depth), solid
-//   await s.wait(ms), s.fade(dark, ms), s.toast(text), s.sfx(name), s.music(name), s.look(who or {x, y} or null)
+//   await s.wait(ms), s.fade(dark, ms), s.toast(text, { font }), s.sfx(name), s.music(name), s.look(who or {x, y} or null)
 //   s.join(who), s.part(who)         someone follows the hero, or stops
 //   await s.run(path, params)        another script
 import { STEP } from './scene.js';
@@ -21,15 +22,17 @@ export function makeScript(room, { from = null, params = {}, button = null } = {
   let { engine } = room, light = () => room.dark && room.fade(false);
   let person = who => (who === 'hero' ? room.hero : typeof who === 'string' ? room.scene.person(who) : who) || (() => { throw new Error(`there's nobody called "${who}" in ${room.scene.id}`); })();
   let talk = (lines, more) => engine.run('core/tsu_dialog.js', { lines, ...more });
+  // Splits what follows the texts, like { font }, off them
+  let split = texts => (typeof texts.at(-1) === 'object' && texts.at(-1) ? [texts.slice(0, -1), texts.at(-1)] : [texts, {}]);
   let s = {
     engine, room, from, params, button,
     get play() { return engine.play; },
     get flags() { return engine.play.flags; },
     get vars() { return engine.play.vars; },
     get hero() { return room.hero; },
-    say: async (who, ...texts) => { await light(); await talk(texts.map(text => ({ who, text }))); },
-    tell: (...texts) => talk(texts.map(text => ({ who: null, text }))),
-    choose: async (who, text, choices, { start = 0 } = {}) => { await light(); return talk([{ who, text }], { choices, start, cancel: -1 }); },
+    say: async (who, ...rest) => { let [texts, { font }] = split(rest); await light(); await talk(texts.map(text => ({ who, text })), { font }); },
+    tell: (...rest) => { let [texts, { font }] = split(rest); return talk(texts.map(text => ({ who: null, text })), { font }); },
+    choose: async (who, text, choices, { start = 0, font } = {}) => { await light(); return talk([{ who, text }], { choices, start, font, cancel: -1 }); },
     set: (flag, on = true) => { if (on) engine.play.flags[flag] = on; else delete engine.play.flags[flag]; },
     cast: () => room.scene.cast(),
     state: (name, to) => (to === undefined ? room.scene.stateOf(name) : room.scene.setState(name, to)),
@@ -65,7 +68,7 @@ export function makeScript(room, { from = null, params = {}, button = null } = {
     person,
     wait: ms => room.wait(ms),
     fade: (dark = true, ms) => room.fade(dark, ms),
-    toast: text => room.say(text),
+    toast: (text, how) => room.say(text, how),
     sfx: name => engine.sfx(name),
     music: (name, how) => engine.music(name, how),
     look: who => { room.focus = who ? (typeof who === 'string' ? person(who) : who) : null; },

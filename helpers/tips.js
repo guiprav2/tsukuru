@@ -1,6 +1,8 @@
 // Points at parts of the page for the user: a box of text with an arrow, and a ring around the part. The harness uses it
 // (ui.tip), and so can tours. Every part of the pages has a semantic class to find it by, Block-element--modifiers, such
 // as Room-thing--fountain. Names in modifiers are snake_case: see slug.
+import { fontClass } from './fonts.js';
+
 let NAME = /^[A-Z][A-Za-z0-9]*-[a-z]/, SIDES = ['top', 'bottom', 'right', 'left'];
 export let slug = s => String(s ?? '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '') || '_';
 
@@ -48,7 +50,7 @@ let tips = [], next = 1, layer = null, frame = 0;
 
 // Shows a tip until untip, or for `duration` seconds. With an id that's showing, takes its place. reveal(target) can
 // bring a part that isn't on the page yet into it first, like one in a closed menu. With wait, it's done once it's gone.
-export async function tip({ target, text = '', title = '', duration, side = 'auto', id, wait }, reveal) {
+export async function tip({ target, text = '', title = '', duration, side = 'auto', id, wait, font }, reveal) {
   if (!target) throw new Error('Say what to point at: a semantic class (see ui.targets) or a CSS selector');
   if (side !== 'auto' && !SIDES.includes(side)) throw new Error(`side is auto, ${SIDES.join(', ')}`);
   await reveal?.(target);
@@ -67,7 +69,7 @@ export async function tip({ target, text = '', title = '', duration, side = 'aut
   }
   let ring = d.el('div', { class: 'absolute rounded-lg ring-4 ring-amber-400 shadow-[0_0_24px_4px_rgba(251,191,36,0.6)] animate-pulse' });
   let arrow = d.el('span', { class: 'absolute size-3 rotate-45 bg-stone-900' });
-  let box = d.el('div', { class: 'absolute w-max max-w-sm rounded-lg bg-stone-900 px-4 py-3 text-base leading-snug text-white shadow-2xl' }, [
+  let box = d.el('div', { class: `${fontClass(font)} absolute w-max max-w-sm rounded-lg bg-stone-900 px-4 py-3 text-base leading-snug text-white shadow-2xl` }, [
     arrow, title && d.el('strong', { class: 'relative mb-1 block text-lg font-semibold' }, String(title)),
     d.el('span', { class: 'relative block whitespace-pre-line' }, String(text)),
   ].filter(Boolean));

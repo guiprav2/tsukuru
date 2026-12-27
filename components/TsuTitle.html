@@ -30,7 +30,8 @@
     <div>
       <div
         id="TsuTitle"
-        class="Title-screen relative overflow-hidden bg-stone-950 font-[Sonetto] text-white select-none"
+        class="Title-screen relative overflow-hidden bg-stone-950 text-white select-none"
+        wf-class="{{this.props.module.fontClass}}"
       >
         <img
           wf-if="this.props.module.data.background &amp;&amp; !this.props.module.video"
@@ -63,6 +64,7 @@
             <h1
               wf-if="this.props.module.data.title"
               class="max-w-[90vw] truncate px-4 text-[clamp(48px,15vh,170px)] leading-none text-amber-100 [text-shadow:0_4px_0_rgba(69,26,3,0.9),0_0_40px_rgba(251,191,36,0.45)]"
+              wf-class="{{this.props.module.engine.fontClass(this.props.module.data.titleFont ?? this.props.module.font)}}"
             >
               {{this.props.module.data.title}}
             </h1>
@@ -87,7 +89,7 @@
                 wf-map="x of this.props.module.items"
                 type="button"
                 class="Title-item flex cursor-pointer items-center gap-3 rounded px-3 py-1.5 text-left text-[clamp(18px,3vh,32px)] leading-tight outline-none"
-                wf-class="{{x.off ? 'opacity-40' : ''}} {{x === this.props.module.menu.item ? 'bg-white/15 text-amber-200' : ''}}"
+                wf-class="{{this.props.module.engine.fontClass(x.font ?? this.props.module.font)}} {{x.off ? 'opacity-40' : ''}} {{x === this.props.module.menu.item ? 'bg-white/15 text-amber-200' : ''}}"
                 wf-onclick="post('engine.call', this.props.module, 'pick', this.props.module.items.indexOf(x))"
                 wf-onmouseenter="post('engine.call', this.props.module, 'point', this.props.module.items.indexOf(x))"
                 value=""

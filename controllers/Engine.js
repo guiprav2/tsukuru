@@ -4,6 +4,7 @@ import Stack from '../core/stack.js';
 import Input from '../helpers/input.js';
 import { check, forget, load, urlOf } from '../helpers/data.js';
 import { dropPictures } from '../helpers/pictures.js';
+import { dropFonts, fontClass, loadFont, setDefaultFont } from '../helpers/fonts.js';
 import { get, set } from '../helpers/db.js';
 import { playMusic, playSfx, setVolume, stopMusic } from '../helpers/audio.js';
 
@@ -61,6 +62,8 @@ export default class Engine {
     this._game = null;
     try {
       this._config = await load(path);
+      setDefaultFont(this._config.font ?? 'Sonetto Regular');
+      await loadFont(this._config.font, { wait: 4000 }).catch(err => console.warn(err.message)); // plain text is better than none
       this._audio = await load(this._config.audio || 'game/audio.yaml', { or: {} });
       this._kits = await Promise.all((this._config.kits || []).map(x => import(urlOf(x))));
       this.state.settings = { music: 1, sfx: 1, ...this._config.settings, ...(await get(this._key('settings')).catch(() => null)) };
@@ -82,6 +85,8 @@ export default class Engine {
     this._stack = null;
     this.music(null);
     await stack.clear();
+    setDefaultFont(null);
+    dropFonts();
     if (root !== this._home || root.previousSibling !== this._anchor) root.remove();
     Object.assign(this.state, { running: false, modules: [], play: {} });
   };
@@ -90,7 +95,7 @@ export default class Engine {
     console.error(err);
     this.state.error = err.message;
     this._notice?.remove();
-    this._notice = d.el('div', { class: 'Engine-error fixed inset-x-0 bottom-0 z-[900] cursor-pointer bg-red-900 px-4 py-2 text-white', title: 'Close', onclick: () => this.actions.dismissError() }, err.message);
+    this._notice = d.el('div', { class: `Engine-error ${fontClass()} fixed inset-x-0 bottom-0 z-[900] cursor-pointer bg-red-900 px-4 py-2 text-white`, title: 'Close', onclick: () => this.actions.dismissError() }, err.message);
     document.body.append(this._notice);
     d.update();
   };
@@ -222,6 +227,9 @@ export default class Engine {
   }
 
   get song() { return this._song; }
+
+  // The class for text in a font family (helpers/fonts.js), or in the config's `font` without one
+  fontClass(family) { return fontClass(family); }
 
   actions = {
     // On the attach of the page's root: post('engine.start', _1, 'game/game.yaml')

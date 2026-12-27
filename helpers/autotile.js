@@ -1,26 +1,25 @@
 // Turns a layer's rectangles into autotile outlines, for SVG or Path2D: each color's touching rectangles become one
 // shape, set in from the tile grid, with rounded corners. Where two only touch at a corner, a neck connects them.
-let TILE = 32, MARGIN = 4, RADIUS = 10, NECK = TILE / 2; // px; NECK is how far from the corner a neck begins
+let MARGIN = 1 / 8, RADIUS = 5 / 16, NECK = 1 / 2; // of a tile; NECK is how far from the corner a neck begins
 
-// rects are { x, y, w, h, color } in tiles. Gives [{ color, d }] in pixels, bottom to top. If the rectangles leave no
+// rects are { x, y, w, h, color } in a room of width × height, all in pixels. Gives [{ color, d }], bottom to top. If the rectangles leave no
 // gaps in the room, the most common color is the ground: it's solid, and the others lie on it.
-export function autotile(rects, cols, rows) {
+export function autotile(rects, width, height, tile = 32) {
   // Works on the uneven grid that all the edges make, as rectangles can be off the tile grid.
   let edges = (from, size, end) => [...new Set([0, end, ...rects.flatMap(r => [r[from], r[from] + r[size]])])].sort((a, b) => a - b);
-  let xs = edges('x', 'w', cols), ys = edges('y', 'h', rows), cells = ys.slice(1).map(() => Array(xs.length - 1).fill(null)), areas = {};
+  let xs = edges('x', 'w', width), ys = edges('y', 'h', height), cells = ys.slice(1).map(() => Array(xs.length - 1).fill(null)), areas = {};
   for (let { x, y, w, h, color } of rects) {
     areas[color] = (areas[color] || 0) + w * h;
     let left = xs.indexOf(x), right = xs.indexOf(x + w), bottom = ys.indexOf(y + h);
     for (let j = ys.indexOf(y); j < bottom; j++) cells[j].fill(color, left, right);
   }
-  xs = xs.map(x => x * TILE);
-  ys = ys.map(y => y * TILE);
   let colors = Object.keys(areas).sort((a, b) => areas[b] - areas[a]);
   let ground = cells.flat().includes(null) ? null : colors[0];
-  return colors.map(color => ({ color, d: color === ground ? `M0 0H${cols * TILE}V${rows * TILE}H0Z` : outline(cells, xs, ys, color) }));
+  return colors.map(color => ({ color, d: color === ground ? `M0 0H${width}V${height}H0Z` : outline(cells, xs, ys, color, tile) }));
 }
 
-function outline(cells, xs, ys, color) {
+function outline(cells, xs, ys, color, tile) {
+  let margin = MARGIN * tile;
   let across = xs.length - 1, down = ys.length - 1;
   let filled = (i, j) => cells[j]?.[i] === color;
   let outside = (i, j) => i < 0 || j < 0 || i >= across || j >= down;
@@ -28,14 +27,14 @@ function outline(cells, xs, ys, color) {
   // How far in an edge goes, for the side of cell i, j that faces (ox, oy). Thin pieces go in less, so they don't vanish.
   // At the room's edge it goes far out instead, as if the shape went on.
   let inset = (i, j, ox, oy) => {
-    if (outside(i + ox, j + oy)) return -TILE;
+    if (outside(i + ox, j + oy)) return -tile;
     let depth = 0;
     while (filled(i, j)) {
       depth += ox ? xs[i + 1] - xs[i] : ys[j + 1] - ys[j];
       i -= ox;
       j -= oy;
     }
-    return outside(i, j) ? MARGIN : Math.min(MARGIN, depth / 4);
+    return outside(i, j) ? margin : Math.min(margin, depth / 4);
   };
 
   // The sides of cells that face something else, with the shape on their right.
@@ -81,23 +80,23 @@ function outline(cells, xs, ys, color) {
       let before = (i || lines.length) - 1, a = lines[before]; // the corner where line a meets line b
       let ax = -a.dy * a.inset, ay = a.dx * a.inset, bx = -b.dy * b.inset, by = b.dx * b.inset;
       // On a diagonal run of single tiles, skipping the corners between necks makes a smooth band.
-      let turnsRight = b.dx === -a.dy && b.dy === a.dx, short = length(before) <= TILE && length(i) <= TILE;
+      let turnsRight = b.dx === -a.dy && b.dy === a.dx, short = length(before) <= tile && length(i) <= tile;
       if (!b.neck && turnsRight && short && a.neck && lines[(i + 1) % lines.length].neck) return [];
       if (!b.neck) return [[b.x + ax + bx, b.y + ay + by]];
-      let k = Math.min(NECK, length(before) / 2, length(i) / 2);
+      let k = Math.min(NECK * tile, length(before) / 2, length(i) / 2);
       return [[b.x + ax - a.dx * k, b.y + ay - a.dy * k], [b.x + bx + b.dx * k, b.y + by + b.dy * k]];
     });
-    d += rounded(points);
+    d += rounded(points, RADIUS * tile);
   }
   return d;
 }
 
-function rounded(points) {
+function rounded(points, radius) {
   let far = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
   points = points.filter((p, i) => far(p, points[(i + 1) % points.length]) > 0.01);
   let at = p => p.map(n => +n.toFixed(2)).join(' ');
   return points.map((p, i) => {
-    let toward = q => { let t = Math.min(RADIUS, far(p, q) / 2) / far(p, q); return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; };
+    let toward = q => { let t = Math.min(radius, far(p, q) / 2) / far(p, q); return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; };
     return `${i ? 'L' : 'M'}${at(toward(points.at(i - 1)))}Q${at(p)} ${at(toward(points[(i + 1) % points.length]))}`;
   }).join('') + 'Z';
 }

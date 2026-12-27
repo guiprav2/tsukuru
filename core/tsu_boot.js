@@ -5,6 +5,7 @@
 //       seconds: 3                # how long it stays. Videos stay until they end
 //       skip: true                # whether K skips it
 //       fade: 0.6                 # seconds
+//       font: Pirata One          # of its text. font next to slides is for all of them
 //       background: "#000"
 //       sounds: [{ at: 0.5, sfx: chime }, { at: 1, music: title }]    # names from the audio file
 //   then: { module: core/tsu_title.js, file: game/title.yaml }        # pushed at the end, with this as its props

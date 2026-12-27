@@ -1,16 +1,16 @@
 // Rooms as ZIP files: room.json, and the images as they're stored, in images/.
 import { cleanEffect } from './ambience.js';
 import { DIRS, SHEETS } from './characters.js';
+import { MAX, TILE, VERSION, isTile, mostTiles, sizeOf, unitOf } from './room-format.js';
 import { cleanExtras } from './room-extras.js';
 import { unzip, zip } from './zip.js';
 
-let TILE = 32, MAX = 100;
 let TYPES = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml', avif: 'image/avif', bmp: 'image/bmp' };
 
 export let fileName = name => name.replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').trim();
 
-// room: { name, cols, rows, layers, layer, solid, sprites, effects, images: [{ id, name, visible, blob }] }
-export async function packRoom({ name, cols, rows, layers, layer, solid = [], sprites = [], effects = [], images }) {
+// room: { name, cols, rows, tile, layers, layer, solid, sprites, effects, images: [{ id, name, visible, blob }] }
+export async function packRoom({ name, cols, rows, tile = TILE, layers, layer, solid = [], sprites = [], effects = [], images }) {
   let files = [], list = [];
   for (let [i, { id, name, visible, blob }] of images.entries()) {
     let ext = Object.keys(TYPES).find(x => TYPES[x] === blob.type) || 'png';
@@ -18,7 +18,7 @@ export async function packRoom({ name, cols, rows, layers, layer, solid = [], sp
     files.push([file, new Uint8Array(await blob.arrayBuffer())]);
     list.push({ id, name, visible, file });
   }
-  let json = { format: 'tsukuru-room', version: 1, name, cols, rows, layers, layer, solid, sprites, effects, images: list };
+  let json = { format: 'tsukuru-room', version: VERSION, name, cols, rows, tile, layers, layer, solid, sprites, effects, images: list };
   return zip([['room.json', JSON.stringify(json, null, 1)], ...files]);
 }
 
@@ -34,29 +34,30 @@ export async function unpackRoom(blob, colors) {
     json = JSON.parse(text);
   } catch {}
   if (json?.format !== 'tsukuru-room') throw new Error("there's no room in it");
-  if (json.version !== 1) throw new Error('a newer version of this page made it');
+  if (![1, VERSION].includes(json.version)) throw new Error('a newer version of this page made it');
 
   let ok = (is, what) => { if (!is) throw new Error(`its ${what} can't be right`); };
   let list = (x, what) => (ok(Array.isArray(x) && x.every(i => i && typeof i === 'object'), what), x);
   let label = (x, or) => (typeof x === 'string' && x.trim() ? x.trim().slice(0, 200) : or);
   let ids = (items, what) => ok(items.every(x => Number.isSafeInteger(x.id) && x.id >= 0) && new Set(items.map(x => x.id)).size === items.length, what);
-  let side = n => Number.isInteger(n) && n >= 1 && n <= MAX;
-  let { cols, rows } = json;
+  let { cols, rows, tile = TILE } = json, side = n => Number.isInteger(n) && n >= 1 && n <= mostTiles(tile);
+  ok(isTile(tile), 'tile size');
   ok(side(cols) && side(rows), 'size');
 
-  let whole = n => Number.isInteger(n * TILE);
+  let { width, height: tall } = sizeOf({ cols, rows, tile }), by = unitOf(json.version), whole = Number.isInteger;
   let layers = list(json.layers, 'layers').map((l, i) => ({
     id: l.id, name: label(l.name, `Layer ${i + 1}`), visible: l.visible !== false, autotile: l.autotile === true,
     rects: list(l.rects, 'tiles').map(({ x, y, w, h, color, states, state, ...rest }) => {
       let extras = cleanExtras(rest);
-      ok([x, y, w, h].every(whole) && x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= cols && y + h <= rows && colors.includes(color), 'tiles');
+      [x, y, w, h] = [x, y, w, h].map(n => (typeof n === 'number' ? n * by : NaN));
+      ok([x, y, w, h].every(whole) && x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= width && y + h <= tall && colors.includes(color), 'tiles');
       if (states === undefined) return { x, y, w, h, color, ...extras };
       ok(list(states, 'states').length && Number.isInteger(state) && state in states, 'states');
       return {
         x, y, w, h, color, ...extras, state,
         states: states.map(({ name, image, solid, frames, fps }, i) => {
           ok((image ?? null) === null || Number.isSafeInteger(image), 'states');
-          ok((solid ?? null) === null || (Number.isInteger(solid) && solid >= 0 && solid <= MAX * TILE), 'states');
+          ok((solid ?? null) === null || (Number.isInteger(solid) && solid >= 0 && solid <= MAX), 'states');
           ok(frames === undefined || (Array.isArray(frames) && frames.every(Number.isSafeInteger) && fps > 0 && fps <= 30), 'states');
           return { name: label(name, `State ${i + 1}`), image: image ?? null, solid: solid ?? null, ...(frames?.length && { frames, fps }) };
         }),
@@ -85,18 +86,18 @@ export async function unpackRoom(blob, colors) {
 
   let sprites = [];
   for (let { id, sheet, x, y, dir, height, above, ...rest } of list(json.sprites ?? [], 'characters')) {
-    ok(whole(x / TILE) && whole(y / TILE) && x >= 0 && y >= 0 && x <= cols * TILE && y <= rows * TILE && DIRS.includes(dir), 'characters');
+    ok(whole(x) && whole(y) && x >= 0 && y >= 0 && x <= width && y <= tall && DIRS.includes(dir), 'characters');
     ok(Number.isInteger(height) && height >= 24 && height <= 160, 'characters');
     if (!SHEETS.includes(sheet)) notes.push(`There's no character "${label(sheet, '?')}" here, so it was left out.`);
     else sprites.push({ id, sheet, x, y, dir, height, above: images.some(i => i.id === above) ? above : null, ...cleanExtras(rest) });
   }
   ids(sprites, 'characters');
 
-  let effects = list(json.effects ?? [], 'effects').map(e => cleanEffect(e, cols * TILE, rows * TILE));
+  let effects = list(json.effects ?? [], 'effects').map(e => cleanEffect(e, width, tall));
   ok(effects.length <= 100 && effects.every(Boolean), 'effects');
 
   return {
-    name: label(json.name, 'Room'), cols, rows, layers, layer: layers.some(l => l.id === json.layer) ? json.layer : layers[0].id,
+    name: label(json.name, 'Room'), cols, rows, tile, layers, layer: layers.some(l => l.id === json.layer) ? json.layer : layers[0].id,
     solid: colors.filter(c => Array.isArray(json.solid) && json.solid.includes(c)), sprites, effects, images, notes: [...new Set(notes)],
   };
 }

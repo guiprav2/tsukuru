@@ -1,4 +1,4 @@
-// A shop, over the module below. Props: { shop }, a name in game/shops.yaml: { title, who, hello, items: [{ id, price, stock }] }.
+// A shop, over the module below. Props: { shop, font }. shop is a name in game/shops.yaml: { title, hello, font, items: [{ id, price, stock }] }.
 // stock is how many there are in all, and 0 shows it as sold out. What's been bought is kept in play.rpg.sold.
 import Module from '../../core/module.js';
 import Menu from '../../core/menu.js';

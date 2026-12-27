@@ -7,11 +7,10 @@ import { HEIGHT, SHEETS, frameOf, loadCharacter, showCharacter } from '../helper
 import { hear } from '../helpers/db.js';
 import { deleteImage, getImage, putImage } from '../helpers/image-store.js';
 import { fileName, packRoom, unpackRoom } from '../helpers/room-file.js';
+import { MAX, TILE, TILES, VERSION, isTile, mostTiles, sizeOf, upgradeRoom } from '../helpers/room-format.js';
 import { harness } from '../helpers/room-harness.js';
 import { deleteRoom, imagePrefix, listRooms, moveOldRooms, oldKey, readRoom, saveRoom, sweep } from '../helpers/room-store.js';
 
-let TILE = 32; // px
-let MAX = 100; // tiles per side
 let STEPS = 200; // to undo
 let SPEED = 128; // px a second, for walking
 let ARROWS = { ArrowDown: 'down', ArrowRight: 'right', ArrowUp: 'up', ArrowLeft: 'left' };
@@ -22,13 +21,11 @@ let shades = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
 
 let clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 
-// The rectangle covering two tiles and everything between them.
-let span = (a, b) => ({
-  x: Math.min(a.x, b.x),
-  y: Math.min(a.y, b.y),
-  w: Math.abs(a.x - b.x) + 1,
-  h: Math.abs(a.y - b.y) + 1,
-});
+// The rectangle covering two others and everything between them.
+let span = (a, b) => {
+  let x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+  return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
+};
 
 // Takes an area out of a list of rectangles: the ones it overlaps are split into what's left around it.
 let cut = (rects, area) => rects.flatMap(r => {
@@ -45,10 +42,10 @@ let cut = (rects, area) => rects.flatMap(r => {
 
 // Drawing over rectangles leaves them in pieces. Joins them again into as few as it easily can, and if they
 // cover the whole room, gives the most common color as `fill` and only lists the others.
-function tidy(rects, cols, rows) {
+function tidy(rects, width, height) {
   // Works on the uneven grid that all the edges make, as rectangles can be off the tile grid.
   let edges = (from, size, end) => [...new Set([0, end, ...rects.flatMap(r => [r[from], r[from] + r[size]])])].sort((a, b) => a - b);
-  let xs = edges('x', 'w', cols), ys = edges('y', 'h', rows);
+  let xs = edges('x', 'w', width), ys = edges('y', 'h', height);
   let across = xs.length - 1, down = ys.length - 1;
   let cells = Array(across * down).fill(null), areas = {};
   for (let { x, y, w, h, color } of rects) {
@@ -76,9 +73,9 @@ function tidy(rects, cols, rows) {
 
 // Closes the gap that taking a rectangle away leaves, with the color that most of its border touches.
 // If most of it touches nothing, the gap stays.
-function closeGap(rects, gap, cols, rows) {
+function closeGap(rects, gap, width, height) {
   let overlap = (a, aSize, b, bSize) => Math.max(0, Math.min(a + aSize, b + bSize) - Math.max(a, b));
-  let border = (gap.x > 0 ? gap.h : 0) + (gap.x + gap.w < cols ? gap.h : 0) + (gap.y > 0 ? gap.w : 0) + (gap.y + gap.h < rows ? gap.w : 0);
+  let border = (gap.x > 0 ? gap.h : 0) + (gap.x + gap.w < width ? gap.h : 0) + (gap.y > 0 ? gap.w : 0) + (gap.y + gap.h < height ? gap.w : 0);
   let touching = {}, bare = border;
   for (let r of rects) {
     let length = 0;
@@ -169,10 +166,12 @@ function moved(list, item, by) {
 
 export default class RoomBuilder {
   state = {
-    setup: { name: '', cols: 20, rows: 15 },
-    rooms: [], // the saved ones: { id, name, cols, rows }
+    setup: { name: '', cols: 20, rows: 15, tile: TILE },
+    mostTiles: () => mostTiles(isTile(+this.state.setup.tile) ? +this.state.setup.tile : TILE), // a side, for that size
+    snap: true, // whether drawing keeps to the tile grid. Holding Shift does the opposite
+    rooms: [], // the saved ones: { id, name, cols, rows, tile }
     saving: false,
-    room: null, // the open one: { id, name, cols, rows }
+    room: null, // the open one: { id, name, cols, rows, tile }. tile is in px, and never changes
     images: [], // under the tiles, bottom to top: { id, name, visible, key, blob, uri }, with the file's key in storage
     hideTiles: false, // to see only the images
     copied: false,
@@ -211,7 +210,7 @@ export default class RoomBuilder {
     menu: '',
     // Bottom to top. A layer's tiles are colored rectangles, { x, y, w, h, color }, that never overlap.
     // With `autotile`, they're drawn as rounded shapes that connect (helpers/autotile.js).
-    // They're in tiles, but can be off the grid: a pixel is 1/32 (which floating point holds exactly).
+    // They're in whole pixels of the room, anywhere in it.
     layers: [],
     layer: 0, // id of the one being drawn on
     erasing: false,
@@ -219,7 +218,8 @@ export default class RoomBuilder {
     canRedo: false,
     // An autotile layer's shapes, bottom to top: { color, d }. The page keeps the elements of the same objects.
     shapesOf: layer => {
-      if (!this._shapes.has(layer.rects)) this._shapes.set(layer.rects, autotile(layer.rects, this.state.room.cols, this.state.room.rows));
+      let { width, height } = this._size;
+      if (!this._shapes.has(layer.rects)) this._shapes.set(layer.rects, autotile(layer.rects, width, height, this.state.room.tile));
       return this._shapes.get(layer.rects);
     },
   };
@@ -275,9 +275,11 @@ export default class RoomBuilder {
     this._save();
   }
 
+  get _size() { return sizeOf(this.state.room); } // { width, height } in px
+
   _lastId = 0;
   _lastImageId = 0;
-  _drag = null; // the tile where a drag began
+  _drag = null; // the cell where a drag began
   _lastSpriteId = 0;
   _elements = new Map(); // by sprite id
   _sheets = new Map(); // by name, once loaded
@@ -349,8 +351,8 @@ export default class RoomBuilder {
   }
 
   _keepInRoom({ x, y }) {
-    let { cols, rows } = this.state.room;
-    return { x: clamp(x, 0, cols * TILE), y: clamp(y, 0, rows * TILE) };
+    let { width, height } = this._size;
+    return { x: clamp(x, 0, width), y: clamp(y, 0, height) };
   }
 
   // Selects the frontmost character under the mouse and picks it up, or places a new one.
@@ -365,7 +367,7 @@ export default class RoomBuilder {
     if (hit) {
       this.state.sprite = hit.id;
       this._carry = { sprite: hit, dx: hit.x - x, dy: hit.y - y };
-    } else if (placing && this._inRoom(this._tileAt(ev))) this._addSprite({ sheet: placing, x, y });
+    } else if (placing && this._inRoom({ x, y })) this._addSprite({ sheet: placing, x, y });
     else this.state.sprite = 0;
   }
 
@@ -373,11 +375,11 @@ export default class RoomBuilder {
   _solidFor = []; // what it was made from
 
   _solids() {
-    let { room, layers, solid } = this.state, shown = layers.filter(l => l.visible);
+    let { layers, solid } = this.state, { width, height } = this._size, shown = layers.filter(l => l.visible);
     let from = [solid, ...shown.flatMap(l => [l.rects, l.autotile])];
     if (this._solidMap && from.length === this._solidFor.length && from.every((x, i) => x === this._solidFor[i])) return this._solidMap;
     this._solidFor = from;
-    return (this._solidMap = solidMap(room.cols * TILE, room.rows * TILE, ctx => paintSolids(ctx, { layers: shown, solid, shapesOf: this.state.shapesOf })));
+    return (this._solidMap = solidMap(width, height, ctx => paintSolids(ctx, { layers: shown, solid, shapesOf: this.state.shapesOf })));
   }
 
   // With a goal { legs: [[dir, px], ...], done }, walks those one after the other, each until something stops it.
@@ -489,12 +491,12 @@ export default class RoomBuilder {
       }
       if (blob) images.push({ ...x, key, blob });
     }
-    return { room, ...saved, images };
+    return { ...upgradeRoom(saved), room: { ...room, tile: room.tile ?? TILE }, images };
   }
 
   async _pack({ id }) {
     let saved = await this._read(id);
-    return saved && packRoom({ ...saved, name: saved.room.name, cols: saved.room.cols, rows: saved.room.rows });
+    return saved && packRoom({ ...saved, name: saved.room.name, cols: saved.room.cols, rows: saved.room.rows, tile: saved.room.tile });
   }
 
   _saved = ''; // the open room as last saved
@@ -594,14 +596,14 @@ export default class RoomBuilder {
   _store(blobs = []) {
     let { room, layers, layer, sprites, solid, effects } = this.state;
     let images = this.state.images.map(({ id, name, visible, key }) => ({ id, name, visible, key }));
-    let { id, name, cols, rows } = room;
-    let json = JSON.stringify({ layers, layer, images, sprites, solid, effects });
+    let { id, name, cols, rows, tile } = room;
+    let json = JSON.stringify({ version: VERSION, layers, layer, images, sprites, solid, effects });
     if (json + name === this._saved && !blobs.length) return;
     this._saved = json + name;
     this._writes++;
     this.state.saving = true;
     // Only the latest result says whether the room as it is now is saved.
-    let mine = (this._latest = {}), write = saveRoom({ id, name, cols, rows }, JSON.parse(json), blobs.map(({ key, blob }) => ({ key, blob })));
+    let mine = (this._latest = {}), write = saveRoom({ id, name, cols, rows, tile }, JSON.parse(json), blobs.map(({ key, blob }) => ({ key, blob })));
     this._written = Promise.all([this._written, write.then(() => {
       if (mine !== this._latest) return;
       if (this._unsaved) this.state.error = '';
@@ -642,33 +644,34 @@ export default class RoomBuilder {
     this._showSteps();
   }
 
-  _tileAt(ev) {
-    let box = document.querySelector('[data-room]').getBoundingClientRect(), tile = TILE * this.state.zoom;
-    return { x: Math.floor((ev.clientX - box.left) / tile), y: Math.floor((ev.clientY - box.top) / tile) };
+  // What drawing covers at the mouse: a tile of the grid, or a single pixel without snapping to it
+  _cellAt(ev) {
+    let box = document.querySelector('[data-room]').getBoundingClientRect(), { zoom, room, snap } = this.state;
+    let size = snap !== !!ev.shiftKey ? room.tile : 1, at = n => Math.floor(n / zoom / size) * size;
+    return { x: at(ev.clientX - box.left), y: at(ev.clientY - box.top), w: size, h: size };
   }
 
   _inRoom({ x, y }) {
-    let { cols, rows } = this.state.room;
-    return x >= 0 && y >= 0 && x < cols && y < rows;
+    let { width, height } = this._size;
+    return x >= 0 && y >= 0 && x < width && y < height;
   }
 
   // What a drag covers so far. Outside the room, it stops at the edge.
   _dragArea(ev) {
-    let { cols, rows } = this.state.room;
-    let { x, y } = this._tileAt(ev);
-    return span(this._drag, { x: clamp(x, 0, cols - 1), y: clamp(y, 0, rows - 1) });
+    let { width, height } = this._size, { x, y, w, h } = this._cellAt(ev);
+    return span(this._drag, { x: clamp(x, 0, width - w), y: clamp(y, 0, height - h), w, h });
   }
 
-  // Set straight on the element, as it follows every mouse move. Without an area, the tile cursor hides.
+  // Set straight on the element, as it follows every mouse move. Without an area, the cursor hides.
   _showCursor(area) {
     let el = document.querySelector('[data-cursor]');
     if (!el) return;
     el.style.visibility = area ? 'visible' : 'hidden';
     if (!area) return;
-    el.style.left = area.x * TILE + 'px';
-    el.style.top = area.y * TILE + 'px';
-    el.style.width = area.w * TILE + 'px';
-    el.style.height = area.h * TILE + 'px';
+    el.style.left = area.x + 'px';
+    el.style.top = area.y + 'px';
+    el.style.width = area.w + 'px';
+    el.style.height = area.h + 'px';
     el.style.opacity = this._inRoom(area) ? 1 : 0.4;
   }
 
@@ -682,9 +685,8 @@ export default class RoomBuilder {
   // Selects the frontmost rectangle under the mouse, and its layer. With Shift, adds it to the selection or takes it out.
   _selectAt(ev) {
     document.activeElement?.blur(); // so that the keys are for the selection
-    let box = document.querySelector('[data-room]').getBoundingClientRect(), tile = TILE * this.state.zoom;
-    let x = (ev.clientX - box.left) / tile, y = (ev.clientY - box.top) / tile;
-    let { selected, layers } = this.state;
+    let box = document.querySelector('[data-room]').getBoundingClientRect(), { selected, layers, zoom } = this.state;
+    let x = (ev.clientX - box.left) / zoom, y = (ev.clientY - box.top) / zoom;
     for (let layer of layers.filter(l => l.visible).toReversed()) {
       let rect = layer.rects.find(r => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h);
       if (!rect) continue;
@@ -699,9 +701,9 @@ export default class RoomBuilder {
   // Takes the selected rectangles off a layer, and returns what's left.
   _lift(layer) {
     if (!this._under.has(layer.id)) {
-      let { selected, room } = this.state;
+      let { selected } = this.state, { width, height } = this._size;
       let rest = layer.rects.filter(r => !selected.includes(r));
-      for (let gap of layer.rects.filter(r => selected.includes(r))) rest = closeGap(rest, gap, room.cols, room.rows);
+      for (let gap of layer.rects.filter(r => selected.includes(r))) rest = closeGap(rest, gap, width, height);
       this._under.set(layer.id, rest);
     }
     return this._under.get(layer.id);
@@ -713,10 +715,10 @@ export default class RoomBuilder {
 
   // While they stay selected, they cut into what was there to begin with, so passing over things doesn't eat them.
   _nudge(dx, dy) {
-    let { selected, room } = this.state;
+    let { selected } = this.state, { width, height } = this._size;
     // They move together, until the first one meets the room's edge.
-    dx = clamp(dx / TILE, -Math.min(...selected.map(r => r.x)), Math.min(...selected.map(r => room.cols - r.x - r.w)));
-    dy = clamp(dy / TILE, -Math.min(...selected.map(r => r.y)), Math.min(...selected.map(r => room.rows - r.y - r.h)));
+    dx = clamp(dx, -Math.min(...selected.map(r => r.x)), Math.min(...selected.map(r => width - r.x - r.w)));
+    dy = clamp(dy, -Math.min(...selected.map(r => r.y)), Math.min(...selected.map(r => height - r.y - r.h)));
     if (!dx && !dy) return;
     let moved = new Map(selected.map(r => [r, { ...r, x: r.x + dx, y: r.y + dy }]));
     for (let layer of this._selectedLayers) {
@@ -730,13 +732,10 @@ export default class RoomBuilder {
     this._save(this._nudges);
   }
 
-  // The visible layers' tiles as a PNG, at 32 px a tile, without the image under them.
+  // The visible layers' tiles as a PNG, in the room's size, without the image under them.
   // Where there are no tiles, it's transparent.
   async _tilesCanvas() {
-    let { room, layers } = this.state;
-    let canvas = document.createElement('canvas');
-    canvas.width = room.cols * TILE;
-    canvas.height = room.rows * TILE;
+    let { layers } = this.state, canvas = Object.assign(document.createElement('canvas'), this._size);
     await colorsReady();
     let ctx = canvas.getContext('2d');
     for (let layer of layers.filter(l => l.visible)) {
@@ -749,7 +748,7 @@ export default class RoomBuilder {
       }
       for (let { x, y, w, h, color } of layer.rects) {
         ctx.fillStyle = cssColor(color);
-        ctx.fillRect(x * TILE, y * TILE, w * TILE, h * TILE);
+        ctx.fillRect(x, y, w, h);
       }
     }
     return canvas;
@@ -758,7 +757,7 @@ export default class RoomBuilder {
   // The parts of the visible images under the selected rectangles as one PNG, in their places, with
   // everything else transparent. It has the images' own size, or the largest one's if they differ.
   async _cutoutCanvas() {
-    let { room, selected } = this.state;
+    let { selected } = this.state, room = this._size;
     let stack = await this._stack(), shown = stack.map(x => x.img);
     if (!shown.length || !selected.length) return null;
     let largest = shown.reduce((a, b) => (b.naturalWidth * b.naturalHeight > a.naturalWidth * a.naturalHeight ? b : a));
@@ -767,13 +766,13 @@ export default class RoomBuilder {
     canvas.height = largest.naturalHeight;
     // Images cover the room, centered (object-cover). This finds where a room's position is on the PNG, to the
     // nearest whole pixel, so edges are sharp and rectangles that touch still do.
-    let cover = (width, height) => Math.max((room.cols * TILE) / width, (room.rows * TILE) / height);
+    let cover = (width, height) => Math.max(room.width / width, room.height / height);
     let scale = cover(canvas.width, canvas.height);
-    let onImage = (tiles, roomTiles, size) => Math.round(((tiles - roomTiles / 2) * TILE) / scale + size / 2);
+    let onImage = (at, side, size) => Math.round((at - side / 2) / scale + size / 2);
     let ctx = canvas.getContext('2d');
     let trace = ({ x, y, w, h }) => {
-      let left = onImage(x, room.cols, canvas.width), right = onImage(x + w, room.cols, canvas.width);
-      let top = onImage(y, room.rows, canvas.height), bottom = onImage(y + h, room.rows, canvas.height);
+      let left = onImage(x, room.width, canvas.width), right = onImage(x + w, room.width, canvas.width);
+      let top = onImage(y, room.height, canvas.height), bottom = onImage(y + h, room.height, canvas.height);
       ctx.rect(left, top, right - left, bottom - top);
     };
     ctx.beginPath();
@@ -799,7 +798,7 @@ export default class RoomBuilder {
   }
 
   // Characters whose feet are further down than this are in front.
-  _depth = ({ rect, front }) => (front ? Math.round((rect.y + rect.h) * TILE) : 0);
+  _depth = ({ rect, front }) => (front ? rect.y + rect.h : 0);
 
   // Which picture a part shows at a time in seconds
   _frameAt = ({ frames, fps }, t) => Math.floor(t * fps) % frames.length;
@@ -853,7 +852,7 @@ export default class RoomBuilder {
       ctx.save();
       if (rect) {
         ctx.beginPath();
-        ctx.rect(rect.x * TILE, rect.y * TILE, rect.w * TILE, rect.h * TILE);
+        ctx.rect(rect.x, rect.y, rect.w, rect.h);
         ctx.clip();
       }
       ctx.drawImage(img, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
@@ -889,22 +888,21 @@ export default class RoomBuilder {
 
   // The visible layers' tiles as JSON that explains itself, to paste into a prompt.
   async _json() {
-    let { room, layers } = this.state;
-    let shown = layers.filter(l => l.visible).map(l => ({ name: l.name, autotile: l.autotile, ...tidy(l.rects, room.cols, room.rows) }));
+    let { room, layers } = this.state, { width, height } = this._size;
+    let shown = layers.filter(l => l.visible).map(l => ({ name: l.name, autotile: l.autotile, ...tidy(l.rects, width, height) }));
     let colors = new Set(shown.flatMap(l => [l.fill, ...l.rects.map(r => r.color)]).filter(Boolean));
-    let inPixels = ({ x, y, w, h, color }) => ({ x: x * TILE, y: y * TILE, w: w * TILE, h: h * TILE, color });
     let line = value => JSON.stringify(value);
     let list = (items, indent) => (items.length ? `[\n${items.map(x => indent + '  ' + x).join(',\n')}\n${indent}]` : '[]');
     await colorsReady();
     return `{
   "about": "Top-down map. x, y, w and h are in pixels; x: 0, y: 0 is the top-left corner, x grows to the right and y grows down. Layers go from bottom to top. A layer's fill covers the whole map, under its rects. Characters can't walk where the topmost color is one of solidColors.${shown.some(l => l.autotile) ? ' In layers with autotile, rects of the same color that touch, even at a corner, are one shape with rounded corners, set in a little from the edges of its rects.' : ''}",
   "name": ${line(room.name)},
-  "width": ${room.cols * TILE},
-  "height": ${room.rows * TILE},
-  "tileSizeInPixels": ${TILE},
+  "width": ${width},
+  "height": ${height},
+  "tileSizeInPixels": ${room.tile},
   "colors": ${line(Object.fromEntries([...colors].map(c => [c, hexColor(c)])))},
   "solidColors": ${line([...colors].filter(c => this.state.solid.includes(c)))},
-  "layers": ${list(shown.map(l => `{ "name": ${line(l.name)}, ${l.autotile ? '"autotile": true, ' : ''}"fill": ${line(l.fill)}, "rects": ${list(l.rects.map(x => line(inPixels(x))), '    ')} }`), '  ')}
+  "layers": ${list(shown.map(l => `{ "name": ${line(l.name)}, ${l.autotile ? '"autotile": true, ' : ''}"fill": ${line(l.fill)}, "rects": ${list(l.rects.map(x => line(x)), '    ')} }`), '  ')}
 }`;
   }
 
@@ -928,7 +926,7 @@ export default class RoomBuilder {
   _hover(ev) {
     if (this.state.tool !== 'draw') return;
     let onStage = !this.state.hideTiles && ev.target.closest?.('[data-stage]');
-    this._showCursor(onStage && { ...this._tileAt(ev), w: 1, h: 1 });
+    this._showCursor(onStage && this._cellAt(ev));
   }
 
   // Without a color, erases.
@@ -978,9 +976,9 @@ export default class RoomBuilder {
       d.update();
       return;
     }
-    let tile = this._tileAt(ev);
-    if (this.state.hideTiles || !this._inRoom(tile)) return;
-    this._drag = tile;
+    let cell = this._cellAt(ev);
+    if (this.state.hideTiles || !this._inRoom(cell)) return;
+    this._drag = cell;
     this.state.erasing = ev.button === 2;
     this._showCursor(this._dragArea(ev));
     d.update();
@@ -1070,7 +1068,7 @@ export default class RoomBuilder {
       return;
     }
     if (this.state.selected.length && !ev.target.closest?.('input, select') && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
-      let step = ev.shiftKey ? TILE : 1;
+      let step = ev.shiftKey ? this.state.room.tile : 1;
       let move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[ev.key];
       if (move || ev.key === 'Delete' || ev.key === 'Backspace') {
         ev.preventDefault(); // arrows would scroll
@@ -1149,12 +1147,14 @@ export default class RoomBuilder {
     },
 
     create: () => {
-      let size = n => clamp(Math.round(Number(n)) || 1, 1, MAX);
-      let cols = size(this.state.setup.cols), rows = size(this.state.setup.rows);
+      let { setup } = this.state, tile = Math.round(Number(setup.tile)), most = mostTiles(tile);
+      if (!isTile(tile)) return void (this.state.error = `Tiles can be from ${TILES[0]} to ${TILES[1]} px.`);
+      let cols = Math.max(1, Math.round(Number(setup.cols)) || 1), rows = Math.max(1, Math.round(Number(setup.rows)) || 1);
+      if (cols > most || rows > most) return void (this.state.error = `With tiles of ${tile} px, a room can be up to ${most} tiles each way (${MAX} px).`);
       let id = newId();
       let name = this.state.setup.name.trim() || `Room ${this.state.rooms.length + 1}`;
-      let ground = { id: 1, name: 'Ground', visible: true, autotile: false, rects: [{ x: 0, y: 0, w: cols, h: rows, color: 'green-500' }] };
-      this._open({ id, name, cols, rows }, { layers: [ground], layer: ground.id });
+      let ground = { id: 1, name: 'Ground', visible: true, autotile: false, rects: [{ x: 0, y: 0, w: cols * tile, h: rows * tile, color: 'green-500' }] };
+      this._open({ id, name, cols, rows, tile }, { layers: [ground], layer: ground.id });
       this.state.setup.name = '';
       this._save();
     },
@@ -1178,7 +1178,7 @@ export default class RoomBuilder {
       this.state.error = '';
       let id = newId(), notes, images = [];
       try {
-        let { name, cols, rows, images: files, ...saved } = await unpackRoom(file, this.state.palette.flatMap(hue => hue.colors));
+        let { name, cols, rows, tile, images: files, ...saved } = await unpackRoom(file, this.state.palette.flatMap(hue => hue.colors));
         notes = saved.notes;
         for (let { file, ...image } of files) {
           let key = newKey(id), stored = await storeBest(key, file).catch(() => notes.push(`"${image.name}" couldn't be read as an image.`) && 0);
@@ -1190,7 +1190,7 @@ export default class RoomBuilder {
         if (this.state.room) throw new Error('another room was opened meanwhile');
         let names = (await listRooms()).map(x => x.name), free = name;
         for (let n = 2; names.includes(free); n++) free = `${name} (${n})`;
-        this._open({ id, name: free, cols, rows }, { ...saved, images });
+        this._open({ id, name: free, cols, rows, tile }, { ...saved, images });
         this._store();
         await this._written;
         if (this._unsaved) {
@@ -1282,16 +1282,16 @@ export default class RoomBuilder {
 
     // Shows the part of an image that a state does, in place on an element with a canvas.
     mountPart: (el, part) => {
-      let { rect: { x, y, w, h }, frames } = part, { cols, rows } = this.state.room, canvas = el.querySelector('canvas');
-      Object.assign(el.style, { left: x * TILE + 'px', top: y * TILE + 'px', width: w * TILE + 'px', height: h * TILE + 'px', zIndex: this._depth(part) });
+      let { rect: { x, y, w, h }, frames } = part, { width, height } = this._size, canvas = el.querySelector('canvas');
+      Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', zIndex: this._depth(part) });
       let draw = img => {
         // The image covers the room, centered, as object-cover does. The canvas has as many pixels as that part of it.
-        let by = Math.max((cols * TILE) / img.naturalWidth, (rows * TILE) / img.naturalHeight);
-        let left = (img.naturalWidth - (cols * TILE) / by) / 2 + (x * TILE) / by, top = (img.naturalHeight - (rows * TILE) / by) / 2 + (y * TILE) / by;
+        let by = Math.max(width / img.naturalWidth, height / img.naturalHeight);
+        let left = (img.naturalWidth - width / by) / 2 + x / by, top = (img.naturalHeight - height / by) / 2 + y / by;
         // Whole pixels, so none are blended: it can reach a bit past the rectangle, where the element cuts it off.
         let x1 = Math.floor(left), y1 = Math.floor(top);
-        canvas.width = Math.ceil(left + (w * TILE) / by) - x1;
-        canvas.height = Math.ceil(top + (h * TILE) / by) - y1;
+        canvas.width = Math.ceil(left + w / by) - x1;
+        canvas.height = Math.ceil(top + h / by) - y1;
         canvas.getContext('2d').drawImage(img, -x1, -y1);
         Object.assign(canvas.style, { left: (x1 - left) * by + 'px', top: (y1 - top) * by + 'px', width: canvas.width * by + 'px', height: canvas.height * by + 'px' });
       };
@@ -1309,8 +1309,8 @@ export default class RoomBuilder {
     },
 
     mountAmbience: el => {
-      let { cols, rows } = this.state.room;
-      Object.assign(el, { width: cols * TILE * SCALE, height: rows * TILE * SCALE });
+      let { width, height } = this._size;
+      Object.assign(el, { width: width * SCALE, height: height * SCALE });
       this._ambience = el;
       this._animate();
     },
@@ -1409,6 +1409,8 @@ export default class RoomBuilder {
       this.state.error = '';
     },
 
+    toggleSnap: () => { this.state.snap = !this.state.snap; },
+
     toggleZoom: () => {
       this.state.zoom = this.state.zoom === 1 ? 2 : 1;
       this._showCursor(null);
@@ -1416,8 +1418,8 @@ export default class RoomBuilder {
     },
 
     mountRoom: async () => {
-      let { room, zoom } = this.state;
-      this._camera.layout({ x: room.cols * TILE, y: room.rows * TILE }, zoom);
+      let { room, zoom } = this.state, { width, height } = this._size;
+      this._camera.layout({ x: width, y: height }, zoom);
       // The stage only scrolls once Tailwind has built its classes, which it starts after this.
       await new Promise(resolve => setTimeout(resolve));
       await window.wfTailwindIdle?.();

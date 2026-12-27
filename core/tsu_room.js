@@ -2,6 +2,7 @@
 // What rectangles and characters do is in their onaction, ontouch and onlook (helpers/room-extras.js): paths of modules
 // that export a function, called with a script (core/script.js). A room's `game` can have:
 //   title     shown when the hero comes in
+//   font      the title's, if not the game's
 //   music     a name from the audio file
 //   onenter   the path of a module, called each time the hero comes in, before the room fades in
 // From the project's config (game/game.yaml): hero { name, sheet, height }, and view, how many px of a room fit in the
@@ -21,6 +22,8 @@ export default class Room extends Module {
   dark = true;
   title = '';
   toast = '';
+  titleFont = null;
+  toastFont = null;
 
   async enter() {
     this.root = renderComponent('TsuRoom', { module: this });
@@ -88,12 +91,13 @@ export default class Room extends Module {
   }
 
   async arrive() {
-    let { onenter, title } = this.scene.room.game || {}, scene = this.scene;
+    let { onenter, title, font } = this.scene.room.game || {}, scene = this.scene;
     if (onenter) await this.script(onenter);
     if (this.gone || scene !== this.scene) return; // it led elsewhere
     if (this.dark) this.fade(false);
     if (title && title !== this.lastTitle) {
       this.title = this.lastTitle = title;
+      this.titleFont = font;
       this.setTimeout(() => { this.title = ''; d.update(); }, 2600);
     }
     d.update();
@@ -123,8 +127,9 @@ export default class Room extends Module {
     }
   }
 
-  say(text) {
+  say(text, { font } = {}) {
     this.toast = text;
+    this.toastFont = font;
     this.clearTimeout(this.toasting);
     this.toasting = this.setTimeout(() => { this.toast = ''; d.update(); }, 2600);
     d.update();
@@ -136,7 +141,8 @@ export default class Room extends Module {
     if (button === 'j') this.search();
     if (button === 'i' && this.engine.config.menu) {
       this.engine.sfx('open');
-      this.engine.push(this.engine.config.menu, { room: this }).catch(this.engine._fail);
+      let { menu } = this.engine.config, { module, ...props } = typeof menu === 'string' ? { module: menu } : menu;
+      this.engine.push(module, { room: this, ...props }).catch(this.engine._fail);
     }
   }
 

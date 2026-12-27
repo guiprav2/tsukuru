@@ -7,9 +7,10 @@ import { paintSolids, slide, solidMap } from '../helpers/collision.js';
 import { load, urlOf } from '../helpers/data.js';
 import { keepPicture } from '../helpers/pictures.js';
 import { holds } from '../helpers/room-extras.js';
+import { sizeOf, upgradeRoom } from '../helpers/room-format.js';
 import { slug } from '../helpers/tips.js';
 
-let TILE = 32, FOOT = { x: 7 / 56, y: 4 / 56 }; // of a character's height, as in helpers/collision.js
+let FOOT = { x: 7 / 56, y: 4 / 56 }; // of a character's height, as in helpers/collision.js
 export let STEP = { down: [0, 1], right: [1, 0], up: [0, -1], left: [-1, 0] };
 let COLORS = { glow: '#fbbf24', mist: '#cbd5e1', fireflies: '#d9f99d', embers: '#fb923c', smoke: '#94a3b8', leaves: '#a3a35a', eyes: '#fde047', glimmer: '#e0f2fe' }; // for effects without one
 
@@ -18,10 +19,10 @@ export default class Scene {
   // root is the game's data folder (game/, or games/<id>/, …)
   static async load(id, { flags, states = {}, root = 'game' }) {
     let folder = `${root}/rooms/${id}`, scene = new Scene();
-    let room = await load(`${folder}/room.json`);
-    Object.assign(scene, { id, room, flags, states, width: room.cols * TILE, height: room.rows * TILE });
+    let room = upgradeRoom(await load(`${folder}/room.json`));
+    Object.assign(scene, { id, room, flags, states, ...sizeOf(room) });
     scene.images = new Map(await Promise.all(room.images.map(async x => [x.id, await keepPicture(urlOf(`${folder}/${x.file}`))])));
-    scene.rects = room.layers.flatMap(l => l.rects.filter(r => r.states || r.name || r.onaction || r.ontouch || r.onlook).map(r => ({ ...r, from: r, px: { x: r.x * TILE, y: r.y * TILE, w: r.w * TILE, h: r.h * TILE } })));
+    scene.rects = room.layers.flatMap(l => l.rects.filter(r => r.states || r.name || r.onaction || r.ontouch || r.onlook).map(r => ({ ...r, from: r, px: { x: r.x, y: r.y, w: r.w, h: r.h } })));
     for (let r of scene.rects) if (r.states && r.name in states) r.state = Math.max(0, r.states.findIndex(s => s.name === states[r.name]));
     scene.now = new Map(scene.rects.map(r => [r.from, r])); // by the room's own rectangles, which stay as they were saved
     scene.build();
@@ -144,7 +145,7 @@ export default class Scene {
   solidsFor(walker) {
     if (!this.solids) {
       this.solids = new Map();
-      let shapes = new Map(), shapesOf = l => shapes.get(l) || shapes.set(l, autotile(l.rects, this.room.cols, this.room.rows)).get(l);
+      let shapes = new Map(), shapesOf = l => shapes.get(l) || shapes.set(l, autotile(l.rects, this.width, this.height, this.room.tile)).get(l);
       let layers = this.room.layers.filter(l => l.visible).map(l => ({ ...l, rects: l.rects.map(r => (r.states ? { ...r, state: this.now.get(r).state } : r)) }));
       this.ground = solidMap(this.width, this.height, ctx => paintSolids(ctx, { layers, solid: this.room.solid, shapesOf }));
     }
@@ -199,4 +200,4 @@ export default class Scene {
   }
 }
 
-export { DIRS, TILE };
+export { DIRS };

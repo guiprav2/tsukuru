@@ -86,7 +86,9 @@
           wf-onsubmit="(event.preventDefault(), post('roomBuilder.create'))"
         >
           <h1 class="text-2xl font-semibold leading-tight">New room</h1>
-          <p class="mt-1 text-stone-500">Size in tiles, up to 100 each way.</p>
+          <p class="max-h-10 overflow-hidden mt-1 text-stone-500">
+            Size in tiles, up to {{state.roomBuilder.mostTiles()}} each way.
+          </p>
           <label class="mt-5 block font-semibold"
             >Name
             <input
@@ -103,7 +105,7 @@
               <input
                 type="number"
                 min="1"
-                max="100"
+                max="400"
                 step="1"
                 required=""
                 class="mt-1 h-10 w-full rounded bg-stone-200 px-3 text-lg font-normal tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500"
@@ -116,11 +118,25 @@
               <input
                 type="number"
                 min="1"
-                max="100"
+                max="400"
                 step="1"
                 required=""
                 class="mt-1 h-10 w-full rounded bg-stone-200 px-3 text-lg font-normal tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500"
                 wf-value="state.roomBuilder.setup.rows"
+                value=""
+              /> </label
+            ><label
+              title="The size of a tile in pixels. It can't be changed later"
+              class="flex-1 min-w-0 font-semibold"
+              >Tile px
+              <input
+                type="number"
+                min="8"
+                max="128"
+                step="1"
+                required=""
+                class="mt-1 h-10 w-full rounded bg-stone-200 px-3 text-lg font-normal tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500"
+                wf-value="state.roomBuilder.setup.tile"
                 value=""
               />
             </label>
@@ -238,7 +254,7 @@
                       wf-map="rect of layer.autotile ? [] : layer.rects"
                       class="absolute"
                       wf-class="{{'bg-' + rect.color}}"
-                      wf-onattach="_1.style.cssText = `left:${rect.x * 32}px;top:${rect.y * 32}px;width:${rect.w * 32}px;height:${rect.h * 32}px`"
+                      wf-onattach="_1.style.cssText = `left:${rect.x}px;top:${rect.y}px;width:${rect.w}px;height:${rect.h}px`"
                     ></div>
                   </div>
                 </div>
@@ -256,7 +272,7 @@
               <div
                 wf-map="rect of state.roomBuilder.selected"
                 class="absolute pointer-events-none"
-                wf-onattach="_1.style.cssText = `left:${rect.x * 32}px;top:${rect.y * 32}px;width:${rect.w * 32}px;height:${rect.h * 32}px`"
+                wf-onattach="_1.style.cssText = `left:${rect.x}px;top:${rect.y}px;width:${rect.w}px;height:${rect.h}px`"
               >
                 <div
                   class="absolute -inset-0.5 rounded-xs border-2 border-amber-400 shadow-[0_0_6px_1px_var(--color-amber-300)] animate-pulse outline outline-amber-900/70"
@@ -269,6 +285,64 @@
           data-toolbar=""
           class="fixed left-4 top-4 z-20 flex max-w-[calc(100vw-18rem)] flex-wrap items-center gap-2"
         >
+          <button
+            type="button"
+            class="flex h-8 items-center gap-2 rounded bg-stone-200 px-3 font-semibold shadow-[0_2px_0_#78716c] hover:bg-white active:translate-y-px active:shadow-[0_1px_0_#78716c] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+            wf-onclick="post('roomBuilder.closeRoom')"
+            value=""
+          >
+            <i class="nf nf-fa-arrow_left text-xs"></i>Rooms</button
+          ><input
+            type="text"
+            aria-label="Room name"
+            maxlength="60"
+            class="h-8 w-40 rounded bg-white/70 px-3 font-semibold hover:bg-white focus:bg-white focus:outline-2 focus:outline-amber-500"
+            wf-value="state.roomBuilder.room.name"
+            wf-onblur="post('roomBuilder.save')"
+            value=""
+          />
+          <div
+            class="flex h-8 items-center gap-0.5 rounded bg-stone-200 p-0.5 font-semibold shadow-[0_2px_0_#78716c]"
+          >
+            <button
+              title="Draw rectangles"
+              type="button"
+              class="flex h-full items-center gap-2 rounded px-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+              wf-class="{{state.roomBuilder.tool === 'draw' ? 'bg-stone-900 text-white' : 'hover:bg-white'}}"
+              wf-onclick="post('roomBuilder.pickTool', 'draw')"
+              value=""
+            >
+              <i class="nf nf-fa-pencil text-xs"></i>Draw</button
+            ><button
+              title="Select a rectangle and move it by the pixel"
+              type="button"
+              class="flex h-full items-center gap-2 rounded px-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+              wf-class="{{state.roomBuilder.tool === 'select' ? 'bg-stone-900 text-white' : 'hover:bg-white'}}"
+              wf-onclick="post('roomBuilder.pickTool', 'select')"
+              value=""
+            >
+              <i class="nf nf-fa-mouse_pointer text-xs"></i>Select</button
+            ><button
+              title="Place characters and walk them around"
+              type="button"
+              class="flex h-full items-center gap-2 rounded px-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+              wf-class="{{state.roomBuilder.tool === 'sprite' ? 'bg-stone-900 text-white' : 'hover:bg-white'}}"
+              wf-onclick="post('roomBuilder.pickTool', 'sprite')"
+              value=""
+            >
+              <i class="nf nf-fa-user text-xs"></i>Sprite
+            </button>
+          </div>
+          <button
+            type="button"
+            title="Double size. Ctrl+drag pans"
+            class="flex h-8 items-center rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px active:shadow-[0_1px_0_#78716c] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+            wf-class="{{state.roomBuilder.zoom === 2 ? 'bg-stone-900 text-white' : 'bg-stone-200 hover:bg-white'}}"
+            wf-onclick="post('roomBuilder.toggleZoom')"
+            value=""
+          >
+            2x
+          </button>
           <div class="menu relative">
             <button
               type="button"
@@ -334,39 +408,18 @@
               </p>
             </div>
           </div>
-          <div
-            class="flex h-8 items-center gap-0.5 rounded bg-stone-200 p-0.5 font-semibold shadow-[0_2px_0_#78716c]"
-          >
-            <button
-              title="Draw tiles on the grid"
-              type="button"
-              class="flex h-full items-center gap-2 rounded px-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
-              wf-class="{{state.roomBuilder.tool === 'draw' ? 'bg-stone-900 text-white' : 'hover:bg-white'}}"
-              wf-onclick="post('roomBuilder.pickTool', 'draw')"
-              value=""
-            >
-              <i class="nf nf-fa-pencil text-xs"></i>Draw</button
-            ><button
-              title="Select a rectangle and move it by the pixel"
-              type="button"
-              class="flex h-full items-center gap-2 rounded px-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
-              wf-class="{{state.roomBuilder.tool === 'select' ? 'bg-stone-900 text-white' : 'hover:bg-white'}}"
-              wf-onclick="post('roomBuilder.pickTool', 'select')"
-              value=""
-            >
-              <i class="nf nf-fa-mouse_pointer text-xs"></i>Select</button
-            ><button
-              title="Place characters and walk them around"
-              type="button"
-              class="flex h-full items-center gap-2 rounded px-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
-              wf-class="{{state.roomBuilder.tool === 'sprite' ? 'bg-stone-900 text-white' : 'hover:bg-white'}}"
-              wf-onclick="post('roomBuilder.pickTool', 'sprite')"
-              value=""
-            >
-              <i class="nf nf-fa-user text-xs"></i>Sprite
-            </button>
-          </div>
+
           <button
+            type="button"
+            title="Snap to the tile grid while drawing. Hold Shift to do the opposite"
+            aria-label="Snap to the grid"
+            class="Builder-snap grid size-8 place-items-center rounded shadow-[0_2px_0_#78716c] active:translate-y-px active:shadow-[0_1px_0_#78716c] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+            wf-class="{{state.roomBuilder.snap ? 'bg-stone-900 text-white' : 'bg-stone-200 hover:bg-white'}}"
+            wf-onclick="post('roomBuilder.toggleSnap')"
+            value=""
+          >
+            <i class="nf nf-fa-th text-xs"></i></button
+          ><button
             type="button"
             title="Undo (Ctrl+Z)"
             aria-label="Undo"
@@ -388,23 +441,8 @@
           >
             <i class="nf nf-fa-repeat text-xs"></i>
           </button>
+
           <button
-            type="button"
-            class="flex h-8 items-center gap-2 rounded bg-stone-200 px-3 font-semibold shadow-[0_2px_0_#78716c] hover:bg-white active:translate-y-px active:shadow-[0_1px_0_#78716c] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
-            wf-onclick="post('roomBuilder.closeRoom')"
-            value=""
-          >
-            <i class="nf nf-fa-arrow_left text-xs"></i>Rooms
-          </button>
-          <input
-            type="text"
-            aria-label="Room name"
-            maxlength="60"
-            class="h-8 w-40 rounded bg-white/70 px-3 font-semibold hover:bg-white focus:bg-white focus:outline-2 focus:outline-amber-500"
-            wf-value="state.roomBuilder.room.name"
-            wf-onblur="post('roomBuilder.save')"
-            value=""
-          /><button
             type="button"
             title="Save the visible tiles as a PNG"
             class="flex h-8 items-center gap-2 rounded bg-stone-200 px-3 font-semibold shadow-[0_2px_0_#78716c] hover:bg-white active:translate-y-px active:shadow-[0_1px_0_#78716c] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
@@ -428,16 +466,6 @@
             >
           </button>
 
-          <button
-            type="button"
-            title="Double size. Ctrl+drag pans"
-            class="flex h-8 items-center rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px active:shadow-[0_1px_0_#78716c] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
-            wf-class="{{state.roomBuilder.zoom === 2 ? 'bg-stone-900 text-white' : 'bg-stone-200 hover:bg-white'}}"
-            wf-onclick="post('roomBuilder.toggleZoom')"
-            value=""
-          >
-            2x
-          </button>
           <div
             wf-if="state.roomBuilder.images.length"
             class="flex items-center gap-2"
@@ -810,10 +838,10 @@
           </div>
           <p
             wf-if="state.roomBuilder.tool === 'draw'"
-            class="shrink-0 px-2 pt-2 text-xs leading-snug text-stone-500"
+            class="max-h-20 overflow-hidden shrink-0 px-2 pt-2 text-xs leading-snug text-stone-500"
           >
             Drag to fill a rectangle on the highlighted layer. Right-click or
-            right-drag to erase.
+            right-drag to erase. {{state.roomBuilder.snap ? 'Hold Shift to draw by the pixel.' : 'Hold Shift to snap to the grid.'}}
           </p>
           <p
             wf-if="state.roomBuilder.tool === 'select' &amp;&amp; !state.roomBuilder.selected.length"
@@ -829,9 +857,9 @@
               wf-if="state.roomBuilder.selected.length === 1"
               class="max-h-10 overflow-hidden font-semibold tabular-nums text-stone-900"
             >
-              {{state.roomBuilder.selected[0]?.w * 32}}×{{state.roomBuilder.selected[0]?.h * 32}} px at
-              {{state.roomBuilder.selected[0]?.x * 32}},
-              {{state.roomBuilder.selected[0]?.y * 32}}
+              {{state.roomBuilder.selected[0]?.w}}×{{state.roomBuilder.selected[0]?.h}}
+              px at {{state.roomBuilder.selected[0]?.x}},
+              {{state.roomBuilder.selected[0]?.y}}
             </div>
             <div
               wf-if="state.roomBuilder.selected.length &gt; 1"
