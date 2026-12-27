@@ -1,0 +1,2584 @@
+{
+ "name": "Oil rig",
+ "size": [
+  760,
+  760,
+  700
+ ],
+ "outline": 0,
+ "parts": [
+  {
+   "name": "Leg",
+   "type": "turned",
+   "outline": [
+    [
+     0,
+     0
+    ],
+    [
+     26,
+     0
+    ],
+    [
+     26,
+     250
+    ],
+    [
+     0,
+     250
+    ]
+   ],
+   "sides": 10,
+   "axis": "z",
+   "at": [
+    -190,
+    -190,
+    -120
+   ],
+   "swatch": "yellow"
+  },
+  {
+   "name": "Leg",
+   "type": "turned",
+   "outline": [
+    [
+     0,
+     0
+    ],
+    [
+     26,
+     0
+    ],
+    [
+     26,
+     250
+    ],
+    [
+     0,
+     250
+    ]
+   ],
+   "sides": 10,
+   "axis": "z",
+   "at": [
+    -190,
+    190,
+    -120
+   ],
+   "swatch": "yellow"
+  },
+  {
+   "name": "Leg",
+   "type": "turned",
+   "outline": [
+    [
+     0,
+     0
+    ],
+    [
+     26,
+     0
+    ],
+    [
+     26,
+     250
+    ],
+    [
+     0,
+     250
+    ]
+   ],
+   "sides": 10,
+   "axis": "z",
+   "at": [
+    190,
+    -190,
+    -120
+   ],
+   "swatch": "yellow"
+  },
+  {
+   "name": "Leg",
+   "type": "turned",
+   "outline": [
+    [
+     0,
+     0
+    ],
+    [
+     26,
+     0
+    ],
+    [
+     26,
+     250
+    ],
+    [
+     0,
+     250
+    ]
+   ],
+   "sides": 10,
+   "axis": "z",
+   "at": [
+    190,
+    190,
+    -120
+   ],
+   "swatch": "yellow"
+  },
+  {
+   "name": "Brace",
+   "type": "beam",
+   "from": [
+    -190,
+    190,
+    -20
+   ],
+   "to": [
+    190,
+    190,
+    110
+   ],
+   "size": [
+    12,
+    12
+   ],
+   "bevel": 0,
+   "swatch": "yellow"
+  },
+  {
+   "name": "Brace",
+   "type": "beam",
+   "from": [
+    190,
+    -190,
+    -20
+   ],
+   "to": [
+    -190,
+    -190,
+    110
+   ],
+   "size": [
+    12,
+    12
+   ],
+   "bevel": 0,
+   "swatch": "yellow"
+  },
+  {
+   "name": "Brace",
+   "type": "beam",
+   "from": [
+    190,
+    190,
+    -20
+   ],
+   "to": [
+    190,
+    -190,
+    110
+   ],
+   "size": [
+    12,
+    12
+   ],
+   "bevel": 0,
+   "swatch": "yellow"
+  },
+  {
+   "name": "Brace",
+   "type": "beam",
+   "from": [
+    -190,
+    -190,
+    -20
+   ],
+   "to": [
+    -190,
+    190,
+    110
+   ],
+   "size": [
+    12,
+    12
+   ],
+   "bevel": 0,
+   "swatch": "yellow"
+  },
+  {
+   "name": "Lower deck",
+   "type": "box",
+   "size": [
+    470,
+    470,
+    22
+   ],
+   "bevel": 2,
+   "at": [
+    0,
+    0,
+    112
+   ],
+   "swatch": "dark steel",
+   "scale": 2
+  },
+  {
+   "name": "Modules",
+   "type": "box",
+   "size": [
+    380,
+    200,
+    80
+   ],
+   "bevel": 2,
+   "at": [
+    0,
+    -110,
+    134
+   ],
+   "swatch": "corrugated",
+   "scale": 2
+  },
+  {
+   "name": "Quarters",
+   "type": "box",
+   "size": [
+    130,
+    170,
+    120
+   ],
+   "bevel": 2,
+   "at": [
+    -150,
+    120,
+    134
+   ],
+   "swatch": "offices"
+  },
+  {
+   "name": "Upper deck",
+   "type": "box",
+   "size": [
+    480,
+    480,
+    14
+   ],
+   "bevel": 2,
+   "at": [
+    0,
+    0,
+    214
+   ],
+   "swatch": "steel",
+   "scale": 2
+  },
+  {
+   "name": "Derrick",
+   "type": "beam",
+   "from": [
+    10,
+    -40,
+    228
+   ],
+   "to": [
+    58,
+    8,
+    560
+   ],
+   "size": [
+    10,
+    10
+   ],
+   "bevel": 0,
+   "swatch": "red paint"
+  },
+  {
+   "name": "Derrick",
+   "type": "beam",
+   "from": [
+    10,
+    80,
+    228
+   ],
+   "to": [
+    58,
+    32,
+    560
+   ],
+   "size": [
+    10,
+    10
+   ],
+   "bevel": 0,
+   "swatch": "red paint"
+  },
+  {
+   "name": "Derrick",
+   "type": "beam",
+   "from": [
+    130,
+    -40,
+    228
+   ],
+   "to": [
+    82,
+    8,
+    560
+   ],
+   "size": [
+    10,
+    10
+   ],
+   "bevel": 0,
+   "swatch": "red paint"
+  },
+  {
+   "name": "Derrick",
+   "type": "beam",
+   "from": [
+    130,
+    80,
+    228
+   ],
+   "to": [
+    82,
+    32,
+    560
+   ],
+   "size": [
+    10,
+    10
+   ],
+   "bevel": 0,
+   "swatch": "red paint"
+  },
+  {
+   "name": "Derrick ring",
+   "type": "box",
+   "size": [
+    96,
+    96,
+    7
+   ],
+   "bevel": 0,
+   "at": [
+    70,
+    20,
+    311
+   ],
+   "swatch": "white paint"
+  },
+  {
+   "name": "Derrick ring",
+   "type": "box",
+   "size": [
+    72,
+    72,
+    7
+   ],
+   "bevel": 0,
+   "at": [
+    70,
+    20,
+    394
+   ],
+   "swatch": "white paint"
+  },
+  {
+   "name": "Derrick ring",
+   "type": "box",
+   "size": [
+    48,
+    48,
+    7
+   ],
+   "bevel": 0,
+   "at": [
+    70,
+    20,
+    477
+   ],
+   "swatch": "white paint"
+  },
+  {
+   "name": "Crown",
+   "type": "box",
+   "size": [
+    44,
+    44,
+    20
+   ],
+   "bevel": 2,
+   "at": [
+    70,
+    20,
+    556
+   ],
+   "swatch": "yellow"
+  },
+  {
+   "name": "Helideck",
+   "type": "turned",
+   "outline": [
+    [
+     0,
+     0
+    ],
+    [
+     96,
+     0
+    ],
+    [
+     96,
+     8
+    ],
+    [
+     0,
+     8
+    ]
+   ],
+   "sides": 8,
+   "axis": "z",
+   "at": [
+    -190,
+    170,
+    262
+   ],
+   "swatch": "dark steel"
+  },
+  {
+   "name": "Helideck ring",
+   "type": "turned",
+   "outline": [
+    [
+     0,
+     0
+    ],
+    [
+     70,
+     0
+    ],
+    [
+     70,
+     1.4
+    ],
+    [
+     0,
+     1.4
+    ]
+   ],
+   "sides": 20,
+   "axis": "z",
+   "at": [
+    -190,
+    170,
+    270
+   ],
+   "swatch": "yellow"
+  },
+  {
+   "name": "Helideck middle",
+   "type": "turned",
+   "outline": [
+    [
+     0,
+     0
+    ],
+    [
+     62,
+     0
+    ],
+    [
+     62,
+     2
+    ],
+    [
+     0,
+     2
+    ]
+   ],
+   "sides": 20,
+   "axis": "z",
+   "at": [
+    -190,
+    170,
+    270
+   ],
+   "swatch": "dark steel"
+  },
+  {
+   "name": "Deck post",
+   "type": "turned",
+   "outline": [
+    [
+     0,
+     0
+    ],
+    [
+     12,
+     0
+    ],
+    [
+     12,
+     40
+    ],
+    [
+     0,
+     40
+    ]
+   ],
+   "sides": 6,
+   "axis": "z",
+   "at": [
+    -190,
+    170,
+    226
+   ],
+   "swatch": "navy grey"
+  },
+  {
+   "name": "Flare arm",
+   "type": "beam",
+   "from": [
+    200,
+    -200,
+    228
+   ],
+   "to": [
+    330,
+    -330,
+    380
+   ],
+   "size": [
+    14,
+    14
+   ],
+   "bevel": 0,
+   "swatch": "dark navy"
+  },
+  {
+   "name": "Flare",
+   "type": "glow",
+   "radius": 70,
+   "color": "#ff8a2a",
+   "strength": 0.9,
+   "flicker": 0.5,
+   "at": [
+    336,
+    -336,
+    410
+   ]
+  },
+  {
+   "name": "Flare, heart",
+   "type": "glow",
+   "radius": 30,
+   "color": "#ffe08a",
+   "strength": 0.9,
+   "flicker": 0.4,
+   "at": [
+    336,
+    -336,
+    398
+   ]
+  },
+  {
+   "name": "Crane",
+   "type": "group",
+   "at": [
+    180,
+    170,
+    228
+   ],
+   "joint": {
+    "name": "Crane",
+    "axis": "z",
+    "range": [
+     -100,
+     100
+    ],
+    "speed": 12,
+    "every": 60,
+    "idle": "sweep"
+   },
+   "parts": [
+    {
+     "name": "Post",
+     "type": "turned",
+     "outline": [
+      [
+       0,
+       0
+      ],
+      [
+       20,
+       0
+      ],
+      [
+       20,
+       60
+      ],
+      [
+       0,
+       60
+      ]
+     ],
+     "sides": 10,
+     "axis": "z",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "yellow"
+    },
+    {
+     "name": "Cab",
+     "type": "box",
+     "size": [
+      40,
+      40,
+      36
+     ],
+     "bevel": 3,
+     "at": [
+      0,
+      0,
+      60
+     ],
+     "swatch": "white paint"
+    },
+    {
+     "name": "Boom",
+     "type": "beam",
+     "from": [
+      0,
+      10,
+      80
+     ],
+     "to": [
+      0,
+      190,
+      170
+     ],
+     "size": [
+      14,
+      14
+     ],
+     "bevel": 0,
+     "swatch": "yellow"
+    },
+    {
+     "name": "Cable",
+     "type": "beam",
+     "from": [
+      0,
+      186,
+      168
+     ],
+     "to": [
+      0,
+      186,
+      60
+     ],
+     "size": [
+      3,
+      3
+     ],
+     "bevel": 0,
+     "swatch": "dark"
+    }
+   ]
+  },
+  {
+   "name": "Red lamp",
+   "type": "turned",
+   "outline": [
+    [
+     0,
+     0
+    ],
+    [
+     4,
+     0
+    ],
+    [
+     4,
+     6
+    ],
+    [
+     0,
+     6
+    ]
+   ],
+   "sides": 6,
+   "axis": "z",
+   "at": [
+    70,
+    20,
+    576
+   ],
+   "swatch": "red light"
+  },
+  {
+   "name": "Red light",
+   "type": "glow",
+   "radius": 50,
+   "color": "#ff3b22",
+   "strength": 0.8,
+   "blink": [
+    2.4,
+    0,
+    0.5
+   ],
+   "at": [
+    70,
+    20,
+    580
+   ]
+  },
+  {
+   "name": "Wreckage",
+   "type": "group",
+   "when": "Destroyed",
+   "alone": 1,
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "parts": [
+    {
+     "name": "Leg",
+     "type": "group",
+     "at": [
+      -190,
+      -190,
+      0
+     ],
+     "rotate": [
+      0,
+      0,
+      0
+     ],
+     "parts": [
+      {
+       "name": "Leg",
+       "type": "turned",
+       "outline": [
+        [
+         0,
+         0
+        ],
+        [
+         26,
+         0
+        ],
+        [
+         26,
+         246
+        ],
+        [
+         0,
+         246
+        ]
+       ],
+       "sides": 10,
+       "axis": "z",
+       "at": [
+        0,
+        0,
+        -120
+       ],
+       "swatch": "yellow"
+      }
+     ]
+    },
+    {
+     "name": "Leg",
+     "type": "group",
+     "at": [
+      -190,
+      190,
+      0
+     ],
+     "rotate": [
+      0,
+      0,
+      0
+     ],
+     "parts": [
+      {
+       "name": "Leg",
+       "type": "turned",
+       "outline": [
+        [
+         0,
+         0
+        ],
+        [
+         26,
+         0
+        ],
+        [
+         26,
+         240
+        ],
+        [
+         0,
+         240
+        ]
+       ],
+       "sides": 10,
+       "axis": "z",
+       "at": [
+        0,
+        0,
+        -120
+       ],
+       "swatch": "yellow"
+      }
+     ]
+    },
+    {
+     "name": "Leg",
+     "type": "group",
+     "at": [
+      190,
+      -190,
+      0
+     ],
+     "rotate": [
+      0,
+      3,
+      0
+     ],
+     "parts": [
+      {
+       "name": "Leg",
+       "type": "turned",
+       "outline": [
+        [
+         0,
+         0
+        ],
+        [
+         26,
+         0
+        ],
+        [
+         26,
+         230
+        ],
+        [
+         0,
+         230
+        ]
+       ],
+       "sides": 10,
+       "axis": "z",
+       "at": [
+        0,
+        0,
+        -120
+       ],
+       "swatch": "yellow"
+      }
+     ]
+    },
+    {
+     "name": "Leg",
+     "type": "group",
+     "at": [
+      190,
+      190,
+      0
+     ],
+     "rotate": [
+      8,
+      -10,
+      0
+     ],
+     "parts": [
+      {
+       "name": "Leg",
+       "type": "turned",
+       "outline": [
+        [
+         0,
+         0
+        ],
+        [
+         26,
+         0
+        ],
+        [
+         26,
+         178
+        ],
+        [
+         0,
+         178
+        ]
+       ],
+       "sides": 10,
+       "axis": "z",
+       "at": [
+        0,
+        0,
+        -120
+       ],
+       "swatch": "burnt red"
+      }
+     ]
+    },
+    {
+     "name": "Brace",
+     "type": "beam",
+     "from": [
+      -190,
+      190,
+      -20
+     ],
+     "to": [
+      90,
+      190,
+      70
+     ],
+     "size": [
+      12,
+      12
+     ],
+     "bevel": 0,
+     "swatch": "charred"
+    },
+    {
+     "name": "Brace",
+     "type": "beam",
+     "from": [
+      190,
+      -190,
+      -20
+     ],
+     "to": [
+      -190,
+      -190,
+      110
+     ],
+     "size": [
+      12,
+      12
+     ],
+     "bevel": 0,
+     "swatch": "charred"
+    },
+    {
+     "name": "Brace",
+     "type": "beam",
+     "from": [
+      -190,
+      -190,
+      -20
+     ],
+     "to": [
+      -190,
+      190,
+      110
+     ],
+     "size": [
+      12,
+      12
+     ],
+     "bevel": 0,
+     "swatch": "charred"
+    },
+    {
+     "name": "Deck",
+     "type": "group",
+     "at": [
+      0,
+      0,
+      -16
+     ],
+     "rotate": [
+      -5,
+      7,
+      0
+     ],
+     "parts": [
+      {
+       "name": "Lower deck",
+       "type": "cut",
+       "outline": [
+        [
+         -235,
+         -235
+        ],
+        [
+         235,
+         -235
+        ],
+        [
+         235,
+         40
+        ],
+        [
+         160,
+         90
+        ],
+        [
+         120,
+         60
+        ],
+        [
+         70,
+         150
+        ],
+        [
+         40,
+         235
+        ],
+        [
+         -235,
+         235
+        ]
+       ],
+       "thick": 20,
+       "axis": "z",
+       "at": [
+        0,
+        0,
+        122
+       ],
+       "swatch": "charred",
+       "scale": 2
+      },
+      {
+       "name": "Broken wall",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -185
+        ],
+        [
+         0,
+         185
+        ],
+        [
+         37.36,
+         185
+        ],
+        [
+         55.08,
+         83.9
+        ],
+        [
+         70.39,
+         62.51
+        ],
+        [
+         24.39,
+         -110.23
+        ],
+        [
+         58.87,
+         -173.28
+        ],
+        [
+         60.17,
+         -185
+        ]
+       ],
+       "thick": 10,
+       "axis": "y",
+       "at": [
+        0,
+        -15,
+        134
+       ],
+       "rotate": [
+        7.084,
+        0,
+        0
+       ],
+       "swatch": "burnt grey",
+       "scale": 2
+      },
+      {
+       "name": "Broken wall",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -185
+        ],
+        [
+         0,
+         185
+        ],
+        [
+         35.29,
+         185
+        ],
+        [
+         80.85,
+         117.63
+        ],
+        [
+         61.5,
+         42.26
+        ],
+        [
+         35.83,
+         -54.89
+        ],
+        [
+         35.71,
+         -80.61
+        ],
+        [
+         81.77,
+         -185
+        ]
+       ],
+       "thick": 10,
+       "axis": "y",
+       "at": [
+        0,
+        -205,
+        134
+       ],
+       "rotate": [
+        1.573,
+        0,
+        0
+       ],
+       "swatch": "burnt grey",
+       "scale": 2
+      },
+      {
+       "name": "Broken wall",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -95
+        ],
+        [
+         0,
+         95
+        ],
+        [
+         65.31,
+         95
+        ],
+        [
+         49.72,
+         36.95
+        ],
+        [
+         34.19,
+         10.12
+        ],
+        [
+         51.15,
+         -4.35
+        ],
+        [
+         69.33,
+         -9.51
+        ],
+        [
+         65,
+         -30.45
+        ],
+        [
+         80.15,
+         -95
+        ]
+       ],
+       "thick": 10,
+       "axis": "y",
+       "at": [
+        185,
+        -110,
+        134
+       ],
+       "rotate": [
+        0.394,
+        0,
+        90
+       ],
+       "swatch": "burnt grey",
+       "scale": 2
+      },
+      {
+       "name": "Broken wall",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -95
+        ],
+        [
+         0,
+         95
+        ],
+        [
+         25.68,
+         95
+        ],
+        [
+         32.75,
+         83.15
+        ],
+        [
+         66.58,
+         14.36
+        ],
+        [
+         18.3,
+         2.29
+        ],
+        [
+         60.59,
+         -42
+        ],
+        [
+         38.65,
+         -95
+        ]
+       ],
+       "thick": 10,
+       "axis": "y",
+       "at": [
+        -185,
+        -110,
+        134
+       ],
+       "rotate": [
+        1.526,
+        0,
+        90
+       ],
+       "swatch": "burnt grey",
+       "scale": 2
+      },
+      {
+       "name": "Broken wall",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -63
+        ],
+        [
+         0,
+         63
+        ],
+        [
+         73.01,
+         63
+        ],
+        [
+         65.47,
+         52.22
+        ],
+        [
+         53.25,
+         23.41
+        ],
+        [
+         72.28,
+         13.54
+        ],
+        [
+         67.9,
+         -2.08
+        ],
+        [
+         110.18,
+         -63
+        ]
+       ],
+       "thick": 9,
+       "axis": "y",
+       "at": [
+        -150,
+        203,
+        134
+       ],
+       "rotate": [
+        6.753,
+        0,
+        0
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      },
+      {
+       "name": "Broken wall",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -63
+        ],
+        [
+         0,
+         63
+        ],
+        [
+         45.83,
+         63
+        ],
+        [
+         88.82,
+         35.6
+        ],
+        [
+         86.41,
+         32.44
+        ],
+        [
+         93.73,
+         -5.78
+        ],
+        [
+         58.51,
+         -13.84
+        ],
+        [
+         64.24,
+         -63
+        ]
+       ],
+       "thick": 9,
+       "axis": "y",
+       "at": [
+        -150,
+        37,
+        134
+       ],
+       "rotate": [
+        -5.096,
+        0,
+        0
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      },
+      {
+       "name": "Broken wall",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -83
+        ],
+        [
+         0,
+         83
+        ],
+        [
+         76.02,
+         83
+        ],
+        [
+         103.02,
+         56.24
+        ],
+        [
+         98.42,
+         46.49
+        ],
+        [
+         118.09,
+         26.29
+        ],
+        [
+         89,
+         -17.39
+        ],
+        [
+         106.46,
+         -24.31
+        ],
+        [
+         110.59,
+         -83
+        ]
+       ],
+       "thick": 9,
+       "axis": "y",
+       "at": [
+        -87,
+        120,
+        134
+       ],
+       "rotate": [
+        -2.282,
+        0,
+        90
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      },
+      {
+       "name": "Broken wall",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -83
+        ],
+        [
+         0,
+         83
+        ],
+        [
+         37.2,
+         81.31
+        ],
+        [
+         38.93,
+         76.57
+        ],
+        [
+         26.91,
+         68.68
+        ],
+        [
+         72.43,
+         21.24
+        ],
+        [
+         52.73,
+         -73.52
+        ],
+        [
+         59.86,
+         -83
+        ]
+       ],
+       "thick": 9,
+       "axis": "y",
+       "at": [
+        -213,
+        120,
+        134
+       ],
+       "rotate": [
+        4.665,
+        0,
+        90
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      },
+      {
+       "name": "Slab",
+       "type": "box",
+       "size": [
+        200,
+        150,
+        12
+       ],
+       "bevel": 1,
+       "at": [
+        -60,
+        -90,
+        176
+       ],
+       "rotate": [
+        14,
+        -16,
+        14
+       ],
+       "swatch": "charred",
+       "scale": 2
+      },
+      {
+       "name": "Slab",
+       "type": "box",
+       "size": [
+        150,
+        130,
+        12
+       ],
+       "bevel": 1,
+       "at": [
+        120,
+        -120,
+        170
+       ],
+       "rotate": [
+        -12,
+        20,
+        -20
+       ],
+       "swatch": "charred",
+       "scale": 2
+      },
+      {
+       "name": "Slab",
+       "type": "box",
+       "size": [
+        120,
+        110,
+        10
+       ],
+       "bevel": 1,
+       "at": [
+        -150,
+        130,
+        196
+       ],
+       "rotate": [
+        18,
+        16,
+        10
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      },
+      {
+       "name": "Helideck",
+       "type": "turned",
+       "outline": [
+        [
+         0,
+         0
+        ],
+        [
+         90,
+         0
+        ],
+        [
+         90,
+         8
+        ],
+        [
+         0,
+         8
+        ]
+       ],
+       "sides": 8,
+       "axis": "z",
+       "at": [
+        -196,
+        150,
+        216
+       ],
+       "rotate": [
+        16,
+        -20,
+        0
+       ],
+       "swatch": "charred"
+      },
+      {
+       "name": "Broken derrick",
+       "type": "group",
+       "at": [
+        70,
+        20,
+        140
+       ],
+       "rotate": [
+        4,
+        8,
+        0
+       ],
+       "parts": [
+        {
+         "name": "Derrick",
+         "type": "beam",
+         "from": [
+          -60,
+          -60,
+          0
+         ],
+         "to": [
+          -30.24,
+          -30.24,
+          205.84
+         ],
+         "size": [
+          10,
+          10
+         ],
+         "bevel": 0,
+         "swatch": "burnt red"
+        },
+        {
+         "name": "Derrick",
+         "type": "beam",
+         "from": [
+          -60,
+          60,
+          0
+         ],
+         "to": [
+          -45.6,
+          45.6,
+          99.6
+         ],
+         "size": [
+          10,
+          10
+         ],
+         "bevel": 0,
+         "swatch": "burnt red"
+        },
+        {
+         "name": "Derrick",
+         "type": "beam",
+         "from": [
+          60,
+          -60,
+          0
+         ],
+         "to": [
+          36,
+          -36,
+          166
+         ],
+         "size": [
+          10,
+          10
+         ],
+         "bevel": 0,
+         "swatch": "burnt red"
+        },
+        {
+         "name": "Derrick",
+         "type": "beam",
+         "from": [
+          60,
+          60,
+          0
+         ],
+         "to": [
+          49.44,
+          49.44,
+          73.04
+         ],
+         "size": [
+          10,
+          10
+         ],
+         "bevel": 0,
+         "swatch": "burnt red"
+        },
+        {
+         "name": "Derrick ring",
+         "type": "box",
+         "size": [
+          96,
+          7,
+          7
+         ],
+         "bevel": 0,
+         "at": [
+          0,
+          -48,
+          83
+         ],
+         "swatch": "charred"
+        },
+        {
+         "name": "Derrick ring",
+         "type": "box",
+         "size": [
+          72,
+          7,
+          7
+         ],
+         "bevel": 0,
+         "at": [
+          0,
+          -36,
+          166
+         ],
+         "swatch": "charred"
+        }
+       ]
+      },
+      {
+       "name": "Fallen derrick",
+       "type": "group",
+       "at": [
+        100,
+        70,
+        190
+       ],
+       "rotate": [
+        -104,
+        0,
+        -34
+       ],
+       "parts": [
+        {
+         "name": "Derrick",
+         "type": "beam",
+         "from": [
+          -30,
+          -30,
+          0
+         ],
+         "to": [
+          -10,
+          -10,
+          200
+         ],
+         "size": [
+          10,
+          10
+         ],
+         "bevel": 0,
+         "swatch": "burnt red"
+        },
+        {
+         "name": "Derrick",
+         "type": "beam",
+         "from": [
+          -30,
+          30,
+          0
+         ],
+         "to": [
+          -10,
+          10,
+          200
+         ],
+         "size": [
+          10,
+          10
+         ],
+         "bevel": 0,
+         "swatch": "burnt red"
+        },
+        {
+         "name": "Derrick",
+         "type": "beam",
+         "from": [
+          30,
+          -30,
+          0
+         ],
+         "to": [
+          10,
+          -10,
+          200
+         ],
+         "size": [
+          10,
+          10
+         ],
+         "bevel": 0,
+         "swatch": "burnt red"
+        },
+        {
+         "name": "Derrick",
+         "type": "beam",
+         "from": [
+          30,
+          30,
+          0
+         ],
+         "to": [
+          10,
+          10,
+          200
+         ],
+         "size": [
+          10,
+          10
+         ],
+         "bevel": 0,
+         "swatch": "burnt red"
+        },
+        {
+         "name": "Derrick ring",
+         "type": "box",
+         "size": [
+          60,
+          60,
+          7
+         ],
+         "bevel": 0,
+         "at": [
+          0,
+          0,
+          20
+         ],
+         "swatch": "charred"
+        },
+        {
+         "name": "Derrick ring",
+         "type": "box",
+         "size": [
+          46,
+          46,
+          7
+         ],
+         "bevel": 0,
+         "at": [
+          0,
+          0,
+          80
+         ],
+         "swatch": "charred"
+        },
+        {
+         "name": "Derrick ring",
+         "type": "box",
+         "size": [
+          32,
+          32,
+          7
+         ],
+         "bevel": 0,
+         "at": [
+          0,
+          0,
+          140
+         ],
+         "swatch": "charred"
+        },
+        {
+         "name": "Crown",
+         "type": "box",
+         "size": [
+          44,
+          44,
+          20
+         ],
+         "bevel": 2,
+         "at": [
+          0,
+          0,
+          196
+         ],
+         "swatch": "charred"
+        }
+       ]
+      },
+      {
+       "name": "Rubble",
+       "type": "box",
+       "size": [
+        26.99,
+        17.26,
+        12.32
+       ],
+       "bevel": 0,
+       "at": [
+        5.51,
+        -139.97,
+        141.93
+       ],
+       "rotate": [
+        -18.36,
+        -5.31,
+        92.9
+       ],
+       "swatch": "charred"
+      },
+      {
+       "name": "Rubble",
+       "type": "box",
+       "size": [
+        21.28,
+        21.18,
+        12.43
+       ],
+       "bevel": 0,
+       "at": [
+        148.63,
+        145.08,
+        140.7
+       ],
+       "rotate": [
+        21.97,
+        -7.45,
+        66.09
+       ],
+       "swatch": "rubble"
+      },
+      {
+       "name": "Rubble",
+       "type": "box",
+       "size": [
+        38,
+        26.19,
+        11.08
+       ],
+       "bevel": 0,
+       "at": [
+        -159.18,
+        -124.36,
+        140.85
+       ],
+       "rotate": [
+        -25.14,
+        2.59,
+        128.58
+       ],
+       "swatch": "burnt grey"
+      },
+      {
+       "name": "Rubble",
+       "type": "box",
+       "size": [
+        41.84,
+        26.68,
+        14.54
+       ],
+       "bevel": 0,
+       "at": [
+        -68.63,
+        -168.64,
+        140.74
+       ],
+       "rotate": [
+        -3.67,
+        -6.17,
+        171.49
+       ],
+       "swatch": "rubble"
+      },
+      {
+       "name": "Rubble",
+       "type": "box",
+       "size": [
+        17.54,
+        24.89,
+        15.17
+       ],
+       "bevel": 0,
+       "at": [
+        53.06,
+        24.42,
+        141.4
+       ],
+       "rotate": [
+        -23.84,
+        -15.13,
+        60.83
+       ],
+       "swatch": "rubble"
+      },
+      {
+       "name": "Rubble",
+       "type": "box",
+       "size": [
+        40.31,
+        20.51,
+        11.53
+       ],
+       "bevel": 0,
+       "at": [
+        -84.07,
+        -150.25,
+        140.8
+       ],
+       "rotate": [
+        -16.81,
+        -0.78,
+        143.82
+       ],
+       "swatch": "rubble"
+      },
+      {
+       "name": "Rubble",
+       "type": "box",
+       "size": [
+        41.79,
+        30.62,
+        14.81
+       ],
+       "bevel": 0,
+       "at": [
+        1.41,
+        -189.27,
+        140.7
+       ],
+       "rotate": [
+        -5.75,
+        -0.95,
+        33.45
+       ],
+       "swatch": "charred"
+      },
+      {
+       "name": "Rubble",
+       "type": "box",
+       "size": [
+        15.38,
+        11.38,
+        9.4
+       ],
+       "bevel": 0,
+       "at": [
+        -66.98,
+        127.34,
+        142.17
+       ],
+       "rotate": [
+        17.34,
+        6.74,
+        168.59
+       ],
+       "swatch": "charred"
+      },
+      {
+       "name": "Rubble",
+       "type": "box",
+       "size": [
+        21.82,
+        17.68,
+        21.32
+       ],
+       "bevel": 0,
+       "at": [
+        -41.34,
+        -207.73,
+        141.07
+       ],
+       "rotate": [
+        15.38,
+        -17.29,
+        103.59
+       ],
+       "swatch": "rubble"
+      },
+      {
+       "name": "Rubble",
+       "type": "box",
+       "size": [
+        24.1,
+        18.07,
+        9.11
+       ],
+       "bevel": 0,
+       "at": [
+        78.8,
+        78.82,
+        142.18
+       ],
+       "rotate": [
+        -4.8,
+        14.32,
+        124.02
+       ],
+       "swatch": "rubble"
+      },
+      {
+       "name": "Rubble",
+       "type": "box",
+       "size": [
+        17.4,
+        20.12,
+        10.69
+       ],
+       "bevel": 0,
+       "at": [
+        -80.45,
+        188.71,
+        141.12
+       ],
+       "rotate": [
+        -2.62,
+        1.54,
+        94.84
+       ],
+       "swatch": "burnt grey"
+      },
+      {
+       "name": "Rubble",
+       "type": "box",
+       "size": [
+        25.03,
+        13.87,
+        13.64
+       ],
+       "bevel": 0,
+       "at": [
+        -49.71,
+        -83.92,
+        141.84
+       ],
+       "rotate": [
+        20.15,
+        12.5,
+        59.45
+       ],
+       "swatch": "charred"
+      },
+      {
+       "name": "Rubble",
+       "type": "box",
+       "size": [
+        13.06,
+        17.33,
+        11.78
+       ],
+       "bevel": 0,
+       "at": [
+        176.82,
+        -13.75,
+        142.15
+       ],
+       "rotate": [
+        -27.33,
+        -27.69,
+        96.56
+       ],
+       "swatch": "burnt grey"
+      },
+      {
+       "name": "Rubble",
+       "type": "box",
+       "size": [
+        16.14,
+        10.72,
+        12.38
+       ],
+       "bevel": 0,
+       "at": [
+        19.6,
+        -34.65,
+        141.92
+       ],
+       "rotate": [
+        20.2,
+        -19.92,
+        174.29
+       ],
+       "swatch": "charred"
+      },
+      {
+       "name": "Rubble",
+       "type": "box",
+       "size": [
+        53.51,
+        38.81,
+        20.95
+       ],
+       "bevel": 0,
+       "at": [
+        29.39,
+        -61.23,
+        139.95
+       ],
+       "rotate": [
+        22.37,
+        16.78,
+        88.06
+       ],
+       "swatch": "rubble"
+      },
+      {
+       "name": "Rubble",
+       "type": "box",
+       "size": [
+        30.07,
+        25.99,
+        19.89
+       ],
+       "bevel": 0,
+       "at": [
+        -53.7,
+        -104.95,
+        140.05
+       ],
+       "rotate": [
+        16.62,
+        -25.4,
+        84.21
+       ],
+       "swatch": "rubble"
+      },
+      {
+       "name": "Rubble",
+       "type": "box",
+       "size": [
+        24.8,
+        18.96,
+        10.38
+       ],
+       "bevel": 0,
+       "at": [
+        143.34,
+        -65.04,
+        141.13
+       ],
+       "rotate": [
+        -23.29,
+        -0.72,
+        67.28
+       ],
+       "swatch": "charred"
+      },
+      {
+       "name": "Rubble",
+       "type": "box",
+       "size": [
+        25.36,
+        13.02,
+        11.63
+       ],
+       "bevel": 0,
+       "at": [
+        29.15,
+        -95.27,
+        141.86
+       ],
+       "rotate": [
+        -0.77,
+        7.93,
+        107.61
+       ],
+       "swatch": "rubble"
+      },
+      {
+       "name": "Rubble",
+       "type": "box",
+       "size": [
+        20.58,
+        13.27,
+        13.85
+       ],
+       "bevel": 0,
+       "at": [
+        -79.24,
+        180.28,
+        141.74
+       ],
+       "rotate": [
+        23.17,
+        27.38,
+        15.85
+       ],
+       "swatch": "charred"
+      },
+      {
+       "name": "Rubble",
+       "type": "box",
+       "size": [
+        26.97,
+        15.48,
+        14.14
+       ],
+       "bevel": 0,
+       "at": [
+        11.61,
+        -51.32,
+        141.84
+       ],
+       "rotate": [
+        -23.8,
+        -20.27,
+        73.66
+       ],
+       "swatch": "rubble"
+      },
+      {
+       "name": "Rubble",
+       "type": "box",
+       "size": [
+        34.25,
+        23.44,
+        12.76
+       ],
+       "bevel": 0,
+       "at": [
+        -52.57,
+        -203.55,
+        141.37
+       ],
+       "rotate": [
+        26.02,
+        2.45,
+        140.94
+       ],
+       "swatch": "burnt grey"
+      },
+      {
+       "name": "Rubble",
+       "type": "box",
+       "size": [
+        49.02,
+        22.65,
+        21.01
+       ],
+       "bevel": 0,
+       "at": [
+        -129.04,
+        -87.59,
+        140.03
+       ],
+       "rotate": [
+        16.56,
+        3.68,
+        83.53
+       ],
+       "swatch": "burnt grey"
+      },
+      {
+       "name": "Rubble",
+       "type": "box",
+       "size": [
+        23.81,
+        22.03,
+        19
+       ],
+       "bevel": 0,
+       "at": [
+        22.56,
+        -111.88,
+        141.19
+       ],
+       "rotate": [
+        1.1,
+        -27.9,
+        5.13
+       ],
+       "swatch": "rubble"
+      },
+      {
+       "name": "Rubble",
+       "type": "box",
+       "size": [
+        23.24,
+        24.17,
+        19.3
+       ],
+       "bevel": 0,
+       "at": [
+        -104.27,
+        -36.96,
+        141.17
+       ],
+       "rotate": [
+        11.32,
+        6.08,
+        20.07
+       ],
+       "swatch": "charred"
+      },
+      {
+       "name": "Rubble",
+       "type": "box",
+       "size": [
+        30.43,
+        23.2,
+        11.61
+       ],
+       "bevel": 0,
+       "at": [
+        -51.13,
+        123.7,
+        140.62
+       ],
+       "rotate": [
+        -20.59,
+        5.39,
+        146.46
+       ],
+       "swatch": "charred"
+      },
+      {
+       "name": "Rubble",
+       "type": "box",
+       "size": [
+        37.48,
+        27.31,
+        16.58
+       ],
+       "bevel": 0,
+       "at": [
+        20.59,
+        43.54,
+        140.78
+       ],
+       "rotate": [
+        -0.73,
+        -5.51,
+        127.93
+       ],
+       "swatch": "burnt grey"
+      },
+      {
+       "name": "Fire",
+       "type": "glow",
+       "radius": 100,
+       "color": "#ff8a30",
+       "strength": 0.8,
+       "flicker": 0.7,
+       "flames": 1,
+       "smoke": 1,
+       "at": [
+        -60,
+        -100,
+        170
+       ]
+      },
+      {
+       "name": "Fire",
+       "type": "glow",
+       "radius": 120,
+       "color": "#ff8a30",
+       "strength": 0.8,
+       "flicker": 0.7,
+       "flames": 1,
+       "smoke": 1,
+       "at": [
+        80,
+        20,
+        170
+       ]
+      },
+      {
+       "name": "Fire",
+       "type": "glow",
+       "radius": 76,
+       "color": "#ff8a30",
+       "strength": 0.8,
+       "flicker": 0.7,
+       "flames": 1,
+       "smoke": 1,
+       "at": [
+        -150,
+        120,
+        190
+       ]
+      },
+      {
+       "name": "Fire",
+       "type": "glow",
+       "radius": 64,
+       "color": "#ff8a30",
+       "strength": 0.8,
+       "flicker": 0.7,
+       "flames": 1,
+       "smoke": 1,
+       "at": [
+        170,
+        -160,
+        160
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Flare arm",
+     "type": "beam",
+     "from": [
+      200,
+      -200,
+      120
+     ],
+     "to": [
+      290,
+      -290,
+      20
+     ],
+     "size": [
+      14,
+      14
+     ],
+     "bevel": 0,
+     "swatch": "charred"
+    },
+    {
+     "name": "Crane",
+     "type": "group",
+     "at": [
+      215,
+      120,
+      60
+     ],
+     "rotate": [
+      -24,
+      0,
+      -30
+     ],
+     "parts": [
+      {
+       "name": "Boom",
+       "type": "beam",
+       "from": [
+        0,
+        0,
+        0
+       ],
+       "to": [
+        0,
+        200,
+        0
+       ],
+       "size": [
+        14,
+        14
+       ],
+       "bevel": 0,
+       "swatch": "burnt red"
+      },
+      {
+       "name": "Cab",
+       "type": "box",
+       "size": [
+        40,
+        40,
+        36
+       ],
+       "bevel": 3,
+       "at": [
+        0,
+        -10,
+        -10
+       ],
+       "swatch": "charred"
+      }
+     ]
+    },
+    {
+     "name": "Fire",
+     "type": "glow",
+     "radius": 70,
+     "color": "#ff8a30",
+     "strength": 0.8,
+     "flicker": 0.7,
+     "flames": 1,
+     "smoke": 0.7,
+     "at": [
+      60,
+      190,
+      2
+     ]
+    },
+    {
+     "name": "Fire",
+     "type": "glow",
+     "radius": 46,
+     "color": "#ff8a30",
+     "strength": 0.8,
+     "flicker": 0.7,
+     "flames": 1,
+     "smoke": 0.5,
+     "at": [
+      210,
+      60,
+      2
+     ]
+    }
+   ]
+  }
+ ]
+}

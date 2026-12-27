@@ -1,0 +1,308 @@
+{
+ "name": "Buoy",
+ "size": [
+  60,
+  60,
+  100
+ ],
+ "outline": 0,
+ "parts": [
+  {
+   "name": "Float",
+   "type": "turned",
+   "outline": [
+    [
+     0,
+     0
+    ],
+    [
+     26,
+     0
+    ],
+    [
+     26,
+     16
+    ],
+    [
+     0,
+     16
+    ]
+   ],
+   "sides": 10,
+   "axis": "z",
+   "at": [
+    0,
+    0,
+    -6
+   ],
+   "swatch": "red paint"
+  },
+  {
+   "name": "Leg",
+   "type": "beam",
+   "from": [
+    -16,
+    -16,
+    10
+   ],
+   "to": [
+    0,
+    0,
+    70
+   ],
+   "size": [
+    4,
+    4
+   ],
+   "bevel": 0,
+   "swatch": "red paint"
+  },
+  {
+   "name": "Leg",
+   "type": "beam",
+   "from": [
+    -16,
+    16,
+    10
+   ],
+   "to": [
+    0,
+    0,
+    70
+   ],
+   "size": [
+    4,
+    4
+   ],
+   "bevel": 0,
+   "swatch": "red paint"
+  },
+  {
+   "name": "Leg",
+   "type": "beam",
+   "from": [
+    16,
+    -16,
+    10
+   ],
+   "to": [
+    0,
+    0,
+    70
+   ],
+   "size": [
+    4,
+    4
+   ],
+   "bevel": 0,
+   "swatch": "red paint"
+  },
+  {
+   "name": "Leg",
+   "type": "beam",
+   "from": [
+    16,
+    16,
+    10
+   ],
+   "to": [
+    0,
+    0,
+    70
+   ],
+   "size": [
+    4,
+    4
+   ],
+   "bevel": 0,
+   "swatch": "red paint"
+  },
+  {
+   "name": "Lamp",
+   "type": "box",
+   "size": [
+    10,
+    10,
+    10
+   ],
+   "bevel": 1,
+   "at": [
+    0,
+    0,
+    68
+   ],
+   "swatch": "red light"
+  },
+  {
+   "name": "Light",
+   "type": "glow",
+   "radius": 34,
+   "color": "#ff3b22",
+   "strength": 0.8,
+   "blink": [
+    3,
+    0,
+    0.35
+   ],
+   "at": [
+    0,
+    0,
+    74
+   ]
+  },
+  {
+   "name": "Wreckage",
+   "type": "group",
+   "when": "Destroyed",
+   "alone": 1,
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "parts": [
+    {
+     "name": "Float",
+     "type": "group",
+     "at": [
+      0,
+      0,
+      -4
+     ],
+     "rotate": [
+      20,
+      -18,
+      0
+     ],
+     "parts": [
+      {
+       "name": "Float",
+       "type": "turned",
+       "outline": [
+        [
+         0,
+         0
+        ],
+        [
+         26,
+         0
+        ],
+        [
+         26,
+         16
+        ],
+        [
+         0,
+         16
+        ]
+       ],
+       "sides": 10,
+       "axis": "z",
+       "at": [
+        0,
+        0,
+        -8
+       ],
+       "swatch": "burnt red"
+      },
+      {
+       "name": "Leg",
+       "type": "beam",
+       "from": [
+        16,
+        16,
+        8
+       ],
+       "to": [
+        4,
+        6,
+        40
+       ],
+       "size": [
+        4,
+        4
+       ],
+       "bevel": 0,
+       "swatch": "charred"
+      },
+      {
+       "name": "Leg",
+       "type": "beam",
+       "from": [
+        -16,
+        16,
+        8
+       ],
+       "to": [
+        -26,
+        34,
+        30
+       ],
+       "size": [
+        4,
+        4
+       ],
+       "bevel": 0,
+       "swatch": "charred"
+      },
+      {
+       "name": "Leg",
+       "type": "beam",
+       "from": [
+        -16,
+        -16,
+        8
+       ],
+       "to": [
+        -4,
+        -6,
+        62
+       ],
+       "size": [
+        4,
+        4
+       ],
+       "bevel": 0,
+       "swatch": "charred"
+      },
+      {
+       "name": "Leg",
+       "type": "beam",
+       "from": [
+        16,
+        -16,
+        8
+       ],
+       "to": [
+        30,
+        -26,
+        18
+       ],
+       "size": [
+        4,
+        4
+       ],
+       "bevel": 0,
+       "swatch": "charred"
+      }
+     ]
+    },
+    {
+     "name": "Fire",
+     "type": "glow",
+     "radius": 14,
+     "color": "#ff8a30",
+     "strength": 0.8,
+     "flicker": 0.7,
+     "flames": 0.9,
+     "smoke": 0.7,
+     "at": [
+      0,
+      0,
+      10
+     ]
+    }
+   ]
+  }
+ ]
+}

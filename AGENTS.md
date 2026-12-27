@@ -649,6 +649,24 @@ An outside program can do everything a user can in the open room builder (`pages
 
 ---
 
+## 🛩️ Tsukuru: flight zones
+
+`pages/zone-editor.html` makes big maps to fly over: a height map of sea and islands, with models on it, seen from anywhere. "Flight zones" in the room list goes there, or `zones.open` through the bridge, and `rooms.back` comes back. `media/zones/README.md` says what was decided and why, and which file has what: read it first.
+
+* A page's operations are only there while it's open. `ops` lists those of zones: `land.island`, `land.level`, `runway.lay`, `road.lay`, `plants.sow`, `object.add`, `view.picture`, ... As in the room builder, whatever an operation does can be done by hand on the page, and the other way around.
+* Things, plants, brushes and the camera are in px, pieces and level areas in tiles of 128 px. `turn` is in degrees, clockwise from above. A model's front (y+) faces south at 0, and the camera looks north at `yaw` 0.
+* Build in this order: raise the land, level what gets built on, lay runways and roads, place things, sow plants. Look at it with `view.picture` from several places, also from the sea.
+* The functions in `helpers/zone.js` change a zone in place. In the editor, all changes go through `_change`, whose `touch` names the big arrays that get written to, so that undo keeps the old ones.
+* Whatever compares places has to go around the edges in zones with `repeat`: `wrap`, or the nearest copy (`_near` in the controller).
+* `joint` in a model's group has it move by itself (`part.joint`, "Moves by itself"), for turrets, radars and doors. Joints go in other joints or in the model itself, not in turned or repeated groups. The group's `at` is what it moves around.
+* Detail belongs on the ground, as paint: woods, fields and rooftops are kinds of ground and pieces, not models. Only what can be blown up is a model, so there are few of those.
+* **Everything placed needs wreckage**: a state "Destroyed" of its model, built from parts of its own, and not the usual model with changes. It's a group in the model itself with `when: "Destroyed"` and `alone: 1` ("Only this shows then" in the model editor), so all else is gone. Its fires are glows with `flames` and `smoke` (0 to 1), as wide as their `radius`. `object.blowUp` and `object.repair` switch, with an explosion. Don't leave the user's zone blown up unless they asked for that.
+* Fire and smoke only show in flight zones so far. In rooms and in the model editor, those glows are just light.
+* While its tab is in the background, the browser hardly draws the page. `view.picture` still works, and `view.check {"frames": 10}` draws on the page's own canvas and times it.
+* `tests/zone.test.mjs` has the land, files and guns. `tests/zone-editor.test.mjs` has the mouse and undo.
+
+---
+
 ## 🎮 Tsukuru: the game engine
 
 `pages/play.html` runs the game that `game/game.yaml` describes. `controllers/Engine.js` knows no genre: it keeps a stack of core modules, each with a page root of its own, and gives them input, sound, settings and data.

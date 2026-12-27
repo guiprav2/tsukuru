@@ -1,0 +1,1026 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Flight Zones</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1"
+    />
+    <script>
+      // rootPrefix is the project's base URL, so the runtime loads from pages at any depth.
+      window.rootPrefix = /^\/(files|preview)\//.test(location.pathname)
+        ? location.pathname.split('/').slice(0, 4).join('/')
+        : '/';
+      for (let [src, module] of [
+        ['webfoundry/ifdesigner.js', true],
+        ['webfoundry/head.js', false],
+      ]) {
+        let s = document.createElement('script');
+        s.src = rootPrefix.replace(/\/$/, '') + '/' + src;
+        module ? (s.type = 'module') : (s.async = false);
+        document.head.append(s);
+      }
+    </script>
+  </head>
+  <body
+    class="flex flex-col [&amp;&gt;div:first-child]:flex-1 min-h-screen"
+    style="display: none"
+  >
+    <div
+      wf-ondetach="post('zoneEditor.destroy')"
+      wf-onattach="post('zoneEditor.init')"
+      class="fixed inset-0 overflow-hidden bg-gray-400 gfont-[Barlow_Semi_Condensed] text-sm text-stone-900 select-none"
+    >
+      <div
+        wf-if="!state.zoneEditor.zone"
+        hidden=""
+        class="fixed inset-0 z-30 flex flex-wrap content-center items-center justify-center gap-4 overflow-y-auto bg-gray-400 p-4"
+      >
+        <section
+          class="Zones-list flex max-h-[min(28rem,calc(100dvh-2rem))] w-80 flex-col rounded-xl bg-white p-4 shadow-2xl"
+        >
+          <h2 class="shrink-0 px-2 pb-3 text-2xl font-semibold leading-tight">
+            Flight zones
+          </h2>
+          <div class="flex min-h-0 flex-col gap-1 overflow-y-auto">
+            <div
+              wf-map="zone of state.zoneEditor.zones"
+              class="flex h-11 shrink-0 items-center rounded hover:bg-stone-100"
+            >
+              <button
+                type="button"
+                class="h-full min-w-0 flex-1 truncate rounded px-2 text-left text-base font-semibold focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+                wf-onclick="post('zoneEditor.open', zone.id)"
+                value=""
+              >
+                {{zone.name}}
+              </button>
+              <div wf-if="zone.own">
+                <button
+                  type="button"
+                  wf-title="zone.project ? 'Undo all your changes' : 'Delete zone'"
+                  class="mr-1 size-8 rounded hover:bg-red-600 hover:text-white focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+                  wf-onclick="post('zoneEditor.removeZone', zone)"
+                  value=""
+                >
+                  <i
+                    class="nf"
+                    wf-class="{{zone.project ? 'nf-fa-undo' : 'nf-fa-trash'}}"
+                  ></i>
+                </button>
+              </div>
+            </div>
+          </div>
+          <label
+            class="mt-3 flex h-9 shrink-0 items-center justify-center gap-2 rounded bg-stone-100 font-semibold hover:bg-stone-200 cursor-pointer"
+            ><i class="nf nf-fa-upload text-xs"></i>Import a zone's file<input
+              type="file"
+              accept=".json,application/json"
+              class="sr-only"
+              wf-onchange="post('zoneEditor.importZone', event.target.files[0])"
+              value=""
+          /></label>
+        </section>
+        <form
+          class="w-72 rounded-xl bg-white p-4 shadow-2xl"
+          wf-onsubmit="(event.preventDefault(), post('zoneEditor.create'))"
+        >
+          <h1 class="text-2xl font-semibold leading-tight">New zone</h1>
+          <p class="mt-1 text-stone-500">
+            All sea at first. Raise islands from it with the land tool.
+          </p>
+          <label class="mt-4 block font-semibold"
+            >Name<input
+              type="text"
+              maxlength="60"
+              placeholder="Flight zone"
+              class="mt-1 h-10 w-full rounded bg-stone-200 px-3 text-lg font-normal placeholder:text-stone-400 focus-visible:outline-2 focus-visible:outline-amber-500"
+              wf-value="state.zoneEditor.setup.name"
+              value="" /></label
+          ><label class="mt-3 block font-semibold"
+            >Tiles a side, of 128 px<input
+              type="number"
+              min="32"
+              max="1024"
+              step="1"
+              required=""
+              class="mt-1 h-10 w-full rounded bg-stone-200 px-3 text-lg font-normal tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500"
+              wf-value="state.zoneEditor.setup.size"
+              value="" /></label
+          ><button
+            type="submit"
+            class="mt-5 h-10 w-full rounded bg-stone-900 text-base font-semibold text-white hover:bg-stone-700 focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+            value=""
+          >
+            Create zone</button
+          ><button
+            type="button"
+            class="mt-2 h-9 w-full rounded font-semibold text-stone-600 hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+            wf-onclick="post('zoneEditor.toRooms')"
+            value=""
+          >
+            Back to rooms
+          </button>
+        </form>
+      </div>
+      <div wf-if="state.zoneEditor.zone" hidden="" class="absolute inset-0">
+        <div
+          data-zone=""
+          class="Zone-view absolute inset-0 touch-none"
+          wf-onattach="post('zoneEditor.mount', _1)"
+          wf-ondetach="post('zoneEditor.unmount', _1)"
+        ></div>
+        <div
+          data-toolbar=""
+          class="pointer-events-none absolute inset-x-3 top-3 z-20 flex items-start justify-between gap-2 [&amp;&gt;*]:pointer-events-auto"
+        >
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              title="All zones"
+              aria-label="All zones"
+              class="View-close flex h-8 items-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px bg-stone-200 hover:bg-white focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+              wf-onclick="post('zoneEditor.close')"
+              value=""
+            >
+              <i class="nf nf-fa-arrow_left text-xs"></i>
+            </button>
+            <h1
+              class="Zone-name max-w-56 truncate rounded bg-stone-900/70 px-3 py-1.5 font-semibold text-white"
+            >
+              {{state.zoneEditor.zone.name}}
+            </h1>
+          </div>
+          <div
+            class="Tools flex gap-1 rounded-lg bg-stone-400/60 p-1 backdrop-blur"
+          >
+            <button
+              type="button"
+              wf-map="t of state.zoneEditor.tools"
+              wf-title="t[1]"
+              class="flex h-9 w-11 items-center justify-center rounded text-base focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+              wf-class="{{state.zoneEditor.tool === t[0] ? 'bg-stone-900 text-white' : 'bg-stone-200 hover:bg-white'}} {{'Tool-' + t[0]}}"
+              wf-onclick="post('zoneEditor.setTool', t[0])"
+              value=""
+            >
+              <i class="nf" wf-class="{{t[2]}}"></i>
+            </button>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              title="Undo (Ctrl+Z)"
+              aria-label="Undo (Ctrl+Z)"
+              class="View-undo flex h-8 items-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px bg-stone-200 hover:bg-white focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+              wf-onclick="post('zoneEditor.undo')"
+              value=""
+            >
+              <i class="nf nf-fa-undo text-xs"></i></button
+            ><button
+              type="button"
+              title="Redo (Ctrl+Y)"
+              aria-label="Redo (Ctrl+Y)"
+              class="View-redo flex h-8 items-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px bg-stone-200 hover:bg-white focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+              wf-onclick="post('zoneEditor.redo')"
+              value=""
+            >
+              <i class="nf nf-fa-repeat text-xs"></i>
+            </button>
+            <div class="menu relative">
+              <button
+                type="button"
+                title="Camera"
+                aria-label="Camera"
+                class="View-camera flex h-8 items-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+                wf-class="{{state.zoneEditor.menu === 'camera' ? 'bg-stone-900 text-white' : 'bg-stone-200 hover:bg-white'}}"
+                wf-onclick="post('zoneEditor.toggleMenu', 'camera')"
+                value=""
+              >
+                <i class="nf nf-fa-video_camera text-xs"></i>
+              </button>
+              <div
+                wf-if="state.zoneEditor.menu === 'camera'"
+                hidden=""
+                class="Menu-camera absolute right-0 top-10 z-20 w-72 rounded-md bg-white p-3 shadow-xl"
+              >
+                <div class="grid grid-cols-3 gap-1.5">
+                  <label class="min-w-0" title="px to the east"
+                    ><span class="text-xs text-stone-500">x</span
+                    ><input
+                      type="number"
+                      class="h-7 min-w-0 rounded bg-stone-100 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500 w-full"
+                      wf-value="state.zoneEditor.at.x"
+                      wf-onchange="post('zoneEditor.aimField', 'x', event.target.value)"
+                      value="" /></label
+                  ><label class="min-w-0" title="px to the south"
+                    ><span class="text-xs text-stone-500">y</span
+                    ><input
+                      type="number"
+                      class="h-7 min-w-0 rounded bg-stone-100 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500 w-full"
+                      wf-value="state.zoneEditor.at.y"
+                      wf-onchange="post('zoneEditor.aimField', 'y', event.target.value)"
+                      value="" /></label
+                  ><label class="min-w-0" title="px over the sea"
+                    ><span class="text-xs text-stone-500">High</span
+                    ><input
+                      type="number"
+                      class="h-7 min-w-0 rounded bg-stone-100 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500 w-full"
+                      wf-value="state.zoneEditor.at.z"
+                      wf-onchange="post('zoneEditor.aimField', 'z', event.target.value)"
+                      value="" /></label
+                  ><label class="min-w-0" title="Degrees: 0 is north, 90 east"
+                    ><span class="text-xs text-stone-500">Heading</span
+                    ><input
+                      type="number"
+                      class="h-7 min-w-0 rounded bg-stone-100 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500 w-full"
+                      wf-value="state.zoneEditor.at.yaw"
+                      wf-onchange="post('zoneEditor.aimField', 'yaw', event.target.value)"
+                      value="" /></label
+                  ><label class="min-w-0" title="Degrees up"
+                    ><span class="text-xs text-stone-500">Pitch</span
+                    ><input
+                      type="number"
+                      class="h-7 min-w-0 rounded bg-stone-100 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500 w-full"
+                      wf-value="state.zoneEditor.at.pitch"
+                      wf-onchange="post('zoneEditor.aimField', 'pitch', event.target.value)"
+                      value="" /></label
+                  ><label class="min-w-0" title="Degrees to the right"
+                    ><span class="text-xs text-stone-500">Roll</span
+                    ><input
+                      type="number"
+                      class="h-7 min-w-0 rounded bg-stone-100 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500 w-full"
+                      wf-value="state.zoneEditor.at.roll"
+                      wf-onchange="post('zoneEditor.aimField', 'roll', event.target.value)"
+                      value=""
+                  /></label>
+                </div>
+                <div class="mt-2">
+                  <label
+                    class="flex items-center gap-2"
+                    title="How wide it sees, in degrees"
+                    ><span class="w-16 shrink-0 truncate">Lens</span
+                    ><input
+                      type="range"
+                      min="20"
+                      max="110"
+                      step="1"
+                      wf-value="state.zoneEditor.at.fov"
+                      wf-oninput="post('zoneEditor.aimField', 'fov', event.target.value)"
+                      class="min-w-0 flex-1 cursor-pointer accent-amber-500"
+                      value="65"
+                    /><span
+                      class="w-9 max-w-9 shrink-0 truncate text-right tabular-nums text-stone-500"
+                      >{{state.zoneEditor.at.fov + '°'}}</span
+                    ></label
+                  >
+                </div>
+                <div class="mt-3 flex gap-1">
+                  <button
+                    type="button"
+                    title="Have the zone open with this view"
+                    class="flex-1 bg-stone-100 hover:bg-stone-200 h-8 rounded px-2.5 font-semibold focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+                    wf-onclick="post('zoneEditor.keepCamera')"
+                    value=""
+                  >
+                    Start here</button
+                  ><button
+                    type="button"
+                    title="Go to where the zone opens"
+                    class="bg-stone-100 hover:bg-stone-200 h-8 rounded px-2.5 font-semibold focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+                    wf-onclick="post('zoneEditor.homeCamera')"
+                    value=""
+                  >
+                    Start</button
+                  ><button
+                    type="button"
+                    title="Take the roll out"
+                    class="bg-stone-100 hover:bg-stone-200 h-8 rounded px-2.5 font-semibold focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+                    wf-onclick="post('zoneEditor.levelCamera')"
+                    value=""
+                  >
+                    Level
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div class="menu relative">
+              <button
+                type="button"
+                title="Zone settings"
+                aria-label="Zone settings"
+                class="View-zone flex h-8 items-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+                wf-class="{{state.zoneEditor.menu === 'zone' ? 'bg-stone-900 text-white' : 'bg-stone-200 hover:bg-white'}}"
+                wf-onclick="post('zoneEditor.toggleMenu', 'zone')"
+                value=""
+              >
+                <i class="nf nf-fa-cog text-xs"></i>
+              </button>
+              <div
+                wf-if="state.zoneEditor.menu === 'zone'"
+                hidden=""
+                class="Menu-zone absolute right-0 top-10 z-20 w-72 rounded-md bg-white p-3 shadow-xl"
+              >
+                <label class="block font-semibold"
+                  >Name<input
+                    type="text"
+                    maxlength="80"
+                    class="h-7 min-w-0 rounded bg-stone-100 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500 mt-1 h-8 w-full font-normal"
+                    wf-value="state.zoneEditor.zone.name"
+                    wf-onchange="post('zoneEditor.setZone', { name: event.target.value.trim() || 'Zone' })"
+                    value=""
+                /></label>
+                <button
+                  type="button"
+                  class="Zone-repeat mt-3 flex w-full items-center gap-3 rounded bg-stone-100 px-3 py-2 text-left hover:bg-stone-200 focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+                  wf-onclick="post('zoneEditor.toggleRepeat')"
+                  value=""
+                >
+                  <i
+                    class="nf text-lg"
+                    wf-class="{{state.zoneEditor.zone.repeat ? 'nf-fa-toggle_on text-amber-600' : 'nf-fa-toggle_off text-stone-400'}}"
+                  ></i
+                  ><span
+                    ><b class="block font-semibold">Endless</b
+                    ><span class="text-xs text-stone-500"
+                      >Past an edge, the zone starts over, in every
+                      direction</span
+                    ></span
+                  >
+                </button>
+                <div class="mt-3 font-semibold">Sky</div>
+                <div class="mt-1 flex gap-1">
+                  <button
+                    type="button"
+                    wf-map="sky of state.zoneEditor.skies"
+                    class="h-8 min-w-0 flex-1 truncate rounded px-1 font-semibold capitalize focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+                    wf-class="{{state.zoneEditor.zone.sky === sky ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
+                    wf-onclick="post('zoneEditor.setZone', { sky })"
+                    value=""
+                  >
+                    {{sky}}
+                  </button>
+                </div>
+                <label
+                  class="mt-3 flex items-center gap-2"
+                  title="In tiles. Less is faster"
+                  ><span class="w-16 shrink-0">See as far</span
+                  ><input
+                    type="range"
+                    min="60"
+                    max="360"
+                    step="20"
+                    wf-value="state.zoneEditor.zone.view"
+                    wf-onchange="post('zoneEditor.setZone', { view: Number(event.target.value) })"
+                    class="min-w-0 flex-1 cursor-pointer accent-amber-500"
+                    value="220"
+                  /><span
+                    class="w-9 max-w-9 shrink-0 truncate text-right tabular-nums text-stone-500"
+                    >{{state.zoneEditor.zone.view}}</span
+                  ></label
+                >
+                <div
+                  class="mt-3 flex items-center gap-1"
+                  title="Bigger pixels look older, and are faster"
+                >
+                  <span class="w-16 shrink-0">Pixels</span
+                  ><button
+                    type="button"
+                    title="1 screen px each"
+                    class="flex-1 h-8 rounded px-2.5 font-semibold focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+                    wf-class="{{state.zoneEditor.grain === 1 ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
+                    wf-onclick="post('zoneEditor.setGrain', 1)"
+                    value=""
+                  >
+                    1x</button
+                  ><button
+                    type="button"
+                    title="2 screen px each"
+                    class="flex-1 h-8 rounded px-2.5 font-semibold focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+                    wf-class="{{state.zoneEditor.grain === 2 ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
+                    wf-onclick="post('zoneEditor.setGrain', 2)"
+                    value=""
+                  >
+                    2x</button
+                  ><button
+                    type="button"
+                    title="3 screen px each"
+                    class="flex-1 h-8 rounded px-2.5 font-semibold focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+                    wf-class="{{state.zoneEditor.grain === 3 ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
+                    wf-onclick="post('zoneEditor.setGrain', 3)"
+                    value=""
+                  >
+                    3x
+                  </button>
+                </div>
+                <div class="mt-1 flex gap-1">
+                  <button
+                    type="button"
+                    title="Whether the sea and machines move while you do nothing. Off saves power"
+                    class="flex-1 h-8 rounded px-2.5 font-semibold focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+                    wf-class="{{state.zoneEditor.live ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
+                    wf-onclick="post('zoneEditor.pick', 'live', !state.zoneEditor.live)"
+                    value=""
+                  >
+                    Moving</button
+                  ><button
+                    type="button"
+                    title="Lines around tiles (G)"
+                    class="flex-1 h-8 rounded px-2.5 font-semibold focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+                    wf-class="{{state.zoneEditor.grid ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
+                    wf-onclick="post('zoneEditor.pick', 'grid', !state.zoneEditor.grid)"
+                    value=""
+                  >
+                    Grid
+                  </button>
+                </div>
+                <div class="mt-1 flex gap-1">
+                  <button
+                    type="button"
+                    title="Everything becomes a burning wreck. Undo brings it back"
+                    class="flex-1 bg-stone-100 hover:bg-stone-200 h-8 rounded px-2.5 font-semibold focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+                    wf-onclick="post('zoneEditor.blowUp', 'all')"
+                    value=""
+                  >
+                    <i class="nf nf-fa-fire text-xs"></i> Blow up all</button
+                  ><button
+                    type="button"
+                    title=""
+                    class="flex-1 bg-stone-100 hover:bg-stone-200 h-8 rounded px-2.5 font-semibold focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+                    wf-onclick="post('zoneEditor.repair', 'all')"
+                    value=""
+                  >
+                    Repair all
+                  </button>
+                </div>
+                <div class="mt-3 flex gap-1">
+                  <button
+                    type="button"
+                    title="The zone's file"
+                    class="flex-1 bg-stone-100 hover:bg-stone-200 h-8 rounded px-2.5 font-semibold focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+                    wf-onclick="post('zoneEditor.exportZone')"
+                    value=""
+                  >
+                    <i class="nf nf-fa-download text-xs"></i> Export</button
+                  ><button
+                    type="button"
+                    title="Back to the list"
+                    class="flex-1 bg-stone-100 hover:bg-stone-200 h-8 rounded px-2.5 font-semibold focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+                    wf-onclick="post('zoneEditor.close')"
+                    value=""
+                  >
+                    Close zone
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <aside
+          class="Panel absolute right-3 top-14 z-10 max-h-[calc(100%-5rem)] w-64 overflow-y-auto rounded-xl bg-white p-4 shadow-2xl"
+        >
+          <div
+            wf-if="state.zoneEditor.tool === 'select' &amp;&amp; state.zoneEditor.object"
+            hidden=""
+          >
+            <div class="flex items-center justify-between gap-2">
+              <h2
+                class="max-w-44 truncate capitalize text-base font-semibold leading-tight"
+              >
+                {{state.zoneEditor.object.model.replace(/-/g, ' ')}}
+              </h2>
+              <div class="flex gap-1">
+                <button
+                  type="button"
+                  title="Look at it (F)"
+                  class="Object-look bg-stone-100 hover:bg-stone-200 h-8 rounded px-2.5 font-semibold focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+                  wf-onclick="post('zoneEditor.goToObject')"
+                  value=""
+                >
+                  <i class="nf nf-fa-eye text-xs"></i></button
+                ><button
+                  type="button"
+                  title="Copy (Ctrl+D)"
+                  class="bg-stone-100 hover:bg-stone-200 h-8 rounded px-2.5 font-semibold focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+                  wf-onclick="post('zoneEditor.duplicate')"
+                  value=""
+                >
+                  <i class="nf nf-fa-copy text-xs"></i></button
+                ><button
+                  type="button"
+                  title="Delete"
+                  class="bg-stone-100 hover:bg-stone-200 h-8 rounded px-2.5 font-semibold focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+                  wf-onclick="post('zoneEditor.remove')"
+                  value=""
+                >
+                  <i class="nf nf-fa-trash text-xs"></i>
+                </button>
+              </div>
+            </div>
+            <input
+              type="text"
+              maxlength="80"
+              placeholder="No name"
+              aria-label="Name"
+              class="h-7 min-w-0 rounded bg-stone-100 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500 mt-2 w-full"
+              wf-value="state.zoneEditor.field.name"
+              wf-onchange="post('zoneEditor.setField', 'name', event.target.value)"
+              value=""
+            />
+            <div class="mt-2 flex gap-1.5">
+              <label class="min-w-0 flex-1" title="px to the east"
+                ><span class="text-xs text-stone-500">x</span
+                ><input
+                  type="number"
+                  step="16"
+                  class="h-7 min-w-0 rounded bg-stone-100 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500 w-full"
+                  wf-value="state.zoneEditor.field.x"
+                  wf-onchange="post('zoneEditor.setField', 'x', event.target.value)"
+                  value="" /></label
+              ><label class="min-w-0 flex-1" title="px to the south"
+                ><span class="text-xs text-stone-500">y</span
+                ><input
+                  type="number"
+                  step="16"
+                  class="h-7 min-w-0 rounded bg-stone-100 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500 w-full"
+                  wf-value="state.zoneEditor.field.y"
+                  wf-onchange="post('zoneEditor.setField', 'y', event.target.value)"
+                  value="" /></label
+              ><label class="min-w-0 flex-1" title="px over what is under it"
+                ><span class="text-xs text-stone-500">Up</span
+                ><input
+                  type="number"
+                  step="8"
+                  class="h-7 min-w-0 rounded bg-stone-100 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500 w-full"
+                  wf-value="state.zoneEditor.field.up"
+                  wf-onchange="post('zoneEditor.setField', 'up', event.target.value)"
+                  value=""
+              /></label>
+            </div>
+            <div class="mt-1 flex gap-1.5">
+              <label
+                class="min-w-0 flex-1"
+                title="Clockwise. [ and ] turn it by 15"
+                ><span class="text-xs text-stone-500">Turn °</span
+                ><input
+                  type="number"
+                  step="15"
+                  class="h-7 min-w-0 rounded bg-stone-100 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500 w-full"
+                  wf-value="state.zoneEditor.field.turn"
+                  wf-onchange="post('zoneEditor.setField', 'turn', event.target.value)"
+                  value="" /></label
+              ><label class="min-w-0 flex-1" title="1 is as it was made"
+                ><span class="text-xs text-stone-500">Size</span
+                ><input
+                  type="number"
+                  step="0.1"
+                  class="h-7 min-w-0 rounded bg-stone-100 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500 w-full"
+                  wf-value="state.zoneEditor.field.scale"
+                  wf-onchange="post('zoneEditor.setField', 'scale', event.target.value)"
+                  value=""
+              /></label>
+            </div>
+            <div
+              wf-if="state.zoneEditor.looks.length &gt; 1"
+              hidden=""
+              class="mt-3"
+            >
+              <h3 class="font-semibold">State</h3>
+              <div class="mt-1 flex flex-wrap gap-1">
+                <button
+                  type="button"
+                  wf-map="k of state.zoneEditor.looks"
+                  class="h-7 max-w-28 truncate rounded px-2 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+                  wf-class="{{state.zoneEditor.look === k ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
+                  wf-onclick="post('zoneEditor.setLook', k)"
+                  value=""
+                >
+                  {{k}}
+                </button>
+              </div>
+            </div>
+            <button
+              type="button"
+              title="B"
+              class="Object-blow mt-3 h-9 w-full rounded font-semibold text-white focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+              wf-class="{{state.zoneEditor.wrecked ? 'bg-stone-700 hover:bg-stone-600' : 'bg-red-700 hover:bg-red-600'}}"
+              wf-onclick="state.zoneEditor.wrecked ? post('zoneEditor.repair') : post('zoneEditor.blowUp')"
+              value=""
+            >
+              <i
+                class="nf mr-2"
+                wf-class="{{state.zoneEditor.wrecked ? 'nf-fa-wrench' : 'nf-fa-fire'}}"
+              ></i
+              >{{state.zoneEditor.wrecked ? 'Repair' : 'Blow up'}}
+            </button>
+            <div wf-if="state.zoneEditor.joints.length" hidden="" class="mt-3">
+              <h3 class="font-semibold">What it does</h3>
+              <div class="mt-1 flex gap-1">
+                <button
+                  type="button"
+                  wf-map="act of state.zoneEditor.acts"
+                  class="h-8 min-w-0 flex-1 truncate rounded px-1 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+                  wf-class="{{(state.zoneEditor.object.act || 'still') === act[0] ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
+                  wf-onclick="post('zoneEditor.act', act[0])"
+                  wf-title="act[2]"
+                  value=""
+                >
+                  {{act[1]}}
+                </button>
+              </div>
+              <div class="mt-2 flex flex-col gap-1">
+                <label
+                  wf-map="j of state.zoneEditor.joints"
+                  class="flex items-center gap-2"
+                  ><span class="w-20 max-w-20 shrink-0 truncate"
+                    >{{j.name}}</span
+                  ><input
+                    type="range"
+                    class="Joint min-w-0 flex-1 cursor-pointer accent-amber-500"
+                    wf-onattach="post('zoneEditor.mountJoint', _1, j)"
+                    wf-oninput="post('zoneEditor.pose', j.name, event.target.value)"
+                    value="50"
+                  /><span
+                    class="w-10 max-w-10 shrink-0 truncate text-right tabular-nums text-stone-500"
+                    >{{j.value + j.unit}}</span
+                  ></label
+                >
+              </div>
+            </div>
+            <button
+              type="button"
+              class="Object-model mt-3 flex h-8 w-full items-center justify-center gap-2 rounded bg-stone-100 font-semibold hover:bg-stone-200 focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+              wf-onclick="post('zoneEditor.editModel', state.zoneEditor.object.model)"
+              value=""
+            >
+              <i class="nf nf-fa-cube text-xs"></i>Edit this model
+            </button>
+          </div>
+          <div
+            wf-if="state.zoneEditor.tool === 'select' &amp;&amp; !state.zoneEditor.object"
+            hidden=""
+            class="text-stone-600"
+          >
+            <h2 class="text-base font-semibold leading-tight text-stone-900">
+              Look around
+            </h2>
+            <p class="mt-1">
+              Drag to look. W A S D to fly, E and Q for up and down, Z and C to
+              roll. Shift is faster, and the wheel goes to where the mouse is.
+            </p>
+            <p class="mt-2">Click a thing to select it.</p>
+          </div>
+          <div wf-if="state.zoneEditor.tool === 'place'" hidden="">
+            <h2 class="text-base font-semibold leading-tight">Place</h2>
+            <div class="flex flex-wrap gap-1 mt-2">
+              <button
+                type="button"
+                wf-map="k of state.zoneEditor.groups"
+                class="h-7 max-w-28 truncate rounded px-2 text-xs font-semibold capitalize focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+                wf-class="{{state.zoneEditor.group === k ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
+                wf-onclick="post('zoneEditor.pick', 'group', k)"
+                value=""
+              >
+                {{k}}
+              </button>
+            </div>
+            <div class="mt-2 flex max-h-72 flex-col gap-0.5 overflow-y-auto">
+              <button
+                type="button"
+                wf-map="id of state.zoneEditor.shownModels"
+                class="h-8 shrink-0 truncate rounded px-2 text-left font-semibold capitalize focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+                wf-class="{{state.zoneEditor.model === id ? 'bg-stone-900 text-white' : 'hover:bg-stone-200'}}"
+                wf-onclick="post('zoneEditor.pickModel', id)"
+                value=""
+              >
+                {{id.replace(/-/g, ' ')}}
+              </button>
+            </div>
+            <div class="mt-2">
+              <label
+                class="flex items-center gap-2"
+                title="Clockwise. [ and ] turn it by 15"
+                ><span class="w-16 shrink-0 truncate">Turn</span
+                ><input
+                  type="range"
+                  min="0"
+                  max="359"
+                  step="1"
+                  wf-value="state.zoneEditor.turn"
+                  wf-oninput="post('zoneEditor.pick', 'turn', Number(event.target.value))"
+                  class="min-w-0 flex-1 cursor-pointer accent-amber-500"
+                  value="180"
+                /><span
+                  class="w-9 max-w-9 shrink-0 truncate text-right tabular-nums text-stone-500"
+                  >{{state.zoneEditor.turn + '°'}}</span
+                ></label
+              >
+            </div>
+            <p class="mt-2 text-xs text-stone-500">
+              Click the ground, or the sea, to put one there.
+            </p>
+          </div>
+          <div wf-if="state.zoneEditor.tool === 'shape'" hidden="">
+            <h2 class="text-base font-semibold leading-tight">Land</h2>
+            <div class="flex flex-wrap gap-1 mt-2">
+              <button
+                type="button"
+                wf-map="k of state.zoneEditor.brushes"
+                class="h-7 max-w-28 truncate rounded px-2 text-xs font-semibold capitalize focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+                wf-class="{{state.zoneEditor.brush.kind === k ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
+                wf-onclick="post('zoneEditor.setBrush', 'kind', k)"
+                value=""
+              >
+                {{k}}
+              </button>
+            </div>
+            <div class="mt-3 flex flex-col gap-1">
+              <label class="flex items-center gap-2" title="In tiles"
+                ><span class="w-16 shrink-0 truncate">Radius</span
+                ><input
+                  type="range"
+                  min="1"
+                  max="70"
+                  step="1"
+                  wf-value="state.zoneEditor.brush.radius"
+                  wf-oninput="post('zoneEditor.setBrush', 'radius', event.target.value)"
+                  class="min-w-0 flex-1 cursor-pointer accent-amber-500"
+                  value="36"
+                /><span
+                  class="w-9 max-w-9 shrink-0 truncate text-right tabular-nums text-stone-500"
+                  >{{state.zoneEditor.brush.radius}}</span
+                ></label
+              >
+              <div wf-if="state.zoneEditor.brush.kind !== 'island'">
+                <label class="flex items-center gap-2" title=""
+                  ><span class="w-16 shrink-0 truncate">Strength</span
+                  ><input
+                    type="range"
+                    min="0.05"
+                    max="1"
+                    step="0.05"
+                    wf-value="state.zoneEditor.brush.much"
+                    wf-oninput="post('zoneEditor.setBrush', 'much', event.target.value)"
+                    class="min-w-0 flex-1 cursor-pointer accent-amber-500"
+                    value="0.55"
+                  /><span
+                    class="w-9 max-w-9 shrink-0 truncate text-right tabular-nums text-stone-500"
+                    >{{state.zoneEditor.brush.much}}</span
+                  ></label
+                >
+              </div>
+            </div>
+            <div
+              wf-if="state.zoneEditor.brush.kind === 'island'"
+              hidden=""
+              class="mt-1"
+            >
+              <label class="flex items-center gap-2" title="In px"
+                ><span class="w-16 shrink-0 truncate">Height</span
+                ><input
+                  type="range"
+                  min="100"
+                  max="4000"
+                  step="100"
+                  wf-value="state.zoneEditor.land.height"
+                  wf-oninput="post('zoneEditor.setLand', 'height', event.target.value)"
+                  class="min-w-0 flex-1 cursor-pointer accent-amber-500"
+                  value="2100"
+                /><span
+                  class="w-9 max-w-9 shrink-0 truncate text-right tabular-nums text-stone-500"
+                  >{{state.zoneEditor.land.height}}</span
+                ></label
+              >
+              <div class="flex flex-wrap gap-1 mt-2">
+                <button
+                  type="button"
+                  wf-map="k of state.zoneEditor.lands"
+                  class="h-7 max-w-28 truncate rounded px-2 text-xs font-semibold capitalize focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+                  wf-class="{{state.zoneEditor.land.kind === k ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
+                  wf-onclick="post('zoneEditor.setLand', 'kind', k)"
+                  value=""
+                >
+                  {{k}}
+                </button>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="mt-3 flex items-center gap-2 text-left focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+              wf-onclick="post('zoneEditor.pick', 'autoGround', !state.zoneEditor.autoGround)"
+              value=""
+            >
+              <i
+                class="nf text-lg"
+                wf-class="{{state.zoneEditor.autoGround ? 'nf-fa-toggle_on text-amber-600' : 'nf-fa-toggle_off text-stone-400'}}"
+              ></i
+              >Beaches, grass and rock by themselves
+            </button>
+          </div>
+          <div wf-if="state.zoneEditor.tool === 'ground'" hidden="">
+            <h2 class="text-base font-semibold leading-tight">Ground</h2>
+            <div class="mt-2 grid grid-cols-5 gap-1.5">
+              <button
+                type="button"
+                wf-map="k of state.zoneEditor.grounds"
+                wf-title="k"
+                class="aspect-square rounded bg-stone-300 outline-offset-1 cursor-pointer"
+                wf-class="{{state.zoneEditor.ground === k ? 'outline-3 outline-amber-500' : 'hover:outline-2 hover:outline-stone-400'}}"
+                wf-onattach="post('zoneEditor.mountSwatch', _1, 'ground', k)"
+                wf-onclick="post('zoneEditor.pick', 'ground', k)"
+                value=""
+              ></button>
+            </div>
+            <div class="mt-2 max-w-52 truncate font-semibold capitalize">
+              {{state.zoneEditor.ground}}
+            </div>
+            <div class="mt-2">
+              <label class="flex items-center gap-2" title="In tiles"
+                ><span class="w-16 shrink-0 truncate">Radius</span
+                ><input
+                  type="range"
+                  min="1"
+                  max="70"
+                  step="1"
+                  wf-value="state.zoneEditor.brush.radius"
+                  wf-oninput="post('zoneEditor.setBrush', 'radius', event.target.value)"
+                  class="min-w-0 flex-1 cursor-pointer accent-amber-500"
+                  value="36"
+                /><span
+                  class="w-9 max-w-9 shrink-0 truncate text-right tabular-nums text-stone-500"
+                  >{{state.zoneEditor.brush.radius}}</span
+                ></label
+              >
+            </div>
+          </div>
+          <div wf-if="state.zoneEditor.tool === 'piece'" hidden="">
+            <h2 class="text-base font-semibold leading-tight">
+              Runways and roads
+            </h2>
+            <div class="mt-2 flex flex-wrap gap-1">
+              <button
+                type="button"
+                wf-map="m of state.zoneEditor.pieceModes"
+                class="h-7 max-w-24 truncate rounded px-2 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+                wf-class="{{state.zoneEditor.pieceMode === m[0] ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
+                wf-onclick="post('zoneEditor.pick', 'pieceMode', m[0])"
+                value=""
+              >
+                {{m[1]}}
+              </button>
+            </div>
+            <div
+              wf-if="['paint', 'fill'].includes(state.zoneEditor.pieceMode)"
+              hidden=""
+            >
+              <div class="mt-2 grid grid-cols-5 gap-1.5">
+                <button
+                  type="button"
+                  wf-map="k of state.zoneEditor.pieces"
+                  wf-title="k"
+                  class="aspect-square rounded bg-stone-300 outline-offset-1 cursor-pointer"
+                  wf-class="{{state.zoneEditor.piece === k ? 'outline-3 outline-amber-500' : 'hover:outline-2 hover:outline-stone-400'}}"
+                  wf-onattach="post('zoneEditor.mountSwatch', _1, 'piece', k)"
+                  wf-onclick="post('zoneEditor.pick', 'piece', k)"
+                  value=""
+                ></button>
+              </div>
+              <div class="mt-2 max-w-52 truncate font-semibold capitalize">
+                {{state.zoneEditor.piece}}
+              </div>
+              <div class="mt-2 flex items-center gap-2">
+                <button
+                  type="button"
+                  title="Turn it by a quarter ( ] )"
+                  class="bg-stone-100 hover:bg-stone-200 h-8 rounded px-2.5 font-semibold focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+                  wf-onclick="post('zoneEditor.spin', 1)"
+                  value=""
+                >
+                  <i class="nf nf-fa-repeat text-xs"></i> Turn</button
+                ><span class="max-w-20 truncate text-stone-500"
+                  >{{state.zoneEditor.quarter * 90}}°</span
+                >
+              </div>
+            </div>
+            <p
+              wf-if="['road', 'runway'].includes(state.zoneEditor.pieceMode)"
+              hidden=""
+              class="mt-2 text-stone-500"
+            >
+              Drag from one end to the other. Roads join by themselves, and
+              runways level the ground.
+            </p>
+          </div>
+          <div wf-if="state.zoneEditor.tool === 'plant'" hidden="">
+            <h2 class="text-base font-semibold leading-tight">
+              Plants and rocks
+            </h2>
+            <div class="flex flex-wrap gap-1 mt-2">
+              <button
+                type="button"
+                wf-map="k of state.zoneEditor.plants"
+                class="h-7 max-w-28 truncate rounded px-2 text-xs font-semibold capitalize focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+                wf-class="{{state.zoneEditor.plant === k ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
+                wf-onclick="post('zoneEditor.pick', 'plant', k)"
+                value=""
+              >
+                {{k}}
+              </button>
+            </div>
+            <div class="mt-2 flex gap-1">
+              <button
+                type="button"
+                title=""
+                class="flex-1 h-8 rounded px-2.5 font-semibold focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+                wf-class="{{state.zoneEditor.sows ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
+                wf-onclick="post('zoneEditor.pick', 'sows', true)"
+                value=""
+              >
+                Sow</button
+              ><button
+                type="button"
+                title="Takes all kinds away"
+                class="flex-1 h-8 rounded px-2.5 font-semibold focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+                wf-class="{{!state.zoneEditor.sows ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
+                wf-onclick="post('zoneEditor.pick', 'sows', false)"
+                value=""
+              >
+                Clear
+              </button>
+            </div>
+            <div class="mt-3 flex flex-col gap-1">
+              <label class="flex items-center gap-2" title="In tiles"
+                ><span class="w-16 shrink-0 truncate">Radius</span
+                ><input
+                  type="range"
+                  min="1"
+                  max="70"
+                  step="1"
+                  wf-value="state.zoneEditor.brush.radius"
+                  wf-oninput="post('zoneEditor.setBrush', 'radius', event.target.value)"
+                  class="min-w-0 flex-1 cursor-pointer accent-amber-500"
+                  value="36"
+                /><span
+                  class="w-9 max-w-9 shrink-0 truncate text-right tabular-nums text-stone-500"
+                  >{{state.zoneEditor.brush.radius}}</span
+                ></label
+              ><label class="flex items-center gap-2" title=""
+                ><span class="w-16 shrink-0 truncate">Thick</span
+                ><input
+                  type="range"
+                  min="0.05"
+                  max="2"
+                  step="0.05"
+                  wf-value="state.zoneEditor.thick"
+                  wf-oninput="post('zoneEditor.pick', 'thick', Number(event.target.value))"
+                  class="min-w-0 flex-1 cursor-pointer accent-amber-500"
+                  value="1.05"
+                /><span
+                  class="w-9 max-w-9 shrink-0 truncate text-right tabular-nums text-stone-500"
+                  >{{state.zoneEditor.thick}}</span
+                ></label
+              >
+            </div>
+          </div>
+        </aside>
+        <div
+          class="Map absolute bottom-3 left-3 z-10 rounded-lg bg-stone-900/70 p-1.5 shadow-xl"
+        >
+          <canvas
+            width="220"
+            height="220"
+            title="The whole zone. Click to go there"
+            class="block size-[220px] rounded cursor-crosshair"
+            wf-onattach="post('zoneEditor.mountMap', _1)"
+            wf-onclick="post('zoneEditor.goOnMap', event)"
+          ></canvas>
+        </div>
+      </div>
+      <div
+        wf-if="state.zoneEditor.error"
+        hidden=""
+        class="Error fixed bottom-4 left-1/2 z-40 flex max-w-lg -translate-x-1/2 items-start gap-3 rounded-lg bg-red-700 px-4 py-3 text-white shadow-2xl"
+      >
+        <p class="line-clamp-4 max-h-24 overflow-hidden">
+          {{state.zoneEditor.error}}
+        </p>
+        <button
+          type="button"
+          title="Close"
+          class="rounded px-2 hover:bg-red-900 focus-visible:outline-2 focus-visible:outline-amber-500 cursor-pointer"
+          wf-onclick="post('zoneEditor.clearError')"
+          value=""
+        >
+          <i class="nf nf-fa-close text-xs"></i>
+        </button>
+      </div>
+      <div
+        wf-if="state.zoneEditor.loading"
+        hidden=""
+        class="fixed left-1/2 top-1/2 z-40 max-w-56 -translate-1/2 truncate rounded-lg bg-stone-900 px-5 py-3 text-lg font-semibold text-white"
+      >
+        {{state.zoneEditor.loading}}
+      </div>
+    </div>
+  </body>
+</html>

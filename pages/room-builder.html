@@ -210,8 +210,16 @@
               aria-label="Import a room"
               class="sr-only"
               wf-onchange="(post('roomBuilder.importRoom', event.target.files[0]), event.target.value = '')"
-              value=""
-          /></label>
+              value="" /></label
+          ><button
+            type="button"
+            title="Big maps to fly over, with islands and bases"
+            class="Rooms-zones mt-3 flex h-10 w-full items-center justify-center gap-2 rounded bg-stone-200 text-base font-semibold hover:bg-stone-300 active:translate-y-px cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+            wf-onclick="post('roomBuilder.toZones')"
+            value=""
+          >
+            <i class="nf nf-fa-plane text-xs"></i>Flight zones
+          </button>
         </form>
       </div>
       <div wf-if="state.roomBuilder.room" class="contents">

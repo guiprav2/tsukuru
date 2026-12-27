@@ -1,0 +1,1485 @@
+{
+ "name": "Twin flak gun",
+ "size": [
+  190,
+  240,
+  200
+ ],
+ "outline": 0,
+ "parts": [
+  {
+   "name": "Foundation",
+   "type": "turned",
+   "outline": [
+    [
+     0,
+     0
+    ],
+    [
+     90,
+     0
+    ],
+    [
+     90,
+     8
+    ],
+    [
+     0,
+     8
+    ]
+   ],
+   "sides": 8,
+   "axis": "z",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "swatch": "concrete"
+  },
+  {
+   "name": "Leg",
+   "type": "beam",
+   "from": [
+    0,
+    0,
+    16
+   ],
+   "to": [
+    60.81,
+    60.81,
+    12
+   ],
+   "size": [
+    14,
+    12
+   ],
+   "bevel": 0,
+   "swatch": "army green"
+  },
+  {
+   "name": "Leg",
+   "type": "beam",
+   "from": [
+    0,
+    0,
+    16
+   ],
+   "to": [
+    -60.81,
+    60.81,
+    12
+   ],
+   "size": [
+    14,
+    12
+   ],
+   "bevel": 0,
+   "swatch": "army green"
+  },
+  {
+   "name": "Leg",
+   "type": "beam",
+   "from": [
+    0,
+    0,
+    16
+   ],
+   "to": [
+    -60.81,
+    -60.81,
+    12
+   ],
+   "size": [
+    14,
+    12
+   ],
+   "bevel": 0,
+   "swatch": "army green"
+  },
+  {
+   "name": "Leg",
+   "type": "beam",
+   "from": [
+    0,
+    0,
+    16
+   ],
+   "to": [
+    60.81,
+    -60.81,
+    12
+   ],
+   "size": [
+    14,
+    12
+   ],
+   "bevel": 0,
+   "swatch": "army green"
+  },
+  {
+   "name": "Pedestal",
+   "type": "turned",
+   "outline": [
+    [
+     0,
+     0
+    ],
+    [
+     30,
+     0
+    ],
+    [
+     30,
+     34
+    ],
+    [
+     0,
+     34
+    ]
+   ],
+   "sides": 12,
+   "axis": "z",
+   "at": [
+    0,
+    0,
+    8
+   ],
+   "swatch": "army green"
+  },
+  {
+   "name": "Turn",
+   "type": "group",
+   "at": [
+    0,
+    0,
+    42
+   ],
+   "joint": {
+    "name": "Turn",
+    "axis": "z",
+    "speed": 50,
+    "every": 23,
+    "idle": "sweep",
+    "aim": "turn"
+   },
+   "parts": [
+    {
+     "name": "Turntable",
+     "type": "turned",
+     "outline": [
+      [
+       0,
+       0
+      ],
+      [
+       52,
+       0
+      ],
+      [
+       52,
+       8
+      ],
+      [
+       0,
+       8
+      ]
+     ],
+     "sides": 16,
+     "axis": "z",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "dark steel"
+    },
+    {
+     "name": "Brace",
+     "type": "cut",
+     "outline": [
+      [
+       -30,
+       0
+      ],
+      [
+       26,
+       0
+      ],
+      [
+       12,
+       62
+      ],
+      [
+       -16,
+       62
+      ]
+     ],
+     "thick": 10,
+     "axis": "x",
+     "at": [
+      34,
+      0,
+      8
+     ],
+     "swatch": "army green",
+     "repeat": [
+      {
+       "mirror": "x"
+      }
+     ]
+    },
+    {
+     "name": "Shield",
+     "type": "box",
+     "size": [
+      112,
+      7,
+      62
+     ],
+     "bevel": 1,
+     "at": [
+      0,
+      40,
+      10
+     ],
+     "swatch": "camouflage"
+    },
+    {
+     "name": "Seat",
+     "type": "box",
+     "size": [
+      18,
+      20,
+      8
+     ],
+     "bevel": 2,
+     "at": [
+      -54,
+      -26,
+      18
+     ],
+     "swatch": "gun metal"
+    },
+    {
+     "name": "Seat back",
+     "type": "box",
+     "size": [
+      18,
+      5,
+      22
+     ],
+     "bevel": 2,
+     "at": [
+      -54,
+      -36,
+      24
+     ],
+     "swatch": "gun metal"
+    },
+    {
+     "name": "Sight box",
+     "type": "box",
+     "size": [
+      16,
+      18,
+      18
+     ],
+     "bevel": 2,
+     "at": [
+      -54,
+      2,
+      40
+     ],
+     "swatch": "dark"
+    },
+    {
+     "name": "Tilt",
+     "type": "group",
+     "at": [
+      0,
+      -4,
+      58
+     ],
+     "joint": {
+      "name": "Tilt",
+      "axis": "x",
+      "range": [
+       -3,
+       85
+      ],
+      "speed": 45,
+      "every": 13,
+      "idle": "sweep",
+      "aim": "tilt"
+     },
+     "parts": [
+      {
+       "name": "Axle",
+       "type": "turned",
+       "outline": [
+        [
+         0,
+         0
+        ],
+        [
+         7,
+         0
+        ],
+        [
+         7,
+         60
+        ],
+        [
+         0,
+         60
+        ]
+       ],
+       "sides": 10,
+       "axis": "x",
+       "at": [
+        -30,
+        0,
+        0
+       ],
+       "swatch": "dark steel"
+      },
+      {
+       "name": "Breech",
+       "type": "box",
+       "size": [
+        44,
+        54,
+        26
+       ],
+       "bevel": 3,
+       "at": [
+        0,
+        -10,
+        -13
+       ],
+       "swatch": "gun metal"
+      },
+      {
+       "name": "Ready pin",
+       "type": "box",
+       "size": [
+        4,
+        4,
+        4
+       ],
+       "bevel": 0,
+       "when": "Ready",
+       "at": [
+        0,
+        -10,
+        13
+       ],
+       "swatch": "gun metal"
+      },
+      {
+       "name": "Barrel",
+       "type": "turned",
+       "outline": [
+        [
+         0,
+         0
+        ],
+        [
+         6,
+         0
+        ],
+        [
+         5,
+         40
+        ],
+        [
+         3.4,
+         44
+        ],
+        [
+         3.4,
+         130
+        ],
+        [
+         6,
+         132
+        ],
+        [
+         6,
+         146
+        ],
+        [
+         2.4,
+         146
+        ]
+       ],
+       "sides": 8,
+       "axis": "y",
+       "at": [
+        -13,
+        10,
+        0
+       ],
+       "swatch": "gun metal"
+      },
+      {
+       "name": "Barrel",
+       "type": "turned",
+       "outline": [
+        [
+         0,
+         0
+        ],
+        [
+         6,
+         0
+        ],
+        [
+         5,
+         40
+        ],
+        [
+         3.4,
+         44
+        ],
+        [
+         3.4,
+         130
+        ],
+        [
+         6,
+         132
+        ],
+        [
+         6,
+         146
+        ],
+        [
+         2.4,
+         146
+        ]
+       ],
+       "sides": 8,
+       "axis": "y",
+       "at": [
+        13,
+        10,
+        0
+       ],
+       "swatch": "gun metal"
+      },
+      {
+       "name": "Muzzle flash",
+       "type": "glow",
+       "radius": 44,
+       "color": "#ffb040",
+       "strength": 1,
+       "flicker": 0.9,
+       "when": "Firing",
+       "at": [
+        0,
+        160,
+        0
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Wreckage",
+   "type": "group",
+   "when": "Destroyed",
+   "alone": 1,
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "parts": [
+    {
+     "name": "Foundation",
+     "type": "turned",
+     "outline": [
+      [
+       0,
+       0
+      ],
+      [
+       90,
+       0
+      ],
+      [
+       90,
+       7
+      ],
+      [
+       0,
+       7
+      ]
+     ],
+     "sides": 8,
+     "axis": "z",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "burnt concrete"
+    },
+    {
+     "name": "Crater",
+     "type": "turned",
+     "outline": [
+      [
+       31.5,
+       1
+      ],
+      [
+       52.5,
+       14
+      ],
+      [
+       70,
+       0
+      ]
+     ],
+     "sides": 11,
+     "axis": "z",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "charred"
+    },
+    {
+     "name": "Leg",
+     "type": "beam",
+     "from": [
+      0,
+      0,
+      14
+     ],
+     "to": [
+      60.81,
+      60.81,
+      10
+     ],
+     "size": [
+      14,
+      12
+     ],
+     "bevel": 0,
+     "swatch": "burnt green"
+    },
+    {
+     "name": "Leg",
+     "type": "beam",
+     "from": [
+      0,
+      0,
+      14
+     ],
+     "to": [
+      -45.96,
+      38.57,
+      34
+     ],
+     "size": [
+      14,
+      12
+     ],
+     "bevel": 0,
+     "swatch": "burnt green"
+    },
+    {
+     "name": "Leg",
+     "type": "beam",
+     "from": [
+      0,
+      0,
+      14
+     ],
+     "to": [
+      -60.81,
+      -60.81,
+      8
+     ],
+     "size": [
+      14,
+      12
+     ],
+     "bevel": 0,
+     "swatch": "burnt green"
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      0,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      0
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -12.92
+        ],
+        [
+         0,
+         12.92
+        ],
+        [
+         19.3,
+         12.92
+        ],
+        [
+         28.32,
+         4.97
+        ],
+        [
+         33.14,
+         -12.92
+        ]
+       ],
+       "thick": 7,
+       "axis": "y",
+       "at": [
+        0,
+        27.72,
+        0
+       ],
+       "swatch": "burnt green",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      0,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      90
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -12.92
+        ],
+        [
+         0,
+         12.92
+        ],
+        [
+         20.8,
+         12.92
+        ],
+        [
+         31.04,
+         -3.32
+        ],
+        [
+         23.49,
+         -12.92
+        ]
+       ],
+       "thick": 7,
+       "axis": "y",
+       "at": [
+        0,
+        27.72,
+        0
+       ],
+       "swatch": "burnt green",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      0,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      135
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -12.92
+        ],
+        [
+         0,
+         12.92
+        ],
+        [
+         29.47,
+         12.92
+        ],
+        [
+         19.47,
+         -1.8
+        ],
+        [
+         19.78,
+         -12.92
+        ]
+       ],
+       "thick": 7,
+       "axis": "y",
+       "at": [
+        0,
+        27.72,
+        0
+       ],
+       "swatch": "burnt green",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      0,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      180
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -12.92
+        ],
+        [
+         0,
+         12.92
+        ],
+        [
+         24.01,
+         12.92
+        ],
+        [
+         21.13,
+         1.8
+        ],
+        [
+         19.48,
+         -12.92
+        ]
+       ],
+       "thick": 7,
+       "axis": "y",
+       "at": [
+        0,
+        27.72,
+        0
+       ],
+       "swatch": "burnt green",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      0,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      225
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -12.92
+        ],
+        [
+         0,
+         12.92
+        ],
+        [
+         20.91,
+         12.92
+        ],
+        [
+         22.17,
+         4.52
+        ],
+        [
+         32.45,
+         -12.92
+        ]
+       ],
+       "thick": 7,
+       "axis": "y",
+       "at": [
+        0,
+        27.72,
+        0
+       ],
+       "swatch": "burnt green",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      0,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      270
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -12.92
+        ],
+        [
+         0,
+         12.92
+        ],
+        [
+         17.45,
+         12.92
+        ],
+        [
+         23,
+         3.79
+        ],
+        [
+         21.29,
+         -12.92
+        ]
+       ],
+       "thick": 7,
+       "axis": "y",
+       "at": [
+        0,
+        27.72,
+        0
+       ],
+       "swatch": "burnt green",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      0,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      315
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -12.92
+        ],
+        [
+         0,
+         12.92
+        ],
+        [
+         20.69,
+         12.92
+        ],
+        [
+         33.6,
+         -3.7
+        ],
+        [
+         17.97,
+         -12.92
+        ]
+       ],
+       "thick": 7,
+       "axis": "y",
+       "at": [
+        0,
+        27.72,
+        0
+       ],
+       "swatch": "burnt green",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Mount",
+     "type": "group",
+     "at": [
+      6,
+      14,
+      34
+     ],
+     "rotate": [
+      -15,
+      14,
+      -28
+     ],
+     "parts": [
+      {
+       "name": "Breech",
+       "type": "box",
+       "size": [
+        44,
+        54,
+        26
+       ],
+       "bevel": 3,
+       "at": [
+        0,
+        -10,
+        -13
+       ],
+       "swatch": "charred"
+      },
+      {
+       "name": "Barrel",
+       "type": "turned",
+       "outline": [
+        [
+         0,
+         0
+        ],
+        [
+         6,
+         0
+        ],
+        [
+         4,
+         44
+        ],
+        [
+         3.4,
+         130
+        ],
+        [
+         0,
+         130
+        ]
+       ],
+       "sides": 7,
+       "axis": "y",
+       "at": [
+        -13,
+        10,
+        0
+       ],
+       "swatch": "gun metal"
+      },
+      {
+       "name": "Broken barrel",
+       "type": "turned",
+       "outline": [
+        [
+         0,
+         0
+        ],
+        [
+         6,
+         0
+        ],
+        [
+         4,
+         44
+        ],
+        [
+         4.6,
+         70
+        ],
+        [
+         0,
+         60
+        ]
+       ],
+       "sides": 7,
+       "axis": "y",
+       "at": [
+        13,
+        10,
+        0
+       ],
+       "swatch": "gun metal"
+      }
+     ]
+    },
+    {
+     "name": "Shield",
+     "type": "box",
+     "size": [
+      112,
+      7,
+      62
+     ],
+     "bevel": 1,
+     "at": [
+      20,
+      74,
+      4
+     ],
+     "rotate": [
+      62,
+      0,
+      -18
+     ],
+     "swatch": "burnt green"
+    },
+    {
+     "name": "Seat",
+     "type": "box",
+     "size": [
+      18,
+      20,
+      8
+     ],
+     "bevel": 2,
+     "at": [
+      -74,
+      -40,
+      4
+     ],
+     "rotate": [
+      30,
+      0,
+      50
+     ],
+     "swatch": "charred"
+    },
+    {
+     "name": "Rubble",
+     "type": "box",
+     "size": [
+      7.8,
+      10.14,
+      6.15
+     ],
+     "bevel": 0,
+     "at": [
+      -67.5,
+      75.91,
+      -1.21
+     ],
+     "rotate": [
+      -11.05,
+      2.98,
+      156.08
+     ],
+     "swatch": "charred"
+    },
+    {
+     "name": "Rubble",
+     "type": "box",
+     "size": [
+      11.24,
+      8.92,
+      4.49
+     ],
+     "bevel": 0,
+     "at": [
+      -14.25,
+      103.97,
+      -1.1
+     ],
+     "rotate": [
+      7.33,
+      -25.66,
+      84.89
+     ],
+     "swatch": "rubble"
+    },
+    {
+     "name": "Rubble",
+     "type": "box",
+     "size": [
+      8.35,
+      6,
+      4.21
+     ],
+     "bevel": 0,
+     "at": [
+      10.45,
+      66.32,
+      -1.02
+     ],
+     "rotate": [
+      -4.73,
+      -8.34,
+      119.25
+     ],
+     "swatch": "rubble"
+    },
+    {
+     "name": "Rubble",
+     "type": "box",
+     "size": [
+      15.44,
+      12.07,
+      13.05
+     ],
+     "bevel": 0,
+     "at": [
+      69.37,
+      32.17,
+      -1.79
+     ],
+     "rotate": [
+      20.52,
+      10.58,
+      98.5
+     ],
+     "swatch": "charred"
+    },
+    {
+     "name": "Rubble",
+     "type": "box",
+     "size": [
+      9.96,
+      9.36,
+      9.03
+     ],
+     "bevel": 0,
+     "at": [
+      89.72,
+      -19.52,
+      -1.24
+     ],
+     "rotate": [
+      25.66,
+      17.84,
+      75.44
+     ],
+     "swatch": "charred"
+    },
+    {
+     "name": "Rubble",
+     "type": "box",
+     "size": [
+      9.16,
+      10.59,
+      7.54
+     ],
+     "bevel": 0,
+     "at": [
+      36.93,
+      -84.41,
+      -1.33
+     ],
+     "rotate": [
+      26.21,
+      6.08,
+      63.2
+     ],
+     "swatch": "rubble"
+    },
+    {
+     "name": "Rubble",
+     "type": "box",
+     "size": [
+      9.9,
+      7.93,
+      3.85
+     ],
+     "bevel": 0,
+     "at": [
+      53.13,
+      -40.14,
+      -0.98
+     ],
+     "rotate": [
+      -3.96,
+      26.69,
+      88.81
+     ],
+     "swatch": "charred"
+    },
+    {
+     "name": "Rubble",
+     "type": "box",
+     "size": [
+      16.49,
+      7.8,
+      7.82
+     ],
+     "bevel": 0,
+     "at": [
+      -97.7,
+      12.04,
+      -1.35
+     ],
+     "rotate": [
+      -0.21,
+      -4.73,
+      57.45
+     ],
+     "swatch": "charred"
+    },
+    {
+     "name": "Rubble",
+     "type": "box",
+     "size": [
+      11.46,
+      6.83,
+      7.22
+     ],
+     "bevel": 0,
+     "at": [
+      89.15,
+      -8.45,
+      -1.22
+     ],
+     "rotate": [
+      -14.25,
+      -25.76,
+      24.56
+     ],
+     "swatch": "charred"
+    },
+    {
+     "name": "Rubble",
+     "type": "box",
+     "size": [
+      12.1,
+      11.64,
+      5.51
+     ],
+     "bevel": 0,
+     "at": [
+      -69.5,
+      53.23,
+      -1.58
+     ],
+     "rotate": [
+      -13.01,
+      -19.33,
+      177.99
+     ],
+     "swatch": "charred"
+    },
+    {
+     "name": "Rubble",
+     "type": "box",
+     "size": [
+      15.65,
+      11.76,
+      9.43
+     ],
+     "bevel": 0,
+     "at": [
+      -25.3,
+      86.83,
+      -1.47
+     ],
+     "rotate": [
+      -27.09,
+      -20.94,
+      50.82
+     ],
+     "swatch": "rubble"
+    },
+    {
+     "name": "Rubble",
+     "type": "box",
+     "size": [
+      10.89,
+      12.18,
+      11.15
+     ],
+     "bevel": 0,
+     "at": [
+      -24.69,
+      -87.22,
+      -1.81
+     ],
+     "rotate": [
+      -25.96,
+      -13.86,
+      82.01
+     ],
+     "swatch": "rubble"
+    },
+    {
+     "name": "Rubble",
+     "type": "box",
+     "size": [
+      9.27,
+      13.87,
+      7.98
+     ],
+     "bevel": 0,
+     "at": [
+      91.45,
+      -50.49,
+      -1.56
+     ],
+     "rotate": [
+      20.09,
+      19.11,
+      85.63
+     ],
+     "swatch": "charred"
+    },
+    {
+     "name": "Rubble",
+     "type": "box",
+     "size": [
+      18.89,
+      17.82,
+      9.32
+     ],
+     "bevel": 0,
+     "at": [
+      -40.83,
+      -86.05,
+      -2.03
+     ],
+     "rotate": [
+      10.9,
+      -3.76,
+      51.54
+     ],
+     "swatch": "rubble"
+    },
+    {
+     "name": "Rubble",
+     "type": "box",
+     "size": [
+      9.69,
+      7.97,
+      5.56
+     ],
+     "bevel": 0,
+     "at": [
+      20.43,
+      -99.81,
+      -1.03
+     ],
+     "rotate": [
+      2.12,
+      -4.17,
+      97.45
+     ],
+     "swatch": "charred"
+    },
+    {
+     "name": "Rubble",
+     "type": "box",
+     "size": [
+      7.72,
+      6.34,
+      8.66
+     ],
+     "bevel": 0,
+     "at": [
+      94.89,
+      28.52,
+      -1.19
+     ],
+     "rotate": [
+      12.47,
+      26.81,
+      179.7
+     ],
+     "swatch": "charred"
+    },
+    {
+     "name": "Fire",
+     "type": "glow",
+     "radius": 38,
+     "color": "#ff8a30",
+     "strength": 0.8,
+     "flicker": 0.7,
+     "flames": 1,
+     "smoke": 1,
+     "at": [
+      -4,
+      -8,
+      34
+     ]
+    },
+    {
+     "name": "Fire",
+     "type": "glow",
+     "radius": 20,
+     "color": "#ff8a30",
+     "strength": 0.6,
+     "flicker": 0.7,
+     "flames": 0.9,
+     "smoke": 0,
+     "at": [
+      40,
+      30,
+      14
+     ]
+    }
+   ]
+  }
+ ]
+}

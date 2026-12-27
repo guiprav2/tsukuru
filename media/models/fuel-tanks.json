@@ -1,0 +1,2909 @@
+{
+ "name": "Fuel tanks",
+ "size": [
+  390,
+  200,
+  120
+ ],
+ "outline": 0,
+ "parts": [
+  {
+   "name": "Bund",
+   "type": "box",
+   "size": [
+    390,
+    200,
+    12
+   ],
+   "bevel": 2,
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "swatch": "concrete"
+  },
+  {
+   "name": "Tank",
+   "type": "turned",
+   "outline": [
+    [
+     0,
+     0
+    ],
+    [
+     54,
+     0
+    ],
+    [
+     54,
+     84
+    ],
+    [
+     0,
+     84
+    ]
+   ],
+   "sides": 16,
+   "axis": "z",
+   "at": [
+    -126,
+    0,
+    10
+   ],
+   "swatch": "white paint",
+   "scale": 2
+  },
+  {
+   "name": "Lid",
+   "type": "turned",
+   "outline": [
+    [
+     54,
+     0
+    ],
+    [
+     32.4,
+     8
+    ],
+    [
+     0,
+     12
+    ]
+   ],
+   "sides": 16,
+   "axis": "z",
+   "at": [
+    -126,
+    0,
+    94
+   ],
+   "swatch": "white paint"
+  },
+  {
+   "name": "Band",
+   "type": "turned",
+   "outline": [
+    [
+     0,
+     0
+    ],
+    [
+     54.8,
+     0
+    ],
+    [
+     54.8,
+     8
+    ],
+    [
+     0,
+     8
+    ]
+   ],
+   "sides": 16,
+   "axis": "z",
+   "at": [
+    -126,
+    0,
+    70.48
+   ],
+   "swatch": "red paint"
+  },
+  {
+   "name": "Pipe",
+   "type": "tube",
+   "path": [
+    [
+     -126,
+     60,
+     4
+    ],
+    [
+     -126,
+     60,
+     88
+    ],
+    [
+     -126,
+     40,
+     90
+    ]
+   ],
+   "radius": 3,
+   "bend": 0,
+   "sides": 6,
+   "at": [
+    0,
+    0,
+    10
+   ],
+   "swatch": "gun metal"
+  },
+  {
+   "name": "Tank",
+   "type": "turned",
+   "outline": [
+    [
+     0,
+     0
+    ],
+    [
+     54,
+     0
+    ],
+    [
+     54,
+     84
+    ],
+    [
+     0,
+     84
+    ]
+   ],
+   "sides": 16,
+   "axis": "z",
+   "at": [
+    0,
+    0,
+    10
+   ],
+   "swatch": "white paint",
+   "scale": 2
+  },
+  {
+   "name": "Lid",
+   "type": "turned",
+   "outline": [
+    [
+     54,
+     0
+    ],
+    [
+     32.4,
+     8
+    ],
+    [
+     0,
+     12
+    ]
+   ],
+   "sides": 16,
+   "axis": "z",
+   "at": [
+    0,
+    0,
+    94
+   ],
+   "swatch": "white paint"
+  },
+  {
+   "name": "Band",
+   "type": "turned",
+   "outline": [
+    [
+     0,
+     0
+    ],
+    [
+     54.8,
+     0
+    ],
+    [
+     54.8,
+     8
+    ],
+    [
+     0,
+     8
+    ]
+   ],
+   "sides": 16,
+   "axis": "z",
+   "at": [
+    0,
+    0,
+    70.48
+   ],
+   "swatch": "red paint"
+  },
+  {
+   "name": "Pipe",
+   "type": "tube",
+   "path": [
+    [
+     0,
+     60,
+     4
+    ],
+    [
+     0,
+     60,
+     88
+    ],
+    [
+     0,
+     40,
+     90
+    ]
+   ],
+   "radius": 3,
+   "bend": 0,
+   "sides": 6,
+   "at": [
+    0,
+    0,
+    10
+   ],
+   "swatch": "gun metal"
+  },
+  {
+   "name": "Tank",
+   "type": "turned",
+   "outline": [
+    [
+     0,
+     0
+    ],
+    [
+     54,
+     0
+    ],
+    [
+     54,
+     84
+    ],
+    [
+     0,
+     84
+    ]
+   ],
+   "sides": 16,
+   "axis": "z",
+   "at": [
+    126,
+    0,
+    10
+   ],
+   "swatch": "white paint",
+   "scale": 2
+  },
+  {
+   "name": "Lid",
+   "type": "turned",
+   "outline": [
+    [
+     54,
+     0
+    ],
+    [
+     32.4,
+     8
+    ],
+    [
+     0,
+     12
+    ]
+   ],
+   "sides": 16,
+   "axis": "z",
+   "at": [
+    126,
+    0,
+    94
+   ],
+   "swatch": "white paint"
+  },
+  {
+   "name": "Band",
+   "type": "turned",
+   "outline": [
+    [
+     0,
+     0
+    ],
+    [
+     54.8,
+     0
+    ],
+    [
+     54.8,
+     8
+    ],
+    [
+     0,
+     8
+    ]
+   ],
+   "sides": 16,
+   "axis": "z",
+   "at": [
+    126,
+    0,
+    70.48
+   ],
+   "swatch": "red paint"
+  },
+  {
+   "name": "Pipe",
+   "type": "tube",
+   "path": [
+    [
+     126,
+     60,
+     4
+    ],
+    [
+     126,
+     60,
+     88
+    ],
+    [
+     126,
+     40,
+     90
+    ]
+   ],
+   "radius": 3,
+   "bend": 0,
+   "sides": 6,
+   "at": [
+    0,
+    0,
+    10
+   ],
+   "swatch": "gun metal"
+  },
+  {
+   "name": "Main",
+   "type": "tube",
+   "path": [
+    [
+     -160,
+     84,
+     20
+    ],
+    [
+     160,
+     84,
+     20
+    ]
+   ],
+   "radius": 5,
+   "bend": 0,
+   "sides": 6,
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "swatch": "yellow"
+  },
+  {
+   "name": "Pump",
+   "type": "box",
+   "size": [
+    30,
+    22,
+    26
+   ],
+   "bevel": 3,
+   "at": [
+    180,
+    84,
+    10
+   ],
+   "swatch": "red paint"
+  },
+  {
+   "name": "Wreckage",
+   "type": "group",
+   "when": "Destroyed",
+   "alone": 1,
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "parts": [
+    {
+     "name": "Bund",
+     "type": "box",
+     "size": [
+      390,
+      200,
+      9
+     ],
+     "bevel": 2,
+     "at": [
+      0,
+      0,
+      -1
+     ],
+     "swatch": "charred"
+    },
+    {
+     "name": "Broken wall",
+     "type": "cut",
+     "outline": [
+      [
+       0,
+       -195
+      ],
+      [
+       0,
+       195
+      ],
+      [
+       14.69,
+       187.58
+      ],
+      [
+       6.2,
+       176.84
+      ],
+      [
+       12.4,
+       59.62
+      ],
+      [
+       10.36,
+       26.25
+      ],
+      [
+       5.7,
+       -21.26
+      ],
+      [
+       15.43,
+       -195
+      ]
+     ],
+     "thick": 10,
+     "axis": "y",
+     "at": [
+      0,
+      97,
+      0
+     ],
+     "rotate": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "burnt concrete",
+     "scale": 2
+    },
+    {
+     "name": "Broken wall",
+     "type": "cut",
+     "outline": [
+      [
+       0,
+       -195
+      ],
+      [
+       0,
+       195
+      ],
+      [
+       5.69,
+       194.29
+      ],
+      [
+       10.02,
+       148.8
+      ],
+      [
+       4.48,
+       98.38
+      ],
+      [
+       5.48,
+       70.47
+      ],
+      [
+       7.36,
+       -79.29
+      ],
+      [
+       9.07,
+       -87.29
+      ],
+      [
+       12.21,
+       -147.95
+      ],
+      [
+       15.7,
+       -195
+      ]
+     ],
+     "thick": 10,
+     "axis": "y",
+     "at": [
+      0,
+      -97,
+      0
+     ],
+     "rotate": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "burnt concrete",
+     "scale": 2
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      -126,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      0
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -15.05
+        ],
+        [
+         0,
+         15.05
+        ],
+        [
+         25.8,
+         15.05
+        ],
+        [
+         21.19,
+         -2.14
+        ],
+        [
+         25.65,
+         -15.05
+        ]
+       ],
+       "thick": 4,
+       "axis": "y",
+       "at": [
+        0,
+        52.16,
+        0
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      -126,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      30
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -15.05
+        ],
+        [
+         0,
+         15.05
+        ],
+        [
+         29.35,
+         15.05
+        ],
+        [
+         40.73,
+         5.72
+        ],
+        [
+         53.85,
+         -15.05
+        ]
+       ],
+       "thick": 4,
+       "axis": "y",
+       "at": [
+        0,
+        52.16,
+        0
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      -126,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      90
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -15.05
+        ],
+        [
+         0,
+         15.05
+        ],
+        [
+         48.65,
+         15.05
+        ],
+        [
+         68,
+         5.53
+        ],
+        [
+         74.81,
+         -15.05
+        ]
+       ],
+       "thick": 4,
+       "axis": "y",
+       "at": [
+        0,
+        52.16,
+        0
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      -126,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      120
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -15.05
+        ],
+        [
+         0,
+         15.05
+        ],
+        [
+         71.1,
+         15.05
+        ],
+        [
+         71.4,
+         2.87
+        ],
+        [
+         34.5,
+         -15.05
+        ]
+       ],
+       "thick": 4,
+       "axis": "y",
+       "at": [
+        0,
+        52.16,
+        0
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      -126,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      150
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -15.05
+        ],
+        [
+         0,
+         15.05
+        ],
+        [
+         53.2,
+         15.05
+        ],
+        [
+         74.75,
+         -2.03
+        ],
+        [
+         30.14,
+         -15.05
+        ]
+       ],
+       "thick": 4,
+       "axis": "y",
+       "at": [
+        0,
+        52.16,
+        0
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      -126,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      180
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -15.05
+        ],
+        [
+         0,
+         15.05
+        ],
+        [
+         79.78,
+         15.05
+        ],
+        [
+         35.02,
+         -3.17
+        ],
+        [
+         62.34,
+         -15.05
+        ]
+       ],
+       "thick": 4,
+       "axis": "y",
+       "at": [
+        0,
+        52.16,
+        0
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      -126,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      210
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -15.05
+        ],
+        [
+         0,
+         15.05
+        ],
+        [
+         50.76,
+         15.05
+        ],
+        [
+         20.59,
+         -3.44
+        ],
+        [
+         71.38,
+         -15.05
+        ]
+       ],
+       "thick": 4,
+       "axis": "y",
+       "at": [
+        0,
+        52.16,
+        0
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      -126,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      240
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -15.05
+        ],
+        [
+         0,
+         15.05
+        ],
+        [
+         26.03,
+         15.05
+        ],
+        [
+         68.76,
+         0.12
+        ],
+        [
+         44.92,
+         -15.05
+        ]
+       ],
+       "thick": 4,
+       "axis": "y",
+       "at": [
+        0,
+        52.16,
+        0
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      -126,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      270
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -15.05
+        ],
+        [
+         0,
+         15.05
+        ],
+        [
+         44.32,
+         15.05
+        ],
+        [
+         75.46,
+         -4.05
+        ],
+        [
+         52.78,
+         -15.05
+        ]
+       ],
+       "thick": 4,
+       "axis": "y",
+       "at": [
+        0,
+        52.16,
+        0
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      -126,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      300
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -15.05
+        ],
+        [
+         0,
+         15.05
+        ],
+        [
+         57.28,
+         15.05
+        ],
+        [
+         60.24,
+         -1.28
+        ],
+        [
+         37.67,
+         -15.05
+        ]
+       ],
+       "thick": 4,
+       "axis": "y",
+       "at": [
+        0,
+        52.16,
+        0
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      -126,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      330
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -15.05
+        ],
+        [
+         0,
+         15.05
+        ],
+        [
+         24.09,
+         15.05
+        ],
+        [
+         63.64,
+         -1.73
+        ],
+        [
+         70.56,
+         -15.05
+        ]
+       ],
+       "thick": 4,
+       "axis": "y",
+       "at": [
+        0,
+        52.16,
+        0
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Soot",
+     "type": "turned",
+     "outline": [
+      [
+       0,
+       0
+      ],
+      [
+       50.76,
+       0
+      ],
+      [
+       50.76,
+       5
+      ],
+      [
+       0,
+       5
+      ]
+     ],
+     "sides": 12,
+     "axis": "z",
+     "at": [
+      -126,
+      0,
+      4
+     ],
+     "swatch": "charred"
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      0,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      0
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -15.05
+        ],
+        [
+         0,
+         15.05
+        ],
+        [
+         19.72,
+         15.05
+        ],
+        [
+         31.73,
+         1.92
+        ],
+        [
+         23.61,
+         -15.05
+        ]
+       ],
+       "thick": 4,
+       "axis": "y",
+       "at": [
+        0,
+        52.16,
+        0
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      0,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      30
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -15.05
+        ],
+        [
+         0,
+         15.05
+        ],
+        [
+         32.91,
+         15.05
+        ],
+        [
+         29.96,
+         -2.98
+        ],
+        [
+         26.48,
+         -15.05
+        ]
+       ],
+       "thick": 4,
+       "axis": "y",
+       "at": [
+        0,
+        52.16,
+        0
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      0,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      90
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -15.05
+        ],
+        [
+         0,
+         15.05
+        ],
+        [
+         21.33,
+         15.05
+        ],
+        [
+         9.84,
+         1.11
+        ],
+        [
+         5.52,
+         -15.05
+        ]
+       ],
+       "thick": 4,
+       "axis": "y",
+       "at": [
+        0,
+        52.16,
+        0
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      0,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      120
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -15.05
+        ],
+        [
+         0,
+         15.05
+        ],
+        [
+         5.93,
+         15.05
+        ],
+        [
+         16.41,
+         4.71
+        ],
+        [
+         22.23,
+         -15.05
+        ]
+       ],
+       "thick": 4,
+       "axis": "y",
+       "at": [
+        0,
+        52.16,
+        0
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      0,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      150
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -15.05
+        ],
+        [
+         0,
+         15.05
+        ],
+        [
+         17.68,
+         15.05
+        ],
+        [
+         26.09,
+         4.56
+        ],
+        [
+         15.73,
+         -15.05
+        ]
+       ],
+       "thick": 4,
+       "axis": "y",
+       "at": [
+        0,
+        52.16,
+        0
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      0,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      180
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -15.05
+        ],
+        [
+         0,
+         15.05
+        ],
+        [
+         23.28,
+         15.05
+        ],
+        [
+         31.97,
+         -3.44
+        ],
+        [
+         9.61,
+         -15.05
+        ]
+       ],
+       "thick": 4,
+       "axis": "y",
+       "at": [
+        0,
+        52.16,
+        0
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      0,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      210
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -15.05
+        ],
+        [
+         0,
+         15.05
+        ],
+        [
+         31.08,
+         15.05
+        ],
+        [
+         9.25,
+         0.43
+        ],
+        [
+         33.14,
+         -15.05
+        ]
+       ],
+       "thick": 4,
+       "axis": "y",
+       "at": [
+        0,
+        52.16,
+        0
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      0,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      240
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -15.05
+        ],
+        [
+         0,
+         15.05
+        ],
+        [
+         10.72,
+         15.05
+        ],
+        [
+         12.46,
+         2.15
+        ],
+        [
+         8.86,
+         -15.05
+        ]
+       ],
+       "thick": 4,
+       "axis": "y",
+       "at": [
+        0,
+        52.16,
+        0
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      0,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      270
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -15.05
+        ],
+        [
+         0,
+         15.05
+        ],
+        [
+         27.64,
+         15.05
+        ],
+        [
+         30.52,
+         4.7
+        ],
+        [
+         24.26,
+         -15.05
+        ]
+       ],
+       "thick": 4,
+       "axis": "y",
+       "at": [
+        0,
+        52.16,
+        0
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      0,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      300
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -15.05
+        ],
+        [
+         0,
+         15.05
+        ],
+        [
+         23.39,
+         15.05
+        ],
+        [
+         33.54,
+         -4.13
+        ],
+        [
+         14.4,
+         -15.05
+        ]
+       ],
+       "thick": 4,
+       "axis": "y",
+       "at": [
+        0,
+        52.16,
+        0
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      0,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      330
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -15.05
+        ],
+        [
+         0,
+         15.05
+        ],
+        [
+         23.27,
+         15.05
+        ],
+        [
+         14.08,
+         -5.71
+        ],
+        [
+         19.97,
+         -15.05
+        ]
+       ],
+       "thick": 4,
+       "axis": "y",
+       "at": [
+        0,
+        52.16,
+        0
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Soot",
+     "type": "turned",
+     "outline": [
+      [
+       0,
+       0
+      ],
+      [
+       50.76,
+       0
+      ],
+      [
+       50.76,
+       5
+      ],
+      [
+       0,
+       5
+      ]
+     ],
+     "sides": 12,
+     "axis": "z",
+     "at": [
+      0,
+      0,
+      4
+     ],
+     "swatch": "charred"
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      126,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      0
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -15.05
+        ],
+        [
+         0,
+         15.05
+        ],
+        [
+         32.5,
+         15.05
+        ],
+        [
+         27.95,
+         -1.04
+        ],
+        [
+         9.77,
+         -15.05
+        ]
+       ],
+       "thick": 4,
+       "axis": "y",
+       "at": [
+        0,
+        52.16,
+        0
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      126,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      30
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -15.05
+        ],
+        [
+         0,
+         15.05
+        ],
+        [
+         41.11,
+         15.05
+        ],
+        [
+         14.46,
+         -1.75
+        ],
+        [
+         27.23,
+         -15.05
+        ]
+       ],
+       "thick": 4,
+       "axis": "y",
+       "at": [
+        0,
+        52.16,
+        0
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      126,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      90
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -15.05
+        ],
+        [
+         0,
+         15.05
+        ],
+        [
+         42.31,
+         15.05
+        ],
+        [
+         29.59,
+         2.93
+        ],
+        [
+         14.62,
+         -15.05
+        ]
+       ],
+       "thick": 4,
+       "axis": "y",
+       "at": [
+        0,
+        52.16,
+        0
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      126,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      120
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -15.05
+        ],
+        [
+         0,
+         15.05
+        ],
+        [
+         40.11,
+         15.05
+        ],
+        [
+         32.99,
+         1.2
+        ],
+        [
+         57.29,
+         -15.05
+        ]
+       ],
+       "thick": 4,
+       "axis": "y",
+       "at": [
+        0,
+        52.16,
+        0
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      126,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      150
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -15.05
+        ],
+        [
+         0,
+         15.05
+        ],
+        [
+         27.13,
+         15.05
+        ],
+        [
+         10.32,
+         0.27
+        ],
+        [
+         15.46,
+         -15.05
+        ]
+       ],
+       "thick": 4,
+       "axis": "y",
+       "at": [
+        0,
+        52.16,
+        0
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      126,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      180
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -15.05
+        ],
+        [
+         0,
+         15.05
+        ],
+        [
+         18.53,
+         15.05
+        ],
+        [
+         17.54,
+         -3.77
+        ],
+        [
+         14.24,
+         -15.05
+        ]
+       ],
+       "thick": 4,
+       "axis": "y",
+       "at": [
+        0,
+        52.16,
+        0
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      126,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      210
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -15.05
+        ],
+        [
+         0,
+         15.05
+        ],
+        [
+         54.77,
+         15.05
+        ],
+        [
+         33.3,
+         1.05
+        ],
+        [
+         36.9,
+         -15.05
+        ]
+       ],
+       "thick": 4,
+       "axis": "y",
+       "at": [
+        0,
+        52.16,
+        0
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      126,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      240
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -15.05
+        ],
+        [
+         0,
+         15.05
+        ],
+        [
+         22.97,
+         15.05
+        ],
+        [
+         45.6,
+         4.41
+        ],
+        [
+         30.16,
+         -15.05
+        ]
+       ],
+       "thick": 4,
+       "axis": "y",
+       "at": [
+        0,
+        52.16,
+        0
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      126,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      270
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -15.05
+        ],
+        [
+         0,
+         15.05
+        ],
+        [
+         9.92,
+         15.05
+        ],
+        [
+         10.59,
+         -6.02
+        ],
+        [
+         45.1,
+         -15.05
+        ]
+       ],
+       "thick": 4,
+       "axis": "y",
+       "at": [
+        0,
+        52.16,
+        0
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      126,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      300
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -15.05
+        ],
+        [
+         0,
+         15.05
+        ],
+        [
+         10.36,
+         15.05
+        ],
+        [
+         34.73,
+         -0.61
+        ],
+        [
+         27.34,
+         -15.05
+        ]
+       ],
+       "thick": 4,
+       "axis": "y",
+       "at": [
+        0,
+        52.16,
+        0
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Shell",
+     "type": "group",
+     "at": [
+      126,
+      0,
+      6
+     ],
+     "rotate": [
+      0,
+      0,
+      330
+     ],
+     "parts": [
+      {
+       "name": "Broken shell",
+       "type": "cut",
+       "outline": [
+        [
+         0,
+         -15.05
+        ],
+        [
+         0,
+         15.05
+        ],
+        [
+         23.68,
+         15.05
+        ],
+        [
+         56.52,
+         5.29
+        ],
+        [
+         46.55,
+         -15.05
+        ]
+       ],
+       "thick": 4,
+       "axis": "y",
+       "at": [
+        0,
+        52.16,
+        0
+       ],
+       "swatch": "burnt white",
+       "scale": 2
+      }
+     ]
+    },
+    {
+     "name": "Soot",
+     "type": "turned",
+     "outline": [
+      [
+       0,
+       0
+      ],
+      [
+       50.76,
+       0
+      ],
+      [
+       50.76,
+       5
+      ],
+      [
+       0,
+       5
+      ]
+     ],
+     "sides": 12,
+     "axis": "z",
+     "at": [
+      126,
+      0,
+      4
+     ],
+     "swatch": "charred"
+    },
+    {
+     "name": "Lid",
+     "type": "group",
+     "at": [
+      60,
+      124,
+      16
+     ],
+     "rotate": [
+      -28,
+      16,
+      0
+     ],
+     "parts": [
+      {
+       "name": "Lid",
+       "type": "turned",
+       "outline": [
+        [
+         54,
+         0
+        ],
+        [
+         32,
+         8
+        ],
+        [
+         0,
+         12
+        ]
+       ],
+       "sides": 12,
+       "axis": "z",
+       "at": [
+        0,
+        0,
+        0
+       ],
+       "swatch": "burnt white"
+      }
+     ]
+    },
+    {
+     "name": "Lid",
+     "type": "group",
+     "at": [
+      -110,
+      0,
+      62
+     ],
+     "rotate": [
+      24,
+      30,
+      0
+     ],
+     "parts": [
+      {
+       "name": "Lid",
+       "type": "turned",
+       "outline": [
+        [
+         54,
+         0
+        ],
+        [
+         32,
+         8
+        ],
+        [
+         0,
+         12
+        ]
+       ],
+       "sides": 12,
+       "axis": "z",
+       "at": [
+        0,
+        0,
+        0
+       ],
+       "swatch": "charred"
+      }
+     ]
+    },
+    {
+     "name": "Fallen sheet",
+     "type": "box",
+     "size": [
+      56.116,
+      58.557,
+      3
+     ],
+     "bevel": 0,
+     "at": [
+      -40,
+      60,
+      8
+     ],
+     "rotate": [
+      12.12,
+      -16.13,
+      25.22
+     ],
+     "swatch": "burnt white",
+     "scale": 2
+    },
+    {
+     "name": "Fallen sheet",
+     "type": "box",
+     "size": [
+      44.373,
+      33.115,
+      3
+     ],
+     "bevel": 0,
+     "at": [
+      66,
+      -70,
+      8
+     ],
+     "rotate": [
+      -6.62,
+      6.47,
+      37.55
+     ],
+     "swatch": "burnt white",
+     "scale": 2
+    },
+    {
+     "name": "Fallen sheet",
+     "type": "box",
+     "size": [
+      42.443,
+      40.109,
+      3
+     ],
+     "bevel": 0,
+     "at": [
+      20,
+      -20,
+      8
+     ],
+     "rotate": [
+      -2.54,
+      22.77,
+      160.42
+     ],
+     "swatch": "burnt white",
+     "scale": 2
+    },
+    {
+     "name": "Fallen sheet",
+     "type": "box",
+     "size": [
+      64.654,
+      37.806,
+      3
+     ],
+     "bevel": 0,
+     "at": [
+      190,
+      40,
+      8
+     ],
+     "rotate": [
+      19.4,
+      -13.15,
+      105.36
+     ],
+     "swatch": "burnt white",
+     "scale": 2
+    },
+    {
+     "name": "Fallen sheet",
+     "type": "box",
+     "size": [
+      56.037,
+      36.987,
+      3
+     ],
+     "bevel": 0,
+     "at": [
+      -200,
+      -60,
+      8
+     ],
+     "rotate": [
+      2.45,
+      -14.21,
+      143.38
+     ],
+     "swatch": "burnt white",
+     "scale": 2
+    },
+    {
+     "name": "Twisted beam",
+     "type": "tube",
+     "path": [
+      [
+       -160,
+       84,
+       14
+      ],
+      [
+       -60,
+       84,
+       14
+      ],
+      [
+       -20,
+       100,
+       44
+      ],
+      [
+       30,
+       90,
+       30
+      ],
+      [
+       60,
+       120,
+       6
+      ]
+     ],
+     "radius": 5,
+     "bend": 0,
+     "sides": 5,
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "charred"
+    },
+    {
+     "name": "Twisted beam",
+     "type": "tube",
+     "path": [
+      [
+       90,
+       84,
+       14
+      ],
+      [
+       160,
+       84,
+       14
+      ],
+      [
+       190,
+       60,
+       50
+      ]
+     ],
+     "radius": 5,
+     "bend": 0,
+     "sides": 5,
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "swatch": "charred"
+    },
+    {
+     "name": "Rubble",
+     "type": "box",
+     "size": [
+      5.58,
+      6.81,
+      6.63
+     ],
+     "bevel": 0,
+     "at": [
+      18.11,
+      110.19,
+      -0.95
+     ],
+     "rotate": [
+      23.9,
+      -25.37,
+      150.73
+     ],
+     "swatch": "burnt white"
+    },
+    {
+     "name": "Rubble",
+     "type": "box",
+     "size": [
+      18.91,
+      16.79,
+      11.17
+     ],
+     "bevel": 0,
+     "at": [
+      101.11,
+      -97.67,
+      -1.83
+     ],
+     "rotate": [
+      -10.12,
+      -9.39,
+      99.71
+     ],
+     "swatch": "burnt white"
+    },
+    {
+     "name": "Rubble",
+     "type": "box",
+     "size": [
+      19.13,
+      10.14,
+      6.93
+     ],
+     "bevel": 0,
+     "at": [
+      -142.92,
+      2.57,
+      -1.72
+     ],
+     "rotate": [
+      -9.8,
+      -18.28,
+      37.27
+     ],
+     "swatch": "charred"
+    },
+    {
+     "name": "Rubble",
+     "type": "box",
+     "size": [
+      5.24,
+      6.06,
+      2.86
+     ],
+     "bevel": 0,
+     "at": [
+      -159.19,
+      -48.46,
+      -0.75
+     ],
+     "rotate": [
+      12.3,
+      -24.29,
+      112.38
+     ],
+     "swatch": "burnt white"
+    },
+    {
+     "name": "Rubble",
+     "type": "box",
+     "size": [
+      6.85,
+      6.45,
+      6.17
+     ],
+     "bevel": 0,
+     "at": [
+      -27.51,
+      -73.25,
+      -0.9
+     ],
+     "rotate": [
+      -6.21,
+      -27.33,
+      97.35
+     ],
+     "swatch": "burnt white"
+    },
+    {
+     "name": "Rubble",
+     "type": "box",
+     "size": [
+      14.69,
+      12.82,
+      11.28
+     ],
+     "bevel": 0,
+     "at": [
+      52.19,
+      83.05,
+      -1.84
+     ],
+     "rotate": [
+      19.62,
+      -26.92,
+      120.72
+     ],
+     "swatch": "charred"
+    },
+    {
+     "name": "Rubble",
+     "type": "box",
+     "size": [
+      15.36,
+      9.42,
+      8.37
+     ],
+     "bevel": 0,
+     "at": [
+      19.42,
+      103.98,
+      -1.22
+     ],
+     "rotate": [
+      -3.93,
+      27.83,
+      168.15
+     ],
+     "swatch": "rubble"
+    },
+    {
+     "name": "Rubble",
+     "type": "box",
+     "size": [
+      8.88,
+      11.02,
+      8.45
+     ],
+     "bevel": 0,
+     "at": [
+      -157.38,
+      35.66,
+      -1.34
+     ],
+     "rotate": [
+      -22.11,
+      -23.47,
+      133.81
+     ],
+     "swatch": "rubble"
+    },
+    {
+     "name": "Rubble",
+     "type": "box",
+     "size": [
+      12.29,
+      8.39,
+      6.45
+     ],
+     "bevel": 0,
+     "at": [
+      -124.72,
+      37.97,
+      -1.07
+     ],
+     "rotate": [
+      -23.51,
+      28,
+      30
+     ],
+     "swatch": "burnt white"
+    },
+    {
+     "name": "Rubble",
+     "type": "box",
+     "size": [
+      13.97,
+      10.66,
+      6.74
+     ],
+     "bevel": 0,
+     "at": [
+      132.91,
+      -71.83,
+      -1.66
+     ],
+     "rotate": [
+      -18.14,
+      -22.04,
+      139.27
+     ],
+     "swatch": "charred"
+    },
+    {
+     "name": "Rubble",
+     "type": "box",
+     "size": [
+      10.62,
+      9.4,
+      6.29
+     ],
+     "bevel": 0,
+     "at": [
+      4.17,
+      77.55,
+      -1.17
+     ],
+     "rotate": [
+      -21.68,
+      0.79,
+      152.07
+     ],
+     "swatch": "burnt white"
+    },
+    {
+     "name": "Rubble",
+     "type": "box",
+     "size": [
+      9.86,
+      14.01,
+      9.68
+     ],
+     "bevel": 0,
+     "at": [
+      108.16,
+      61.56,
+      -1.5
+     ],
+     "rotate": [
+      -14.91,
+      -21.36,
+      167.58
+     ],
+     "swatch": "burnt white"
+    },
+    {
+     "name": "Fire",
+     "type": "glow",
+     "radius": 58,
+     "color": "#ff8a30",
+     "strength": 0.8,
+     "flicker": 0.7,
+     "flames": 1,
+     "smoke": 1,
+     "at": [
+      -126,
+      0,
+      40
+     ]
+    },
+    {
+     "name": "Fire",
+     "type": "glow",
+     "radius": 72,
+     "color": "#ff8a30",
+     "strength": 0.8,
+     "flicker": 0.7,
+     "flames": 1,
+     "smoke": 1,
+     "at": [
+      0,
+      0,
+      24
+     ]
+    },
+    {
+     "name": "Fire",
+     "type": "glow",
+     "radius": 54,
+     "color": "#ff8a30",
+     "strength": 0.8,
+     "flicker": 0.7,
+     "flames": 1,
+     "smoke": 1,
+     "at": [
+      126,
+      0,
+      36
+     ]
+    },
+    {
+     "name": "Fire",
+     "type": "glow",
+     "radius": 30,
+     "color": "#ff8a30",
+     "strength": 0.7,
+     "flicker": 0.7,
+     "flames": 1,
+     "smoke": 0,
+     "at": [
+      50,
+      60,
+      10
+     ]
+    }
+   ]
+  }
+ ]
+}

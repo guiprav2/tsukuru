@@ -2075,6 +2075,11 @@ export default class RoomBuilder {
     mountModels: el => { this._modelPicker = el; this._showModels(); },
 
     // Opens the selected box's model in the model editor, or a new one of its size, with the paintings around it to work from
+    toZones: async () => {
+      await this._written;
+      let port = new URLSearchParams(location.search).get('bridgePort'), folder = location.pathname.slice(0, location.pathname.lastIndexOf('/') + 1);
+      history.pushState(null, '', `${folder}zone-editor.html${port ? `?bridgePort=${port}` : ''}`);
+    },
     editModel: async () => {
       let rect = this.state.stateful, id = rect?.model;
       if (!rect?.tall || !this.state.iso) return;

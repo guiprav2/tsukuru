@@ -170,6 +170,7 @@ export function harness(app) {
     'ui.targets': ['{prefix?} the semantic classes on the page now', a => tips.targets(a.prefix || '')],
     'message.dismiss': ['() closes the red message', () => { actions.dismissError(); return {}; }],
 
+    'zones.open': ['() goes to the flight zones, whose page then answers the bridge', async () => { await actions.toZones(); return {}; }],
     'rooms.list': ['() the saved rooms', () => state.rooms.map(r => ({ id: r.id, name: r.name, ...frameOf(r) }))],
     'room.create': [`{name?, cols = 20, rows = 15, tile = ${TILE}, view = "top-down" | "isometric", headroom = ${HEADROOM}, footroom = 0, radius = ${RADIUS}} makes a room and opens it. tile is the size of its tiles in px, from ${TILES[0]} to ${TILES[1]}. headroom is the px over the floor's far corner in an isometric one, for walls and tall things, footroom the same under its near corner, for the sides of a slab, and radius how round its corners are. Only the name and radius can be changed later`, async ({ name = '', cols = 20, rows = 15, tile = TILE, view = '', headroom = HEADROOM, footroom = 0, radius = RADIUS }) => {
       if (view === 'top-down') view = '';

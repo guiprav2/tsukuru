@@ -524,6 +524,36 @@
                 </button>
               </div>
             </div>
+            <div wf-if="state.modelEditor.joints.length" class="Pose mt-3">
+              <div class="flex items-center justify-between">
+                <span
+                  class="text-xs font-semibold uppercase tracking-wide text-stone-500"
+                  >Try how it moves</span
+                ><button
+                  type="button"
+                  class="rounded px-2 text-xs font-semibold hover:bg-stone-200 cursor-pointer"
+                  wf-onclick="post('modelEditor.resetPose')"
+                  value=""
+                >
+                  Back
+                </button>
+              </div>
+              <label
+                wf-map="j of state.modelEditor.joints"
+                class="mt-1 flex items-center gap-2"
+                ><span class="w-20 max-w-20 shrink-0 truncate">{{j.name}}</span
+                ><input
+                  type="range"
+                  class="min-w-0 flex-1 cursor-pointer accent-amber-500"
+                  wf-onattach="post('modelEditor.mountJoint', _1, j)"
+                  wf-oninput="post('modelEditor.setPose', j.name, event.target.value)"
+                  value="50"
+                /><span
+                  class="w-10 max-w-10 shrink-0 truncate text-right tabular-nums text-stone-500"
+                  >{{j.value + j.unit}}</span
+                ></label
+              >
+            </div>
             <div wf-if="state.modelEditor.selected.length === 1">
               <input
                 type="text"
@@ -739,6 +769,176 @@
                   />Color</label
                 >
               </div>
+              <div
+                wf-if="s.joint"
+                class="Part-joint mt-1.5 flex flex-col gap-1.5"
+              >
+                <label class="flex items-center gap-1"
+                  ><span class="w-12 shrink-0">Name</span
+                  ><input
+                    type="text"
+                    maxlength="60"
+                    class="h-7 rounded bg-stone-100 px-1.5 focus-visible:outline-2 focus-visible:outline-amber-500 min-w-0 flex-1"
+                    wf-value="s.name"
+                    wf-onchange="post('modelEditor.setJoint', { name: s.name.trim() || 'Joint' })"
+                    value=""
+                /></label>
+                <div
+                  class="flex items-center gap-1"
+                  title="What it turns around, or slides along"
+                >
+                  <span class="w-12 shrink-0">Around</span
+                  ><button
+                    type="button"
+                    class="h-7 min-w-0 flex-1 truncate rounded px-1 text-xs font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                    wf-class="{{(state.modelEditor.part()?.joint?.axis || 'z') === 'x' ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
+                    wf-onclick="post('modelEditor.setJoint', { axis: 'x' })"
+                    value=""
+                  >
+                    x</button
+                  ><button
+                    type="button"
+                    class="h-7 min-w-0 flex-1 truncate rounded px-1 text-xs font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                    wf-class="{{(state.modelEditor.part()?.joint?.axis || 'z') === 'y' ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
+                    wf-onclick="post('modelEditor.setJoint', { axis: 'y' })"
+                    value=""
+                  >
+                    y</button
+                  ><button
+                    type="button"
+                    class="h-7 min-w-0 flex-1 truncate rounded px-1 text-xs font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                    wf-class="{{(state.modelEditor.part()?.joint?.axis || 'z') === 'z' ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
+                    wf-onclick="post('modelEditor.setJoint', { axis: 'z' })"
+                    value=""
+                  >
+                    z
+                  </button>
+                </div>
+                <div class="flex items-center gap-1" title="">
+                  <span class="w-12 shrink-0">How</span
+                  ><button
+                    type="button"
+                    class="h-7 min-w-0 flex-1 truncate rounded px-1 text-xs font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                    wf-class="{{!state.modelEditor.part()?.joint?.slide ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
+                    wf-onclick="post('modelEditor.setJoint', { slide: null })"
+                    value=""
+                  >
+                    Turns</button
+                  ><button
+                    type="button"
+                    class="h-7 min-w-0 flex-1 truncate rounded px-1 text-xs font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                    wf-class="{{state.modelEditor.part()?.joint?.slide ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
+                    wf-onclick="post('modelEditor.setJoint', { slide: 1 })"
+                    value=""
+                  >
+                    Slides
+                  </button>
+                </div>
+                <div
+                  class="flex items-center gap-1"
+                  title="What it does while nothing happens"
+                >
+                  <span class="w-12 shrink-0">Idle</span
+                  ><button
+                    type="button"
+                    class="h-7 min-w-0 flex-1 truncate rounded px-1 text-xs font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                    wf-class="{{!state.modelEditor.part()?.joint?.idle ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
+                    wf-onclick="post('modelEditor.setJoint', { idle: null })"
+                    value=""
+                  >
+                    Nothing</button
+                  ><button
+                    type="button"
+                    class="h-7 min-w-0 flex-1 truncate rounded px-1 text-xs font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                    wf-class="{{state.modelEditor.part()?.joint?.idle === 'spin' ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
+                    wf-onclick="post('modelEditor.setJoint', { idle: 'spin' })"
+                    value=""
+                  >
+                    Spins</button
+                  ><button
+                    type="button"
+                    class="h-7 min-w-0 flex-1 truncate rounded px-1 text-xs font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                    wf-class="{{state.modelEditor.part()?.joint?.idle === 'sweep' ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
+                    wf-onclick="post('modelEditor.setJoint', { idle: 'sweep' })"
+                    value=""
+                  >
+                    Sweeps
+                  </button>
+                </div>
+                <div
+                  class="flex items-center gap-1"
+                  title="Points the front of the model at a target"
+                >
+                  <span class="w-12 shrink-0">Aims</span
+                  ><button
+                    type="button"
+                    class="h-7 min-w-0 flex-1 truncate rounded px-1 text-xs font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                    wf-class="{{!state.modelEditor.part()?.joint?.aim ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
+                    wf-onclick="post('modelEditor.setJoint', { aim: null })"
+                    value=""
+                  >
+                    No</button
+                  ><button
+                    type="button"
+                    class="h-7 min-w-0 flex-1 truncate rounded px-1 text-xs font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                    wf-class="{{state.modelEditor.part()?.joint?.aim === 'turn' ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
+                    wf-onclick="post('modelEditor.setJoint', { aim: 'turn' })"
+                    value=""
+                  >
+                    Turning</button
+                  ><button
+                    type="button"
+                    class="h-7 min-w-0 flex-1 truncate rounded px-1 text-xs font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                    wf-class="{{state.modelEditor.part()?.joint?.aim === 'tilt' ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
+                    wf-onclick="post('modelEditor.setJoint', { aim: 'tilt' })"
+                    value=""
+                  >
+                    Tilting
+                  </button>
+                </div>
+                <div
+                  class="flex items-center gap-1"
+                  title="Spins while it shoots, such as the barrels of a gatling gun"
+                >
+                  <span class="w-12 shrink-0">Fires</span
+                  ><button
+                    type="button"
+                    class="h-7 min-w-0 flex-1 truncate rounded px-1 text-xs font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                    wf-class="{{!state.modelEditor.part()?.joint?.fires ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
+                    wf-onclick="post('modelEditor.setJoint', { fires: null })"
+                    value=""
+                  >
+                    No</button
+                  ><button
+                    type="button"
+                    class="h-7 min-w-0 flex-1 truncate rounded px-1 text-xs font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                    wf-class="{{state.modelEditor.part()?.joint?.fires ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
+                    wf-onclick="post('modelEditor.setJoint', { fires: 1 })"
+                    value=""
+                  >
+                    Spins
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  class="h-7 min-w-0 flex-1 truncate rounded px-1 text-xs font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 w-full flex-none bg-stone-100 hover:bg-red-600 hover:text-white"
+                  wf-onclick="post('modelEditor.removeJoint')"
+                  value=""
+                >
+                  Stop it from moving
+                </button>
+              </div>
+              <div wf-if="s.still" class="mt-1">
+                <button
+                  type="button"
+                  title="Such as a turret or a door. It turns around where the group is"
+                  class="Part-move h-7 min-w-0 flex-1 truncate rounded px-1 text-xs font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 w-full bg-stone-100 hover:bg-stone-200"
+                  wf-onclick="post('modelEditor.setJoint', {})"
+                  value=""
+                >
+                  Have this group move
+                </button>
+              </div>
               <div wf-if="s.states" class="mt-1">
                 <input
                   type="text"
@@ -750,6 +950,21 @@
                   wf-onchange="post('modelEditor.setWhen', s.when)"
                   value=""
                 />
+              </div>
+              <div wf-if="s.canBeAlone" class="mt-1">
+                <button
+                  type="button"
+                  title="In that state, everything else in the model is gone, as with wreckage"
+                  class="Part-alone flex w-full items-center gap-2 rounded px-1 py-1 text-left hover:bg-stone-100 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                  wf-onclick="post('modelEditor.toggleAlone')"
+                  value=""
+                >
+                  <i
+                    class="nf text-lg"
+                    wf-class="{{s.alone ? 'nf-fa-toggle_on text-amber-600' : 'nf-fa-toggle_off text-stone-400'}}"
+                  ></i
+                  >Only this shows then
+                </button>
               </div>
             </div>
             <div

@@ -2,7 +2,7 @@
 // the same to outside programs.
 import { startBridge, stopBridge } from '../helpers/bridge.js';
 import { DIRS, loadCharacter } from '../helpers/characters.js';
-import { RISE, cleanModel, frameOf, inState, statesOf } from '../helpers/model.js';
+import { RISE, cleanModel, frameOf, inState, jointsOf, posed, statesOf } from '../helpers/model.js';
 import * as edit from '../helpers/model-edit.js';
 import { modelHarness } from '../helpers/model-harness.js';
 import { SWATCH, deleteModel, deleteSwatch, listModels, loadModel, newModelId, loadPictures, loadSwatches, saveModel, savePictures, saveSwatch } from '../helpers/models.js';
@@ -32,6 +32,8 @@ export default class ModelEditor {
     snap: 1, // px, or 0.1
     mode: 'move', // or 'size'
     shown: '', // the state that the model shows in, if it has any
+    pose: {}, // how its joints are now, only while looking at it: { [name]: degrees or px }
+    joints: [], // for the sliders of that: { name, least, most, value, unit }
     guide: true, // whether the box that it should fit in shows
     person: false, // whether someone stands beside it, for scale
     swatches: [], // { name, url, own }
@@ -126,7 +128,8 @@ export default class ModelEditor {
   _refresh() {
     let { model, state = this.state } = this.state;
     if (!model) return;
-    let states = statesOf(model);
+    let states = statesOf(model), joints = jointsOf(model).map(({ joint: j }) => ({ name: j.name, least: j.range?.[0] ?? (j.slide ? -100 : -180), most: j.range?.[1] ?? (j.slide ? 100 : 180), unit: j.slide ? 'px' : '°', value: this.state.pose[j.name] || 0 }));
+    if (JSON.stringify(joints.map(({ value, ...j }) => j)) === JSON.stringify(state.joints.map(({ value, ...j }) => j))) joints.forEach((j, i) => Object.assign(state.joints[i], j)); else state.joints = joints;
     if (!states.includes(state.shown)) state.shown = states[0] || '';
     state.canUndo = this._undo.length;
     state.name = model.name;
@@ -167,7 +170,7 @@ export default class ModelEditor {
     if (part.type === 'tube') list.push({ title: 'Tube', closes: true, fields: [field('Radius', ['radius'], part.radius), field('Bend', ['bend'], part.bend ?? part.radius * 1.5), field('Sides', ['sides'], part.sides ?? 12, { step: 1 })] });
     if (part.type === 'turned') list.push({ title: 'Around', axis: true, fields: [field('Sides', ['sides'], part.sides ?? 20, { step: 1 })] });
     if (part.type === 'cut') list.push({ title: 'Through', axis: true, fields: [field('Thick', ['thick'], part.thick)] });
-    if (part.type === 'glow') list.push({ title: 'Light', color: part.color || '#ffd98a', fields: [field('Radius', ['radius'], part.radius), field('Height', ['height'], part.height ?? part.radius), field('Strength', ['strength'], part.strength ?? 0.6, { step: 0.05 }), field('Flicker', ['flicker'], part.flicker ?? 0, { step: 0.05 }), field('Lies flat', ['lying'], part.lying ?? 0, { step: 1 })] });
+    if (part.type === 'glow') list.push({ title: 'Light', color: part.color || '#ffd98a', fields: [field('Radius', ['radius'], part.radius), field('Height', ['height'], part.height ?? part.radius), field('Strength', ['strength'], part.strength ?? 0.6, { step: 0.05 }), field('Flames', ['flames'], part.flames ?? 0, { step: 0.1 }), field('Smoke', ['smoke'], part.smoke ?? 0, { step: 0.1 }), field('Flicker', ['flicker'], part.flicker ?? 0, { step: 0.05 }), field('Lies flat', ['lying'], part.lying ?? 0, { step: 1 })] });
     if (points) list.push({ title: `Point ${point + 1} of ${points.places.length}`, drawn: true, fields: points.names.map((n, i) => field(n, ['point', i], points.places[point][i])) });
     (part.repeat || []).forEach((r, i) => {
       if (r.row) list.push({ title: 'Row', repeat: i, fields: [field('Copies', ['repeat', i, 'row', 0], r.row[0], { step: 1 }), ...AXES.map((n, j) => field(n, ['repeat', i, 'row', 1, j], r.row[1][j]))] });
@@ -175,7 +178,11 @@ export default class ModelEditor {
       else list.push({ title: `Mirrored across ${r.mirror}`, repeat: i, fields: [] });
     });
     list.push({ title: 'Blinks: seconds, from, to', fields: [field('Every', ['blink', 0], part.blink?.[0] ?? 0, { step: 0.1 }), field('From', ['blink', 1], part.blink?.[1] ?? 0, { step: 0.1 }), field('To', ['blink', 2], part.blink?.[2] ?? 0.5, { step: 0.1 })] });
-    list.push({ title: 'Only in state', states: true, when: part.when || '', fields: [] });
+    if (part.joint) {
+      let j = part.joint;
+      list.push({ title: 'Moves by itself', joint: true, name: j.name, fields: [field('Least', ['joint', 'range', 0], j.range?.[0] ?? '', { step: 5 }), field('Most', ['joint', 'range', 1], j.range?.[1] ?? '', { step: 5 }), field('Speed', ['joint', 'speed'], j.speed ?? 60, { step: 5 }), ...(j.idle === 'sweep' ? [field('Seconds', ['joint', 'every'], j.every ?? 12, { step: 1 })] : [])] });
+    } else if (part.type === 'group' && !part.repeat?.length && !part.rotate?.some(Boolean) && selected[0].slice(0, -1).every((_, i) => edit.partAt(model, selected[0].slice(0, i + 1)).joint)) list.push({ title: 'Moves by itself', still: true, fields: [] });
+    list.push({ title: 'Only in state', states: true, when: part.when || '', alone: !!part.alone, canBeAlone: !!part.when && selected[0].length === 1, fields: [] });
     if (!['group', 'glow'].includes(part.type)) list.push({ title: 'Swatch', swatch: true, fields: [field('Scale', ['scale'], part.scale ?? 1, { step: 0.1 }), field('Right', ['shift', 0], part.shift?.[0] ?? 0), field('Down', ['shift', 1], part.shift?.[1] ?? 0)] });
     return list;
   }
@@ -203,7 +210,7 @@ export default class ModelEditor {
       for (let x = 0; x < width; x += TILE) for (let y = 0; y < height; y += TILE) c.fillStyle = (x + y) / TILE % 2 ? '#78736e' : '#807b75', c.fillRect(x, y, TILE, TILE);
       space.load({ view, tile: TILE, flats, rects: [], boxes: [], floorPicture: null, slab: 0 });
     }
-    space.shape([{ rect: { x: (width - w) / 2, y: (height - d) / 2, w, h: d, tall: model.size[2] * RISE }, start: 0, model: inState(model, this.state.shown || undefined) }], this._swatches);
+    space.shape([{ rect: { x: (width - w) / 2, y: (height - d) / 2, w, h: d, tall: model.size[2] * RISE }, start: 0, model: posed(inState(model, this.state.shown || undefined), this.state.pose) }], this._swatches);
   }
 
   _look(yaw) {
@@ -266,7 +273,7 @@ export default class ModelEditor {
     if (picture && this._yaw === this._yawTo) out.push(`<image href="${picture.url}" x="${mx + picture.x}" y="${my + picture.y}" width="${picture.w}" height="${picture.h}" opacity="${opacity}" preserveAspectRatio="none" style="image-rendering: pixelated; pointer-events: none"/>`);
     this._handles = [];
     for (let path of selected) {
-      let part = edit.partAt(model, path), frame = frameOf(model, path), [from, to] = edit.boundsOf(part);
+      let part = edit.partAt(model, path), frame = frameOf(posed(model, this.state.pose), path), [from, to] = edit.boundsOf(part);
       cage((a, b, c) => frame.place([a, b, c].map((n, i) => (n ? to[i] : from[i]))), `stroke="#fbbf24" stroke-width="${px(1.5)}"`);
       if (selected.length > 1 || brush) continue;
       let middle = frame.place(from.map((n, i) => (n + to[i]) / 2));
@@ -311,7 +318,7 @@ export default class ModelEditor {
       let path = this.state.selected[0];
       return void this._follow(ev, (dx, dy) => this._change(edit.changePart(this.state.model, path, handle.drag([dx / zoom, dy / zoom])), { group }));
     }
-    let box = this._stage.getBoundingClientRect(), [mx, my] = this._middle, hit = edit.pick(model, this._yaw, [(ev.clientX - box.left) / zoom - mx, (ev.clientY - box.top) / zoom - my], this.state.shown);
+    let box = this._stage.getBoundingClientRect(), [mx, my] = this._middle, hit = edit.pick(posed(model, this.state.pose), this._yaw, [(ev.clientX - box.left) / zoom - mx, (ev.clientY - box.top) / zoom - my], this.state.shown);
     if (brush) return void (hit && this.actions.paint(hit.path, brush, this.state.onlyFace ? hit.face : undefined));
     if (!hit) return void (ev.shiftKey || this.actions.select([]));
     // At the level that's selected now, or a part of the model itself
@@ -393,7 +400,7 @@ export default class ModelEditor {
     model ||= await loadModel(id);
     this._closeSpaceView();
     Object.assign(this, { _undo: [], _redo: [], _group: null, _closed: new Set(), _yaw: 0, _yawTo: 0 });
-    Object.assign(this.state, { id, model, selected: [], point: 0, turn: 0, brush: '', error: '', prompt: '' });
+    Object.assign(this.state, { pose: {}, id, model, selected: [], point: 0, turn: 0, brush: '', error: '', prompt: '' });
     this.state.zoom = clamp(Math.round((innerHeight - 110) / this._view.height), 1, 5);
     await this._showPictures(await loadPictures(id));
     this._refresh();
@@ -515,7 +522,8 @@ export default class ModelEditor {
     // The room builder still has its room open, if it was left for this.
     toRoom: () => {
       let port = new URLSearchParams(location.search).get('bridgePort'), folder = location.pathname.slice(0, location.pathname.lastIndexOf('/') + 1);
-      history.pushState(null, '', `${folder}room-builder.html${port ? `?bridgePort=${port}` : ''}`);
+      let zone = new URLSearchParams(location.search).get('zone'), q = new URLSearchParams({ ...(zone && { zone }), ...(port && { bridgePort: port }) });
+      history.pushState(null, '', `${folder}${zone ? 'zone-editor' : 'room-builder'}.html${`${q}` && `?${q}`}`);
     },
     renameModel: name => name.trim() && this._change({ ...this.state.model, name: name.trim().slice(0, 60) }),
 
@@ -550,6 +558,7 @@ export default class ModelEditor {
     setField: ({ path, value }) => {
       let n = String(value).trim() === '' ? NaN : Number(value), { model, selected } = this.state;
       if (!Number.isFinite(n)) return this._refresh();
+      if (path[1] === 'range') { let { range } = this.state.part().joint; return this.actions.setJoint({ range: (range || [path[2] ? -90 : n, path[2] ? n : 90]).with(path[2], n) }); }
       if (path[0] === 'point') return this._setPoint(this.state.points.places[this.state.point].with(path[1], n));
       let next = p => { let whole = { at: [0, 0, 0], rotate: [0, 0, 0], shift: [0, 0], blink: [1, 0, 0.5] }[path[0]]; if (path[0] === 'blink' && path[1] === 0 && n <= 0) { let { blink, ...rest } = p; return rest; } return put(whole ? { ...p, [path[0]]: p[path[0]] || whole } : p, path, ['sides', 'ring'].includes(path.at(-1)) || (path[2] === 'row' && path[3] === 0) ? Math.round(n) : n); };
       try {
@@ -561,9 +570,20 @@ export default class ModelEditor {
         this._refresh();
       }
     },
+    // What a group does by itself: see joint in helpers/model.js. values: some of what it has. null takes one away
+    setJoint: values => {
+      let { selected, model } = this.state, next = p => ({ ...p, joint: Object.fromEntries(Object.entries({ name: p.name || 'Joint', axis: 'z', speed: 60, ...p.joint, ...values }).filter(([, v]) => v !== null && v !== '')) });
+      try { let changed = edit.changePart(model, selected[0], next); cleanModel(changed); this._change(changed); } catch (err) { this.state.error = `${err.message}.`; this._refresh(); }
+    },
+    removeJoint: () => { this._set(({ joint, ...p }) => p); },
+    setPose: (name, value) => { this.state.pose = { ...this.state.pose, [name]: Number(value) || 0 }; this._refresh(); },
+    resetPose: () => { this.state.pose = {}; this._refresh(); },
+    mountJoint: (el, j) => { Object.assign(el, { min: j.least, max: j.most, value: j.value }); },
     setColor: color => this._set(p => ({ ...p, color })),
     // The state that a part is only there in, or '' for all
     setWhen: when => { when = String(when).trim().slice(0, 60); this._set(({ when: _, ...p }) => (when ? { ...p, when } : p)); this.state.shown = when || this.state.shown; this._refresh(); },
+    // Whether all else is gone in that state, as with wreckage
+    toggleAlone: () => this._set(({ alone, ...p }) => (alone ? p : { ...p, alone: 1 })),
     showState: state => { this.state.shown = state; this._refresh(); },
     setAxis: axis => this._set(p => ({ ...p, axis })),
     toggleClosed: () => this._set(({ closed, ...p }) => (closed ? p : { ...p, closed: true })),

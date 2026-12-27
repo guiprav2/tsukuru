@@ -8,8 +8,15 @@
 //     Rows start where the part is, and rings go around that. Mirrors come last, across the middle of what the part is in.
 //   scale: how big the swatch is on it, 1 if not given. shift: [x, y], where it starts. quarter: 1 to 3, how it's turned
 //   when: 'On', the only state in which it's there. A room's rectangle says which one it's in, by the names of its own states.
+//     With alone: 1, all else in the model is gone in that state, as with wreckage. That's for parts of the model itself, not in groups.
+//     A model whose states are all like that is 'Intact' otherwise. DESTROYED is what things that can be blown up call that state.
 //   blink: [every, from, to], for parts that come and go: a round takes `every` seconds, and it's there between those shares of it
 //     (0 to 1). With [1, 0, 0.5] and [1, 0.5, 1], two parts take turns. From 0.75 to 0.25 goes on into the next round. Parts in a group go by the group's, without one of their own.
+//   joint: for a group that moves by itself, such as a gun's barrels: { name, axis: 'x' | 'y' | 'z', slide, range: [least, most], speed, idle, every, aim, fires }
+//     It turns around its own `at`, in degrees, or slides along the axis in px with slide: 1. A pose, { [name]: number }, says how far.
+//     speed: degrees or px a second. idle: what it does by itself, 'spin' at that speed, or 'sweep' from one end of the range to the other
+//     and back in `every` seconds. aim: 'turn' or 'tilt', for the joints that point the model's front at a target. fires: 1 if it spins
+//     while the model fires. Such a group can't be turned or repeated, and is only in the model itself or in another one with a joint.
 //   hidden: true, only while editing. locked: true, so that clicks don't pick it
 // The types:
 //   box: size [w, d, h], bevel, faces { 'z+': swatch, ... }. Stands on its `at`, in the middle.
@@ -19,7 +26,8 @@
 //   beam: from, to, size [w, h], bevel
 //   group: parts
 //   glow: light in the air, without a shape: radius, height (as radius if not given), color '#rrggbb', strength and flicker (0 to 1),
-//     lying: 1 if it lies on what's under it. It only lightens, and has no swatch.
+//     lying: 1 if it lies on what's under it. It only lightens, and has no swatch. In flight zones, it can also burn:
+//     flames and smoke (0 to 1) pour out of it, as wide as its radius. With strength 0, there's no light, such as for smoke alone.
 // A model can also have `outline`, how thick the dark lines around parts are (1.1), `light`, how bright it is (1),
 // `soft`: 0 to 1, how much light reaches its dark sides, for clean and cozy places (0), and
 // `cutaway`: 1, for walls that only show while their front, the y+ side, faces the viewer, as in a dollhouse.
@@ -179,18 +187,47 @@ function makePieces(part) {
   return list;
 }
 
+// The groups with a joint: { joint, path }, those that others are in first
+export let jointsOf = model => { let look = (parts, path) => parts.flatMap((p, i) => (p.joint ? [{ joint: p.joint, path: [...path, i] }, ...look(p.parts, [...path, i])] : [])); return look(model.parts, []); };
+export let withinRange = ({ range }, n) => (range ? Math.min(range[1], Math.max(range[0], n)) : n);
+// The model as it is in a pose
+export function posed(model, pose) {
+  if (!pose || !jointsOf(model).length) return model;
+  let look = parts => parts.map(p => {
+    if (!p.joint) return p;
+    let { name, axis = 'z', slide } = p.joint, n = withinRange(p.joint, pose[name] || 0), i = 'xyz'.indexOf(axis);
+    return { ...p, parts: look(p.parts), ...(slide ? { at: (p.at || [0, 0, 0]).map((v, j) => (i === j ? v + n : v)) } : { rotate: [0, 1, 2].map(j => (i === j ? n % 360 : 0)) }) };
+  });
+  return { ...model, parts: look(model.parts) };
+}
+// The same in pieces that stay as they are, for drawing many that move: [{ joint, parent: a number in this list, pivot, model }],
+// where the first one is all that doesn't move, and places are the model's own, in its pose without any turns.
+let bones = new WeakMap();
+export function bonesOf(model) {
+  if (bones.has(model)) return bones.get(model);
+  let out = [], look = (parts, pivot, parent, joint) => {
+    let i = out.push({ joint, parent, pivot, model: { ...model, parts: [{ type: 'group', at: pivot, parts: parts.filter(p => !p.joint) }] } }) - 1;
+    for (let p of parts) if (p.joint) look(p.parts, add(pivot, p.at || [0, 0, 0]), i, p.joint);
+  };
+  look(model.parts, [0, 0, 0], -1);
+  bones.set(model, out);
+  return out;
+}
+
+export let DESTROYED = 'Destroyed', INTACT = 'Intact';
 // The names of a model's states, in the order of its parts
 export function statesOf(model) {
   let out = new Set(), look = p => { if (p.when) out.add(p.when); p.parts?.forEach(look); };
   model.parts.forEach(look);
-  return [...out];
+  let alone = new Set(model.parts.filter(p => p.alone).map(p => p.when));
+  return out.size && [...out].every(s => alone.has(s)) ? [INTACT, ...out] : [...out];
 }
 // The model with only what's there in a state: the first one, if none is given. Parts without a state are always there.
 let inStates = new WeakMap();
 export function inState(model, state = statesOf(model)[0]) {
   let known = inStates.get(model) || inStates.set(model, new Map()).get(model);
   let only = parts => { let left = parts.filter(p => !p.when || p.when === state).map(p => { let inner = p.parts && only(p.parts); return inner === p.parts ? p : { ...p, parts: inner }; }); return left.length === parts.length && left.every((p, i) => p === parts[i]) ? parts : left; };
-  if (!known.has(state)) { let parts = only(model.parts); known.set(state, parts === model.parts ? model : { ...model, parts }); }
+  if (!known.has(state)) { let parts = only(state && model.parts.some(p => p.alone && p.when === state) ? model.parts.filter(p => p.when === state) : model.parts); known.set(state, parts === model.parts ? model : { ...model, parts }); }
   return known.get(state);
 }
 // A model in pieces that come and go together: [{ blink, model }]. What's always there has no blink.
@@ -282,7 +319,7 @@ export function cleanModel(x) {
   let numbers = (list, n, what, ...limits) => { ok(Array.isArray(list) && list.length === n, what); return list.map(v => number(v, what, ...limits)); };
   let points = (list, n, least, what) => { ok(Array.isArray(list) && list.length >= least && list.length <= MOST.points, what); return list.map(p => numbers(p, n, what)); };
   let label = (s, what) => { ok(typeof s === 'string' && s.length <= 60, what); return s.trim(); };
-  let part = (p, deep) => {
+  let part = (p, deep, moves = true) => {
     ok(p && typeof p === 'object' && TYPES.includes(p.type) && deep < 12 && ++count <= MOST.parts, 'Its parts');
     let what = p.name || p.type, out = { ...(p.name && { name: label(p.name, 'A name') }), type: p.type }, has = (key, fn) => { if (p[key] !== undefined && p[key] !== null) out[key] = fn(p[key]); };
     if (p.type === 'box') out.size = numbers(p.size, 3, `The size of ${what}`, 0.1);
@@ -298,10 +335,11 @@ export function cleanModel(x) {
       ok(p.color === undefined || /^#[\da-f]{6}$/i.test(p.color), `The color of ${what}`);
       if (p.color) out.color = p.color;
       has('height', n => number(n, `The height of ${what}`, 0.5, 500));
-      for (let key of ['strength', 'flicker', 'lying']) has(key, n => number(n, `The ${key} of ${what}`, 0, 1));
+      for (let key of ['strength', 'flicker', 'lying', 'flames', 'smoke']) has(key, n => number(n, `The ${key} of ${what}`, 0, 1));
     }
     has('blink', v => { ok(Array.isArray(v) && v.length === 3, `The blinking of ${what}`); return [number(v[0], `The blinking of ${what}`, 0.1, 600), ...v.slice(1).map(n => number(n, `The blinking of ${what}`, 0, 1))]; });
     if (p.when) out.when = label(p.when, `The state of ${what}`);
+    if (p.when && Number(p.alone) && !deep) out.alone = 1;
     has('at', v => numbers(v, 3, `The place of ${what}`));
     has('rotate', v => numbers(v, 3, `The turn of ${what}`, -360, 360));
     if (!['group', 'glow'].includes(p.type)) has('swatch', s => label(s, 'A swatch')), has('scale', n => number(n, `The swatch of ${what}`, 0.1, 20)), has('shift', v => numbers(v, 2, `The swatch of ${what}`)), has('quarter', n => { ok([0, 1, 2, 3].includes(n), `The swatch of ${what}`); return n; });
@@ -315,8 +353,20 @@ export function cleanModel(x) {
         return { mirror: r.mirror };
       });
     });
+    if (p.joint) {
+      let j = p.joint, its = `The joint of ${what}`, set = (key, fn) => { if (j[key] !== undefined && j[key] !== null) out.joint[key] = fn(j[key]); };
+      ok(p.type === 'group' && moves && !p.repeat?.length && !p.rotate?.some(Boolean), `${its}, which has to be on a group that isn't turned or repeated, in the model itself or another one with a joint,`);
+      out.joint = { name: label(j.name, its), axis: ok(j.axis === undefined || j.axis in AXES, its) || j.axis || 'z' };
+      ok(out.joint.name, its);
+      if (Number(j.slide)) out.joint.slide = 1;
+      set('range', v => { let list = numbers(v, 2, its); ok(list[0] <= list[1], its); return list; });
+      set('speed', n => number(n, its, 0, 5000)), set('every', n => number(n, its, 0.5, 600));
+      if (j.idle) out.joint.idle = ok(['spin', 'sweep'].includes(j.idle), its) || j.idle;
+      if (j.aim) out.joint.aim = ok(['turn', 'tilt'].includes(j.aim), its) || j.aim;
+      if (Number(j.fires)) out.joint.fires = 1;
+    }
     for (let key of ['hidden', 'locked']) if (p[key] === true) out[key] = true;
-    if (p.type === 'group') ok(Array.isArray(p.parts), `The parts of ${what}`), out.parts = p.parts.map(q => part(q, deep + 1));
+    if (p.type === 'group') ok(Array.isArray(p.parts), `The parts of ${what}`), out.parts = p.parts.map(q => part(q, deep + 1, !!p.joint));
     return out;
   };
   ok(x && typeof x === 'object' && Array.isArray(x.parts), 'This model');

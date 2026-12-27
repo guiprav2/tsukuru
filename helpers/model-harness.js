@@ -1,6 +1,6 @@
 // Operations for an outside program, through the bridge: everything a user can do in the model editor (controllers/
 // ModelEditor.js). Each is [help, function(args)]. When you add a feature for users, add its operation here too.
-import { cleanModel } from './model.js';
+import { cleanModel, jointsOf } from './model.js';
 import * as edit from './model-edit.js';
 import * as tips from './tips.js';
 
@@ -76,7 +76,7 @@ export function modelHarness(app) {
       actions.addPart(type, more);
       return chosen();
     }],
-    'part.set': ['{part?, set: {...}} changes some of what it has, such as at, size, rotate, outline, path, repeat, scale, shift, quarter, faces, when, blink, color, radius, strength, flicker. null takes one away', a => {
+    'part.set': ['{part?, set: {...}} changes some of what it has, such as at, size, rotate, outline, path, repeat, scale, shift, quarter, faces, when, alone, blink, color, radius, strength, flicker, flames, smoke. null takes one away', a => {
       let next = paths(a).reduce((m, p) => edit.changePart(m, p, was => Object.fromEntries(Object.entries({ ...was, ...a.set, type: was.type }).filter(([, v]) => v !== null))), model());
       app._change(cleanModel(next), { selected: paths(a) });
       return chosen();
@@ -91,6 +91,8 @@ export function modelHarness(app) {
     'part.delete': ['{part? | parts?}', a => { choose(a); actions.removeSelected(); return whole(); }],
     'part.group': ['{parts?} puts parts that are beside each other on the list into a group', a => { choose(a); actions.group(); ok(); return chosen(); }],
     'part.ungroup': ["{part?} not for one that's turned or repeated", a => { choose(a); if (!state.canUngroup()) fail("That can't be ungrouped: only groups that aren't turned or repeated"); actions.ungroup(); return chosen(); }],
+    'part.joint': ['{part?, name?, axis?: x | y | z, slide?: 1, range?: [least, most], speed?, idle?: spin | sweep, every?, aim?: turn | tilt, fires?: 1} has a group move by itself, around its own at. helpers/model.js says what each is. null takes one away, and joint: null all of it', a => { let { part, joint, ...values } = a; choose({ ...(part !== undefined && { part }) }); if (state.selected.length !== 1 || edit.partAt(state.model, state.selected[0]).type !== 'group') fail('Choose one group'); if (joint === null) actions.removeJoint(); else actions.setJoint(values); ok(); return chosen(); }],
+    'view.pose': ['{[joint]: degrees or px} tries how it moves, without changing the model. {} puts it back', a => { model(); let names = jointsOf(state.model).map(j => j.joint.name); actions.resetPose(); for (let [name, n] of Object.entries(a)) actions.setPose(one(name, names, 'joint'), n); return state.pose; }],
     'part.repeat': ['{part?, kind: row | ring | x | y | z} adds a row, a ring, or a mirror image across an axis. part.set {repeat} has the numbers', a => { choose(a); if (state.selected.length !== 1) fail('One at a time'); actions.addRepeat(one(a.kind, ['row', 'ring', 'x', 'y', 'z'], 'kind')); return chosen(); }],
 
     'swatches.list': ['() own: whether it was added on this computer', () => ({ swatches: state.swatches.map(({ name, own }) => ({ name, own })), missing: state.missing() })],
