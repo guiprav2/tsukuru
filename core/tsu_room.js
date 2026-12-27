@@ -8,7 +8,7 @@
 // From the project's config (game/game.yaml): hero { name, sheet, height }, and view, how many px of a room fit in the
 // window from top to bottom. What rooms remember is in play.rooms, and play.followers walk behind the hero.
 import Module from './module.js';
-import Scene, { STEP } from './scene.js';
+import Scene from './scene.js';
 import { makeScript } from './script.js';
 import { holds } from '../helpers/room-extras.js';
 
@@ -59,7 +59,7 @@ export default class Room extends Module {
   async load(id, { at, dir } = {}) {
     let states = ((this.play.rooms ||= {})[id] ||= {}), { hero } = this.engine.config;
     let scene = await Scene.load(id, { flags: this.flags, states, root: this.engine.dataRoot });
-    let start = scene.room.sprites.find(s => s.name === 'hero') || { x: scene.width / 2, y: scene.height / 2 };
+    let start = scene.room.sprites.find(s => s.name === 'hero') || { x: scene.floor.width / 2, y: scene.floor.height / 2 };
     this.scene = scene;
     this.hero = await scene.add({ ...hero, name: 'hero', x: at?.[0] ?? start.x, y: at?.[1] ?? start.y, dir: dir || start.dir || 'down' });
     this.trail = [];
@@ -150,7 +150,7 @@ export default class Room extends Module {
 
   // What the hero is in front of, and faces
   ahead() {
-    let { hero, scene } = this, [ux, uy] = STEP[hero.dir], x = hero.x + ux * REACH, y = hero.y + uy * REACH;
+    let { hero, scene } = this, [ux, uy] = scene.step(hero, hero.dir), x = hero.x + ux * REACH, y = hero.y + uy * REACH;
     let people = scene.people.filter(p => p !== hero && this.runs(p, 'onaction')).map(p => ({ it: p, far: Math.hypot(p.x - x, (p.y - y) * 1.2) })).filter(p => p.far < NEAR);
     let things = scene.rects.filter(r => this.runs(r, 'onaction')).map(r => ({ it: r, far: far(r.px, x, y) })).filter(r => r.far < 10);
     return [...people, ...things].sort((a, b) => a.far - b.far)[0]?.it || null;
@@ -229,7 +229,7 @@ export default class Room extends Module {
   // The camera: the hero in the middle, but no further than the room's edges
   look() {
     let W = this.stage.clientWidth || innerWidth, H = this.stage.clientHeight || innerHeight, { width, height, el } = this.scene;
-    let zoom = Math.max(H / (this.engine.config.view || 560), Math.min(W / width, H / height)), { x, y } = this.focus || this.hero;
+    let zoom = Math.max(H / (this.engine.config.view || 560), Math.min(W / width, H / height)), at = this.focus || this.hero, [x, y] = this.scene.spot(at.x, at.y);
     let place = (at, size, view) => (size * zoom <= view ? (view - size * zoom) / 2 : Math.min(0, Math.max(view - size * zoom, view / 2 - at * zoom)));
     let left = Math.round(place(x, width, W)), top = Math.round(place(y - 30, height, H)), key = [left, top, zoom].join();
     if (key === this.seen) return;

@@ -12,4 +12,4 @@ slides:
   - image: media/boot/sin.png
     seconds: 2.2
     skip: true
-then: { module: core/tsu_title.js, file: game/select.yaml }
+then: { module: core/tsu_games.js, file: game/select.yaml }

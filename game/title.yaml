@@ -9,4 +9,4 @@ menu:
       - { label: Music, slider: music }
       - { label: Sounds, slider: sfx }
       - { label: Mode, switch: mode, options: [Easy, Medium, Hard] }
-  - { label: Other Games, game: game/hub.yaml }
+  - { label: Other Games, game: game/hub.yaml, when: games } # only with others in game/games.yaml

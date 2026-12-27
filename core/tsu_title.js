@@ -13,6 +13,7 @@
 //     - { label: Credits, action: game/actions/credits.js }                       # calls what that exports
 //     - { label: Other Game, game: game/other.yaml }                               # restarts the engine on that config
 //   A menu's item can have a font too. `when: saves` greys an item out until there's a saved game.
+// `when: games` leaves it out unless there are several games (game/games.yaml).
 import Module from './module.js';
 import Menu from './menu.js';
 import { load } from '../helpers/data.js';
@@ -33,6 +34,7 @@ export default class Title extends Module {
 
   async start() {
     this.saves = (await listSaves(this.engine.id).catch(() => [])).filter(Boolean).length;
+    this.several = [].concat(await this.engine.games()).length > 1;
     this.path_ = [];
     this.items = this.list(this.data.menu);
     this.menu.start(this.saves ? this.items.findIndex(x => x.when === 'saves') : 0);
@@ -41,7 +43,7 @@ export default class Title extends Module {
   }
 
   list(items) {
-    return items.map(x => ({ ...x, off: x.when === 'saves' && !this.saves }));
+    return items.filter(x => x.when !== 'games' || this.several).map(x => ({ ...x, off: x.when === 'saves' && !this.saves }));
   }
 
   get video() { return /\.(mp4|webm|ogv)$/i.test(this.data.background || ''); }

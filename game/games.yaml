@@ -1,0 +1,3 @@
+# Every game there is, each with a config of its own. With more than one, a selector (game/select.yaml) shows after the
+# logos, and titles get an item to go back to it. With only one, it starts right away.
+- { label: "Roulette:EX", game: game/roulette.yaml }

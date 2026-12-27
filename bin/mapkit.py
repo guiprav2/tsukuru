@@ -17,6 +17,10 @@ Nothing here changes a room. It uses the one open in the builder, or with --room
                                                          whether a character can walk there, by the builder's own rules.
                                                          --state tries a state wherever a rectangle has one of that name
 
+  mapkit.py spot x,y ... [--from-picture]                in an isometric room, where the ground at places on the floor is on the picture,
+                                                         or the other way around
+
+In isometric rooms, everything goes by the picture's pixels, except reach and spot, which go by the floor.
 ART can be image:<name> for an image in the room."""
 import argparse, io, json, math, os, re, subprocess, sys, tempfile, zipfile
 import numpy as np
@@ -54,6 +58,37 @@ def room_size():
     else: r = room(); cols, rows, tile = r['cols'], r['rows'], r.get('tile', 32)
     return cols * tile, rows * tile
 
+def view():
+    'headroom of an isometric room, or None. As in helpers/view.js'
+    return None if a.size else room().get('headroom', 0) if room().get('view') == 'isometric' else None
+
+def to_picture(x, y, size): return x - y + size[1], (x + y) / 2 + view()
+
+def to_floor(x, y, size): x -= size[1]; y -= view(); return x / 2 + y, y - x / 2
+
+def picture_size(size): return size if view() is None else (sum(size), math.ceil(sum(size) / 2) + view() + room().get('footroom', 0))
+
+def height_at(r, x, y):
+    'As in helpers/view.js. x and y can be arrays'
+    tall, low = r.get('tall', 0), r.get('low', 0); rises = r.get('rises')
+    if not rises: return tall
+    far = (x - r['x']) / r['w'] if rises[0] == 'x' else (y - r['y']) / r['h']
+    return low + (tall - low) * np.clip(far if rises[1] == '+' else 1 - far, 0, 1)
+
+def ground():
+    'The tall rectangles that are ground, as in groundOf in helpers/view.js'
+    return [] if view() is None else [r for l in room()['layers'] if l['visible'] for r in l['rects'] if r.get('tall') and 'states' not in r]
+
+def ground_at(x, y): return max([0] + [height_at(r, x, y) for r in ground() if r['x'] <= x < r['x'] + r['w'] and r['y'] <= y < r['y'] + r['h']])
+
+def spot(a, size):
+    if view() is None: sys.exit('Only isometric rooms have another floor than their picture')
+    for p in a.at:
+        x, y = numbers(p)
+        if not a.from_picture: u, v = to_picture(x, y, size); v -= ground_at(x, y)
+        else: u, v = next((q for up in range(max([0] + [r['tall'] for r in ground()]), 0, -1) for q in [to_floor(x, y + up, size)] if ground_at(*q) >= up), to_floor(x, y, size))
+        print(p, '->', round(u, 1), round(v, 1))
+
 def load(path):
     if not path.startswith('image:'): data = open(path, 'rb').read()
     else:
@@ -81,11 +116,14 @@ def ruler(a, size):
     out.save(a.out)
 
 def outline(a, size):
-    im = load(a.art); scale(im, size); im = im.resize((size[0] * 2, size[1] * 2), 1).convert('RGB'); d = ImageDraw.Draw(im)
+    floor, size = size, picture_size(size); im = load(a.art); scale(im, size); im = im.resize((size[0] * 2, size[1] * 2), 1).convert('RGB'); d = ImageDraw.Draw(im)
     colors = [(255, 0, 255), (0, 255, 255), (255, 255, 0), (0, 255, 0), (255, 80, 80), (120, 160, 255), (255, 160, 0), (255, 255, 255)]
     for i, layer in enumerate(l for l in room()['layers'] if l['visible']):
         for r in layer['rects']:
-            d.rectangle((2 * r['x'], 2 * r['y'], 2 * (r['x'] + r['w']) - 1, 2 * (r['y'] + r['h']) - 1), outline=colors[i % 8], width=2)
+            x, y, w, h = (r[n] for n in 'xywh'); tall = r.get('tall', 0)
+            if view() is None: d.rectangle((2 * x, 2 * y, 2 * (x + w) - 1, 2 * (y + h) - 1), outline=colors[i % 8], width=2); continue
+            low = [tuple(2 * v for v in to_picture(*p, floor)) for p in ((x, y), (x + w, y), (x + w, y + h), (x, y + h))]; high = [(u, v - 2 * height_at(r, *p)) for (u, v), p in zip(low, ((x, y), (x + w, y), (x + w, y + h), (x, y + h)))]
+            for line in [low + low[:1]] + ([high + high[:1]] + [[p, q] for p, q in zip(low, high)] if tall else []): d.line(line, fill=colors[i % 8], width=2)
         print(layer['name'], colors[i % 8])
     im.save(a.out)
 
@@ -149,6 +187,7 @@ def solids(size, states):
     def put(cover, on):
         nonlocal solid
         solid = solid + cover * (1 - solid) if on else solid * (1 - cover)
+    iso = view() is not None
     def box(x, y, w, h):
         cols = np.clip(np.minimum(np.arange(size[0]) + 1, x + w) - np.maximum(np.arange(size[0]), x), 0, 1)
         rows = np.clip(np.minimum(np.arange(size[1]) + 1, y + h) - np.maximum(np.arange(size[1]), y), 0, 1)
@@ -177,7 +216,11 @@ def solids(size, states):
                 if not l['autotile']: put(box(*area), t['color'] in r['solid'])
                 continue
             if l['autotile']: put(box(*area), False)
-            x, y, w, h = area; tall = min(high, h); put(box(x, y + h - tall, w, tall), True)
+            x, y, w, h = area; across = min(high, w) if iso else w; deep = min(high, h)  # baseOf in helpers/view.js
+            put(box(x + (w - across) / 2, y + (h - deep) / (2 if iso else 1), across, deep), True)
+    if radius := min(r.get('radius', 24), *(n / 2 for n in size)) if iso else 0:  # the floor's corners
+        x, y = (np.maximum(0, radius - np.minimum(np.arange(n) + 0.5, n - np.arange(n) - 0.5)) for n in size)
+        put(np.clip(np.hypot(x[None, :], y[:, None]) - radius + 0.5, 0, 1), True)
     return solid
 
 def reach(a, size):
@@ -186,13 +229,21 @@ def reach(a, size):
     if missing := set(a.state) - names: sys.exit(f"No rectangle has a state called {', '.join(missing)}, only: {', '.join(sorted(names))}")
     height = a.height or (r['sprites'][0]['height'] if r['sprites'] else 56)
     # The feet, as overlap in helpers/collision.js: points in an ellipse, none in anything over half solid
-    foot = re.search(r'FOOT = { x: ([\d.]+), y: ([\d.]+) }, HEIGHT = ([\d.]+)', open(os.path.join(HERE, '../helpers/collision.js')).read())
-    fx, fy = (float(foot[n]) * height / float(foot[3]) for n in (1, 2)); W, H = size; blocked = np.zeros((H, W)); pad = 64; big = np.pad(solid, pad)
+    foot = re.search((r'FOOT' if view() is None else r'ROUND') + r' = { x: ([\d.]+), y: ([\d.]+) }', open(os.path.join(HERE, '../helpers/collision.js')).read())
+    fx, fy = (float(foot[n]) * height / 56 for n in (1, 2)); W, H = size; blocked = np.zeros((H, W)); pad = 64; big = np.pad(solid, pad)
     points = [(0, 0)] + [(math.cos(t) * n, math.sin(t) * n) for i in range(24) for t in [i * math.pi / 12] for n in ([1, 0.5] if i % 3 == 0 else [1])]
     for px, py in points:
         x, y = px * fx - 0.5, py * fy - 0.5; i, j = math.floor(x), math.floor(y); u, v = x - i, y - j
         get = lambda i, j: big[pad + j:pad + j + H, pad + i:pad + i + W]
         blocked += np.maximum(0, (get(i, j) * (1 - u) + get(i + 1, j) * u) * (1 - v) + (get(i, j + 1) * (1 - u) + get(i + 1, j + 1) * u) * v - 0.5)
+    if ground():  # ledges too high to step up or down
+        climb = float(re.search(r'CLIMB = ([\d.]+)', open(os.path.join(HERE, '../helpers/collision.js')).read())[1]); high = np.zeros((H, W))
+        for t in ground():
+            x, y, w, h = (t[n] for n in 'xywh'); part = high[y:y + h, x:x + w]
+            np.maximum(part, height_at(t, np.arange(x, x + w)[None, :] + 0.5, np.arange(y, y + h)[:, None] + 0.5), out=part)
+        big = np.pad(high, pad, mode='edge')
+        for px, py in points:
+            i, j = math.floor(px * fx), math.floor(py * fy); blocked += np.abs(big[pad + j:pad + j + H, pad + i:pad + i + W] - high) > climb + 1
     blocked = blocked > 0.001; seen = np.zeros_like(blocked); x, y = map(round, numbers(a.start))
     if blocked[y, x]: sys.exit(f'{x},{y} is inside something solid, for a character {height} px tall')
     print(f'{height} px tall, from {x},{y}'); seen[y, x] = True; q = deque([(y, x)])
@@ -203,7 +254,9 @@ def reach(a, size):
     for t in a.to:
         x, y = map(round, numbers(t)); print(t, 'reached' if seen[y, x] else 'blocked: too close to something solid' if blocked[y, x] else 'CLOSED OFF')
     if a.out:
-        im = np.full((H, W, 3), 225.0); im[seen] = (90, 220, 90); im *= (1 - 0.75 * solid)[..., None]; Image.fromarray(im.astype(np.uint8)).save(a.out)
+        im = np.full((H, W, 3), 225.0); im[seen] = (90, 220, 90); im *= (1 - 0.75 * solid)[..., None]; im = Image.fromarray(im.astype(np.uint8))
+        if view() is not None: im = im.transform(picture_size(size), Image.AFFINE, (0.5, 1, -H / 2 - view(), -0.5, 1, H / 2 - view()))  # back to the floor, for each pixel
+        im.save(a.out)
 
 p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument('--room', help='an exported room (.zip), instead of the open one'); p.add_argument('--size', help='in tiles, like 28x21, to work on pictures without a room'); p.add_argument('--tile', type=int, default=32, help='px, for --size'); s = p.add_subparsers(dest='cmd', required=True)
 def command(fn, *more, art=True, out=True):
@@ -213,6 +266,7 @@ def command(fn, *more, art=True, out=True):
     for name, kw in more: c.add_argument(name, **kw)
 command(ruler, ('--box', dict(required=True)), ('--zoom', dict(type=float, default=6)))
 command(outline)
+command(spot, ('at', dict(nargs='+')), ('--from-picture', dict(action='store_true')), art=False, out=False)
 command(boxes, out=False)
 command(pieces, ('--keep', dict(action='append', required=True)))
 command(cut, ('--shape', dict(action='append', required=True)), ('--trim', dict(action='append', default=[])))
@@ -220,4 +274,4 @@ command(patch, ('repainted', {}), ('--box', dict(action='append', required=True)
 command(samples, ('--box', dict(action='append', required=True)))
 command(over, ('pictures', dict(nargs='+')))
 command(reach, ('--from', dict(dest='start', required=True)), ('--to', dict(action='append', required=True)), ('--height', dict(type=int, help="the first character's if not given, or else 56")), ('--state', dict(action='append', default=[])), ('--out', dict(help='a picture with where it can walk in green')), art=False, out=False)
-a = p.parse_args(); a.fn(a, room_size())
+a = p.parse_args(); size = room_size(); a.fn(a, size if a.fn in (reach, outline, spot) else picture_size(size))

@@ -198,6 +198,9 @@ export default class Engine {
     return this._tables.get(name);
   }
 
+  // The project's games, whichever is running: see core/tsu_games.js
+  games() { return load('game/games.yaml', { or: [] }); }
+
   // A page root that shows `el` over the module below, which stays visible. For modules like dialogs.
   over(el) {
     let below = this._stack.roots.get(this._stack.list.at(-2)), root = d.el('div', { class: 'Engine-over relative flex flex-col overflow-hidden' });

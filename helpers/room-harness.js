@@ -3,7 +3,8 @@ import { DIRS, HEIGHT } from './characters.js';
 import { keys, remove } from './db.js';
 import { imageKeys } from './image-store.js';
 import { imagePrefix, listRooms, readRoom } from './room-store.js';
-import { MAX, TILE, TILES, VERSION, isTile, mostTiles, sizeOf } from './room-format.js';
+import { HEADROOM, MAX, RADIUS, TILE, TILES, VERSION, frameOf, sizeOf, wrongFrame } from './room-format.js';
+import { RISES, groundAt, heightsOf, viewOf } from './view.js';
 import { ACTIONS, cleanExtras } from './room-extras.js';
 import * as tips from './tips.js';
 
@@ -42,6 +43,21 @@ export function harness(app) {
   let image = x => { room(); return pick(state.images, x, 'image'); };
   let color = x => (state.palette.some(hue => hue.colors.includes(x)) ? x : fail(`"${x}" isn't a color here. Use a Tailwind one, like green-500, or black or white`));
   let size = () => sizeOf(room());
+  let picture = () => viewOf(room());
+  let height = (x, what = 'tall') => {
+    if (x && !state.iso) fail('Only rectangles in isometric rooms can be tall');
+    return Number.isInteger(x) && x >= 0 && x <= MAX / 4 ? x : fail(`${what} should be whole pixels, from 0 to ${MAX / 4}`);
+  };
+
+  // { tall, low, rises } from what's given, or else from before
+  let heights = (a, was = {}) => {
+    let { tall = 0, low = 0, rises } = { ...was, ...Object.fromEntries(['tall', 'low', 'rises'].filter(k => a[k] !== undefined).map(k => [k, a[k]])) };
+    height(tall);
+    height(low, 'low');
+    if (rises && !RISES.includes(rises)) fail(`rises is one of ${RISES.join(', ')}, or "" for a flat top`);
+    if (rises && tall && low >= tall) fail('low should be less than tall');
+    return { tall, low, rises: rises || undefined };
+  };
 
   // A position or size in pixels, from those or from tiles
   let length = (x, what, tiles) => (Number.isInteger(x) ? (tiles ? x * room().tile : x) : fail(`${what} should be a whole number of ${tiles ? 'tiles' : 'pixels'}`));
@@ -57,14 +73,14 @@ export function harness(app) {
 
   let named = id => state.images.find(i => i.id === id)?.name ?? null;
   let rect = r => ({
-    x: r.x, y: r.y, w: r.w, h: r.h, color: r.color,
+    x: r.x, y: r.y, w: r.w, h: r.h, color: r.color, ...heightsOf(r),
     ...(r.states && { state: r.states[r.state].name, states: r.states.map(s => ({ ...s, image: named(s.image), ...(s.frames && { frames: s.frames.map(named) }) })) }),
   });
   let selection = () => state.selected.map(r => ({ layer: state.layers.find(l => l.rects.includes(r))?.name, ...rect(r) }));
   let picked = () => { room(); if (!state.selected.length) fail('Nothing is selected. Use select.set first'); };
   let about = l => ({ id: l.id, name: l.name, visible: l.visible, autotile: l.autotile, current: l.id === state.layer, rects: l.rects.length });
   let aboutImage = i => ({ id: i.id, name: i.name, visible: state.shows(i), ...(state.inStates(i) && { onlyForStates: true }) });
-  let aboutRoom = () => ({ id: room().id, name: room().name, ...size(), cols: room().cols, rows: room().rows, tile: room().tile });
+  let aboutRoom = () => ({ id: room().id, name: room().name, ...size(), ...frameOf(room()), ...(state.iso && { picture: { width: picture().width, height: picture().height } }) });
   let file = async (canvas, name) => {
     let blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
     return blob ? { name: `${name}.png`, mime: 'image/png', width: canvas.width, height: canvas.height, base64: await toBase64(blob) } : fail("The PNG couldn't be made");
@@ -83,6 +99,12 @@ export function harness(app) {
     await app._written;
     if (app._unsaved && !sure) fail(`${state.error} Leaving the room would lose them. Pass sure: true to do it anyway`);
     await actions.closeRoom(true);
+    // The next room needs a stage of its own, with its size, so this one has to be off the page before that opens.
+    for (let n = 0; n < 100 && document.querySelector('[data-stage]'); n++) {
+      d.update();
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    if (document.querySelector('[data-stage]')) fail("The room is closed, but the page still shows it. Try again");
   };
 
   let travel = (way, { steps = 1 }) => {
@@ -118,7 +140,7 @@ export function harness(app) {
   let ops = {
     'state.get': ['() the open room, its layers and images (bottom to top), selection, color, tool, and any message shown', () => ({
       ...(state.room
-        ? { room: aboutRoom(), layers: state.layers.map(about), images: state.images.map(aboutImage), sprites: state.sprites.map(aboutSprite), selected: selection(), zoom: state.zoom, tool: state.tool, snap: state.snap, color: state.color, solid: state.solid, effects: state.effects, tilesHidden: state.hideTiles, canUndo: app._undo.length, canRedo: app._redo.length }
+        ? { room: aboutRoom(), layers: state.layers.map(about), images: state.images.map(aboutImage), sprites: state.sprites.map(aboutSprite), selected: selection(), zoom: state.zoom, tool: state.tool, snap: state.snap, ...(state.iso && { tall: state.tall, low: state.low, rises: state.rises }), color: state.color, solid: state.solid, effects: state.effects, tilesHidden: state.hideTiles, canUndo: app._undo.length, canRedo: app._redo.length }
         : { room: null, rooms: ops['rooms.list'][1]() }),
       touched: tips.lastTouched() || undefined,
     })],
@@ -143,14 +165,15 @@ export function harness(app) {
     'ui.targets': ['{prefix?} the semantic classes on the page now', a => tips.targets(a.prefix || '')],
     'message.dismiss': ['() closes the red message', () => { actions.dismissError(); return {}; }],
 
-    'rooms.list': ['() the saved rooms', () => state.rooms.map(({ id, name, cols, rows, tile = TILE }) => ({ id, name, cols, rows, tile }))],
-    'room.create': [`{name?, cols = 20, rows = 15, tile = ${TILE}} makes a room and opens it. tile is the size of its tiles in px, which can't be changed later`, async ({ name = '', cols = 20, rows = 15, tile = TILE }) => {
-      if (!isTile(tile)) fail(`tile should be whole pixels, from ${TILES[0]} to ${TILES[1]}`);
-      for (let n of [cols, rows]) if (!Number.isInteger(n) || n < 1 || n > mostTiles(tile)) fail(`With tiles of ${tile} px, cols and rows should be whole numbers from 1 to ${mostTiles(tile)}, for up to ${MAX} px`);
+    'rooms.list': ['() the saved rooms', () => state.rooms.map(r => ({ id: r.id, name: r.name, ...frameOf(r) }))],
+    'room.create': [`{name?, cols = 20, rows = 15, tile = ${TILE}, view = "top-down" | "isometric", headroom = ${HEADROOM}, footroom = 0, radius = ${RADIUS}} makes a room and opens it. tile is the size of its tiles in px, from ${TILES[0]} to ${TILES[1]}. headroom is the px over the floor's far corner in an isometric one, for walls and tall things, footroom the same under its near corner, for the sides of a slab, and radius how round its corners are. Only the name and radius can be changed later`, async ({ name = '', cols = 20, rows = 15, tile = TILE, view = '', headroom = HEADROOM, footroom = 0, radius = RADIUS }) => {
+      if (view === 'top-down') view = '';
+      let wrong = wrongFrame({ cols, rows, tile, view: view || undefined, headroom, footroom, radius });
+      if (wrong) fail(wrong);
       await leave();
-      Object.assign(state.setup, { name: String(name), cols, rows, tile });
+      Object.assign(state.setup, { name: String(name), cols, rows, tile, view, headroom, footroom, radius });
       actions.create();
-      Object.assign(state.setup, { cols: 20, rows: 15, tile: TILE });
+      Object.assign(state.setup, { cols: 20, rows: 15, tile: TILE, view: '', headroom: HEADROOM, footroom: 0, radius: RADIUS });
       return aboutRoom();
     }],
     'room.open': ['{room} opens a saved room', async a => {
@@ -164,6 +187,13 @@ export function harness(app) {
     }],
     'room.close': ['{sure?} saves it and goes back to the list. sure: true leaves even if saving failed', async a => { room(); await leave(a.sure); return {}; }],
     'room.rename': ['{name} renames the open room', a => { room().name = text(a.name, 'name'); app._save(); return aboutRoom(); }],
+    'room.corners': ['{radius} rounds the corners of an isometric room\'s floor by that many px. 0 is sharp', a => {
+      room();
+      if (!state.iso) fail('Only isometric rooms have round corners');
+      if (!Number.isInteger(a.radius) || a.radius < 0 || a.radius > MAX) fail(`radius should be whole pixels, from 0 to ${MAX}`);
+      actions.setRadius(a.radius);
+      return aboutRoom();
+    }],
     'room.export': ['{room?} a saved room, or else the open one, as a ZIP with everything in it (use --out)', async a => {
       let entry = a.room === undefined ? room() : pick(state.rooms, a.room, 'room');
       if (state.room?.id === entry.id) app._save(); // _pack waits for it
@@ -205,11 +235,11 @@ export function harness(app) {
       room();
       return (a.layer === undefined ? state.layers : [layer(a.layer)]).map(l => ({ id: l.id, name: l.name, visible: l.visible, autotile: l.autotile, rects: l.rects.map(rect) }));
     }],
-    'tiles.fill': ['{x, y, w, h, color?, layer?, tiles?} or {rects: [{x, y, w, h, color?}], ...} draws rectangles, replacing what they cover on that layer', a => {
+    'tiles.fill': ['{x, y, w, h, color?, tall?, low?, rises?, layer?, tiles?} or {rects: [{x, y, w, h, color?, tall?, low?, rises?}], ...} draws rectangles, replacing what they cover on that layer. In isometric rooms, tall makes them stand up from the floor as boxes, that many px high, for characters to walk on (they step up or down 12 px at once). rises makes it a ramp, from low (0 if not given) up to tall, toward x+ (down to the right on the picture), x-, y+ (down to the left) or y-', a => {
       tilesShown();
-      let l = layer(a.layer), list = areas(a).map(r => ({ ...area(r, a), color: color(r.color ?? a.color ?? state.color) }));
+      let l = layer(a.layer), list = areas(a).map(r => ({ ...area(r, a), color: color(r.color ?? a.color ?? state.color), up: heights(r, a) }));
       app._select([]);
-      for (let { color, ...r } of list) app._draw(r, color, l);
+      for (let { color, up, ...r } of list) app._draw(r, color, l, up);
       return about(l);
     }],
     'tiles.erase': ['{x, y, w, h, layer?, tiles?} or {rects: [...], ...} erases areas of a layer', a => {
@@ -265,6 +295,7 @@ export function harness(app) {
       app._nudge(length(dx, 'dx', tiles), length(dy, 'dy', tiles));
       return selection();
     }],
+    'select.raise': ['{tall?, low?, rises?} makes the selected rectangles stand up from the floor of an isometric room, that many px high, or lie flat with 0. rises and low make ramps of them, as in tiles.fill, and rises: "" flat tops again. A state shows what its image has over all of that box', a => { picked(); for (let r of state.selected) heights(a, r); let given = Object.fromEntries(['tall', 'low', 'rises'].filter(k => a[k] !== undefined).map(k => [k, a[k] || (k === 'rises' ? undefined : 0)])); app._raise(given); return selection(); }],
     'select.delete': ['() deletes the selected rectangles, closing the gaps', () => { picked(); let n = state.selected.length; app._deleteSelected(); return { deleted: n }; }],
     'select.toLayer': ['{name?} moves them to a new layer, right above theirs', a => {
       picked();
@@ -290,7 +321,7 @@ export function harness(app) {
       app._save();
       return cleanExtras(extras);
     }],
-    'states.set': ['{states: [{name, image?, solid?, frames?, fps?}, ...], state?} gives the selected rectangles these states, or none with []. A state shows the part of its image that\'s under the rectangle. solid is how many px from its bottom can\'t be walked on (0: none), or by its color if not given. frames is a list of more images that follow the first in a loop, fps (6 if not given, up to 30) of them a second. state is the name of the current one, or else the first', a => {
+    'states.set': ['{states: [{name, image?, solid?, frames?, fps?}, ...], state?} gives the selected rectangles these states, or none with []. A state shows the part of its image that\'s under the rectangle. solid is how many px from its bottom can\'t be walked on (0: none), or by its color if not given. In an isometric room it\'s the side of a square in the middle of the rectangle instead. frames is a list of more images that follow the first in a loop, fps (6 if not given, up to 30) of them a second. state is the name of the current one, or else the first', a => {
       picked();
       let states = (Array.isArray(a.states) ? a.states : fail('states should be a list')).map(s => ({
         name: text(s.name, 'name'),
@@ -305,8 +336,8 @@ export function harness(app) {
     }],
     'states.next': ['() goes on to the next state of the selected rectangles, as Enter does', () => { picked(); if (!app._nextState()) fail('None of them has several states'); return selection(); }],
 
-    'effects.set': ['{effects: [{kind, x, y, w, h, color, strength?, when?}, ...]} puts these moving lights over the room, in place of those there were, or none with []. kind is glow (flickers, like a fire\'s light), mist (drifts), fireflies, embers (sparks that rise from the bottom of the area), smoke (from the middle of the bottom), leaves (blow across), eyes (one pair, that blinks) or glimmer (glints on water). color is like "#ffa040", strength from 0 to 1. when is the name of a state, to show it only while a rectangle is in it. state.get lists them', a => {
-      let { width, height } = size();
+    'effects.set': ['{effects: [{kind, x, y, w, h, color, strength?, when?}, ...]} puts these moving lights over the room, in place of those there were, or none with []. kind is glow (flickers, like a fire\'s light), mist (drifts), fireflies, embers (sparks that rise from the bottom of the area), smoke (from the middle of the bottom), leaves (blow across), eyes (one pair, that blinks) or glimmer (glints on water). color is like "#ffa040", strength from 0 to 1. Positions are on the picture, in isometric rooms too (see spot.get). when is the name of a state, to show it only while a rectangle is in it. state.get lists them', a => {
+      let { width, height } = picture();
       let all = (Array.isArray(a.effects) && a.effects.length <= 100 ? a.effects : fail('effects should be a list, of up to 100')).map((e, i) => cleanEffect(e || {}, width, height) || fail(`Effect ${i + 1} can't be right: kind should be one of ${KINDS.join(', ')}, positions whole px inside the room, color like "#ffa040" and strength from 0 to 1`));
       state.effects = all;
       app._save();
@@ -377,7 +408,7 @@ export function harness(app) {
       app._followSprite();
       return aboutSprite(s);
     }],
-    'sprite.walk': ['{sprite?, dx = 0, dy = 0} walks it that many pixels across, then up or down, sliding along solid colors, and answers where it got to', async ({ dx = 0, dy = 0, ...a }) => {
+    'sprite.walk': ['{sprite?, dx = 0, dy = 0} walks it that many pixels across, then up or down, as directions on the screen (or along the tiles, for _iso sheets in isometric rooms) and pixels of the floor, sliding along solid colors, and answers where it got to', async ({ dx = 0, dy = 0, ...a }) => {
       let s = sprite(a.sprite);
       if (!Number.isInteger(dx) || !Number.isInteger(dy)) fail('dx and dy should be whole pixels');
       if (document.hidden) fail('The page is in the background, where nothing moves. Use sprite.set');
@@ -393,11 +424,18 @@ export function harness(app) {
       return file((await app._cutoutCanvas()) || fail('No image is visible'), room().name + ' cutout');
     }],
     'export.json': ['() the visible tiles as JSON, as Copy JSON copies', async () => { room(); return app._json(); }],
+    'spot.get': ['{x, y} or {pictureX, pictureY} a place on the floor, how high the ground is there, and where that is on the picture, given either. They only differ in isometric rooms', a => {
+      let view = picture(), given = [a.x, a.y].every(Number.isFinite), back = [a.pictureX, a.pictureY].every(Number.isFinite);
+      if (given === back) fail('Give x and y, or pictureX and pictureY');
+      let [x, y] = given ? [a.x, a.y] : groundAt(view, app._heights().ground, a.pictureX, a.pictureY), [pictureX, pictureY] = app._standsAt({ x, y });
+      return { x, y, height: app._groundAt(x, y), pictureX, pictureY };
+    }],
     'view.picture': ['{at = 0} a PNG of the room as it looks now, images and tiles, without the selection (use --out). at is a time in seconds, for what moves', async ({ at = 0 }) => file(await app._pictureCanvas(at >= 0 ? at : fail('at should be 0 or more')), room().name + ' view')],
     'view.scroll': ['{x, y, tiles?} scrolls so that this spot is in the middle, as far as it can, until the selected character walks', a => {
       room();
-      app._camera.center({ x: length(a.x, 'x', a.tiles), y: length(a.y, 'y', a.tiles) });
-      let { x, y } = app._camera.middle;
+      let [left, top] = picture().to(length(a.x, 'x', a.tiles), length(a.y, 'y', a.tiles));
+      app._camera.center({ x: left, y: top });
+      let { x: across, y: down } = app._camera.middle, [x, y] = picture().from(across, down);
       return { x: Math.round(x), y: Math.round(y) };
     }],
 

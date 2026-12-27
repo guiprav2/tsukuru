@@ -8,7 +8,9 @@
 //   await s.choose(who, text, [..])  gives the index of the choice picked, or -1 for L
 //   s.set(flag, on = true)           characters whose conditions change come and go when the script is done, or on s.cast()
 //   s.state(name), s.state(name, x)  what state a thing is in, and changing that
-//   s.effect(name, { kind, x, y, w, h, color, strength })     a light (helpers/ambience.js) while in this room. null ends it
+//   s.effect(name, { kind, x, y, w, h, color, strength })     a light (helpers/ambience.js) while in this room. null ends it.
+//                                    It's in px of the picture, which s.spot(x, y) gives as [x, y] for a place on the floor.
+//                                    s.height(x, y) is how high the ground is there, in an isometric room
 //   await s.go(room, { at, dir })    to another room. End the script after it
 //   await s.walk(who, [dir, px], …)  someone, or 'hero', walks. s.face(who, dir) turns them
 //   await s.add({ name, sheet, x, y, .. }), s.leave(who)  someone who's only in this scene. s.change(who, {...}) changes how
@@ -16,7 +18,6 @@
 //   await s.wait(ms), s.fade(dark, ms), s.toast(text, { font }), s.sfx(name), s.music(name), s.look(who or {x, y} or null)
 //   s.join(who), s.part(who)         someone follows the hero, or stops
 //   await s.run(path, params)        another script
-import { STEP } from './scene.js';
 
 export function makeScript(room, { from = null, params = {}, button = null } = {}) {
   let { engine } = room, light = () => room.dark && room.fade(false);
@@ -38,6 +39,8 @@ export function makeScript(room, { from = null, params = {}, button = null } = {
     state: (name, to) => (to === undefined ? room.scene.stateOf(name) : room.scene.setState(name, to)),
     forget: name => { delete room.scene.states[name]; }, // so that it's as at first when the hero is back
     effect: (name, effect) => room.scene.effect(name, effect),
+    spot: (x, y) => room.scene.spot(x, y),
+    height: (x, y) => room.scene.heightAt(x, y),
     go: (id, how) => room.go(id, how),
     face: (who, dir) => { let p = person(who); p.dir = dir; room.scene.show(p); },
     walk: async (who, ...legs) => {
@@ -84,7 +87,6 @@ export function makeScript(room, { from = null, params = {}, button = null } = {
       if (p) room.scene.leave(p);
     },
     run: (path, params) => room.script(path, { from, params, button }),
-    STEP,
   };
   for (let kit of engine.kits) kit.script?.(s);
   return s;
