@@ -3,12 +3,12 @@
 import { SCALE, drawAmbience, cleanEffect } from '../helpers/ambience.js';
 import { autotile } from '../helpers/autotile.js';
 import { loadCharacter, stepOf, showCharacter } from '../helpers/characters.js';
-import { footOf, paintSolids, slide, solidMap } from '../helpers/collision.js';
+import { footOf, passes, slide, solidMap, standAt } from '../helpers/collision.js';
 import { load, urlOf } from '../helpers/data.js';
 import { keepPicture } from '../helpers/pictures.js';
 import { holds } from '../helpers/room-extras.js';
 import { upgradeRoom } from '../helpers/room-format.js';
-import { areaOfPerson, areaOfThing, arrange, baseOf, bounds, groundOf, outline, settle, viewOf } from '../helpers/view.js';
+import { areaOfPerson, areaOfThing, arrange, baseOf, bounds, cutOf, FADE, floorCut, groundOf, outline, pictureOf, placeOf, placesOf, settle, swell, viewOf } from '../helpers/view.js';
 import { slug } from '../helpers/tips.js';
 
 let COLORS = { glow: '#fbbf24', mist: '#cbd5e1', fireflies: '#d9f99d', embers: '#fb923c', smoke: '#94a3b8', leaves: '#a3a35a', eyes: '#fde047', glimmer: '#e0f2fe' }; // for effects without one
@@ -32,7 +32,7 @@ export default class Scene {
 
   covers = []; // the pieces of the painting over tall rectangles, which hide who's behind them
   parts = [];
-  people = []; // { ...sprite, el, figure, sheet, walking, solid }
+  people = []; // { ...sprite, el, figure, sheet, walking, solid }. In isometric rooms, `up` is how high they are
   solids = null;
   lit = [];
   extra = new Map(); // effects that scripts add, by name
@@ -42,10 +42,14 @@ export default class Scene {
     this.el = d.el('div', { class: `Room-scene Room-scene--${slug(this.id)} absolute left-0 top-0 origin-top-left isolate will-change-transform` });
     Object.assign(this.el.style, { width: width + 'px', height: height + 'px' });
     let used = new Set(room.layers.flatMap(l => l.rects).flatMap(r => (r.states || []).flatMap(s => [s.image, ...(s.frames || [])])));
-    for (let { id, visible } of room.images) {
-      if (!visible || used.has(id)) continue;
+    // Upper floors of a building have pictures of their own, which show on the boxes that begin that high (see pictureOf).
+    this.floors = room.images.filter(i => i.from && i.visible);
+    this.at = new Map(room.images.map(i => [this.images.get(i.id), i.at]));
+    for (let { id, visible, from, at } of room.images) {
+      if (!visible || from || used.has(id)) continue;
       let img = d.el('img', { class: 'absolute inset-0 size-full max-w-none object-cover select-none', alt: '', draggable: false });
       img.src = this.images.get(id).src;
+      if (at) Object.assign(img.style, { inset: 'auto', left: at.x + 'px', top: at.y + 'px', width: at.w + 'px', height: at.h + 'px', objectFit: 'fill' });
       this.el.append(img);
     }
     for (let r of this.rects) {
@@ -58,17 +62,19 @@ export default class Scene {
     }
     if (this.view.iso) {
       this.high = groundOf(room.layers);
-      let shown = room.images.filter(i => i.visible && !used.has(i.id)).map(i => this.images.get(i.id));
-      for (let rect of settle(room.layers.filter(l => l.visible).flatMap(l => l.rects)).filter(r => !r.states)) {
-        let shape = outline(this.view, rect), box = bounds(shape), el = d.el('div', { class: 'Room-cover absolute overflow-hidden pointer-events-none' });
+      this.places = placesOf(room.layers.filter(l => l.visible).flatMap(l => l.rects));
+      let shown = room.images.filter(i => i.visible && !i.from && !used.has(i.id)).map(i => this.images.get(i.id));
+      this.boxes = settle(room.layers.filter(l => l.visible).flatMap(l => l.rects));
+      for (let rect of this.boxes.filter(r => !r.states)) {
+        let own = pictureOf(this.floors, rect), shape = own ? swell(outline(this.view, rect)) : outline(this.view, rect), box = bounds(shape), el = d.el('div', { class: 'Room-cover absolute overflow-hidden pointer-events-none' });
         Object.assign(el.style, { left: box.x + 'px', top: box.y + 'px', width: box.w + 'px', height: box.h + 'px', clipPath: `polygon(${shape.map(([x, y]) => `${x - box.x}px ${y - box.y}px`).join(', ')})` });
-        for (let img of shown) {
+        for (let img of own ? [this.images.get(own.id)] : shown) {
           let canvas = d.el('canvas', { class: 'absolute max-w-none' });
           el.append(canvas);
           this.draw({ canvas, box }, img);
         }
         this.el.append(el);
-        this.covers.push({ el, area: rect });
+        this.covers.push({ el, area: rect, own });
       }
     }
     this.sky = d.el('canvas', { class: 'Room-effects absolute inset-0 size-full mix-blend-screen pointer-events-none [image-rendering:pixelated]' });
@@ -87,7 +93,7 @@ export default class Scene {
       r.frames = [s.image, ...(s.frames || [])].map(id => this.images.get(id)).filter(Boolean);
       r.shown = null;
       r.base = s.solid > 0 ? baseOf(this.view.iso, r.px, s.solid) : null; // who's behind it is hidden by it
-      r.area = areaOfThing(r, s.solid);
+      r.area = areaOfThing(r, s.solid, this.places?.get(r.from));
       r.el.style.zIndex = r.base ? Math.round(r.px.y + r.px.h) : 0; // unless isometric: see arrange
       if (!r.frames.length) r.canvas.width = r.canvas.width; // clears it
     }
@@ -153,15 +159,25 @@ export default class Scene {
 
   person(name) { return this.people.find(p => p.name === name); }
 
-  // How high the ground is somewhere on the floor, and where that is on the picture
-  heightAt(x, y) { return this.high?.(x, y) || 0; }
-  spot(x, y) {
+  // How high the ground is somewhere on the floor, and where that is on the picture. Where there's a bridge, that's on top
+  // of it, or with `up`, where someone would stand who's that high.
+  heightAt(x, y, up) { return standAt({ ground: this.high }, x, y, 0, up); }
+  spot(x, y, up) {
     let [left, top] = this.view.to(x, y);
-    return [left, top - this.heightAt(x, y)];
+    return [left, top - this.heightAt(x, y, up)];
+  }
+
+  // Whether a bridge is between someone and a rectangle, or someone else, at the place where that is
+  apart(p, x) {
+    if (!this.high?.bridges) return false;
+    let up = x.el?.classList.contains('Room-person') ? x.up || 0 : x.states ? this.places.get(x.from)?.bottom || 0 : x.tall || 0;
+    let at = x.w ? [Math.min(x.x + x.w - 1, Math.max(x.x, p.x)), Math.min(x.y + x.h - 1, Math.max(x.y, p.y))] : [x.x, x.y];
+    return this.high.apart(p.x, p.y, p.up || 0, up) || this.high.apart(...at, p.up || 0, up);
   }
 
   show(p) {
-    let [left, top] = this.spot(p.x, p.y);
+    if (this.high) p.up = this.heightAt(p.x, p.y, p.up);
+    let [left, top] = this.spot(p.x, p.y, p.up);
     p.el.style.left = Math.round(left) + 'px';
     p.el.style.top = Math.round(top) + 'px';
     if (!this.view.iso) p.el.style.zIndex = p.z ?? Math.round(p.y) - (p.follows ? 1 : 0);
@@ -173,8 +189,15 @@ export default class Scene {
   // Who and what is in front of whom, where the floor isn't seen from the top
   arrange() {
     if (!this.view.iso) return;
-    let areaOf = x => x.area || areaOfPerson(x.x - (x.follows ? 1 : 0), x.y - (x.follows ? 1 : 0), this.heightAt(x.x, x.y));
+    let areaOf = x => x.area || areaOfPerson(x.x - (x.follows ? 1 : 0), x.y - (x.follows ? 1 : 0), x.up || 0, this.high?.over(x.x, x.y, x.up || 0));
     arrange([...this.covers, ...this.rects.filter(r => r.states), ...this.people], areaOf).forEach((x, i) => { x.el.style.zIndex = x.z ?? i + 1; });
+    if (!this.floors.length) return;
+    // Floors over the hero that hide them come off, with everything on those.
+    let hero = this.person('hero'), cut = hero && floorCut(this.floors, cutOf({ x: hero.x, y: hero.y, z: hero.up || 0 }, hero.height, this.boxes));
+    for (let x of [...this.covers, ...this.rects.filter(r => r.states), ...this.people]) {
+      let { z, under, bottom } = areaOf(x), off = !(this.covers.includes(x) && !x.own) && (z ?? (under || bottom || 0)) >= cut;
+      Object.assign(x.el.style, { transition: FADE, opacity: off ? 0 : '' });
+    }
   }
 
   // Where nobody can walk. Everyone who's `solid` blocks the others, so it's one map for each who walks.
@@ -183,19 +206,18 @@ export default class Scene {
       this.solids = new Map();
       let shapes = new Map(), shapesOf = l => shapes.get(l) || shapes.set(l, autotile(l.rects, this.floor.width, this.floor.height, this.room.tile)).get(l);
       let layers = this.room.layers.filter(l => l.visible).map(l => ({ ...l, rects: l.rects.map(r => (r.states ? { ...r, state: this.now.get(r).state } : r)) }));
-      this.ground = solidMap(this.floor, { ...this.view, ground: this.high }, ctx => paintSolids(ctx, { layers, solid: this.room.solid, shapesOf, iso: this.view.iso }));
+      this.ground = solidMap(this.floor, { ...this.view, ground: this.high }, { layers, solid: this.room.solid, shapesOf });
     }
-    let key = this.people.filter(p => p.solid && p !== walker).map(p => `${Math.round(p.x)},${Math.round(p.y)}`).join(' '), had = this.solids.get(walker);
+    let others = this.people.filter(p => p.solid && p !== walker && !passes(p, walker)), key = others.map(p => `${Math.round(p.x)},${Math.round(p.y)}`).join(' '), had = this.solids.get(walker);
     if (had?.key === key) return had.map;
-    let solid = this.ground.solid.slice(), { width, height } = this.floor, { iso } = this.view;
-    for (let p of this.people) {
-      if (!p.solid || p === walker) continue;
+    let storeys = this.ground.storeys.map(s => ({ ...s, solid: s.solid.slice() })), { width, height } = this.floor, { iso } = this.view;
+    for (let p of others) {
       let foot = footOf(iso, p.height), rx = foot.x * 1.2, ry = foot.y * (iso ? 1.2 : 1.6);
       for (let y = Math.max(0, Math.floor(p.y - ry)); y < Math.min(height, p.y + ry); y++) {
-        for (let x = Math.max(0, Math.floor(p.x - rx)); x < Math.min(width, p.x + rx); x++) if (((x - p.x) / rx) ** 2 + ((y - p.y) / ry) ** 2 <= 1) solid[y * width + x] = 255;
+        for (let x = Math.max(0, Math.floor(p.x - rx)); x < Math.min(width, p.x + rx); x++) if (((x - p.x) / rx) ** 2 + ((y - p.y) / ry) ** 2 <= 1) for (let { solid } of storeys) solid[y * width + x] = 255;
       }
     }
-    let map = { width, height, solid, iso, ground: this.high };
+    let map = { width, height, solid: storeys[0].solid, storeys, iso, ground: this.high };
     this.solids.set(walker, { key, map });
     return map;
   }
@@ -212,6 +234,7 @@ export default class Scene {
     else slide(this.solidsFor(p), p, p.height, ux, uy, far);
     p.x = Math.min(this.floor.width, Math.max(0, p.x));
     p.y = Math.min(this.floor.height, Math.max(0, p.y));
+    if (through && this.high) p.up = this.heightAt(p.x, p.y, p.up);
     return Math.hypot(p.x - x, p.y - y);
   }
 
@@ -228,13 +251,13 @@ export default class Scene {
     drawAmbience(this.sky, this.lit, t);
   }
 
-  // The part of an image under a rectangle. The image covers the room, centered.
+  // The part of an image under a rectangle
   draw({ canvas, box }, img) {
-    let by = Math.max(this.width / img.naturalWidth, this.height / img.naturalHeight);
-    let left = (img.naturalWidth - this.width / by) / 2 + box.x / by, top = (img.naturalHeight - this.height / by) / 2 + box.y / by;
-    let x = Math.floor(left), y = Math.floor(top), w = Math.ceil(left + box.w / by) - x, h = Math.ceil(top + box.h / by) - y;
+    let place = placeOf(img, this, this.at.get(img)), byX = place.w / img.naturalWidth, byY = place.h / img.naturalHeight;
+    let left = (box.x - place.x) / byX, top = (box.y - place.y) / byY;
+    let x = Math.floor(left), y = Math.floor(top), w = Math.ceil(left + box.w / byX) - x, h = Math.ceil(top + box.h / byY) - y;
     Object.assign(canvas, { width: w, height: h });
     canvas.getContext('2d').drawImage(img, -x, -y);
-    Object.assign(canvas.style, { left: (x - left) * by + 'px', top: (y - top) * by + 'px', width: w * by + 'px', height: h * by + 'px' });
+    Object.assign(canvas.style, { left: (x - left) * byX + 'px', top: (y - top) * byY + 'px', width: w * byX + 'px', height: h * byY + 'px' });
   }
 }

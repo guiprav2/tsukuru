@@ -9,7 +9,7 @@ A modular 2D game engine for the browser, with a room builder that people and AI
 ## What's in it
 
 - **Game engine:** a stack of modules (title, rooms, dialogs, menus, saves) that knows no genre. Games are YAML files, rooms and small scripts, and kits such as [`kits/rpg`](kits/rpg) add the rules of a genre.
-- **Room builder:** draw rooms in layers, seen from above or isometric, with ramps and platforms. Place characters, choose what blocks them, give objects states, and walk around to try it all.
+- **Room builder:** draw rooms in layers, seen from above or isometric, with ramps, platforms, and bridges to walk over and under. Place characters, choose what blocks them, give objects states, and walk around to try it all.
 - **Moving scenery:** looping pictures, and lights drawn in code, such as glows, mist, fireflies and embers.
 - **Bridge:** a local server that lets another program, such as an AI agent, do what a user can do in the open room builder.
 - **Roulette:EX:** the game that's included, with 17 rooms. It's playable, but has no battles yet.

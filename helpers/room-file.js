@@ -2,7 +2,7 @@
 import { cleanEffect } from './ambience.js';
 import { DIRS, SHEETS } from './characters.js';
 import { MAX, VERSION, frameOf, sizeOf, unitOf, wrongFrame } from './room-format.js';
-import { RISES, heightsOf, viewOf } from './view.js';
+import { RISES, heightsOf, isPlace, viewOf } from './view.js';
 import { cleanExtras } from './room-extras.js';
 import { unzip, zip } from './zip.js';
 
@@ -13,11 +13,11 @@ export let fileName = name => name.replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').trim(
 // room: { name, cols, rows, tile, view, headroom, layers, layer, solid, sprites, effects, images: [{ id, name, visible, blob }] }
 export async function packRoom({ name, layers, layer, solid = [], sprites = [], effects = [], images, ...room }) {
   let files = [], list = [];
-  for (let [i, { id, name, visible, blob }] of images.entries()) {
+  for (let [i, { id, name, visible, from, at, blob }] of images.entries()) {
     let ext = Object.keys(TYPES).find(x => TYPES[x] === blob.type) || 'png';
     let file = `images/${i + 1} ${fileName(name).slice(0, 80) || 'image'}.${ext}`;
     files.push([file, new Uint8Array(await blob.arrayBuffer())]);
-    list.push({ id, name, visible, file });
+    list.push({ id, name, visible, ...(from && { from }), ...(at && { at }), file });
   }
   let json = { format: 'tsukuru-room', version: VERSION, name, ...frameOf(room), layers, layer, solid, sprites, effects, images: list };
   return zip([['room.json', JSON.stringify(json, null, 1)], ...files]);
@@ -47,11 +47,11 @@ export async function unpackRoom(blob, colors) {
   let { width, height: deep } = sizeOf(frame), picture = viewOf(frame), by = unitOf(json.version), whole = Number.isInteger;
   let layers = list(json.layers, 'layers').map((l, i) => ({
     id: l.id, name: label(l.name, `Layer ${i + 1}`), visible: l.visible !== false, autotile: l.autotile === true,
-    rects: list(l.rects, 'tiles').map(({ x, y, w, h, color, tall = 0, low = 0, rises, states, state, ...rest }) => {
+    rects: list(l.rects, 'tiles').map(({ x, y, w, h, color, tall = 0, low = 0, rises, under = 0, states, state, ...rest }) => {
       let extras = cleanExtras(rest);
       [x, y, w, h] = [x, y, w, h].map(n => (typeof n === 'number' ? n * by : NaN));
-      ok(whole(tall) && tall >= 0 && tall <= MAX && whole(low) && low >= 0 && (rises === undefined || RISES.includes(rises)), 'tiles');
-      if (frame.view) Object.assign(extras, heightsOf({ tall, low, rises }));
+      ok(whole(tall) && tall >= 0 && tall <= MAX && whole(low) && low >= 0 && whole(under) && under >= 0 && (rises === undefined || RISES.includes(rises)), 'tiles');
+      if (frame.view) Object.assign(extras, heightsOf({ tall, low, rises, under }));
       ok([x, y, w, h].every(whole) && x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= width && y + h <= deep && colors.includes(color), 'tiles');
       if (states === undefined) return { x, y, w, h, color, ...extras };
       ok(list(states, 'states').length && Number.isInteger(state) && state in states, 'states');
@@ -70,13 +70,15 @@ export async function unpackRoom(blob, colors) {
   ids(layers, 'layers');
 
   let images = [];
-  for (let { id, name, visible, file } of list(json.images, 'images')) {
+  for (let { id, name, visible, from, at, file } of list(json.images, 'images')) {
+    ok(from === undefined || (Number.isSafeInteger(from) && from > 0), 'images');
+    ok(at === undefined || isPlace(at), 'images');
     let read = typeof file === 'string' && files.get(folder + file), type = TYPES[String(file).split('.').at(-1).toLowerCase()];
     if (!read || !type) {
       notes.push(`The image "${label(name, 'Image')}" isn't in the file.`);
       continue;
     }
-    images.push({ id, name: label(name, 'Image'), visible: visible !== false, file: new File([await read()], file, { type }) });
+    images.push({ id, name: label(name, 'Image'), visible: visible !== false, ...(from && { from }), ...(at && { at: { x: at.x, y: at.y, w: at.w, h: at.h } }), file: new File([await read()], file, { type }) });
   }
   ids(images, 'images');
   for (let s of layers.flatMap(l => l.rects).flatMap(r => r.states || [])) {
@@ -87,11 +89,12 @@ export async function unpackRoom(blob, colors) {
   }
 
   let sprites = [];
-  for (let { id, sheet, x, y, dir, height, above, ...rest } of list(json.sprites ?? [], 'characters')) {
+  for (let { id, sheet, x, y, up, dir, height, above, ...rest } of list(json.sprites ?? [], 'characters')) {
     ok(whole(x) && whole(y) && x >= 0 && y >= 0 && x <= width && y <= deep && DIRS.includes(dir), 'characters');
     ok(Number.isInteger(height) && height >= 24 && height <= 160, 'characters');
+    ok(up === undefined || (whole(up) && up >= 0 && up <= MAX), 'characters');
     if (!SHEETS.includes(sheet)) notes.push(`There's no character "${label(sheet, '?')}" here, so it was left out.`);
-    else sprites.push({ id, sheet, x, y, dir, height, above: images.some(i => i.id === above) ? above : null, ...cleanExtras(rest) });
+    else sprites.push({ id, sheet, x, y, ...(up !== undefined && { up }), dir, height, above: images.some(i => i.id === above) ? above : null, ...cleanExtras(rest) });
   }
   ids(sprites, 'characters');
 

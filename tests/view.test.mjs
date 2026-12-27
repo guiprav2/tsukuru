@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { areaOfPerson, areaOfThing, arrange, baseOf, bounds, compare, groundAt, groundOf, heightAt, heightsOf, outline, pieceOf, settle, sides, viewOf, within } from '../helpers/view.js';
+import { areaOfPerson, areaOfThing, arrange, baseOf, bounds, compare, cutOf, floorCut, groundAt, groundOf, heightAt, heightsOf, outline, pictureOf, pieceOf, placeOf, placesOf, settle, sides, storeysOf, swell, tileTops, viewOf, within } from '../helpers/view.js';
 import { packRoom, unpackRoom } from '../helpers/room-file.js';
 import { wrongFrame } from '../helpers/room-format.js';
 import { overlap, slide } from '../helpers/collision.js';
@@ -99,7 +99,7 @@ test('what stands on what', () => {
   assert.equal(settle([ramp, crate])[1].bottom, 0);
   assert.ok(groundOf(shown([{ ...deck, states: [] }])) === null);
   let ground = groundOf(shown([deck])), [x, y] = iso.to(140, 40);
-  assert.deepEqual(groundAt(iso, ground, x, y - 32), [140, 40]); // pointing at the deck's top
+  assert.deepEqual(groundAt(iso, ground, x, y - 32), [140, 40, 32]); // pointing at the deck's top
   // On the deck in front of it, behind it behind, and a crate on it hides who's behind the crate
   let on = areaOfPerson(140, 40, 32), behind = areaOfPerson(140, 20, 0), before = areaOfPerson(140, 140, 0);
   assert.deepEqual([compare(on, deck), compare(behind, deck), compare(before, deck), compare(on, crate), compare(crate, deck)], [1, -1, 1, -1, 1]);
@@ -124,4 +124,144 @@ test('sheets that face the corners walk along the tiles', async () => {
   assert.deepEqual(['down', 'right', 'up', 'left'].map(dir => way('siona_iso', dir)), [[-1, 1], [1, 1], [1, -1], [-1, -1]]);
   assert.deepEqual(way('hero', 'down'), [0, 1]);
   assert.deepEqual(stepOf(flat, 'siona_iso', 'right'), [1, 0]);
+});
+
+// A deck 64 px up, across a river that runs along y, with a ramp at each end, and a rail along one side
+let river = { x: 120, y: 0, w: 80, h: 192, color: 'blue-500' }, bank = { x: 150, y: 0, w: 30, h: 192, color: 'green-500' };
+let bridge = { x: 96, y: 72, w: 128, h: 48, tall: 100, under: 90, color: 'red-500' }, rail = { x: 96, y: 72, w: 128, h: 4, tall: 120, color: 'black' };
+let up = { x: 0, y: 72, w: 96, h: 48, tall: 100, rises: 'x+', color: 'red-500' }, down = { ...up, x: 224, rises: 'x-' };
+let crossing = [river, bank, bridge, up, down, rail].map(r => ({ visible: true, rects: [r] }));
+
+// What's solid, as solidMap has it, without a canvas: whole rectangles, the last one counts
+function mapOf(layers, solid) {
+  let width = 320, height = 192, ground = groundOf(layers);
+  let storeys = (storeysOf(layers) || [{ from: 0, layers }]).map(({ from, layers }) => {
+    let map = new Uint8Array(width * height);
+    for (let r of layers.flatMap(l => l.rects)) for (let y = r.y; y < r.y + r.h; y++) map.fill(solid.includes(r.color) ? 255 : 0, y * width + r.x, y * width + r.x + r.w);
+    return { from, solid: map };
+  });
+  return { width, height, solid: storeys[0].solid, storeys, iso: true, ground };
+}
+
+test('over a bridge and under it', () => {
+  let map = mapOf(crossing, ['blue-500']), go = (from, ux, uy, far, size = 88) => { let walk = { ...from }; slide(map, walk, size, ux, uy, far); return [walk.x, walk.y, walk.up].map(Math.round); };
+  assert.deepEqual(go({ x: 10, y: 96 }, 1, 0, 300), [310, 96, 10]); // up one ramp, over the river, and down the other
+  assert.deepEqual(go({ x: 165, y: 20, up: 0 }, 0, 1, 150), [165, 170, 0]); // along the river's dry middle, under it
+  assert.deepEqual(go({ x: 165, y: 96, up: 0 }, 0, -1, 60), [165, 36, 0]); // starting there
+  assert.equal(go({ x: 165, y: 96 }, 0, 1, 60)[2], 100); // not off its side
+  assert.ok(go({ x: 165, y: 96 }, 0, 1, 60)[1] < 120);
+  let [x, , high] = go({ x: 165, y: 96, up: 0 }, 1, 0, 60); // under it, the water is still in the way
+  assert.ok(x < 180 && high === 0);
+  assert.ok(go({ x: 165, y: 20, up: 0 }, 0, 1, 150, 120)[1] < 72); // too tall to fit
+});
+
+test('several heights at a place', () => {
+  let ground = groundOf(crossing), at = (...a) => ground(165, 96, ...a);
+  assert.deepEqual([at(), at(12), at(112), at(12, 80), at(12, 95)], [100, 0, 100, 0, 100]);
+  assert.deepEqual([ground.over(165, 96, 0), ground.over(165, 96, 100), ground.over(165, 20, 0)], [90, undefined, undefined]);
+  assert.deepEqual([ground.apart(165, 96, 0, 100), ground.apart(165, 96, 100, 100), ground.apart(165, 20, 0, 100)], [true, false, false]);
+  let pillar = { x: 150, y: 80, w: 20, h: 20, tall: 90 }, full = groundOf([...crossing, { visible: true, rects: [pillar] }]);
+  assert.deepEqual(full.surfaces(160, 90), [{ up: 100, free: Infinity }]); // nothing is free on a pillar right under it
+  assert.equal(groundOf(shown([ramp, deck])).bridges, false);
+  // Pointing at the deck, and at the ground through the opening
+  let [x, y] = iso.to(165, 100);
+  assert.deepEqual(groundAt(iso, ground, x, y - 100), [165, 100, 100]);
+  assert.equal(groundAt(iso, ground, ...iso.to(165, 118))[2], 0);
+});
+
+test('storeys', () => {
+  let sign = { x: 100, y: 100, w: 8, h: 8, tall: 130, color: 'black', states: [{ solid: 8 }], state: 0 }, boat = { ...sign, x: 150, tall: 40 };
+  let list = storeysOf([...crossing, { visible: true, rects: [sign, boat] }]).map(s => [s.from, s.layers.flatMap(l => l.rects)]);
+  assert.deepEqual(list.map(x => x[0]), [0, 90]);
+  assert.ok(list[0][1].includes(boat) && ![rail, sign, bridge].some(r => list[0][1].includes(r)));
+  assert.deepEqual(list[1][1].slice(-3), [bridge, rail, sign]); // over everything below
+  assert.equal(storeysOf(shown([ramp, deck])), null);
+});
+
+test('who hides whom at a bridge', () => {
+  let boat = { x: 150, y: 90, w: 20, h: 20, tall: 40, states: [{ solid: 20 }], state: 0 }, lever = { ...boat, x: 200, tall: 130 }, rects = [bridge, rail, boat, lever];
+  let [span, bar] = settle(rects), places = placesOf(rects), ground = groundOf(crossing);
+  assert.deepEqual([span.bottom, bar.bottom, places.get(boat), places.get(lever)], [90, 100, { bottom: 0, ceiling: 90 }, { bottom: 100, ceiling: undefined }]);
+  let who = (x, y, z) => areaOfPerson(x, y, z, ground.over(x, y, z)), thing = r => areaOfThing(r, 20, places.get(r));
+  let on = who(165, 80, 100), below = who(165, 110, 0), before = who(165, 130, 0), behind = who(165, 60, 0);
+  let order = (...list) => arrange(list, x => x);
+  // The one below is nearer to the viewer than the one on top, but the deck is between them
+  for (let list of [[on, span, below], [below, on, span], [span, below, on]]) assert.deepEqual(order(...list), [below, span, on]);
+  assert.deepEqual(order(before, span, behind), [behind, span, before]);
+  let hull = thing(boat), handle = thing(lever);
+  for (let list of [[on, hull, span, handle], [handle, span, hull, on]]) assert.ok(order(...list).indexOf(hull) < order(...list).indexOf(span) && order(...list).indexOf(on) > order(...list).indexOf(span) && order(...list).indexOf(handle) > order(...list).indexOf(span));
+  for (let list of [[bar, below, span], [span, bar, below], [below, bar, span], [bar, span, below]]) assert.deepEqual(order(...list), [below, span, bar]);
+  assert.ok(outline(iso, span).every(([x, y]) => y <= iso.to(224, 120)[1] - 90)); // it hangs in the air
+});
+
+test('files keep bridges', async () => {
+  let rects = [{ x: 96, y: 72, w: 128, h: 48, color: 'red-500', tall: 100, under: 90 }], sprites = [{ id: 1, sheet: 'siona_iso', x: 165, y: 96, up: 0, dir: 'down', height: 88, above: null }];
+  let back = await unpackRoom(await packRoom({ name: 'R', ...room, layers: [{ id: 1, name: 'A', visible: true, autotile: false, rects }], layer: 1, images: [], effects: [], sprites }), ['red-500']);
+  assert.deepEqual([back.layers[0].rects, back.sprites], [rects, sprites]);
+  assert.deepEqual([heightsOf({ tall: 50, under: 50 }), heightsOf({ tall: 50, under: 20, rises: 'x+' }), heightsOf({ tall: 50, low: 30, under: 20, rises: 'x+' })], [{ tall: 50 }, { tall: 50, rises: 'x+' }, { tall: 50, low: 30, rises: 'x+', under: 20 }]);
+  assert.equal(pieceOf(rects[0], { x: 100, y: 72, w: 10, h: 48 }).under, 90);
+});
+
+test('ground that does not rise over their feet never covers them', () => {
+  let flat = { x: 0, y: 0, w: 48, h: 48, tall: 36 }, next = (y, more) => ({ x: 0, y, w: 48, h: 48, ...more });
+  let last = (person, ...boxes) => arrange([person, ...settle(boxes)], x => x).at(-1) === person;
+  let edge = areaOfPerson(24, 44, 36);
+  assert.ok(last(edge, flat, next(48, { tall: 36 }))); // just as high
+  assert.ok(last(edge, flat, next(48, { tall: 36, low: 12, rises: 'y-' }))); // down from there
+  assert.ok(last(areaOfPerson(24, 48, 36), flat, next(48, { tall: 36, low: 12, rises: 'y-' }))); // right on the edge
+  assert.ok(last(areaOfPerson(40, 24, 24), { ...flat, low: 12, rises: 'y-' }, { ...flat, x: 48, low: 12, rises: 'y-' })); // the same slope goes on beside them
+  assert.ok(!last(edge, flat, next(48, { tall: 80 }))); // a wall does hide them
+  assert.ok(!last(edge, flat, next(48, { tall: 36 }), next(96, { tall: 120 }))); // also further on
+});
+
+test('what stands high behind a bridge makes no circle with the floor under it', () => {
+  let cell = (x, y, tall, more) => ({ x: x * 48, y: y * 48, w: 48, h: 48, tall, ...more });
+  let list = settle([cell(0, 0, 480), cell(1, 0, 480), cell(1, 1, 288), cell(1, 1, 384, { under: 372 }), { x: 6, y: 6, w: 36, h: 36, tall: 552 }]);
+  for (let boxes of [list, list.toReversed()]) {
+    let order = arrange(boxes, x => x);
+    order.forEach((a, i) => order.slice(i + 1).forEach(b => assert.ok(compare(a, b) <= 0)));
+  }
+});
+
+test('floors over someone are cut off where they hide them', () => {
+  let floor = (k, more) => ({ x: 0, y: 0, w: 480, h: 480, tall: k * 120, under: k * 120 - 12, ...more });
+  let boxes = settle([floor(1), floor(2), floor(3, { w: 96 }), { x: 200, y: 100, w: 20, h: 20, tall: 228 }, { x: 96, y: 240, w: 48, h: 240, tall: 240, low: 120, rises: 'y+' }]);
+  assert.equal(cutOf({ x: 100, y: 100, z: 0 }, 92, boxes), 108);
+  assert.equal(cutOf({ x: 100, y: 100, z: 120 }, 92, boxes), 228);
+  assert.equal(cutOf({ x: 300, y: 100, z: 240 }, 92, boxes), undefined); // the small top floor is behind them
+  assert.equal(cutOf({ x: 470, y: 470, z: 0 }, 92, boxes), undefined); // nearer than the floors' edge hides them
+});
+
+test('something far back above a floor makes no circle with the floor over both', () => {
+  let ramp = { x: 192, y: 576, w: 240, h: 48, tall: 360, low: 240, rises: 'x-' }, list = settle([{ x: 480, y: 0, w: 192, h: 672, tall: 240, under: 228 }, { x: 0, y: 0, w: 672, h: 240, tall: 360, under: 348 }, { x: 0, y: 0, w: 480, h: 672, tall: 240, under: 228 }, ramp]);
+  let order = arrange(list, x => x);
+  order.forEach((a, i) => order.slice(i + 1).forEach(b => assert.ok(compare(a, b) <= 0)));
+});
+
+test('each box shows the picture of its own floor', async () => {
+  let images = [{ id: 1 }, { id: 2, from: 108 }, { id: 3, from: 228 }];
+  let own = box => pictureOf(images, box)?.id;
+  assert.deepEqual([own({ tall: 108, bottom: 0 }), own({ tall: 120, under: 108 }), own({ tall: 228, bottom: 120 }), own({ tall: 240, under: 228 }), own({ tall: 432, bottom: 360 })], [undefined, 2, 2, 3, 3]);
+  assert.deepEqual([undefined, 50, 108, 120, 240, 348].map(cut => floorCut(images, cut)), [undefined, undefined, 108, 108, 228, 228]);
+  assert.deepEqual(swell([[0, 10], [20, 0], [40, 10], [20, 20]]), [[-1, 10], [20, -1], [41, 10], [20, 21]]);
+  let pack = async from => unpackRoom(await packRoom({ name: 'R', ...room, layers: [{ id: 1, name: 'A', visible: true, autotile: false, rects: [] }], layer: 1, images: [{ id: 1, name: 'F', visible: true, from, blob: new Blob(['x'], { type: 'image/png' }) }] }), []);
+  assert.equal((await pack(108)).images[0].from, 108);
+  assert.ok(!('from' in (await pack()).images[0]));
+  await assert.rejects(pack(1.5));
+});
+
+test('images can be placed, and files keep that', async () => {
+  let img = { naturalWidth: 200, naturalHeight: 100 };
+  assert.deepEqual(placeOf(img, { width: 400, height: 400 }), { x: -200, y: 0, w: 800, h: 400 });
+  let at = { x: -3.5, y: 2, w: 390, h: 401.2 };
+  assert.equal(placeOf(img, { width: 400, height: 400 }, at), at);
+  let pack = async at => unpackRoom(await packRoom({ name: 'R', ...room, layers: [{ id: 1, name: 'A', visible: true, autotile: false, rects: [] }], layer: 1, images: [{ id: 1, name: 'F', visible: true, at, blob: new Blob(['x'], { type: 'image/png' }) }] }), []);
+  assert.deepEqual((await pack(at)).images[0].at, at);
+  await assert.rejects(pack({ ...at, w: 0 }));
+});
+
+test('a box has lines around each tile on its top', () => {
+  assert.equal(tileTops(iso, { x: 0, y: 0, w: 64, h: 32, tall: 40 }, 32).length, 2);
+  assert.equal(tileTops(iso, { x: 0, y: 0, w: 20, h: 20, tall: 40 }, 32).length, 0);
+  assert.deepEqual(tileTops(iso, { x: 0, y: 0, w: 32, h: 32, tall: 40 }, 32)[0][0], iso.to(0, 0).map((v, i) => v - 40 * i));
 });

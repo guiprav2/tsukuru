@@ -1,7 +1,7 @@
 import { SCALE, drawAmbience } from '../helpers/ambience.js';
 import { autotile } from '../helpers/autotile.js';
 import Camera from '../helpers/camera.js';
-import { paintSolids, slide, solidMap } from '../helpers/collision.js';
+import { slide, solidMap, standAt } from '../helpers/collision.js';
 import { emit, startBridge, stopBridge } from '../helpers/bridge.js';
 import { HEIGHT, SHEETS, frameOf as spriteFrame, loadCharacter, showCharacter, stepOf } from '../helpers/characters.js';
 import { hear } from '../helpers/db.js';
@@ -9,7 +9,7 @@ import { deleteImage, getImage, putImage } from '../helpers/image-store.js';
 import { fileName, packRoom, unpackRoom } from '../helpers/room-file.js';
 import { HEADROOM, MAX, RADIUS, TILE, VERSION, frameOf, isTile, mostTiles, sizeOf, upgradeRoom, wrongFrame } from '../helpers/room-format.js';
 import { harness } from '../helpers/room-harness.js';
-import { areaOfPerson, areaOfThing, arrange, bottomOf, bounds, groundAt, groundOf, heightsOf, outline, pieceOf, settle, sides, viewOf, within } from '../helpers/view.js';
+import { areaOfPerson, areaOfThing, arrange, bottomOf, bounds, cutOf, FADE, floorCut, groundAt, groundOf, heightsOf, isPlace, outline, pictureOf, pieceOf, placeOf, placesOf, settle, sides, swell, tileTops, viewOf, within } from '../helpers/view.js';
 import { deleteRoom, imagePrefix, listRooms, moveOldRooms, oldKey, readRoom, saveRoom, sweep } from '../helpers/room-store.js';
 
 let STEPS = 200; // to undo
@@ -157,6 +157,8 @@ async function storeBest(key, file) {
 }
 
 let noRoomFor = name => `"${name}" doesn't fit in the browser's storage. Try a smaller image, or delete others.`;
+let LINE = '#141419'; // around tiles
+
 let onlyACopyOf = name => `There wasn't enough storage for the exact "${name}", so it's a compressed copy, and so are cutouts of it. To keep every pixel, delete other images and add it again.`;
 
 // A copy of a list with an item swapped with the one `by` places on, if there is one.
@@ -177,7 +179,19 @@ export default class RoomBuilder {
     tall: 0, // px that new rectangles stand up from the floor, in isometric rooms
     low: 0, // and where they start from, if they're ramps
     rises: '', // toward one of RISES (helpers/view.js), or '' for flat tops
-    images: [], // under the tiles, bottom to top: { id, name, visible, key, blob, uri }, with the file's key in storage
+    under: 0, // px from the ground that they're open for, if they're bridges
+    // Under the tiles, bottom to top: { id, name, visible, key, blob, uri }, with the file's key in storage. With `from`, one
+    // is the picture of an upper floor of a building, for the boxes that begin that high or more. `at` is where one goes on
+    // the room's picture, { x, y, w, h }, if it doesn't cover it. That's replaced, never changed in place.
+    images: [],
+    // How high the next floor up or down is where a character stands, or undefined
+    floorFrom: (s, by) => {
+      let { ground } = this._heights(), up = this._groundAt(s.x, s.y, s.up), all = ground?.surfaces(s.x, s.y).map(f => f.up) || [];
+      return by > 0 ? all.find(z => z > up + 0.5) : all.findLast(z => z < up - 0.5);
+    },
+    place: null, // that image's, { x, y, w, h }
+    fitting: 0, // the id of the image whose place and floor are being set
+    lines: false, // whether there are lines around tiles, here and in exported PNGs
     hideTiles: false, // to see only the images
     copied: false,
     error: '',
@@ -190,7 +204,8 @@ export default class RoomBuilder {
     solid: [], // the colors that characters can't walk on. Where layers overlap, the topmost visible one counts
     tool: 'draw', // or 'select' or 'sprite'
     // Characters (helpers/characters.js): { id, sheet, x, y, dir, height, above }. x and y are where its feet are, in
-    // whole pixels, and above is the id of the image it's right on top of, or null for under all of them.
+    // whole pixels, up is how high they are if they're not on the highest ground there, but under a bridge,
+    // and above is the id of the image it's right on top of, or null for under all of them.
     sprites: [],
     sprite: 0, // the selected one's id
     effects: [], // moving lights over everything, bottom to top (helpers/ambience.js). Replaced, never changed in place
@@ -203,8 +218,11 @@ export default class RoomBuilder {
     // index of the current one. It shows the part of that image (an id, or null for nothing) that's under the
     // rectangle. solid is how many px of it characters can't walk on, from its bottom, or null to go by its color.
     // A state can also have frames, more images that follow the first in a loop, fps of them a second.
-    // Images that states use don't show otherwise.
-    inStates: image => this.state.layers.some(l => l.rects.some(r => r.states?.some(s => s.image === image.id || s.frames?.includes(image.id)))),
+    // Images that states use don't show otherwise, and neither do the pictures of upper floors, except on their boxes.
+    inStates: image => image.from > 0 || this.state.layers.some(l => l.rects.some(r => r.states?.some(s => s.image === image.id || s.frames?.includes(image.id)))),
+    // Whether its eye button works, and is open
+    canHide: image => !!image.from || !this.state.inStates(image),
+    isSeen: image => image.visible && this.state.canHide(image),
     shows: image => image.visible && !this.state.inStates(image),
     pictured: () => this.state.images.some(this.state.shows) || [null, ...this.state.images].some(i => this.state.partsOn(i?.id ?? null).length),
     // What states show right above an image, or under all of them: { rect, image, front }. With front, characters
@@ -224,22 +242,32 @@ export default class RoomBuilder {
     erasing: false,
     canUndo: false,
     canRedo: false,
-    // An autotile layer's shapes, bottom to top: { color, d }. The page keeps the elements of the same objects.
-    shapesOf: layer => {
-      let { width, height } = this._size;
-      if (!this._shapes.has(layer.rects)) this._shapes.set(layer.rects, autotile(layer.rects, width, height, this.state.room.tile));
-      return this._shapes.get(layer.rects);
+    // A layer's flat rectangles, and the shapes of those. Tall ones are drawn as boxes, which can be far over the floor.
+    onFloor: ({ rects }) => {
+      if (!rects.some(r => r.tall)) return rects;
+      if (!this._floors.has(rects)) this._floors.set(rects, rects.filter(r => !r.tall));
+      return this._floors.get(rects);
     },
+    shapesOf: layer => this._shapesOf({ rects: this.state.onFloor(layer) }),
   };
 
-  _shapes = new WeakMap(); // by list of rectangles
+  _floors = new WeakMap(); // by list of rectangles
+  _shapes = new WeakMap(); // the same
+
+  // An autotile layer's shapes, bottom to top: { color, d }. The page keeps the elements of the same objects.
+  _shapesOf = ({ rects }) => {
+    let { width, height } = this._size;
+    if (!this._shapes.has(rects)) this._shapes.set(rects, autotile(rects, width, height, this.state.room.tile));
+    return this._shapes.get(rects);
+  };
+
   _parts = new WeakMap(); // by rectangle
 
   _partOf(rect) {
     let now = rect.states?.[rect.state], image = now && this.state.images.find(i => i.id === now.image);
     if (!image) return null;
     let part = this._parts.get(rect), frames = [image, ...(now.frames || []).map(id => this.state.images.find(i => i.id === id)).filter(Boolean)];
-    if (part?.frames.length !== frames.length || frames.some((x, i) => x !== part.frames[i])) this._parts.set(rect, (part = { rect, image, frames, fps: now.fps || 6, front: now.solid > 0 }));
+    if (part?.frames.length !== frames.length || frames.some((x, i) => x !== part.frames[i] || x.at !== part.ats[i])) this._parts.set(rect, (part = { rect, image, frames, ats: frames.map(x => x.at), fps: now.fps || 6, front: now.solid > 0 }));
     return part;
   }
 
@@ -285,22 +313,31 @@ export default class RoomBuilder {
 
   get _size() { return sizeOf(this.state.room); } // the floor's { width, height } in px
 
-  _boxed = { from: [], list: [], ground: null, covers: new Map() }; // what's made from the layers that show, until they change
+  _boxed = { from: [], list: [], ground: null, places: new Map(), covers: new Map() }; // what's made from the layers that show, until they change
 
   // The tall rectangles that show, with what they stand on: see settle in helpers/view.js
   _heights() {
     let shown = this.state.iso ? this.state.layers.filter(l => l.visible) : [], from = shown.map(l => l.rects), had = this._boxed.from;
-    if (from.length !== had.length || from.some((x, i) => x !== had[i])) this._boxed = { from, list: settle(from.flat()), ground: groundOf(shown), covers: new Map() };
+    if (from.length !== had.length || from.some((x, i) => x !== had[i])) this._boxed = { from, list: settle(from.flat()), ground: groundOf(shown), places: placesOf(from.flat()), covers: new Map() };
     return this._boxed;
   }
 
   _boxes() { return this._heights().list; }
 
-  // How high the ground is somewhere on the floor, and where that is on the picture
-  _groundAt(x, y) { return this._heights().ground?.(x, y) || 0; }
-  _standsAt({ x, y }) {
+  // How high the ground is somewhere on the floor, and where that is on the picture. Where there's a bridge, that's on top
+  // of it, or with `up`, where someone would stand who's that high.
+  _groundAt(x, y, up) { return standAt(this._heights(), x, y, 0, up); }
+  _standsAt({ x, y, up }) {
     let [left, top] = this._view.to(x, y);
-    return [left, top - this._groundAt(x, y)];
+    return [left, top - this._groundAt(x, y, up)];
+  }
+
+  // Puts a character somewhere. It only keeps its height where there's a bridge over it.
+  _putSprite(sprite, { x, y, up }) {
+    Object.assign(sprite, { x, y });
+    let now = this._groundAt(x, y, up);
+    if (now < this._groundAt(x, y)) sprite.up = Math.round(now);
+    else delete sprite.up;
   }
 
   // Over tall rectangles, an image shows once more in front of whoever is behind them.
@@ -308,8 +345,12 @@ export default class RoomBuilder {
     let image = this.state.iso && this.state.images.find(i => i.id === id);
     if (!image || !this.state.shows(image)) return [];
     let { list, covers } = this._heights();
-    if (!covers.has(image)) covers.set(image, list.filter(r => !r.states).map(rect => ({ rect, image, frames: [image], fps: 6, front: true, cover: true })));
-    return covers.get(image);
+    let floors = this.state.images.filter(i => i.from && i.visible), key = JSON.stringify([image, ...floors].map(i => [i.id, i.from, i.at]));
+    if (covers.get(image)?.key !== key) covers.set(image, { key, list: list.filter(r => !r.states).flatMap(rect => {
+      let own = pictureOf(floors, rect);
+      return own && this._baseOf(own.id) !== id ? [] : [{ rect, image: own || image, frames: [own || image], fps: 6, front: true, cover: true }];
+    }) });
+    return covers.get(image).list;
   }
 
   // How the floor shows on the picture (helpers/view.js)
@@ -330,13 +371,39 @@ export default class RoomBuilder {
     }
     // Those that are equal otherwise are in the page's order.
     for (let [parent, list] of groups) arrange([...parent.children].flatMap(el => list.find(x => this._placed.get(x) === el) ?? []), x => this._areaOf(x)).forEach((x, i) => { this._placed.get(x).style.zIndex = i + 1; });
+    this._openUp();
+  }
+
+  // While a character is selected, the floors over them that hide them don't show, nor what's on those. In a painting, only
+  // floors with pictures of their own can come off. Gives from how high up, or undefined.
+  _cut() {
+    let x = this.state.tool === 'sprite' && this._sprite;
+    if (!x || !this.state.room || !this._view.iso) return;
+    let cut = cutOf({ x: x.x, y: x.y, z: this._groundAt(x.x, x.y, x.up) }, x.height, this._heights().list);
+    return this.state.images.some(this.state.shows) ? floorCut(this.state.images.filter(i => i.visible), cut) : cut;
+  }
+
+  // Whether something isn't there any more when all from `cut` up is off
+  _isOff(x, cut) {
+    if (cut === undefined || (x.cover && !x.image.from)) return false;
+    let area = this._areaOf(x);
+    return (area.z ?? (area.under || area.bottom || 0)) >= cut;
+  }
+
+  _openUp() {
+    if (!this.state.room || !this._view.iso) return;
+    let cut = this._cut();
+    for (let [x, el] of this._placed) Object.assign(el.style, { transition: FADE, opacity: this._isOff(x, cut) ? 0 : '' });
   }
 
   // The area of the floor that a part, a box or a character stands on
   _areaOf(x) {
-    if (x.sheet) return areaOfPerson(x.x, x.y, this._groundAt(x.x, x.y));
+    if (x.sheet) {
+      let up = this._groundAt(x.x, x.y, x.up);
+      return areaOfPerson(x.x, x.y, up, this._heights().ground?.over(x.x, x.y, up));
+    }
     if (!x.rect) return x;
-    return x.cover ? x.rect : areaOfThing(x.rect, x.rect.states[x.rect.state].solid);
+    return x.cover ? x.rect : areaOfThing(x.rect, x.rect.states[x.rect.state].solid, this._heights().places.get(x.rect));
   }
 
   // What's under everything: a white sheet, or in isometric rooms, only the floor, until there's an image. Those rarely end
@@ -393,8 +460,9 @@ export default class RoomBuilder {
     return this._sheets.get(name);
   }
 
-  _addSprite({ sheet, x, y, dir = 'down', height = HEIGHT, above = this.state.images[0]?.id ?? null }) {
+  _addSprite({ sheet, x, y, up, dir = 'down', height = HEIGHT, above = this.state.images[0]?.id ?? null }) {
     let sprite = { id: ++this._lastSpriteId, sheet, x, y, dir, height, above };
+    this._putSprite(sprite, { x, y, up });
     this.state.sprites = [...this.state.sprites, sprite];
     this.state.sprite = sprite.id;
     this.state.placing = '';
@@ -427,10 +495,14 @@ export default class RoomBuilder {
     return [(ev.clientX - box.left) / zoom, (ev.clientY - box.top) / zoom];
   }
 
-  // The floor under the mouse, where a character would stand: up on a platform, if that's what it points at
+  // The floor under the mouse, where a character would stand, and how high: on a platform, or under a bridge, if that's what
+  // it points at
   _roomPoint(ev) {
-    let [x, y] = groundAt(this._view, this._heights().ground, ...this._spot(ev)).map(Math.round);
-    return { x, y };
+    // Not on floors that are off just now
+    let cut = this._cut(), { ground } = this._heights();
+    if (cut !== undefined) ground = groundOf([{ visible: true, rects: this._heights().list.filter(r => (r.under || r.bottom || 0) < cut).map(r => r.of) }]);
+    let [x, y, up] = groundAt(this._view, ground, ...this._spot(ev)).map(Math.round);
+    return { x, y, up };
   }
 
   _keepInRoom({ x, y }) {
@@ -440,7 +512,7 @@ export default class RoomBuilder {
 
   // Selects the frontmost character under the mouse and picks it up, or places a new one.
   _pressSprite(ev) {
-    let { x, y } = this._roomPoint(ev), [left, top] = this._spot(ev), { images, placing } = this.state;
+    let { x, y, up } = this._roomPoint(ev), [left, top] = this._spot(ev), { images, placing } = this.state;
     let front = [null, ...images.map(i => i.id)].flatMap(id => this.state.spritesOn(id).sort((a, b) => this._view.to(a.x, a.y)[1] - this._view.to(b.x, b.y)[1])).reverse();
     let hit = front.find(s => {
       let sheet = this._sheets.get(s.sheet), f = sheet && spriteFrame(sheet, s), [sx, sy] = this._standsAt(s);
@@ -449,9 +521,10 @@ export default class RoomBuilder {
     this._stopWalk();
     if (hit) {
       this.state.sprite = hit.id;
+      this._openUp();
       this._carry = { sprite: hit, dx: hit.x - x, dy: hit.y - y };
-    } else if (placing && this._inRoom({ x, y })) this._addSprite({ sheet: placing, x, y });
-    else this.state.sprite = 0;
+    } else if (placing && this._inRoom({ x, y })) this._addSprite({ sheet: placing, x, y, up });
+    else this.state.sprite = 0, this._openUp();
   }
 
   _solidMap = null;
@@ -462,14 +535,14 @@ export default class RoomBuilder {
     let from = [this.state.room, solid, ...shown.flatMap(l => [l.rects, l.autotile])];
     if (this._solidMap && from.length === this._solidFor.length && from.every((x, i) => x === this._solidFor[i])) return this._solidMap;
     this._solidFor = from;
-    return (this._solidMap = solidMap(this._size, { iso, radius, ground: this._heights().ground }, ctx => paintSolids(ctx, { layers: shown, solid, shapesOf: this.state.shapesOf, iso })));
+    return (this._solidMap = solidMap(this._size, { iso, radius, ground: this._heights().ground }, { layers: shown, solid, shapesOf: this._shapesOf }));
   }
 
   // With a goal { legs: [[dir, px], ...], done }, walks those one after the other, each until something stops it.
   // Without one, walks the way of the last arrow key pressed that's still held, until there's none.
   _startWalk(sprite, goal) {
     if (this._walk) this._stopWalk();
-    this._walk = { sprite, x: sprite.x, y: sprite.y, at: performance.now(), goal };
+    this._walk = { sprite, x: sprite.x, y: sprite.y, up: sprite.up, at: performance.now(), goal };
     if (sprite === this._sprite) this._followSprite();
     if (!goal) {
       this._walk.at -= 1000 / SPEED; // the first pixel at once, so that a tap moves it by one
@@ -492,8 +565,7 @@ export default class RoomBuilder {
     let tiny = far < 0.1; // the first frame can come right away, which says nothing about being blocked
     if (!tiny) walk.moving = Math.hypot(walk.x - x, walk.y - y) > far / 20;
     if (leg && ((leg[1] -= ahead) < 0.01 || (!tiny && !walk.moving))) goal.legs.shift();
-    sprite.x = Math.round(walk.x);
-    sprite.y = Math.round(walk.y);
+    this._putSprite(sprite, { x: Math.round(walk.x), y: Math.round(walk.y), up: walk.up });
     this._showSprite(sprite);
     if (sprite === this._sprite && this._followed) this._camera.track(this._followed);
     walk.frame = requestAnimationFrame(this._step);
@@ -607,8 +679,8 @@ export default class RoomBuilder {
   _copy() {
     let { room, layers, layer, images, sprites, selected } = this.state;
     return {
-      name: room.name, layers: layers.map(x => ({ ...x })), layer, images: images.map(x => ({ ...x })),
-      sprites: sprites.map(x => ({ ...x })),
+      name: room.name, layers: layers.map(x => ({ ...x })), layer, images: images.map(x => ({ from: undefined, at: undefined, ...x })),
+      sprites: sprites.map(x => ({ up: undefined, ...x })), // that one too, so that undo takes it away again
       solid: this.state.solid, effects: this.state.effects,
       selected, under: this._under, by: this._byHarness ? 'harness' : 'user',
     };
@@ -631,6 +703,13 @@ export default class RoomBuilder {
   _showSteps() {
     this.state.canUndo = this._undo.length > 0;
     this.state.canRedo = this._redo.length > 0;
+    for (let [image, el] of this._pictures) if (el.isConnected) this._fit(el, image); else this._pictures.delete(image);
+  }
+
+  _pictures = new Map(); // each image's element, for when its place changes
+
+  _fit(el, { at }) {
+    Object.assign(el.style, at ? { inset: 'auto', left: at.x + 'px', top: at.y + 'px', width: at.w + 'px', height: at.h + 'px', maxWidth: 'none', objectFit: 'fill' } : { inset: '', left: '', top: '', width: '', height: '', maxWidth: '', objectFit: '' });
   }
 
   // Puts the room back as it was in a copy.
@@ -680,7 +759,7 @@ export default class RoomBuilder {
   // Saves in the background. blobs are images whose files are to be written again.
   _store(blobs = []) {
     let { room, layers, layer, sprites, solid, effects } = this.state;
-    let images = this.state.images.map(({ id, name, visible, key }) => ({ id, name, visible, key }));
+    let images = this.state.images.map(({ id, name, visible, key, from, at }) => ({ id, name, visible, key, from, at }));
     let { id, name } = room;
     let json = JSON.stringify({ version: VERSION, layers, layer, images, sprites, solid, effects });
     if (json + name === this._saved && !blobs.length) return;
@@ -713,7 +792,7 @@ export default class RoomBuilder {
     this._loaded.clear();
     images = images.map(x => this._withUri(x));
     layers = layers.map(x => ({ ...x, autotile: !!x.autotile })); // rooms from before it don't say
-    Object.assign(this.state, { room, layers, layer, images, sprites, solid, effects, sprite: 0, placing: '', hideTiles: false, menu: '', error: '' });
+    Object.assign(this.state, { room, layers, layer, images, sprites, solid, effects, sprite: 0, placing: '', fitting: 0, hideTiles: false, menu: '', error: '' });
     this._select([]);
     this._lastId = Math.max(...layers.map(x => x.id));
     this._lastImageId = Math.max(0, ...images.map(x => x.id));
@@ -765,7 +844,7 @@ export default class RoomBuilder {
   // The box that would stand on the cursor, if new rectangles are tall. The cursor lies on the floor, so the box's
   // corners go from the picture back to the floor, for the floor's own turning to put them in place.
   _showCursorBox(el, area) {
-    let { iso, tall, low, rises, tool, erasing, color, pictured } = this.state, box = el.querySelector('[data-cursor-box]');
+    let { iso, tall, low, rises, under, tool, erasing, color, pictured } = this.state, box = el.querySelector('[data-cursor-box]');
     if (!iso || !tall || erasing || tool !== 'draw') return void box?.remove();
     if (!box) {
       box = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -773,7 +852,7 @@ export default class RoomBuilder {
       box.setAttribute('class', 'absolute inset-0 size-full overflow-visible');
       el.append(box);
     }
-    let rect = { ...area, ...heightsOf({ tall, low, rises }) }, view = this._view;
+    let rect = { ...area, ...heightsOf({ tall, low, rises, under }) }, view = this._view;
     let list = this.state.layers.flatMap(l => (l === this._layer ? [...cut(l.rects, area), rect] : l.visible ? l.rects : []));
     rect.bottom = bottomOf(rect, list);
     let at = points => points.map(p => view.from(...p)).map(([x, y]) => `${x - area.x},${y - area.y}`).join(' ');
@@ -846,18 +925,27 @@ export default class RoomBuilder {
     ctx.closePath();
   }
 
-  _paintBox(ctx, rect) {
+  // Around tiles and boxes, for painters to follow
+  _paintLines(ctx, shapes) {
+    Object.assign(ctx, { strokeStyle: LINE, lineWidth: 1.5, lineJoin: 'round' });
+    for (let points of shapes) ctx.beginPath(), this._trace(ctx, points), ctx.stroke();
+  }
+
+  _linesOf = rect => [...sides(this._view, rect).map(s => s.points), ...tileTops(this._view, rect, this.state.room.tile)];
+
+  _paintBox(ctx, rect, lines) {
     for (let { points, dark } of sides(this._view, rect)) {
       ctx.beginPath();
       this._trace(ctx, points);
       for (let color of [cssColor(rect.color), `rgb(0 0 0 / ${dark})`]) ctx.fillStyle = color, ctx.fill();
     }
+    if (lines) this._paintLines(ctx, this._linesOf(rect));
   }
 
   // The visible layers' tiles as a PNG, in the picture's size, without the image under them.
-  // Where there are no tiles, it's transparent.
-  async _tilesCanvas({ boxes = true } = {}) {
-    let { layers } = this.state, view = this._view, canvas = Object.assign(document.createElement('canvas'), { width: view.width, height: view.height });
+  // Where there are no tiles, it's transparent. With lines, for painters to follow, it's twice as big.
+  async _tilesCanvas({ boxes = true, lines = false, by = lines ? 2 : 1 } = {}) {
+    let { layers, room } = this.state, view = this._view, canvas = Object.assign(document.createElement('canvas'), { width: view.width * by, height: view.height * by });
     await colorsReady();
     // The floor is drawn flat, and then turned as one, or there'd be thin lines where rectangles meet.
     let flat = Object.assign(document.createElement('canvas'), view.floor), ctx = flat.getContext('2d');
@@ -869,20 +957,22 @@ export default class RoomBuilder {
         }
         continue;
       }
-      for (let { x, y, w, h, color } of layer.rects) {
+      for (let { x, y, w, h, color } of this.state.onFloor(layer)) {
         ctx.fillStyle = cssColor(color);
         ctx.fillRect(x, y, w, h);
       }
     }
     ctx = canvas.getContext('2d');
+    ctx.scale(by, by);
     ctx.save();
-    ctx.setTransform(...view.matrix);
+    ctx.transform(...view.matrix);
     ctx.beginPath();
     ctx.roundRect(0, 0, view.floor.width, view.floor.height, view.radius || 0);
     ctx.clip();
     ctx.drawImage(flat, 0, 0);
     ctx.restore();
-    if (boxes) for (let r of arrange(this._boxes(), r => r)) this._paintBox(ctx, r);
+    if (lines) for (let layer of layers.filter(l => l.visible && !l.autotile)) for (let r of this.state.onFloor(layer)) this._paintLines(ctx, tileTops(view, r, room.tile));
+    if (boxes) for (let r of arrange(this._boxes(), r => r)) this._paintBox(ctx, r, lines);
     return canvas;
   }
 
@@ -892,38 +982,38 @@ export default class RoomBuilder {
     let { selected } = this.state, room = this._view;
     let stack = await this._stack(), shown = stack.map(x => x.img);
     if (!shown.length || !selected.length) return null;
-    let largest = shown.reduce((a, b) => (b.naturalWidth * b.naturalHeight > a.naturalWidth * a.naturalHeight ? b : a));
+    let first = stack.reduce((a, b) => (b.img.naturalWidth * b.img.naturalHeight > a.img.naturalWidth * a.img.naturalHeight ? b : a)), largest = first.img;
     let canvas = document.createElement('canvas');
     canvas.width = largest.naturalWidth;
     canvas.height = largest.naturalHeight;
-    // Images cover the room, centered (object-cover). This finds where a room's position is on the PNG, to the
-    // nearest whole pixel, so edges are sharp and rectangles that touch still do.
-    let cover = (width, height) => Math.max(room.width / width, room.height / height);
-    let scale = cover(canvas.width, canvas.height);
-    let onImage = (at, side, size) => Math.round((at - side / 2) / scale + size / 2);
+    // This finds where a room's position is on the PNG, to the nearest whole pixel, so edges are sharp and rectangles
+    // that touch still do.
+    let whole = placeOf(largest, room, first.at), onImage = (x, y) => [((x - whole.x) * canvas.width) / whole.w, ((y - whole.y) * canvas.height) / whole.h];
     let ctx = canvas.getContext('2d');
-    let trace = rect => this._trace(ctx, outline(room, rect).map(([x, y]) => [onImage(x, room.width, canvas.width), onImage(y, room.height, canvas.height)]));
+    let trace = rect => this._trace(ctx, outline(room, rect).map(p => onImage(...p).map(Math.round)));
     ctx.beginPath();
     selected.forEach(trace);
     ctx.clip();
     ctx.imageSmoothingEnabled = false;
-    for (let { img, rect } of stack) {
+    for (let { img, rect, at } of stack) {
       ctx.save();
       if (rect) ctx.beginPath(), trace(rect), ctx.clip();
-      let by = cover(img.naturalWidth, img.naturalHeight) / scale;
-      let width = img.naturalWidth * by, height = img.naturalHeight * by;
-      ctx.drawImage(img, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+      let { x, y, w, h } = placeOf(img, room, at), [left, top] = onImage(x, y), [right, bottom] = onImage(x + w, y + h);
+      ctx.drawImage(img, left, top, right - left, bottom - top);
       ctx.restore();
     }
     return canvas;
   }
 
-  // The pictures that show, bottom to top, without characters: { img, rect }, with a rect if only that part does.
+  // The pictures that show, bottom to top, without characters: { img, rect, at }, with a rect if only that part does.
   async _stack() {
     let { images, partsOn, shows } = this.state;
     let list = [null, ...images].flatMap(i => [...(i && shows(i) ? [{ image: i }] : []), ...partsOn(i?.id ?? null).filter(p => !p.cover)]);
-    return Promise.all(list.map(async ({ image, rect }) => ({ img: await loadImage(image.uri), rect })));
+    return Promise.all(list.map(async ({ image, rect }) => ({ img: await loadImage(image.uri), rect, at: image.at })));
   }
+
+  // Where a part shows its image
+  _shapeOf = ({ rect, image }) => (image.from ? swell(outline(this._view, rect)) : outline(this._view, rect));
 
   // Characters whose feet are further down than this are in front.
   _depth = ({ rect, front }) => (front ? rect.y + rect.h : 0);
@@ -963,11 +1053,11 @@ export default class RoomBuilder {
 
   // The room as it looks on the page, at a time in seconds for what moves.
   async _pictureCanvas(t = 0) {
-    let { images, sprites, hideTiles, partsOn, spritesOn, shows, pictured, iso, boxes } = this.state, among = !pictured();
+    let { images, sprites, hideTiles, partsOn, spritesOn, shows, pictured, iso, boxes } = this.state, among = !pictured(), cut = this._cut();
     let loaded = new Map();
     for (let x of images) loaded.set(x, await loadImage(x.uri));
     for (let x of sprites) await this._loadSheet(x.sheet);
-    let tiles = await this._tilesCanvas({ boxes: !among });
+    let tiles = await this._tilesCanvas({ boxes: !among, lines: this.state.lines, by: 1 });
     let canvas = document.createElement('canvas');
     canvas.width = tiles.width;
     canvas.height = tiles.height;
@@ -980,16 +1070,15 @@ export default class RoomBuilder {
     if (!iso || !images.length) ctx.fill();
     ctx.restore();
     if (among && !hideTiles) ctx.drawImage(tiles, 0, 0);
-    let picture = (image, rect) => {
-      let img = loaded.get(image), by = Math.max(canvas.width / img.naturalWidth, canvas.height / img.naturalHeight);
-      let width = img.naturalWidth * by, height = img.naturalHeight * by;
+    let picture = (image, shape) => {
+      let img = loaded.get(image), { x, y, w, h } = placeOf(img, canvas, image.at);
       ctx.save();
-      if (rect) {
+      if (shape) {
         ctx.beginPath();
-        this._trace(ctx, outline(this._view, rect));
+        this._trace(ctx, shape);
         ctx.clip();
       }
-      ctx.drawImage(img, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+      ctx.drawImage(img, x, y, w, h);
       ctx.restore();
     };
     let person = x => {
@@ -1000,10 +1089,11 @@ export default class RoomBuilder {
       let on = image?.id ?? null;
       if (image && shows(image)) picture(image);
       let things = [
-        ...partsOn(on).map(p => ({ it: p, at: this._depth(p), draw: () => picture(p.frames[this._frameAt(p, t)], p.rect) })),
-        ...(image ? [] : boxes(false)).map(r => ({ it: r, at: 1, draw: () => this._paintBox(ctx, r) })),
+        ...partsOn(on).map(p => ({ it: p, at: this._depth(p), draw: () => picture(p.frames[this._frameAt(p, t)], this._shapeOf(p)) })),
+        ...(image ? [] : boxes(false)).map(r => ({ it: r, at: 1, draw: () => this._paintBox(ctx, r, this.state.lines) })),
         ...spritesOn(on).map(s => ({ it: s, at: s.y, draw: () => person(s) })),
       ];
+      if (iso) things = things.filter(x => !this._isOff(x.it, cut));
       let flat = things.filter(x => !iso && x.it.frames && !x.it.front), rest = things.filter(x => !flat.includes(x));
       for (let x of [...flat, ...(iso ? arrange(rest, x => this._areaOf(x.it)) : rest.sort((a, b) => a.at - b.at))]) x.draw();
     }
@@ -1032,7 +1122,7 @@ export default class RoomBuilder {
     let list = (items, indent) => (items.length ? `[\n${items.map(x => indent + '  ' + x).join(',\n')}\n${indent}]` : '[]');
     await colorsReady();
     return `{
-  "about": "${iso ? `Isometric map. x, y, w and h are in pixels on a flat floor; x: 0, y: 0 is its far corner, x grows down to the right and y grows down to the left. A place on the floor is at (x - y + ${height}, (x + y) / 2 + ${room.headroom}) on the picture, which is ${this._view.width} x ${this._view.height} px. Rects with tall stand up from the floor as boxes, that many px high. Those with rises are ramps, from low px (0 if not given) up to tall, toward the side where x or y grows (x+, y+) or gets less (x-, y-). Characters walk on top of boxes and ramps, and can step up or down 12 px at once.` : 'Top-down map. x, y, w and h are in pixels; x: 0, y: 0 is the top-left corner, x grows to the right and y grows down.'} Layers go from bottom to top. A layer's fill covers the whole map, under its rects. Characters can't walk where the topmost color is one of solidColors.${shown.some(l => l.autotile) ? ' In layers with autotile, rects of the same color that touch, even at a corner, are one shape with rounded corners, set in a little from the edges of its rects.' : ''}",
+  "about": "${iso ? `Isometric map. x, y, w and h are in pixels on a flat floor; x: 0, y: 0 is its far corner, x grows down to the right and y grows down to the left. A place on the floor is at (x - y + ${height}, (x + y) / 2 + ${room.headroom}) on the picture, which is ${this._view.width} x ${this._view.height} px. Rects with tall stand up from the floor as boxes, that many px high. Those with rises are ramps, from low px (0 if not given) up to tall, toward the side where x or y grows (x+, y+) or gets less (x-, y-). Characters walk on top of boxes and ramps, and can step up or down 12 px at once. Those with under are bridges: open from the ground up to that many px, so that characters can also walk below.` : 'Top-down map. x, y, w and h are in pixels; x: 0, y: 0 is the top-left corner, x grows to the right and y grows down.'} Layers go from bottom to top. A layer's fill covers the whole map, under its rects. Characters can't walk where the topmost color is one of solidColors.${shown.some(l => l.autotile) ? ' In layers with autotile, rects of the same color that touch, even at a corner, are one shape with rounded corners, set in a little from the edges of its rects.' : ''}",
   "name": ${line(room.name)},
   "width": ${width},
   "height": ${height},
@@ -1082,8 +1172,8 @@ export default class RoomBuilder {
 
   // Makes the selected rectangles stand up from the floor, or lie flat with tall: 0. Only changes what's given.
   _raise(heights) {
-    let changes = new Map(this.state.selected.map(r => { let { tall, low, rises, ...flat } = r; return [r, { ...flat, ...heightsOf({ tall, low, rises, ...heights }) }]; }));
-    for (let [r, now] of changes) if (['tall', 'low', 'rises'].every(k => r[k] === now[k])) changes.delete(r);
+    let changes = new Map(this.state.selected.map(r => { let { tall, low, rises, under, ...flat } = r; return [r, { ...flat, ...heightsOf({ tall, low, rises, under, ...heights }) }]; }));
+    for (let [r, now] of changes) if (['tall', 'low', 'rises', 'under'].every(k => r[k] === now[k])) changes.delete(r);
     if (!changes.size) return;
     this._replace(changes);
     this._save();
@@ -1138,8 +1228,8 @@ export default class RoomBuilder {
       return;
     }
     if (this._carry) {
-      let { sprite, dx, dy } = this._carry, { x, y } = this._roomPoint(ev);
-      Object.assign(sprite, this._keepInRoom({ x: x + dx, y: y + dy }));
+      let { sprite, dx, dy } = this._carry, { x, y, up } = this._roomPoint(ev);
+      this._putSprite(sprite, { ...this._keepInRoom({ x: x + dx, y: y + dy }), up });
       this._showSprite(sprite);
       return;
     }
@@ -1191,6 +1281,12 @@ export default class RoomBuilder {
       }
     }
     if (this.state.tool === 'sprite' && this._sprite && !this._carry && !ev.target.closest?.('input') && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
+      if (['PageUp', 'PageDown'].includes(ev.key) && this.state.iso) {
+        ev.preventDefault();
+        this.actions.changeFloor(ev.key === 'PageUp' ? 1 : -1);
+        d.update();
+        return;
+      }
       if (ARROWS[ev.key]) {
         ev.preventDefault(); // arrows would scroll
         if (!ev.repeat) {
@@ -1231,6 +1327,7 @@ export default class RoomBuilder {
     this.state.menu = '';
     this.state.placing = '';
     this.state.sprite = 0;
+    this._openUp();
     this._stopWalk();
     this._select([]);
     if (this._drag) this._showCursor(null);
@@ -1429,6 +1526,58 @@ export default class RoomBuilder {
       else if (/still isn't stored/.test(this.state.error)) this.state.error = '';
     },
 
+    mountPicture: (el, image) => {
+      this._pictures.set(image, el);
+      this._fit(el, image);
+    },
+
+    // Where an image goes on the picture, in px. Without `at`, it covers the room again. values has some of x, y, w, h.
+    placeImage: async (image, values) => {
+      if (values) {
+        let at = { ...placeOf(await loadImage(image.uri), this._view, image.at), ...values };
+        for (let k in at) at[k] = Math.round(at[k] * 10) / 10;
+        if (!isPlace(at)) return;
+        image.at = at;
+      } else delete image.at;
+      if (this.state.fitting === image.id) this.state.place = placeOf(await loadImage(image.uri), this._view, image.at);
+      this._save();
+    },
+
+    // From how high up on an image is the picture of an upper floor. 0: it's for the whole room.
+    setFloor: (image, from) => {
+      from = clamp(Math.round(Number(from)) || 0, 0, MAX / 4);
+      if (from) image.from = from;
+      else delete image.from;
+      this._save();
+    },
+
+    // Opens or closes what's under an image's name on the list. Its place is only known once it's loaded.
+    fitImage: async image => {
+      if (this.state.fitting === image.id) return void (this.state.fitting = 0);
+      this.state.place = placeOf(await loadImage(image.uri), this._view, image.at);
+      this.state.fitting = image.id;
+    },
+
+    // Everything has its lines already, in colors that are only there while this is on.
+    toggleLines: () => {
+      let on = (this.state.lines = !this.state.lines), { style } = document.documentElement, line = way => `linear-gradient(${way}, ${LINE} 0 0.6px, transparent 0.6px calc(100% - 0.6px), ${LINE} calc(100% - 0.6px))`;
+      style.setProperty('--tile-line', on ? LINE : 'transparent');
+      style.setProperty('--tile-lines', on ? `${line('to right')}, ${line('to bottom')}` : 'none');
+    },
+
+    // A flat rectangle of the floor
+    mountTiles: (el, { x, y, w, h }) => {
+      let { tile } = this.state.room;
+      el.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;background-image:var(--tile-lines, none);background-size:${tile}px ${tile}px;background-position:${-x % tile}px ${-y % tile}px`;
+    },
+
+    // Where there are several floors, moves the selected character to the next one up (1) or down (-1) at the same spot.
+    changeFloor: by => {
+      let sprite = this._sprite, to = sprite && this.state.floorFrom(sprite, by);
+      if (to === undefined || to === null) return;
+      this.actions.setSprite({ up: to });
+    },
+
     toggleImage: image => {
       image.visible = !image.visible;
       this._save();
@@ -1454,32 +1603,32 @@ export default class RoomBuilder {
 
     // Shows the part of an image that a state does, in place on an element with a canvas.
     mountPart: (el, part) => {
-      let { rect, frames } = part, view = this._view, { width, height } = view, canvas = el.querySelector('canvas');
-      let shape = outline(view, rect), { x, y, w, h } = bounds(shape);
+      let { rect, frames } = part, view = this._view, canvas = el.querySelector('canvas');
+      let shape = this._shapeOf(part), { x, y, w, h } = bounds(shape);
       Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', zIndex: this._depth(part) });
       if (view.iso) {
         el.style.clipPath = `polygon(${shape.map(p => `${p[0] - x}px ${p[1] - y}px`).join(', ')})`;
         this._placed.set(part, el);
         this._arrange();
       }
-      let draw = img => {
-        // The image covers the room, centered, as object-cover does. The canvas has as many pixels as that part of it.
-        let by = Math.max(width / img.naturalWidth, height / img.naturalHeight);
-        let left = (img.naturalWidth - width / by) / 2 + x / by, top = (img.naturalHeight - height / by) / 2 + y / by;
+      let draw = (img, at) => {
+        // The canvas has as many pixels as that part of the image.
+        let place = placeOf(img, view, at), byX = place.w / img.naturalWidth, byY = place.h / img.naturalHeight;
+        let left = (x - place.x) / byX, top = (y - place.y) / byY;
         // Whole pixels, so none are blended: it can reach a bit past the rectangle, where the element cuts it off.
         let x1 = Math.floor(left), y1 = Math.floor(top);
-        canvas.width = Math.ceil(left + w / by) - x1;
-        canvas.height = Math.ceil(top + h / by) - y1;
+        canvas.width = Math.ceil(left + w / byX) - x1;
+        canvas.height = Math.ceil(top + h / byY) - y1;
         canvas.getContext('2d').drawImage(img, -x1, -y1);
-        Object.assign(canvas.style, { left: (x1 - left) * by + 'px', top: (y1 - top) * by + 'px', width: canvas.width * by + 'px', height: canvas.height * by + 'px' });
+        Object.assign(canvas.style, { left: (x1 - left) * byX + 'px', top: (y1 - top) * byY + 'px', width: canvas.width * byX + 'px', height: canvas.height * byY + 'px' });
       };
       let shown = -1;
       let show = t => {
-        let i = this._frameAt(part, t), { uri } = frames[i], img = this._loaded.get(uri);
+        let i = this._frameAt(part, t), { uri, at } = frames[i], img = this._loaded.get(uri);
         if (i === shown) return;
-        if (img) draw(img);
+        if (img) draw(img, at);
         else if (shown >= 0) return; // until it's loaded, the one before stays
-        else this._ahead.get(uri)?.then(draw, () => {});
+        else this._ahead.get(uri)?.then(img => draw(img, at), () => {});
         shown = i;
       };
       show(0);
@@ -1499,7 +1648,7 @@ export default class RoomBuilder {
     mountBox: (el, rect) => {
       let shape = outline(this._view, rect), { x, y, w, h } = bounds(shape), at = points => points.map(p => `${p[0] - x},${p[1] - y}`).join(' ');
       Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
-      el.innerHTML = `<svg class="absolute inset-0 size-full overflow-visible">${sides(this._view, rect).map(s => `<polygon points="${at(s.points)}" class="fill-${rect.color}"/><polygon points="${at(s.points)}" fill="black" opacity="${s.dark}"/>`).join('')}</svg>`;
+      el.innerHTML = `<svg class="absolute inset-0 size-full overflow-visible">${sides(this._view, rect).map(s => `<polygon points="${at(s.points)}" class="fill-${rect.color}"/><polygon points="${at(s.points)}" fill="black" opacity="${s.dark}"/>`).join('')}<path d="${this._linesOf(rect).map(points => `M${at(points)}Z`).join('')}" fill="none" stroke-width="1.2" stroke-linejoin="round" style="stroke:var(--tile-line, transparent)"/></svg>`;
       this._placed.set(rect, el);
       this._arrange();
     },
@@ -1524,6 +1673,14 @@ export default class RoomBuilder {
       n = clamp(Math.round(Number(n)) || 0, 0, MAX / 4);
       if (this.state.selected.length) this._raise({ low: Math.min(n, ...this.state.selected.map(r => Math.max(0, (r.tall || 0) - 1))) });
       else this.state.low = n;
+    },
+
+    // Makes bridges, open from the ground up to that many px, or closed again with 0
+    setUnder: n => {
+      n = clamp(Math.round(Number(n)) || 0, 0, MAX / 4);
+      let below = r => Math.max(0, (r.rises ? r.low || 0 : r.tall || 0) - 1); // the deck has to be over it
+      if (this.state.selected.length) this._raise({ under: Math.min(n, ...this.state.selected.map(below)) });
+      else this.state.under = Math.min(n, below(this.state));
     },
 
     // Makes ramps, toward one of RISES (helpers/view.js), or flat tops again with ''
@@ -1577,6 +1734,7 @@ export default class RoomBuilder {
       let { sprites, sheets } = this.state;
       this.state.placing = tool === 'sprite' && !sprites.length ? sheets[0] : '';
       if (tool === 'sprite' && !this._sprite) this.state.sprite = sprites[0]?.id || 0;
+      this._openUp();
     },
 
     mountSprite: async (el, sprite) => {
@@ -1592,12 +1750,14 @@ export default class RoomBuilder {
     pickSheet: name => {
       this.state.placing = this.state.placing === name ? '' : name;
       this.state.sprite = 0;
+      this._openUp();
     },
 
     // values: { above, height, ... }
     setSprite: (values, sprite = this._sprite) => {
       this._stopWalk();
       Object.assign(sprite, values);
+      if ('x' in values || 'y' in values || 'up' in values) this._putSprite(sprite, { x: sprite.x, y: sprite.y, up: values.up });
       this._showSprite(sprite);
       this._save();
     },
@@ -1606,6 +1766,7 @@ export default class RoomBuilder {
       this._stopWalk();
       this.state.sprites = this.state.sprites.filter(x => x !== sprite);
       if (this.state.sprite === sprite.id) this.state.sprite = 0;
+      this._openUp();
       this._save();
     },
 
@@ -1614,7 +1775,7 @@ export default class RoomBuilder {
       this.state.hideTiles = !this.state.hideTiles;
     },
 
-    exportPng: async () => this._download(await this._tilesCanvas(), this.state.room.name),
+    exportPng: async () => this._download(await this._tilesCanvas({ lines: this.state.lines }), this.state.room.name),
 
     exportCutout: async () => {
       let canvas = await this._cutoutCanvas();

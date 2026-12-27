@@ -28,10 +28,13 @@ export function viewOf(room) {
 // y- (up to the right).
 export let RISES = ['x+', 'x-', 'y+', 'y-'];
 
-// Those three as they should be kept: only what's needed
-export function heightsOf({ tall = 0, low = 0, rises }) {
+// With `under`, it's a bridge: open from the ground up to that many px, so that characters can also walk below it.
+
+// Those as they should be kept: only what's needed
+export function heightsOf({ tall = 0, low = 0, rises, under = 0 }) {
   if (!tall) return {};
-  return rises && low < tall ? { tall, rises, ...(low && { low }) } : { tall };
+  let ramp = rises && low < tall, open = under > 0 && under < (ramp ? low : tall) && { under };
+  return ramp ? { tall, rises, ...(low && { low }), ...open } : { tall, ...open };
 }
 
 // How high a rectangle is at a place on the floor
@@ -51,33 +54,67 @@ export function pieceOf(rect, area) {
 
 let has = (r, x, y) => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h;
 
-// How high the ground is anywhere on the floor, as a function, or null if it's all flat. That's the highest rectangle
-// there on the layers that show. Those with states are things, not ground.
+// How high the ground is anywhere on the floor, as a function(x, y, most, head), or null if it's all flat. That's the
+// highest rectangle there on the layers that show. Those with states are things, not ground.
+// Where there are bridges, there can be several, one over the other. `most` is how high it can be, for someone who can't
+// get any higher, and `head` how many px have to be free over it. If none is that low, it's the lowest one there.
+//   ground.bridges      whether there are any. Without them, most and head make no difference
+//   ground.surfaces     (x, y) all of them, from the bottom up, as { up, free: px over it }
+//   ground.filled       (x, y, up) whether that height is inside of a box
+//   ground.over         (x, y, up) where the lowest bridge over that height begins, or undefined
+//   ground.apart        (x, y, a, b) whether a bridge is between those two heights
 export function groundOf(layers) {
-  let list = layers.filter(l => l.visible).flatMap(l => l.rects).filter(r => r.tall && !r.states);
+  let list = boxesOf(layers.filter(l => l.visible).flatMap(l => l.rects));
   if (!list.length) return null;
-  let ground = (x, y) => list.reduce((most, r) => (r.tall > most && has(r, x, y) ? Math.max(most, heightAt(r, x, y)) : most), 0);
-  ground.top = Math.max(...list.map(r => r.tall));
-  return ground;
+  let bridges = list.filter(r => r.under), solid = list.filter(r => !r.under);
+  let highest = (list, x, y) => list.reduce((most, r) => (r.tall > most && has(r, x, y) ? Math.max(most, heightAt(r, x, y)) : most), 0);
+  let surfaces = (x, y) => {
+    let base = highest(solid, x, y), here = bridges.filter(r => has(r, x, y)).map(r => [r.under, heightAt(r, x, y)]);
+    return [...new Set([base, ...here.map(b => b[1])])].sort((a, b) => a - b)
+      .filter(up => up >= base && !here.some(([from, to]) => from <= up && up < to))
+      .map(up => ({ up, free: Math.min(Infinity, ...here.filter(b => b[0] > up).map(b => b[0] - up)) }));
+  };
+  let ground = (x, y, most = Infinity, head = 0) => {
+    if (most === Infinity || !bridges.some(r => has(r, x, y))) return highest(list, x, y);
+    let fit = surfaces(x, y).filter(s => s.free >= head); // never empty, as nothing is over the highest one
+    return (fit.findLast(s => s.up <= most) || fit[0]).up;
+  };
+  let over = (x, y, up) => { let list = bridges.filter(r => r.under >= up && has(r, x, y)).map(r => r.under); return list.length ? Math.min(...list) : undefined; };
+  return Object.assign(ground, {
+    top: Math.max(...list.map(r => r.tall)), bridges: !!bridges.length, surfaces, over,
+    filled: (x, y, up) => list.some(r => (r.under || 0) < up && has(r, x, y) && heightAt(r, x, y) >= up),
+    apart: (x, y, a, b) => bridges.some(r => Math.min(a, b) < r.under && Math.max(a, b) >= r.under && has(r, x, y)),
+  });
 }
 
-// The place on the floor whose ground shows at a point of the picture: on a platform, not on the floor behind it
+// The rectangles that are ground. What stands on a bridge, like its rails, is open below too: its `under` is its bottom.
+export function boxesOf(rects) {
+  let bridges = rects.filter(r => r.tall && r.under), list = bridges.length ? settle(rects) : rects.filter(r => r.tall);
+  return list.filter(r => !r.states).map(r => (r.bottom && !r.under && bridges.some(b => b.under <= r.bottom && meet(b, r)) ? { ...r, under: r.bottom } : r));
+}
+
+// The place on the floor whose ground shows at a point of the picture, and how high that is: on a platform, not on the
+// floor behind it, and through the opening under a bridge
 export function groundAt(view, ground, px, py) {
   for (let up = ground?.top || 0; up > 0; up--) {
     let [x, y] = view.from(px, py + up);
-    if (ground(x, y) >= up) return [x, y];
+    if (ground.filled(x, y, up)) return [x, y, ground.surfaces(x, y).find(s => s.up >= up).up];
   }
-  return view.from(px, py);
+  let [x, y] = view.from(px, py);
+  return [x, y, ground ? ground.surfaces(x, y)[0].up : 0];
 }
 
+let meet = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
 // How high the ground is that a box stands on, if it's on another one, so that it doesn't go on down in front of that.
-// list has it too, from the bottom layer to the top.
+// For a bridge, it's where that begins. list has it too, from the bottom layer to the top.
 export function bottomOf(rect, list) {
+  if (rect.under) return rect.under;
   let { x, y, w, h } = rect, low = rect.rises ? rect.low || 0 : rect.tall, after = false, under = [];
   if (!low) return 0;
   for (let r of list) {
     if (r === rect) after = true;
-    else if (r.tall && r.x < x + w && x < r.x + r.w && r.y < y + h && y < r.y + r.h) under.push([r, after]);
+    else if (r.tall && meet(r, rect)) under.push([r, after]);
   }
   if (!under.length) return 0;
   let spots = [[x + 0.5, y + 0.5], [x + w - 0.5, y + 0.5], [x + 0.5, y + h - 0.5], [x + w - 0.5, y + h - 0.5], [x + w / 2, y + h / 2]];
@@ -87,16 +124,39 @@ export function bottomOf(rect, list) {
   }, 0)));
 }
 
-// The tall ones among rectangles, bottom layer to top, each as a copy with the `bottom` it stands on, and itself as `of`.
-// They're the same copies while nothing about them changes.
+// Where the lowest bridge over a rectangle begins, or undefined if it's under none
+let ceilingOf = (rect, bridges) => { let over = bridges.filter(b => b !== rect && b.under >= (rect.tall || 0) && meet(b, rect)).map(b => b.under); return over.length ? Math.min(...over) : undefined; };
+
+// The tall ones among rectangles, bottom layer to top, each as a copy with the `bottom` it stands on, the `ceiling` over
+// it if it's under a bridge, and itself as `of`. They're the same copies while nothing about them changes.
 let settled = new WeakMap();
 export function settle(rects) {
-  let list = rects.filter(r => r.tall);
+  let list = rects.filter(r => r.tall), bridges = list.filter(r => r.under);
   return list.map(r => {
-    let bottom = bottomOf(r, list), had = settled.get(r);
-    if (had?.bottom !== bottom) settled.set(r, (had = { ...r, bottom, of: r }));
+    let bottom = bottomOf(r, list), ceiling = ceilingOf(r, bridges), had = settled.get(r);
+    if (!had || had.bottom !== bottom || had.ceiling !== ceiling) settled.set(r, (had = { ...r, bottom, ...(ceiling !== undefined && { ceiling }), of: r }));
     return had;
   });
+}
+
+// The same two for every rectangle with states, flat ones too: a Map by rectangle, for areaOfThing
+export function placesOf(rects) {
+  let tall = new Map(settle(rects).map(r => [r.of, r])), bridges = rects.filter(r => r.tall && r.under);
+  return new Map(rects.filter(r => r.states).map(r => [r, { bottom: tall.get(r)?.bottom || 0, ceiling: ceilingOf(r, bridges) }]));
+}
+
+// What's solid under a bridge isn't on top of it, and the other way around. So where there are bridges, this splits
+// rooms' visible layers into storeys, as [{ from, layers }]. Each has the ones under it too, and holds for whoever stands
+// `from` px high or more. Bridges and what's on them come last in it, as they're on top. null without bridges.
+export function storeysOf(layers) {
+  let rects = layers.flatMap(l => l.rects), bridges = rects.filter(r => r.tall && r.under);
+  if (!bridges.length) return null;
+  let bottoms = new Map(settle(rects).map(r => [r.of, r.bottom]));
+  let from = new Map(rects.map(r => [r, r.under && r.tall ? r.under : Math.max(0, ...bridges.filter(b => b.under <= (bottoms.get(r) || 0) && meet(b, r)).map(b => b.under))]));
+  let parts = [...new Set([0, ...from.values()])].sort((a, b) => a - b).map(up => ({
+    from: up, layers: layers.map(l => (l.rects.every(r => from.get(r) === up) ? l : { ...l, rects: l.rects.filter(r => from.get(r) === up) })).filter(l => l.rects.length),
+  }));
+  return parts.map(({ from }, i) => ({ from, layers: parts.slice(0, i + 1).flatMap(p => p.layers) }));
 }
 
 // What a rectangle of the floor covers on the picture, as corners, clockwise. If it's tall, with the box on it, from
@@ -158,34 +218,126 @@ export function baseOf(iso, { x, y, w, h }, solid) {
 }
 
 // What takes part in arrange: a character, with the height of the ground under them, a thing with states, by how much of it
-// is solid (baseOf), or a box, which is a rectangle as it is.
-export let areaOfPerson = (x, y, z) => ({ x, y, w: 0, h: 0, z });
-export let areaOfThing = (rect, solid) => (solid > 0 ? { ...baseOf(true, rect, solid), tall: rect.tall, thing: true } : { x: rect.x, y: rect.y, w: rect.w, h: rect.h, tall: rect.tall, flat: true });
+// is solid (baseOf), or a box, which is a rectangle from settle. Whoever is under a bridge has the `ceiling` where that
+// begins (ground.over), and things have what placesOf gives.
+export let areaOfPerson = (x, y, z, ceiling) => ({ x, y, w: 0, h: 0, z, ceiling });
+export let areaOfThing = (rect, solid, { bottom, ceiling } = {}) => ({ ...(solid > 0 ? { ...baseOf(true, rect, solid), thing: true } : { x: rect.x, y: rect.y, w: rect.w, h: rect.h, flat: true }), tall: rect.tall, bottom, ceiling });
 
 // Whether a is behind b (-1) or in front (1), for areas of an isometric floor. 0 if it makes no difference.
 export function compare(a, b) {
+  // The bridge that one is under also covers it for whatever is that high, which may be on that bridge.
+  let from = r => r.z ?? (r.bottom || r.under || 0);
+  // Unless that's further back: then they can't meet on the picture, and saying so could make a circle.
   let behind = a.x + a.w <= b.x || a.y + a.h <= b.y, front = b.x + b.w <= a.x || b.y + b.h <= a.y;
-  if (behind !== front) return behind ? -1 : 1;
+  if (a.ceiling <= from(b)) return front ? 0 : -1;
+  if (b.ceiling <= from(a)) return behind ? 0 : 1;
+  if (behind !== front) {
+    // What's further back and begins above the other one is further up on the picture, so either can go first.
+    let [far, near] = behind ? [a, b] : [b, a];
+    if (far.tall && near.tall && !far.thing && !near.thing && from(far) >= near.tall) return 0;
+    return behind ? -1 : 1;
+  }
   if (behind) return 0;
   // One is where the other is, so whatever is higher up is on top of the other.
   let middle = Math.sign(a.x + a.w / 2 + a.y + a.h / 2 - b.x - b.w / 2 - b.y - b.h / 2);
   if (b.z !== undefined) return a.z !== undefined ? middle : -compare(b, a);
+  if (a.z !== undefined && from(b) > a.z + 0.5) return -1; // it's over them
   if (a.z !== undefined) return b.flat || a.z >= heightAt(b, a.x, a.y) - 0.5 ? 1 : middle;
+  if (a.tall && b.tall && a.bottom >= b.tall) return 1;
+  if (a.tall && b.tall && b.bottom >= a.tall) return -1;
   if (a.thing && b.thing) return middle;
   let rank = r => (r.thing ? 2 : r.flat ? 1 : 0);
   return Math.sign((a.tall || 0) - (b.tall || 0) || rank(a) - rank(b));
 }
 
+// How much higher than someone's feet a box of the ground gets on the picture, in px, where they are on it. Being nearer isn't
+// enough to be in front of them: ground as high as theirs, or that goes down from there, has nothing to hide, but their feet
+// are drawn a bit further down than where they stand, over it. SIDE is how far they reach to each side.
+let SIDE = 28, LEDGE = 8;
+function rise({ x, y, z }, box) {
+  let most = -Infinity;
+  for (let side = -SIDE; side <= SIDE; side += 7) {
+    // From this point beside them, straight toward whoever looks, until the box begins. Nearer is as much lower on the picture.
+    let px = x + side / 2, py = y - side / 2, near = Math.max(0, box.x - px, box.y - py);
+    if (px + near <= box.x + box.w && py + near <= box.y + box.h) most = Math.max(most, heightAt(box, px + near, py + near) - z - near);
+  }
+  return most;
+}
+
+// Whether b has to be drawn over someone, a
+let hides = (b, a) => compare(a, b) < 0 && (b.z !== undefined || b.thing || b.flat || !b.tall || rise(a, b) > LEDGE);
+
+// How high the building has to be cut off for someone in it to show: where the lowest box begins that's over them and hides
+// some of them, or undefined if none does. Upper floors do, but not walls or stairs that stand on the same floor.
+export function cutOf({ x, y, z }, height, boxes) {
+  let cut;
+  for (let r of boxes) {
+    let from = r.under || r.bottom || 0;
+    if (from <= z || from >= cut) continue;
+    // Along the line to whoever looks, which gets as much higher as it gets nearer, from their feet, waist and head
+    for (let up of [0, height / 2, height * 0.8]) for (let side of [-height / 5, 0, height / 5]) {
+      let px = x + side / 2, py = y - side / 2, near = Math.max(0, r.x - px, r.y - py, from - z - up), far = Math.min(r.x + r.w - px, r.y + r.h - py, r.tall - z - up);
+      if (near < far) cut = from;
+    }
+  }
+  return cut;
+}
+
+// Which picture a box shows, in a building with a picture for each floor: the highest one that begins (`from`) no higher
+// than the box does. undefined if that's the room's own.
+export let pictureOf = (images, box) => images.reduce((best, i) => (i.from && i.from <= (box.under || box.bottom || 0) && !(best?.from >= i.from) ? i : best), undefined);
+
+// Where a floor's picture starts that has to go for all to show that `cut` does: whole pictures come off, not parts of them
+export let floorCut = (images, cut) => (cut === undefined ? undefined : images.reduce((most, i) => (i.from && i.from <= cut && !(most >= i.from) ? i.from : most), undefined));
+
+// Where an image goes on a room's picture, in px: where it says (`at`), or covering all of it, centered, as object-cover does
+export function placeOf({ naturalWidth, naturalHeight }, { width, height }, at) {
+  if (at) return at;
+  let by = Math.max(width / naturalWidth, height / naturalHeight), w = naturalWidth * by, h = naturalHeight * by;
+  return { x: (width - w) / 2, y: (height - h) / 2, w, h };
+}
+
+// Whether that can be right
+export let isPlace = at => !!at && ['x', 'y', 'w', 'h'].every(k => Number.isFinite(at[k]) && Math.abs(at[k]) <= 20000) && at.w >= 1 && at.h >= 1;
+
+// The tiles on top of a rectangle, as corners on the picture, for lines around them. None for what's smaller than a tile.
+export function tileTops(view, rect, tile) {
+  let out = [], { x, y, w, h } = rect;
+  if (w < tile || h < tile) return out;
+  for (let left = Math.floor(x / tile) * tile; left < x + w; left += tile) for (let top = Math.floor(y / tile) * tile; top < y + h; top += tile) {
+    let [x1, y1, x2, y2] = [Math.max(x, left), Math.max(y, top), Math.min(x + w, left + tile), Math.min(y + h, top + tile)];
+    out.push([[x1, y1], [x2, y1], [x2, y2], [x1, y2]].map(([px, py]) => up(view.to(px, py), rect.tall ? heightAt(rect, px, py) : 0)));
+  }
+  return out;
+}
+
+// How things that come off with a floor, or are back, change
+export let FADE = 'opacity 0.35s ease';
+
+// A shape about 1 px larger all around, so that no thin lines show where two that have nothing under them meet
+export function swell(points) {
+  let { x, y, w, h } = bounds(points), away = v => (Math.abs(v) < 1 ? 0 : Math.sign(v));
+  return points.map(([px, py]) => [px + away(px - x - w / 2), py + away(py - y - h / 2)]);
+}
+
 // Sorts things of an isometric room from back to front, by the area of the floor that each stands on. One number for
 // each wouldn't do: someone beside a long wall can be in front of it anywhere along it.
 export function arrange(list, areaOf) {
-  let areas = new Map(list.map(x => [x, areaOf(x)])), done = new Set();
+  let areas = new Map(list.map(x => [x, areaOf(x)])), done = new Set(), out = [];
+  let someone = x => areas.get(x).z !== undefined;
+  let before = (y, x) => (someone(y) ? hides(areas.get(x), areas.get(y)) : compare(areas.get(y), areas.get(x)) < 0);
   let visit = x => {
     if (done.has(x)) return;
     done.add(x);
-    for (let y of list) if (!done.has(y) && compare(areas.get(y), areas.get(x)) < 0) visit(y);
+    for (let y of list) if (!done.has(y) && before(y, x)) visit(y);
     out.push(x);
-  }, out = [];
+  };
   for (let x of list) visit(x);
+  // Characters come as late as they can, so that they're over all ground that doesn't hide them.
+  for (let x of out.filter(someone).toReversed()) {
+    let from = out.indexOf(x), to = out.findIndex((y, i) => i > from && before(x, y));
+    out.splice(to < 0 ? out.length : to, 0, x);
+    out.splice(from, 1);
+  }
   return out;
 }

@@ -17,6 +17,8 @@ Nothing here changes a room. It uses the one open in the builder, or with --room
                                                          whether a character can walk there, by the builder's own rules.
                                                          --state tries a state wherever a rectangle has one of that name
 
+                                                         x,y means the top of a bridge there, and x,y,0 the ground under it
+
   mapkit.py spot x,y ... [--from-picture]                in an isometric room, where the ground at places on the floor is on the picture,
                                                          or the other way around
 
@@ -77,16 +79,37 @@ def height_at(r, x, y):
 
 def ground():
     'The tall rectangles that are ground, as in groundOf in helpers/view.js'
-    return [] if view() is None else [r for l in room()['layers'] if l['visible'] for r in l['rects'] if r.get('tall') and 'states' not in r]
+    global boxes_there
+    if boxes_there is None:
+        rects = [] if view() is None else [r for l in room()['layers'] if l['visible'] for r in l['rects']]
+        if any(r.get('under') for r in rects):
+            at = json.dumps('file://' + os.path.join(HERE, '../helpers/view.js'))
+            run = subprocess.run(['node', '-e', f"import({at}).then(v => console.log(JSON.stringify(v.boxesOf(JSON.parse(require('fs').readFileSync(0))))))"], input=json.dumps(rects), capture_output=True, text=True)
+            if run.returncode: sys.exit(run.stderr)
+            boxes_there = json.loads(run.stdout)
+        else: boxes_there = [r for r in rects if r.get('tall') and 'states' not in r]
+    return boxes_there
 
-def ground_at(x, y): return max([0] + [height_at(r, x, y) for r in ground() if r['x'] <= x < r['x'] + r['w'] and r['y'] <= y < r['y'] + r['h']])
+boxes_there = None
+
+def surfaces(x, y):
+    'How high one can stand at a place, from the bottom up, as in groundOf in helpers/view.js'
+    here = [(r.get('under', 0), height_at(r, x, y)) for r in ground() if r['x'] <= x < r['x'] + r['w'] and r['y'] <= y < r['y'] + r['h']]
+    base = max([0] + [hi for lo, hi in here if not lo])
+    return sorted({s for s in [base] + [hi for lo, hi in here if lo] if s >= base and not any(lo and lo <= s < hi for lo, hi in here)})
+
+def ground_at(x, y, up=None): s = surfaces(x, y); return s[-1] if up is None else max([v for v in s if v <= up + climb()] or s[:1])
+
+def climb(): return float(re.search(r'CLIMB = ([\d.]+)', open(os.path.join(HERE, '../helpers/collision.js')).read())[1])
 
 def spot(a, size):
     if view() is None: sys.exit('Only isometric rooms have another floor than their picture')
     for p in a.at:
-        x, y = numbers(p)
-        if not a.from_picture: u, v = to_picture(x, y, size); v -= ground_at(x, y)
-        else: u, v = next((q for up in range(max([0] + [r['tall'] for r in ground()]), 0, -1) for q in [to_floor(x, y + up, size)] if ground_at(*q) >= up), to_floor(x, y, size))
+        x, y, *up = numbers(p)
+        if not a.from_picture: u, v = to_picture(x, y, size); v -= ground_at(x, y, *up)
+        else:
+            inside = lambda q, up: any(r.get('under', 0) < up <= height_at(r, *q) and r['x'] <= q[0] < r['x'] + r['w'] and r['y'] <= q[1] < r['y'] + r['h'] for r in ground())
+            u, v = next((q for up in range(max([0] + [r['tall'] for r in ground()]), 0, -1) for q in [to_floor(x, y + up, size)] if inside(q, up)), to_floor(x, y, size))
         print(p, '->', round(u, 1), round(v, 1))
 
 def load(path):
@@ -123,6 +146,7 @@ def outline(a, size):
             x, y, w, h = (r[n] for n in 'xywh'); tall = r.get('tall', 0)
             if view() is None: d.rectangle((2 * x, 2 * y, 2 * (x + w) - 1, 2 * (y + h) - 1), outline=colors[i % 8], width=2); continue
             low = [tuple(2 * v for v in to_picture(*p, floor)) for p in ((x, y), (x + w, y), (x + w, y + h), (x, y + h))]; high = [(u, v - 2 * height_at(r, *p)) for (u, v), p in zip(low, ((x, y), (x + w, y), (x + w, y + h), (x, y + h)))]
+            low = [(u, v - 2 * r.get('under', 0)) for u, v in low]
             for line in [low + low[:1]] + ([high + high[:1]] + [[p, q] for p, q in zip(low, high)] if tall else []): d.line(line, fill=colors[i % 8], width=2)
         print(layer['name'], colors[i % 8])
     im.save(a.out)
@@ -179,11 +203,13 @@ def over(a, size):
     base.convert('RGB').save(a.out)
 
 def solids(size, states):
-    """How solid each pixel is, from 0 to 1, made like _solids in controllers/RoomBuilder.js"""
-    r = room(); shown = [l for l in r['layers'] if l['visible']]; solid = np.zeros((size[1], size[0])); fine = 4
-    code = f"let {{ autotile }} = await import({json.dumps('file://' + os.path.join(HERE, '../helpers/autotile.js'))}); let {{ layers, width, height, tile }} = JSON.parse(require('fs').readFileSync(0)); console.log(JSON.stringify(layers.map(l => l.autotile ? autotile(l.rects, width, height, tile) : [])))"
+    """How solid each pixel is, from 0 to 1, made like solidMap in helpers/collision.js, as (from, solid) for each storey"""
+    r = room(); shown = [l for l in r['layers'] if l['visible']]; fine = 4
+    at = lambda name: json.dumps('file://' + os.path.join(HERE, '../helpers', name)); split = 'null' if view() is None else 'storeysOf(layers)'
+    code = f"let {{ autotile }} = await import({at('autotile.js')}); let {{ storeysOf }} = await import({at('view.js')}); let {{ layers, width, height, tile }} = JSON.parse(require('fs').readFileSync(0)); console.log(JSON.stringify(({split} || [{{ from: 0, layers }}]).map(s => ({{ ...s, shapes: s.layers.map(l => l.autotile ? autotile(l.rects, width, height, tile) : []) }}))))"
     run = subprocess.run(['node', '-e', '(async () => {' + code + '})()'], input=json.dumps({'tile': 32, **r, 'layers': shown, 'width': size[0], 'height': size[1]}), capture_output=True, text=True)
     if run.returncode: sys.exit(run.stderr)
+    solid = None
     def put(cover, on):
         nonlocal solid
         solid = solid + cover * (1 - solid) if on else solid * (1 - cover)
@@ -207,7 +233,7 @@ def solids(size, states):
             part = Image.new('1', whole.size); ImageDraw.Draw(part).polygon([(x * fine - 0.5, y * fine - 0.5) for x, y in points], fill=1)
             whole = ImageChops.logical_xor(whole, part)  # holes are paths too
         return np.array(whole).reshape(size[1], fine, size[0], fine).mean((1, 3))
-    for l, shapes in zip(shown, json.loads(run.stdout)):
+    def paint(l, shapes):
         for shape in shapes: put(path(shape['d']), shape['color'] in r['solid'])
         for t in l['rects']:
             area = [t[n] for n in 'xywh']; high = None
@@ -218,45 +244,86 @@ def solids(size, states):
             if l['autotile']: put(box(*area), False)
             x, y, w, h = area; across = min(high, w) if iso else w; deep = min(high, h)  # baseOf in helpers/view.js
             put(box(x + (w - across) / 2, y + (h - deep) / (2 if iso else 1), across, deep), True)
-    if radius := min(r.get('radius', 24), *(n / 2 for n in size)) if iso else 0:  # the floor's corners
-        x, y = (np.maximum(0, radius - np.minimum(np.arange(n) + 0.5, n - np.arange(n) - 0.5)) for n in size)
-        put(np.clip(np.hypot(x[None, :], y[:, None]) - radius + 0.5, 0, 1), True)
-    return solid
+    out = []
+    for storey in json.loads(run.stdout):
+        solid = np.zeros((size[1], size[0]))
+        for l, shapes in zip(storey['layers'], storey['shapes']): paint(l, shapes)
+        if radius := min(r.get('radius', 24), *(n / 2 for n in size)) if iso else 0:  # the floor's corners
+            x, y = (np.maximum(0, radius - np.minimum(np.arange(n) + 0.5, n - np.arange(n) - 0.5)) for n in size)
+            put(np.clip(np.hypot(x[None, :], y[:, None]) - radius + 0.5, 0, 1), True)
+        out.append((storey['from'], solid))
+    return out
+
+def levels(size):
+    'Every height that one can stand at, for each pixel, as surfaces does: a list of (up, px free over it), nan where there are fewer'
+    W, H = size; base = np.zeros((H, W)); xs, ys = np.arange(W)[None, :] + 0.5, np.arange(H)[:, None] + 0.5; bridges = []
+    for t in ground():
+        x, y, w, h = (t[n] for n in 'xywh'); part = height_at(t, xs[:, x:x + w], ys[y:y + h]); box = (slice(y, y + h), slice(x, x + w))
+        if t.get('under'): whole = np.full((H, W), np.nan); whole[box] = part; bridges.append((t['under'], whole))
+        else: np.maximum(base[box], part, out=base[box])
+    out = []
+    for top in [base] + [b for _, b in bridges]:
+        up = np.where(top >= base, top, np.nan); free = np.full((H, W), np.inf)
+        for lo, hi in bridges:
+            there = ~np.isnan(hi)
+            up[there & (lo <= up) & (up < hi)] = np.nan
+            np.minimum(free, np.where(there & (lo > up), lo - up, np.inf), out=free)
+        for had, _ in out: up[had == up] = np.nan
+        out.append((up, free))
+    if len(out) == 1: return out
+    order = np.argsort(np.stack([u for u, _ in out]), axis=0); ups, frees = (np.take_along_axis(np.stack(s), order, 0) for s in zip(*out))
+    return [(u, f) for u, f in zip(ups, frees) if not np.isnan(u).all()]
 
 def reach(a, size):
     from collections import deque
-    r = room(); solid = solids(size, a.state); names = {s['name'] for l in r['layers'] for t in l['rects'] for s in t.get('states', [])}
+    r = room(); storeys = solids(size, a.state); names = {s['name'] for l in r['layers'] for t in l['rects'] for s in t.get('states', [])}
     if missing := set(a.state) - names: sys.exit(f"No rectangle has a state called {', '.join(missing)}, only: {', '.join(sorted(names))}")
-    height = a.height or (r['sprites'][0]['height'] if r['sprites'] else 56)
+    height = a.height or (r['sprites'][0]['height'] if r['sprites'] else 56); code = open(os.path.join(HERE, '../helpers/collision.js')).read()
     # The feet, as overlap in helpers/collision.js: points in an ellipse, none in anything over half solid
-    foot = re.search((r'FOOT' if view() is None else r'ROUND') + r' = { x: ([\d.]+), y: ([\d.]+) }', open(os.path.join(HERE, '../helpers/collision.js')).read())
-    fx, fy = (float(foot[n]) * height / 56 for n in (1, 2)); W, H = size; blocked = np.zeros((H, W)); pad = 64; big = np.pad(solid, pad)
+    foot = re.search((r'FOOT' if view() is None else r'ROUND') + r' = { x: ([\d.]+), y: ([\d.]+) }', code)
+    fx, fy = (float(foot[n]) * height / 56 for n in (1, 2)); W, H = size; pad = 64; step = climb(); head = height * eval(re.search(r'HEAD = ([\d ./]+);', code)[1])
     points = [(0, 0)] + [(math.cos(t) * n, math.sin(t) * n) for i in range(24) for t in [i * math.pi / 12] for n in ([1, 0.5] if i % 3 == 0 else [1])]
-    for px, py in points:
-        x, y = px * fx - 0.5, py * fy - 0.5; i, j = math.floor(x), math.floor(y); u, v = x - i, y - j
-        get = lambda i, j: big[pad + j:pad + j + H, pad + i:pad + i + W]
-        blocked += np.maximum(0, (get(i, j) * (1 - u) + get(i + 1, j) * u) * (1 - v) + (get(i, j + 1) * (1 - u) + get(i + 1, j + 1) * u) * v - 0.5)
-    if ground():  # ledges too high to step up or down
-        climb = float(re.search(r'CLIMB = ([\d.]+)', open(os.path.join(HERE, '../helpers/collision.js')).read())[1]); high = np.zeros((H, W))
-        for t in ground():
-            x, y, w, h = (t[n] for n in 'xywh'); part = high[y:y + h, x:x + w]
-            np.maximum(part, height_at(t, np.arange(x, x + w)[None, :] + 0.5, np.arange(y, y + h)[:, None] + 0.5), out=part)
-        big = np.pad(high, pad, mode='edge')
+    shift = lambda big, i, j: big[pad + j:pad + j + H, pad + i:pad + i + W]
+    inside = []
+    for _, solid in storeys:
+        full = np.zeros((H, W)); big = np.pad(solid, pad)
         for px, py in points:
-            i, j = math.floor(px * fx), math.floor(py * fy); blocked += np.abs(big[pad + j:pad + j + H, pad + i:pad + i + W] - high) > climb + 1
-    blocked = blocked > 0.001; seen = np.zeros_like(blocked); x, y = map(round, numbers(a.start))
-    if blocked[y, x]: sys.exit(f'{x},{y} is inside something solid, for a character {height} px tall')
-    print(f'{height} px tall, from {x},{y}'); seen[y, x] = True; q = deque([(y, x)])
+            x, y = px * fx - 0.5, py * fy - 0.5; i, j = math.floor(x), math.floor(y); u, v = x - i, y - j
+            full += np.maximum(0, (shift(big, i, j) * (1 - u) + shift(big, i + 1, j) * u) * (1 - v) + (shift(big, i, j + 1) * (1 - u) + shift(big, i + 1, j + 1) * u) * v - 0.5)
+        inside.append(full)
+    # One level for each height at a place, as there are several where there's a bridge
+    ups = [np.where(free >= head, up, np.nan) for up, free in levels(size)]; bigs = [np.pad(up, pad, mode='edge') for up in ups]; blocked = []
+    def nearest(there, here):
+        'Where one gets who comes from here: the highest that isn\'t too high, or else the lowest'
+        low = np.fmin.reduce(there); return np.fmax.reduce([low] + [np.where(t <= here + step + 1, t, np.nan) for t in there])
+    for up in ups:
+        full = np.isnan(up).astype(float)
+        for (start, _), part in zip(storeys, inside): full = np.where(up + step >= start, np.where(np.isnan(up), 1, part), full)
+        if ground():  # ledges too high to step up or down
+            for px, py in points:
+                i, j = math.floor(px * fx), math.floor(py * fy); full += np.abs(nearest([shift(big, i, j) for big in bigs], up) - up) > step + 1
+        blocked.append(full > 0.001)
+    def level(x, y, up):
+        there = [(u[y, x], k) for k, u in enumerate(ups) if not np.isnan(u[y, x])]
+        return max(there)[1] if up is None else max([t for t in there if t[0] <= up + step] or [min(there)])[1]
+    seen = [np.zeros((H, W), bool) for _ in ups]; x, y, *up = map(round, numbers(a.start)); k = level(x, y, *up or [None])
+    if blocked[k][y, x]: sys.exit(f'{a.start} is inside something solid, for a character {height} px tall')
+    print(f'{height} px tall, from {a.start}'); seen[k][y, x] = True; q = deque([(k, y, x)])
     while q:
-        y, x = q.popleft()
+        k, y, x = q.popleft()
         for j, i in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
-            if 0 <= j < H and 0 <= i < W and not seen[j, i] and not blocked[j, i]: seen[j, i] = True; q.append((j, i))
+            if not (0 <= j < H and 0 <= i < W): continue
+            for n in range(len(ups)):
+                if not seen[n][j, i] and not blocked[n][j, i] and abs(ups[n][j, i] - ups[k][y, x]) <= step + 1: seen[n][j, i] = True; q.append((n, j, i))
     for t in a.to:
-        x, y = map(round, numbers(t)); print(t, 'reached' if seen[y, x] else 'blocked: too close to something solid' if blocked[y, x] else 'CLOSED OFF')
+        x, y, *up = map(round, numbers(t)); k = level(x, y, *up or [None]); print(t, 'reached' if seen[k][y, x] else 'blocked: too close to something solid' if blocked[k][y, x] else 'CLOSED OFF')
     if a.out:
-        im = np.full((H, W, 3), 225.0); im[seen] = (90, 220, 90); im *= (1 - 0.75 * solid)[..., None]; im = Image.fromarray(im.astype(np.uint8))
-        if view() is not None: im = im.transform(picture_size(size), Image.AFFINE, (0.5, 1, -H / 2 - view(), -0.5, 1, H / 2 - view()))  # back to the floor, for each pixel
-        im.save(a.out)
+        def show(k):
+            im = np.full((H, W, 3), 225.0); im[seen[k]] = (90, 220, 90); im *= (1 - 0.75 * storeys[-1 if k else 0][1])[..., None]; im = Image.fromarray(im.astype(np.uint8))
+            return im if view() is None else im.transform(picture_size(size), Image.AFFINE, (0.5, 1, -H / 2 - view(), -0.5, 1, H / 2 - view()))  # back to the floor, for each pixel
+        name, ext = os.path.splitext(a.out)
+        for k in range(len(ups)): show(k).save(a.out if not k else f'{name}-{k + 1}{ext}')
+        if len(ups) > 1: print(f'{a.out} has the lowest level, and {name}-2{ext} on what is over it')
 
 p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument('--room', help='an exported room (.zip), instead of the open one'); p.add_argument('--size', help='in tiles, like 28x21, to work on pictures without a room'); p.add_argument('--tile', type=int, default=32, help='px, for --size'); s = p.add_subparsers(dest='cmd', required=True)
 def command(fn, *more, art=True, out=True):

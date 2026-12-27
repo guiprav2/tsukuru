@@ -1,4 +1,5 @@
-// Plays the rooms that the room builder makes, from game/rooms/<id>/room.json. Props: { room, at: [x, y], dir }.
+// Plays the rooms that the room builder makes, from game/rooms/<id>/room.json. Props: { room, at: [x, y, up], dir }.
+// up is only needed under a bridge, and is how high the hero is there (0 is the floor).
 // What rectangles and characters do is in their onaction, ontouch and onlook (helpers/room-extras.js): paths of modules
 // that export a function, called with a script (core/script.js). A room's `game` can have:
 //   title     shown when the hero comes in
@@ -49,9 +50,12 @@ export default class Room extends Module {
   }
 
   save() {
-    let { x, y, dir } = this.hero;
-    return { module: this.path, props: { room: this.scene.id, at: [Math.round(x), Math.round(y)], dir }, about: this.scene.room.game?.title || this.scene.room.name };
+    let { dir } = this.hero;
+    return { module: this.path, props: { room: this.scene.id, at: this.here(), dir }, about: this.scene.room.game?.title || this.scene.room.name };
   }
+
+  // Where the hero is, as `at` says it
+  here() { let { x, y, up } = this.hero; return [x, y, ...(this.scene.high?.bridges ? [up] : [])].map(Math.round); }
 
   get play() { return this.engine.play; }
   get flags() { return this.play.flags; }
@@ -61,7 +65,7 @@ export default class Room extends Module {
     let scene = await Scene.load(id, { flags: this.flags, states, root: this.engine.dataRoot });
     let start = scene.room.sprites.find(s => s.name === 'hero') || { x: scene.floor.width / 2, y: scene.floor.height / 2 };
     this.scene = scene;
-    this.hero = await scene.add({ ...hero, name: 'hero', x: at?.[0] ?? start.x, y: at?.[1] ?? start.y, dir: dir || start.dir || 'down' });
+    this.hero = await scene.add({ ...hero, name: 'hero', x: at?.[0] ?? start.x, y: at?.[1] ?? start.y, up: at ? at[2] : start.up, dir: dir || start.dir || 'down' });
     this.trail = [];
     this.followers = [];
     for (let who of this.play.followers || []) await this.follow(who);
@@ -73,8 +77,8 @@ export default class Room extends Module {
 
   // who is a key of game/characters.yaml
   async follow(who) {
-    let about = (await this.engine.table('characters'))[who], { x, y, dir } = this.hero;
-    this.followers.push(await this.scene.add({ sheet: about.sheet, height: about.height, name: who, follows: true, x, y, dir }));
+    let about = (await this.engine.table('characters'))[who], { x, y, up, dir } = this.hero;
+    this.followers.push(await this.scene.add({ sheet: about.sheet, height: about.height, name: who, follows: true, x, y, up, dir }));
   }
 
   // Goes to another room. at and dir are the hero's, or else where the room says.
@@ -82,7 +86,7 @@ export default class Room extends Module {
     this.busy++;
     try {
       await this.fade(true, fade);
-      if (id === this.scene.id && !at) at = [this.hero.x, this.hero.y];
+      if (id === this.scene.id && !at) at = this.here();
       await this.load(id, { at, dir });
     } finally {
       this.busy--;
@@ -151,14 +155,14 @@ export default class Room extends Module {
   // What the hero is in front of, and faces
   ahead() {
     let { hero, scene } = this, [ux, uy] = scene.step(hero, hero.dir), x = hero.x + ux * REACH, y = hero.y + uy * REACH;
-    let people = scene.people.filter(p => p !== hero && this.runs(p, 'onaction')).map(p => ({ it: p, far: Math.hypot(p.x - x, (p.y - y) * 1.2) })).filter(p => p.far < NEAR);
-    let things = scene.rects.filter(r => this.runs(r, 'onaction')).map(r => ({ it: r, far: far(r.px, x, y) })).filter(r => r.far < 10);
+    let people = scene.people.filter(p => p !== hero && this.runs(p, 'onaction') && !scene.apart(hero, p)).map(p => ({ it: p, far: Math.hypot(p.x - x, (p.y - y) * 1.2) })).filter(p => p.far < NEAR);
+    let things = scene.rects.filter(r => this.runs(r, 'onaction') && !scene.apart(hero, r)).map(r => ({ it: r, far: far(r.px, x, y) })).filter(r => r.far < 10);
     return [...people, ...things].sort((a, b) => a.far - b.far)[0]?.it || null;
   }
 
   touching() {
     let { x, y } = this.hero;
-    return this.scene.rects.filter(r => r.ontouch && !far(r.px, x, y));
+    return this.scene.rects.filter(r => r.ontouch && !far(r.px, x, y) && !this.scene.apart(this.hero, r));
   }
 
   async act() {
@@ -171,7 +175,7 @@ export default class Room extends Module {
   }
 
   async search() {
-    let { x, y } = this.hero, found = this.scene.rects.filter(r => this.runs(r, 'onlook') && !far(r.px, x, y));
+    let { x, y } = this.hero, found = this.scene.rects.filter(r => this.runs(r, 'onlook') && !far(r.px, x, y) && !this.scene.apart(this.hero, r));
     if (found.length) await this.script(found[0].onlook, { from: found[0], button: 'j' });
     else this.say('Nothing catches your eye.');
   }
@@ -214,7 +218,7 @@ export default class Room extends Module {
   lead(ms) {
     let { hero, trail, scene } = this, last = trail.at(-1);
     if (!this.followers.length) return;
-    if (!last || Math.hypot(hero.x - last.x, hero.y - last.y) >= 2) trail.push({ x: hero.x, y: hero.y, dir: hero.dir });
+    if (!last || Math.hypot(hero.x - last.x, hero.y - last.y) >= 2) trail.push({ x: hero.x, y: hero.y, up: hero.up, dir: hero.dir });
     if (trail.length > 400) trail.splice(0, 100);
     this.followers.forEach((p, i) => {
       let left = GAP * (i + 1), at = trail.length - 1;
@@ -229,7 +233,7 @@ export default class Room extends Module {
   // The camera: the hero in the middle, but no further than the room's edges
   look() {
     let W = this.stage.clientWidth || innerWidth, H = this.stage.clientHeight || innerHeight, { width, height, el } = this.scene;
-    let zoom = Math.max(H / (this.engine.config.view || 560), Math.min(W / width, H / height)), at = this.focus || this.hero, [x, y] = this.scene.spot(at.x, at.y);
+    let zoom = Math.max(H / (this.engine.config.view || 560), Math.min(W / width, H / height)), at = this.focus || this.hero, [x, y] = this.scene.spot(at.x, at.y, at.up);
     let place = (at, size, view) => (size * zoom <= view ? (view - size * zoom) / 2 : Math.min(0, Math.max(view - size * zoom, view / 2 - at * zoom)));
     let left = Math.round(place(x, width, W)), top = Math.round(place(y - 30, height, H)), key = [left, top, zoom].join();
     if (key === this.seen) return;

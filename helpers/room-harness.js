@@ -49,14 +49,16 @@ export function harness(app) {
     return Number.isInteger(x) && x >= 0 && x <= MAX / 4 ? x : fail(`${what} should be whole pixels, from 0 to ${MAX / 4}`);
   };
 
-  // { tall, low, rises } from what's given, or else from before
+  // { tall, low, rises, under } from what's given, or else from before
   let heights = (a, was = {}) => {
-    let { tall = 0, low = 0, rises } = { ...was, ...Object.fromEntries(['tall', 'low', 'rises'].filter(k => a[k] !== undefined).map(k => [k, a[k]])) };
+    let { tall = 0, low = 0, rises, under = 0 } = { ...was, ...Object.fromEntries(['tall', 'low', 'rises', 'under'].filter(k => a[k] !== undefined).map(k => [k, a[k]])) };
     height(tall);
     height(low, 'low');
     if (rises && !RISES.includes(rises)) fail(`rises is one of ${RISES.join(', ')}, or "" for a flat top`);
     if (rises && tall && low >= tall) fail('low should be less than tall');
-    return { tall, low, rises: rises || undefined };
+    height(under, 'under');
+    if (under && under >= (rises ? low : tall)) fail(rises ? 'under should be less than low, where the ramp starts' : 'under should be less than tall');
+    return { tall, low, rises: rises || undefined, under };
   };
 
   // A position or size in pixels, from those or from tiles
@@ -79,7 +81,7 @@ export function harness(app) {
   let selection = () => state.selected.map(r => ({ layer: state.layers.find(l => l.rects.includes(r))?.name, ...rect(r) }));
   let picked = () => { room(); if (!state.selected.length) fail('Nothing is selected. Use select.set first'); };
   let about = l => ({ id: l.id, name: l.name, visible: l.visible, autotile: l.autotile, current: l.id === state.layer, rects: l.rects.length });
-  let aboutImage = i => ({ id: i.id, name: i.name, visible: state.shows(i), ...(state.inStates(i) && { onlyForStates: true }) });
+  let aboutImage = i => ({ id: i.id, name: i.name, visible: state.isSeen(i), ...(i.at && { at: i.at }), ...(i.from ? { from: i.from } : state.inStates(i) && { onlyForStates: true }) });
   let aboutRoom = () => ({ id: room().id, name: room().name, ...size(), ...frameOf(room()), ...(state.iso && { picture: { width: picture().width, height: picture().height } }) });
   let file = async (canvas, name) => {
     let blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
@@ -126,11 +128,12 @@ export function harness(app) {
     let found = x === undefined ? app._sprite || (list.length === 1 ? list[0] : fail('No character is selected, so say which: { sprite }')) : pick(list, x, 'character');
     return state.sprites.find(s => s.id === found.id);
   };
-  let aboutSprite = s => ({ id: s.id, sheet: s.sheet, x: s.x, y: s.y, dir: s.dir, height: s.height, above: state.images.find(i => i.id === s.above)?.name ?? null, selected: s.id === state.sprite });
+  let aboutSprite = s => ({ id: s.id, sheet: s.sheet, x: s.x, y: s.y, ...(app._heights().ground && { up: Math.round(app._groundAt(s.x, s.y, s.up)) }), dir: s.dir, height: s.height, above: state.images.find(i => i.id === s.above)?.name ?? null, selected: s.id === state.sprite });
   // The checked values among those given
   let looks = a => {
-    let out = {}, { width, height } = size();
-    for (let [k, max] of [['x', width], ['y', height]]) if (a[k] !== undefined) out[k] = Number.isInteger(a[k]) && a[k] >= 0 && a[k] <= max ? a[k] : fail(`${k} should be whole pixels in the room, from 0 to ${max}`);
+    let out = {}, room = size();
+    for (let [k, max] of [['x', room.width], ['y', room.height]]) if (a[k] !== undefined) out[k] = Number.isInteger(a[k]) && a[k] >= 0 && a[k] <= max ? a[k] : fail(`${k} should be whole pixels in the room, from 0 to ${max}`);
+    if (a.up !== undefined) out.up = height(a.up, 'up');
     if (a.dir !== undefined) out.dir = DIRS.includes(a.dir) ? a.dir : fail(`dir is one of ${DIRS.join(', ')}`);
     if (a.height !== undefined) out.height = Number.isInteger(a.height) && a.height >= 24 && a.height <= 160 ? a.height : fail('height should be from 24 to 160');
     if (a.above !== undefined) out.above = a.above === null ? null : image(a.above).id;
@@ -235,7 +238,7 @@ export function harness(app) {
       room();
       return (a.layer === undefined ? state.layers : [layer(a.layer)]).map(l => ({ id: l.id, name: l.name, visible: l.visible, autotile: l.autotile, rects: l.rects.map(rect) }));
     }],
-    'tiles.fill': ['{x, y, w, h, color?, tall?, low?, rises?, layer?, tiles?} or {rects: [{x, y, w, h, color?, tall?, low?, rises?}], ...} draws rectangles, replacing what they cover on that layer. In isometric rooms, tall makes them stand up from the floor as boxes, that many px high, for characters to walk on (they step up or down 12 px at once). rises makes it a ramp, from low (0 if not given) up to tall, toward x+ (down to the right on the picture), x-, y+ (down to the left) or y-', a => {
+    'tiles.fill': ['{x, y, w, h, color?, tall?, low?, rises?, under?, layer?, tiles?} or {rects: [{x, y, w, h, color?, tall?, low?, rises?, under?}], ...} draws rectangles, replacing what they cover on that layer. In isometric rooms, tall makes them stand up from the floor as boxes, that many px high, for characters to walk on (they step up or down 12 px at once). rises makes it a ramp, from low (0 if not given) up to tall, toward x+ (down to the right on the picture), x-, y+ (down to the left) or y-. under makes it a bridge, open from the ground up to that many px, to walk below as well as over. Put it on a layer above what it crosses', a => {
       tilesShown();
       let l = layer(a.layer), list = areas(a).map(r => ({ ...area(r, a), color: color(r.color ?? a.color ?? state.color), up: heights(r, a) }));
       app._select([]);
@@ -295,7 +298,7 @@ export function harness(app) {
       app._nudge(length(dx, 'dx', tiles), length(dy, 'dy', tiles));
       return selection();
     }],
-    'select.raise': ['{tall?, low?, rises?} makes the selected rectangles stand up from the floor of an isometric room, that many px high, or lie flat with 0. rises and low make ramps of them, as in tiles.fill, and rises: "" flat tops again. A state shows what its image has over all of that box', a => { picked(); for (let r of state.selected) heights(a, r); let given = Object.fromEntries(['tall', 'low', 'rises'].filter(k => a[k] !== undefined).map(k => [k, a[k] || (k === 'rises' ? undefined : 0)])); app._raise(given); return selection(); }],
+    'select.raise': ['{tall?, low?, rises?, under?} makes the selected rectangles stand up from the floor of an isometric room, that many px high, or lie flat with 0. rises and low make ramps of them, and under bridges, as in tiles.fill. rises: "" and under: 0 undo that. A state shows what its image has over all of that box', a => { picked(); for (let r of state.selected) heights(a, r); let given = Object.fromEntries(['tall', 'low', 'rises', 'under'].filter(k => a[k] !== undefined).map(k => [k, a[k] || (k === 'rises' ? undefined : 0)])); app._raise(given); return selection(); }],
     'select.delete': ['() deletes the selected rectangles, closing the gaps', () => { picked(); let n = state.selected.length; app._deleteSelected(); return { deleted: n }; }],
     'select.toLayer': ['{name?} moves them to a new layer, right above theirs', a => {
       picked();
@@ -381,7 +384,20 @@ export function harness(app) {
       return { name, mime: blob.type, base64: await toBase64(blob) };
     }],
     'image.rename': ['{image, name}', a => { let i = image(a.image); i.name = text(a.name, 'name'); app._save(); return aboutImage(i); }],
-    'image.show': ['{image, visible}', a => { let i = image(a.image); if (state.inStates(i)) fail(`"${i.name}" is for states, so it only shows through them`); if (i.visible !== flag(a.visible, 'visible')) actions.toggleImage(i); return aboutImage(i); }],
+    'image.show': ['{image, visible}', a => { let i = image(a.image); if (!state.canHide(i)) fail(`"${i.name}" is for states, so it only shows through them`); if (i.visible !== flag(a.visible, 'visible')) actions.toggleImage(i); return aboutImage(i); }],
+    'image.floor': ['{image, from} makes it the picture of an upper floor of an isometric room: it only shows on the boxes that begin `from` px high or more (their under, or what they stand on), and all of it fades out while it hides the character who is selected. The picture has the whole room\'s size, with only that floor on it. The room\'s own picture, below it on the list, has the ground. from: 0 undoes it', a => {
+      let i = image(a.image), from = height(a.from, 'from');
+      if (from && !state.iso) fail('Only isometric rooms have floors');
+      actions.setFloor(i, from);
+      return aboutImage(i);
+    }],
+    'image.place': ['{image, x?, y?, w?, h?} moves or resizes an image on the room\'s picture, in px, to line it up. {image, cover: true} makes it cover the room again, centered, as at first', async a => {
+      let i = image(a.image), values = Object.fromEntries(['x', 'y', 'w', 'h'].filter(k => a[k] !== undefined).map(k => [k, Number.isFinite(a[k]) ? a[k] : fail(`${k} should be a number of px`)]));
+      if (!a.cover && !Object.keys(values).length) fail('Give some of x, y, w and h, or cover: true');
+      if (values.w < 1 || values.h < 1) fail('w and h should be 1 or more');
+      await actions.placeImage(i, a.cover ? null : values);
+      return aboutImage(i);
+    }],
     'image.move': ['{image, by | to} like layer.move', a => shift(() => state.images, image(a.image), a, actions.moveImage)],
     'image.delete': ['{image, sure: true} deletes it from the room', a => {
       let i = image(a.image);
@@ -391,7 +407,7 @@ export function harness(app) {
     }],
 
     'sprite.sheets': ['() the character sheets there are', () => state.sheets],
-    'sprite.add': [`{sheet, x, y, above?, dir = "down", height = ${HEIGHT}} places a character with its feet at x, y, right on top of the image \`above\` (the bottom one if not given)`, a => {
+    'sprite.add': [`{sheet, x, y, up?, above?, dir = "down", height = ${HEIGHT}} places a character with its feet at x, y, right on top of the image \`above\` (the bottom one if not given). Where there's a bridge it stands on that, or under it with up: 0`, a => {
       room();
       if (!state.sheets.includes(a.sheet)) fail(`sheet is one of ${state.sheets.join(', ')}`);
       if (a.x === undefined || a.y === undefined) fail('Give x and y');
@@ -399,12 +415,13 @@ export function harness(app) {
       if (state.tool !== 'sprite') actions.pickTool('sprite');
       return aboutSprite(app._addSprite({ sheet: a.sheet, ...values }));
     }],
-    'sprite.set': ['{sprite?, x?, y?, dir?, height?, above?} changes one without walking. above: null puts it under all images', a => { let s = sprite(a.sprite); actions.setSprite(looks(a), s); return aboutSprite(s); }],
+    'sprite.set': ['{sprite?, x?, y?, up?, dir?, height?, above?} changes one without walking. above: null puts it under all images. up is as in sprite.add', a => { let s = sprite(a.sprite); actions.setSprite(looks(a), s); return aboutSprite(s); }],
     'sprite.select': ['{sprite} makes it the one that the arrow keys walk', a => {
       let s = sprite(a.sprite);
       if (state.tool !== 'sprite') actions.pickTool('sprite');
       state.sprite = s.id;
       state.placing = '';
+      app._openUp();
       app._followSprite();
       return aboutSprite(s);
     }],
@@ -418,19 +435,20 @@ export function harness(app) {
     }],
     'sprite.delete': ['{sprite} takes it out of the room', a => { let s = sprite(a.sprite); actions.removeSprite(s); return { deleted: s.id }; }],
 
-    'export.png': ['() the visible tiles as a PNG, as Export PNG saves (use --out)', async () => file(await app._tilesCanvas(), room().name)],
+    'export.png': ['{lines?} the visible tiles as a PNG, as Export PNG saves (use --out). lines: true draws lines around every tile and box, for a painter to follow, and is twice as big. Hide the layers of other floors to get only one', async ({ lines = false }) => file(await app._tilesCanvas({ lines: !!lines }), room().name)],
     'export.cutout': ['() the visible images under the selected rectangles, as Export image cutout saves (use --out)', async () => {
       picked();
       return file((await app._cutoutCanvas()) || fail('No image is visible'), room().name + ' cutout');
     }],
     'export.json': ['() the visible tiles as JSON, as Copy JSON copies', async () => { room(); return app._json(); }],
-    'spot.get': ['{x, y} or {pictureX, pictureY} a place on the floor, how high the ground is there, and where that is on the picture, given either. They only differ in isometric rooms', a => {
+    'spot.get': ['{x, y, up?} or {pictureX, pictureY} a place on the floor, how high the ground is there, and where that is on the picture, given either. They only differ in isometric rooms. Where there is a bridge, x and y mean its top, or with up: 0 the ground under it. surfaces has the heights of both', a => {
       let view = picture(), given = [a.x, a.y].every(Number.isFinite), back = [a.pictureX, a.pictureY].every(Number.isFinite);
       if (given === back) fail('Give x and y, or pictureX and pictureY');
-      let [x, y] = given ? [a.x, a.y] : groundAt(view, app._heights().ground, a.pictureX, a.pictureY), [pictureX, pictureY] = app._standsAt({ x, y });
-      return { x, y, height: app._groundAt(x, y), pictureX, pictureY };
+      let { ground } = app._heights(), [x, y, up] = given ? [a.x, a.y, a.up === undefined ? undefined : height(a.up, 'up')] : groundAt(view, ground, a.pictureX, a.pictureY), [pictureX, pictureY] = app._standsAt({ x, y, up });
+      return { x, y, height: app._groundAt(x, y, up), pictureX, pictureY, ...(ground?.bridges && { surfaces: ground.surfaces(x, y).map(s => s.up) }) };
     }],
     'view.picture': ['{at = 0} a PNG of the room as it looks now, images and tiles, without the selection (use --out). at is a time in seconds, for what moves', async ({ at = 0 }) => file(await app._pictureCanvas(at >= 0 ? at : fail('at should be 0 or more')), room().name + ' view')],
+    'view.lines': ['{visible} shows lines around every tile and box, on the page and in the PNGs that Export PNG saves there', a => { if (state.lines !== flag(a.visible, 'visible')) actions.toggleLines(); return { lines: state.lines }; }],
     'view.scroll': ['{x, y, tiles?} scrolls so that this spot is in the middle, as far as it can, until the selected character walks', a => {
       room();
       let [left, top] = picture().to(length(a.x, 'x', a.tiles), length(a.y, 'y', a.tiles));

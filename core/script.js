@@ -10,11 +10,12 @@
 //   s.state(name), s.state(name, x)  what state a thing is in, and changing that
 //   s.effect(name, { kind, x, y, w, h, color, strength })     a light (helpers/ambience.js) while in this room. null ends it.
 //                                    It's in px of the picture, which s.spot(x, y) gives as [x, y] for a place on the floor.
-//                                    s.height(x, y) is how high the ground is there, in an isometric room
+//                                    s.height(x, y) is how high the ground is there, in an isometric room. Where there's a
+//                                    bridge, both go by its top, or by the ground under it with 0 as a third argument
 //   await s.go(room, { at, dir })    to another room. End the script after it
 //   await s.walk(who, [dir, px], …)  someone, or 'hero', walks. s.face(who, dir) turns them
 //   await s.add({ name, sheet, x, y, .. }), s.leave(who)  someone who's only in this scene. s.change(who, {...}) changes how
-//                                    they are: x, y, dir, height, lying, float (px up), filter (CSS), alpha, z (depth), solid
+//                                    they are: x, y, up (their ground's height, to put them under a bridge: 0), dir, height, lying, float (px up), filter (CSS), alpha, z (depth), solid
 //   await s.wait(ms), s.fade(dark, ms), s.toast(text, { font }), s.sfx(name), s.music(name), s.look(who or {x, y} or null)
 //   s.join(who), s.part(who)         someone follows the hero, or stops
 //   await s.run(path, params)        another script
@@ -39,8 +40,8 @@ export function makeScript(room, { from = null, params = {}, button = null } = {
     state: (name, to) => (to === undefined ? room.scene.stateOf(name) : room.scene.setState(name, to)),
     forget: name => { delete room.scene.states[name]; }, // so that it's as at first when the hero is back
     effect: (name, effect) => room.scene.effect(name, effect),
-    spot: (x, y) => room.scene.spot(x, y),
-    height: (x, y) => room.scene.heightAt(x, y),
+    spot: (x, y, up) => room.scene.spot(x, y, up),
+    height: (x, y, up) => room.scene.heightAt(x, y, up),
     go: (id, how) => room.go(id, how),
     face: (who, dir) => { let p = person(who); p.dir = dir; room.scene.show(p); },
     walk: async (who, ...legs) => {
@@ -66,7 +67,7 @@ export function makeScript(room, { from = null, params = {}, button = null } = {
     },
     // Without a sheet, the one of that name in game/characters.yaml
     add: async who => room.scene.add({ ...(who.sheet ? {} : (({ sheet, height }) => ({ sheet, height }))((await engine.table('characters'))[who.like || who.name])), ...who }),
-    change: (who, how) => { let p = person(who); room.scene.show(Object.assign(p, how)); if ('x' in how || 'y' in how || 'solid' in how) p.moved = true; },
+    change: (who, how) => { let p = person(who); room.scene.show(Object.assign(p, ('x' in how || 'y' in how) && { up: undefined }, how)); if ('x' in how || 'y' in how || 'solid' in how) p.moved = true; },
     leave: who => room.scene.leave(person(who)),
     person,
     wait: ms => room.wait(ms),
