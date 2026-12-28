@@ -2,7 +2,9 @@
 // same to outside programs.
 import { startBridge, stopBridge } from '../helpers/bridge.js';
 import { hear } from '../helpers/db.js';
-import { DESTROYED, inState, jointsOf, statesOf } from '../helpers/model.js';
+import { CELL, CELLS, cellAt, foldLand, layCells, newCells, raiseCorner } from '../helpers/cells.js';
+import { cameraOf, fly, jetOf, takeOff } from '../helpers/flight.js';
+import { DESTROYED, inState, jointsOf, sliderOf, statesOf } from '../helpers/model.js';
 import { listModels, loadModel, loadSwatches } from '../helpers/models.js';
 import * as z from '../helpers/zone.js';
 import { ZoneView } from '../helpers/zone-view.js';
@@ -11,17 +13,21 @@ import { zoneHarness } from '../helpers/zone-harness.js';
 
 let { TILE } = z, clamp = (n, a, b) => Math.max(a, Math.min(b, n)), round = n => Math.round(n * 100) / 100;
 let isTyping = ev => ev.target.closest?.('input:not([type=range]), textarea, select');
-let KEYS = { KeyW: 'ahead', KeyS: 'back', KeyA: 'left', KeyD: 'right', KeyE: 'up', KeyQ: 'down', ArrowUp: 'lookUp', ArrowDown: 'lookDown', ArrowLeft: 'lookLeft', ArrowRight: 'lookRight', KeyZ: 'rollLeft', KeyC: 'rollRight' };
-let GROUPS = { Guns: ['sentry', 'flak-gun', 'missile-launcher'], Base: ['hangar', 'arch-hangar', 'control-tower', 'barracks', 'bunker', 'fuel-tanks', 'water-tower', 'containers', 'truck', 'windsock', 'floodlight'], Radar: ['radar-dish', 'radome', 'small-radome', 'phased-radar', 'radio-mast'], Sea: ['destroyer', 'patrol-boat', 'freighter', 'oil-rig', 'pier', 'buoy', 'lighthouse'], Land: ['house', 'tall-house', 'wind-turbine', 'palm', 'pine', 'bush', 'boulder'] };
+let KEYS = { KeyW: 'ahead', KeyS: 'back', KeyA: 'left', KeyD: 'right', KeyE: 'up', KeyQ: 'down', ArrowUp: 'lookUp', ArrowDown: 'lookDown', ArrowLeft: 'lookLeft', ArrowRight: 'lookRight', KeyZ: 'rollLeft', KeyC: 'rollRight', KeyJ: 'fast' };
+let GROUPS = { Guns: ['sentry', 'flak-gun', 'missile-launcher'], Base: ['hangar', 'arch-hangar', 'control-tower', 'barracks', 'bunker', 'fuel-tanks', 'water-tower', 'containers', 'truck', 'windsock', 'floodlight'], Radar: ['radar-dish', 'radome', 'small-radome', 'phased-radar', 'radio-mast'], Sea: ['destroyer', 'patrol-boat', 'freighter', 'oil-rig', 'pier', 'buoy', 'lighthouse'], Land: ['house', 'tall-house', 'wind-turbine', 'palm', 'pine', 'bush', 'boulder'], Planes: ['mig-31'] };
 
 export default class ZoneEditor {
   state = {
     zones: [], // { id, name, own, project }
     id: '',
     zone: null, // helpers/zone.js
-    setup: { name: '', size: 500 },
-    tool: 'select', // place, shape, ground, piece or plant
-    tools: [['select', 'Select and move things. Drag anywhere else to look around', 'nf-fa-mouse_pointer'], ['place', 'Place buildings, guns and ships', 'nf-fa-building'], ['shape', 'Shape the land', 'nf-fa-area_chart'], ['ground', 'Paint the ground', 'nf-fa-paint_brush'], ['piece', 'Lay runways, roads and concrete', 'nf-fa-road'], ['plant', 'Sow plants and rocks', 'nf-fa-leaf']],
+    setup: { name: '', size: 512, cells: true },
+    tool: 'select', // place, cell, shape, ground, piece or plant
+    tools: [['select', 'Select and move things. Drag anywhere else to look around', 'nf-fa-mouse_pointer'], ['place', 'Place buildings, guns and ships', 'nf-fa-building'], ['cell', 'Lay cells of land, and raise their corners', 'nf-fa-th_large'], ['shape', 'Shape the land', 'nf-fa-area_chart'], ['ground', 'Paint the ground', 'nf-fa-paint_brush'], ['piece', 'Lay runways, roads and concrete', 'nf-fa-road'], ['plant', 'Sow plants and rocks', 'nf-fa-leaf']],
+    get shownTools() { let not = this.zone?.cells ? ['shape', 'ground', 'plant'] : ['cell']; return this.tools.filter(t => !not.includes(t[0])); },
+    cell: 'grass', cellKinds: CELLS,
+    cellMode: 'lay', cellModes: [['lay', 'Lay', 'Drag over the cells'], ['sea', 'Sea', 'Turns cells back into sea'], ['raise', 'Raise', 'Raises the nearest corner'], ['lower', 'Lower', 'Lowers the nearest corner']],
+    cellStep: 200, // px that a corner goes up or down
     selected: 0, // an object's id, or 0
     group: 'Guns',
     groups: Object.keys(GROUPS).concat('All'),
@@ -40,8 +46,9 @@ export default class ZoneEditor {
     plant: 'palm', plants: z.PLANTS, thick: 0.4, sows: true,
     skies: z.SKIES,
     acts: [['still', 'Still', 'Stays as the sliders say'], ['idle', 'Idle', 'Looks around by itself'], ['track', 'Follow', 'Follows the camera'], ['fire', 'Fire', 'Follows the camera and shoots at it']],
-    grain: 1, // canvas px are that many screen px
+    grain: 1, // canvas px are that many screen px. 'ps1': as many as make about 240 lines, as on the first PlayStation
     grid: false,
+    flying: false, // a jet, with the keys as its stick: helpers/flight.js
     live: true, // whether the sea and other things move while nobody does anything
     menu: '',
     cursor: '', // what's under the mouse, in words
@@ -108,7 +115,7 @@ export default class ZoneEditor {
       let model = this._models.get(o.model);
       Object.assign(state.field, { name: o.name || '', x: Math.round(o.x), y: Math.round(o.y), up: o.up || 0, turn: o.turn, scale: o.scale || 1 });
       state.looks = model ? statesOf(model) : [];
-      let list = model ? jointsOf(inState(model, o.state)).map(({ joint: j }) => ({ name: j.name, least: j.range?.[0] ?? -180, most: j.range?.[1] ?? 180, unit: j.slide ? 'px' : '°', value: Math.round(o.pose?.[j.name] || 0) })) : [];
+      let list = model ? jointsOf(inState(model, o.state)).map(({ joint: j }) => ({ ...sliderOf(j), value: Math.round(o.pose?.[j.name] || 0) })) : [];
       // The same objects as long as they're for the same joints, or whoever drags a slider would lose it
       if (list.map(j => j.name).join() === state.joints.map(j => j.name).join()) list.forEach((j, i) => Object.assign(state.joints[i], j)); else state.joints = list;
     } else state.joints = [], state.looks = [];
@@ -135,7 +142,7 @@ export default class ZoneEditor {
 
   // Gets the models that a zone needs, and any more
   async _need(...more) {
-    let { zone } = this.state, ids = [...new Set([...zone.objects.map(o => o.model), ...z.PLANTS, ...more])], fresh = ids.filter(id => !this._models.has(id));
+    let { zone } = this.state, ids = [...new Set([...zone.objects.map(o => o.model), ...z.PLANTS, ...(this._flight ? ['mig-31'] : []), ...more])], fresh = ids.filter(id => !this._models.has(id));
     let found = await Promise.all(fresh.map(async id => [id, await loadModel(id).catch(err => void (this.state.error = `${id}: ${err.message}`))]));
     for (let [id, model] of found) if (model) this._models.set(id, model);
     this._view?.setModels(this._models);
@@ -149,8 +156,9 @@ export default class ZoneEditor {
     try {
       await this._saveNow();
       zone ||= await loadZone(id);
-      Object.assign(this, { _undo: [], _redo: [], _held: new Set(), _drag: null });
-      Object.assign(state, { id, zone, selected: 0, menu: '', tool: 'select', models: await listModels() });
+      state.grain = zone.cells ? 'ps1' : 1; // big pixels go with land made of cells
+      Object.assign(this, { _flight: null, _undo: [], _redo: [], _held: new Set(), _drag: null });
+      Object.assign(state, { flying: false, id, zone, selected: 0, menu: '', tool: 'select', models: await listModels() });
       this._camera = { ...zone.camera };
       [this._ground, this._swatches] = await Promise.all([this._ground || loadGround(), loadSwatches()]);
       await this._need();
@@ -165,11 +173,12 @@ export default class ZoneEditor {
   _mount() {
     let host = this._host;
     if (!host || !this._swatches || !this.state.zone || this._view) return;
-    let canvas = Object.assign(document.createElement('canvas'), { className: 'block size-full' });
-    if (this.state.grain > 1) canvas.style.imageRendering = 'pixelated';
+    let canvas = Object.assign(document.createElement('canvas'), { className: 'block' });
+    host.style.overflow = 'hidden';
+    if (this.state.grain !== 1) canvas.style.imageRendering = 'pixelated';
     canvas.addEventListener('webglcontextlost', () => { if (this._view?.canvas === canvas) this._view = null, setTimeout(() => this._mount(), 500); });
     host.replaceChildren(canvas);
-    this._view = new ZoneView(canvas, { ground: this._ground, swatches: this._swatches });
+    this._view = new ZoneView(canvas, { ground: this._ground, swatches: this._swatches, smooth: this.state.grain === 1 });
     this._view.setModels(this._models);
     this._view.load(this.state.zone);
     this._dirty = true;
@@ -186,13 +195,14 @@ export default class ZoneEditor {
     if (this._fly(dt)) this._dirty = true;
     let still = matchMedia('(prefers-reduced-motion: reduce)').matches || !state.live;
     if (!this._dirty && (still || now - (this._drawnAt ?? 0) < 48)) return;
-    let canvas = this._view.canvas, box = this._host.getBoundingClientRect(), [w, h] = [box.width, box.height].map(n => Math.max(1, Math.round(n / state.grain)));
+    let canvas = this._view.canvas, box = this._host.getBoundingClientRect(), dense = window.devicePixelRatio || 1, pixel = state.grain === 'ps1' ? Math.max(1, Math.round((box.height * dense) / 240)) / dense : state.grain, [w, h] = [box.width, box.height].map(n => Math.max(1, Math.ceil(n / pixel - 0.01))); // whole pixels only, so the last ones can go over the edge
     if (canvas.width !== w || canvas.height !== h) canvas.width = w, canvas.height = h;
+    Object.assign(canvas.style, { width: `${w * pixel}px`, height: `${h * pixel}px` });
     let since = Math.min(0.1, (now - (this._drawnAt ?? now)) / 1000);
     this._drawnAt = now, this._dirty = false;
     if (!still) this._time = (this._time || 0) + since;
     let start = performance.now();
-    this._view.draw({ camera: this._camera, t: this._time || 0, dt: still ? 0 : since, lines: this._lines(), grid: state.grid || ['shape', 'piece'].includes(state.tool) ? 0.35 : 0, extra: this._ghost });
+    this._view.draw({ camera: this._camera, t: this._time || 0, dt: still ? 0 : since, lines: this._lines(), grid: state.grid || ['shape', 'piece'].includes(state.tool) ? 0.35 : 0, extra: this._flight ? jetOf(this._flight) : this._ghost });
     this._cost = performance.now() - start;
     this._drawMark();
   }
@@ -200,11 +210,19 @@ export default class ZoneEditor {
   // Moves the camera while its keys are held. Says whether it moved.
   _fly(dt) {
     let held = k => this._held.has(k), camera = this._camera;
+    if (this._flight) return dt > 0 && this._steer(Object.fromEntries([['up', 'ahead', 'lookUp'], ['down', 'back', 'lookDown'], ['left', 'left', 'lookLeft'], ['right', 'right', 'lookRight'], ['fast', 'fast']].map(([k, ...keys]) => [k, keys.some(held)])), dt);
     if (!this._held.size || !dt) return false;
     let turn = 70 * dt, high = camera.z - z.surfaceAt(this.state.zone, camera.x, camera.y), far = clamp(high * 1.3, 500, 6000) * (this._fast ? 5 : 1) * dt;
     if (held('lookLeft') || held('lookRight') || held('lookUp') || held('lookDown') || held('rollLeft') || held('rollRight')) this._look((held('lookRight') - held('lookLeft')) * turn, (held('lookUp') - held('lookDown')) * turn, (held('rollRight') - held('rollLeft')) * turn);
     let { ahead, right } = z.facingOf(camera), a = held('ahead') - held('back'), b = held('right') - held('left'), c = held('up') - held('down');
     this._move(ahead.map((n, i) => (n * a + right[i] * b + (i === 2 ? c : 0)) * far));
+    return true;
+  }
+  // The jet goes on, and the camera with it.
+  _steer(stick, dt) {
+    let f = fly(this._flight, stick, dt, (x, y) => z.surfaceAt(this.state.zone, x, y));
+    this._setCamera(cameraOf(f), true);
+    if (!this.state.zone.repeat) f.x = this._camera.x, f.y = this._camera.y;
     return true;
   }
   // The camera's angles, by how it's turned now, so that rolling over or looking past straight up works
@@ -213,12 +231,13 @@ export default class ZoneEditor {
     this._setCamera({ yaw: c.yaw + right * over, pitch: c.pitch + up, roll: c.roll + roll });
   }
   _move(by) { let c = this._camera; this._setCamera({ x: c.x + by[0], y: c.y + by[1], z: c.z + by[2] }); }
-  _setCamera(values) {
+  _setCamera(values, flying) {
     let { zone } = this.state, all = zone.size * TILE, next = { ...this._camera, ...values };
     if (!zone.repeat) next.x = clamp(next.x, -all / 4, all * 1.25), next.y = clamp(next.y, -all / 4, all * 1.25);
     next = z.cleanCamera(next, zone.size);
     next.z = Math.max(next.z, z.surfaceAt(zone, next.x, next.y) + 40);
     this._camera = next;
+    if (this._flight && !flying) Object.assign(this._flight, { x: next.x, y: next.y, z: next.z, yaw: next.yaw, pitch: next.pitch, low: false, view: { yaw: next.yaw, pitch: next.pitch, roll: next.roll } }); // whoever else moves it takes the jet along
     this._dirty = true;
     clearTimeout(this._telling);
     this._telling = setTimeout(() => { this._showCamera(); d.update(); }, 120); // the fields can wait
@@ -255,6 +274,11 @@ export default class ZoneEditor {
       for (let k = 0; k <= w; k++) edge.push(high((x + k) * TILE, y * TILE)); for (let k = 0; k <= h; k++) edge.push(high((x + w) * TILE, (y + k) * TILE));
       for (let k = w; k >= 0; k--) edge.push(high((x + k) * TILE, (y + h) * TILE)); for (let k = h; k >= 0; k--) edge.push(high(x * TILE, (y + k) * TILE));
       out.push({ color: white, points: edge });
+    } else if (tool === 'cell') {
+      let wide = CELL * TILE, corner = ['raise', 'lower'].includes(this.state.cellMode), [i, j] = [spot[0], spot[1]].map(n => (corner ? Math.round(n / wide) : Math.floor(n / wide))), edge = [];
+      if (corner) { for (let [a, b] of [[-1, 0], [0, -1], [1, 0], [0, 1], [-1, 0]]) edge.push(high((i + a * 0.16) * wide, (j + b * 0.16) * wide)); out.push({ color: white, points: [high(i * wide, j * wide), [i * wide, j * wide, z.surfaceAt(zone, i * wide, j * wide) + 700]] }); }
+      else for (let k = 0; k <= 64; k++) { let s = Math.floor(k / 16) % 4, t = (k % 16) / 16; edge.push(high(...[[i + t, j], [i + 1, j + t], [i + 1 - t, j + 1], [i, j + 1 - t]][s].map(n => n * wide))); }
+      out.push({ color: white, points: edge });
     } else {
       let r = brush.radius * TILE;
       out.push({ color: white, points: Array.from({ length: 65 }, (_, i) => high(spot[0] + Math.cos((i / 32) * Math.PI) * r, spot[1] + Math.sin((i / 32) * Math.PI) * r)) });
@@ -278,13 +302,14 @@ export default class ZoneEditor {
     if (!this._ground) return;
     if (!this._tones) {
       let all = z.GROUNDS.length + z.PIECES.length, c = Object.assign(document.createElement('canvas'), { width: 1, height: all }).getContext('2d', { willReadFrequently: true });
-      c.drawImage(this._ground.land, 0, 0, 1, z.GROUNDS.length), c.drawImage(this._ground.pieces, 0, z.GROUNDS.length, 1, z.PIECES.length);
+      c.imageSmoothingQuality = 'high', c.drawImage(this._ground.land, 0, 0, 1, z.GROUNDS.length), c.drawImage(this._ground.pieces, 0, z.GROUNDS.length, 1, z.PIECES.length);
       this._tones = c.getImageData(0, 0, 1, all).data;
+      c = Object.assign(document.createElement('canvas'), { width: 1, height: CELLS.length + 1 }).getContext('2d'), c.imageSmoothingQuality = 'high', c.drawImage(this._ground.cells, 0, 0, 1, CELLS.length + 1), this._cellTones = c.getImageData(0, 0, 1, CELLS.length + 1).data;
     }
     let map = (this._map ||= document.createElement('canvas')), out = new ImageData(size, size), t = this._tones;
     for (let n = 0; n < size * size; n++) {
-      let h = heights[n], p = pieces[n] & 63, k = (p ? z.GROUNDS.length + p - 1 : ground[n]) * 4, light = clamp(0.95 + (h - heights[n - size - 1 < 0 ? n : n - size - 1]) / 200, 0.5, 1.4), down = clamp(-h / 480, 0, 1);
-      let c = h > 0 ? [t[k] * light, t[k + 1] * light, t[k + 2] * light] : [55 - 37 * down, 160 - 88 * down, 165 - 47 * down];
+      let h = heights[n], p = pieces[n] & 63, k = (p ? z.GROUNDS.length + p - 1 : ground[n]) * 4, own = zone.cells && !p ? this._cellTones : t, at = own === t ? k : (zone.cells.kinds[Math.floor(Math.floor(n / size) / CELL) * (size / CELL) + Math.floor((n % size) / CELL)] & 63) * 4, light = clamp(0.95 + (h - heights[n - size - 1 < 0 ? n : n - size - 1]) / 200, 0.5, 1.4), down = clamp(-h / 480, 0, 1);
+      let c = h > 0 ? [own[at] * light, own[at + 1] * light, own[at + 2] * light] : zone.cells ? [40, 78, 88] : [55 - 37 * down, 160 - 88 * down, 165 - 47 * down];
       out.data.set([...c, 255], n * 4);
     }
     map.width = map.height = size;
@@ -306,7 +331,7 @@ export default class ZoneEditor {
   }
 
   // --- The mouse
-  _wayOf(ev) { let box = this._host.getBoundingClientRect(); return this._view.wayAt(this._camera, (ev.clientX - box.left) / box.width, (ev.clientY - box.top) / box.height); }
+  _wayOf(ev) { let box = this._view.canvas.getBoundingClientRect(); return this._view.wayAt(this._camera, (ev.clientX - box.left) / box.width, (ev.clientY - box.top) / box.height); }
   _meet(ev) { let c = this._camera; return z.meet(this.state.zone, [c.x, c.y, c.z], this._wayOf(ev), this.state.zone.view * TILE); }
 
   _aimAt(ev) {
@@ -348,6 +373,12 @@ export default class ZoneEditor {
     if (drag) drag.started = true, (drag.box ||= [x, y, x, y]), (drag.box = [Math.min(drag.box[0], x), Math.min(drag.box[1], y), Math.max(drag.box[2], x), Math.max(drag.box[3], y)]);
     if (tool === 'shape' && brush.kind === 'island') return this.actions.island({ x, y });
     if (tool === 'shape') this._change(zone => z.sculpt(zone, { kind: brush.kind, x, y, radius, much: brush.much, to: drag?.from[2] ?? 0, seed: 3 }), { touch: ['heights', 'ground'], more, quick: true });
+    if (tool === 'cell') {
+      let mode = state.cellMode, wide = CELL * TILE, corner = ['raise', 'lower'].includes(mode), [i, j] = [x, y].map(n => (corner ? Math.round(n / wide) : Math.floor(n / wide))), key = `${i} ${j}`;
+      if (drag?.cell === key) return; // once for each that the mouse gets to
+      if (drag) drag.cell = key;
+      this._change(zone => (corner ? raiseCorner(zone, { x: i, y: j, by: mode === 'raise' ? state.cellStep : -state.cellStep }) : layCells(zone, { x: i, y: j, kind: mode === 'sea' ? null : state.cell, quarter: state.quarter })), { touch: ['heights'], more, quick: true });
+    }
     if (tool === 'ground') this._change(zone => z.paintGround(zone, { x, y, radius, ground: state.ground }), { touch: ['ground'], more, quick: true });
     if (tool === 'plant') this._change(zone => (state.sows ? z.sowPlants(zone, { kind: state.plant, x, y, radius, thick: state.thick * 0.25, seed: Math.floor(Math.random() * 1e6) }) : z.pullPlants(zone, { x, y, radius })), { more });
     if (tool === 'piece') { let [i, j] = [x, y].map(n => Math.floor(n / TILE)); this._change(zone => z.layPieces(zone, { x: i, y: j, piece: state.pieceMode === 'erase' ? null : state.piece, quarter: state.quarter }), { touch: ['pieces'], more, quick: true }); }
@@ -414,6 +445,7 @@ export default class ZoneEditor {
       else if (ev.code === 'KeyD' && state.object) actions.duplicate(), go();
       return;
     }
+    if (ev.code === 'Space') { document.activeElement?.blur?.(); if (!ev.repeat) actions.toggleFlight(); return go(); }
     if (KEYS[ev.code]) { this._held.add(KEYS[ev.code]); ev.preventDefault(); return; }
     if (ev.code === 'Escape') { if (state.menu) state.menu = ''; else if (state.tool !== 'select') actions.setTool('select'); else state.selected = 0; this._refresh(); return go(); }
     if (ev.code === 'Delete' || ev.code === 'Backspace') { if (state.object) actions.remove(), go(); return; }
@@ -436,12 +468,12 @@ export default class ZoneEditor {
 
   // A picture of what a camera sees, also while the page is in the background
   async _picture({ camera, w = 1280, h = 720, t = 4, settle = 6, blast }) {
-    let canvas = Object.assign(document.createElement('canvas'), { width: w, height: h }), view = new ZoneView(canvas, { ground: this._ground, swatches: this._swatches }), out = Object.assign(document.createElement('canvas'), { width: w, height: h });
+    let canvas = Object.assign(document.createElement('canvas'), { width: w, height: h }), view = new ZoneView(canvas, { ground: this._ground, swatches: this._swatches, smooth: this.state.grain === 1 }), out = Object.assign(document.createElement('canvas'), { width: w, height: h });
     try {
       view.setModels(this._models), view.load(blast ? { ...this.state.zone, objects: this.state.zone.objects.map(o => (blast.ids.includes(o.id) ? { ...o, state: DESTROYED } : o)) } : this.state.zone);
       if (blast) for (let id of blast.ids) view.blasts.set(id, t - blast.age);
       view.settle(camera, t, settle);
-      view.draw({ camera, t });
+      view.draw({ camera, t, extra: this._flight && jetOf(this._flight) });
       out.getContext('2d').drawImage(canvas, 0, 0);
       return { canvas: out, ...view.last };
     } finally { view.close(); }
@@ -449,6 +481,7 @@ export default class ZoneEditor {
 
   actions = {
     init: async () => {
+      this._models.clear(); // the model editor may have changed some since
       this._stops = [hear(async what => { if (what.model) { this._models.delete(what.model.slice(6)); if (this.state.zone) await this._need(); d.update(); } })];
       for (let [on, fn, more] of [['pointermove', this._moveOn], ['pointerup', this._up], ['pointercancel', this._up], ['keydown', this._key], ['keyup', this._keyUp], ['blur', this._blur], ['wheel', this._wheel, { passive: false }]]) window.addEventListener(on, fn, more), this._stops.push(() => window.removeEventListener(on, fn, more));
       this._harness = zoneHarness(this);
@@ -472,17 +505,18 @@ export default class ZoneEditor {
     mountMap: el => { this._mapEl = el; this._marked = ''; this._dirty = true; },
     mountJoint: (el, j) => { Object.assign(el, { min: j.least, max: j.most, value: j.value }); },
     // kind: ground or piece
-    mountSwatch: (el, kind, name) => { let list = kind === 'ground' ? z.GROUNDS : z.PIECES, n = list.indexOf(name), all = list.length; Object.assign(el.style, { backgroundImage: `url("${this._ground?.[kind === 'ground' ? 'land' : 'pieces'].src}")`, backgroundSize: `100% ${all * 100}%`, backgroundPosition: `0 ${(n / (all - 1)) * 100}%`, imageRendering: 'pixelated' }); },
+    mountSwatch: (el, kind, name) => { let list = { ground: z.GROUNDS, piece: z.PIECES, cell: [...CELLS, 'sea'] }[kind], n = list.indexOf(name), all = list.length; Object.assign(el.style, { backgroundImage: `url("${this._ground?.[{ ground: 'land', piece: 'pieces', cell: 'cells' }[kind]].src}")`, backgroundSize: `100% ${all * 100}%`, backgroundPosition: `0 ${(n / (all - 1)) * 100}%`, imageRendering: 'pixelated' }); },
 
     create: async () => {
-      let { setup } = this.state, size = clamp(Math.round(Number(setup.size)) || 500, 32, z.MOST), name = setup.name.trim() || 'Flight zone', id = await newZoneId(name), zone = z.newZone({ name, size });
+      let { setup } = this.state, size = clamp(Math.round(Number(setup.size)) || 500, 32, z.MOST), name = setup.name.trim() || 'Flight zone', id = await newZoneId(name), zone = z.newZone({ name, size: setup.cells ? Math.max(2, Math.round(size / CELL)) * CELL : size, ...(setup.cells && { sky: 'sea air' }) });
+      if (setup.cells) zone.cells = newCells(zone.size), foldLand(zone);
       this.state.zones = [...this.state.zones, { id, name, own: true }];
       await this._open(id, z.cleanZone(zone));
       setup.name = '';
       this._save();
     },
     open: id => this._open(id),
-    close: async () => { await this._saveNow(); this._unmount(); Object.assign(this.state, { zone: null, id: '', selected: 0, menu: '' }); this.state.zones = await listZones(); let q = new URLSearchParams(location.search); q.delete('zone'); history.replaceState(null, '', `${location.pathname}${`${q}` && `?${q}`}`); },
+    close: async () => { await this._saveNow(); this._unmount(); this._flight = null; Object.assign(this.state, { zone: null, id: '', selected: 0, menu: '', flying: false }); this.state.zones = await listZones(); let q = new URLSearchParams(location.search); q.delete('zone'); history.replaceState(null, '', `${location.pathname}${`${q}` && `?${q}`}`); },
     toRooms: async () => { await this._saveNow(); let port = new URLSearchParams(location.search).get('bridgePort'); history.pushState(null, '', `${location.pathname.replace(/[^/]*$/, '')}room-builder.html${port ? `?bridgePort=${port}` : ''}`); },
     editModel: async id => { await this._saveNow(); let port = new URLSearchParams(location.search).get('bridgePort'); history.pushState(null, '', `${location.pathname.replace(/[^/]*$/, '')}model-editor.html?${new URLSearchParams({ model: id, zone: this.state.id, ...(port && { bridgePort: port }) })}`); },
     // Gone for good, or back to how the project's file is
@@ -501,7 +535,8 @@ export default class ZoneEditor {
     setBrush: (key, value) => { this.state.brush[key] = key === 'kind' ? value : Number(value); this._dirty = true; },
     setLand: (key, value) => { this.state.land[key] = key === 'kind' ? value : clamp(Number(value) || 0, 50, 5000); },
     pickModel: async id => { this.state.model = id; await this._need(id); },
-    setGrain: n => { this.state.grain = n; if (this._view) this._view.canvas.style.imageRendering = n > 1 ? 'pixelated' : ''; this._dirty = true; },
+    toggleCells: () => { this.state.setup.cells = !this.state.setup.cells; },
+    setGrain: n => { let was = this.state.grain; this.state.grain = n; if ((was === 1) !== (n === 1)) this._unmount(); this._dirty = true; },
 
     place: async ({ model = this.state.model, x, y, turn = this.state.turn, ...more }) => {
       await this._need(model);
@@ -523,7 +558,7 @@ export default class ZoneEditor {
     act: act => { let o = this.state.object; if (o) this.actions.set({ act: act === 'still' ? null : act }); },
     // A joint's number. It only shows while the object stands still, so it does from then on.
     pose: (name, value) => { let o = this.state.object, group = `${o?.id} ${name}`; if (!o || !Number.isFinite(Number(value))) return; this.actions.set({ pose: { ...o.pose, [name]: Number(value) }, act: null }, this._posing === group); this._posing = group; clearTimeout(this._posed); this._posed = setTimeout(() => (this._posing = null), 700); },
-    spin: (by, fine) => { let step = by * (fine ? 1 : 15), o = this.state.object; if (o) this.actions.set({ turn: o.turn + step }); else if (this.state.tool === 'piece') this.state.quarter = z.wrap(this.state.quarter + by, 4); else { this.state.turn = z.wrap(this.state.turn + step, 360); if (this._ghost) this._ghost.turn = this.state.turn; this._dirty = true; } },
+    spin: (by, fine) => { let step = by * (fine ? 1 : 15), o = this.state.object; if (o) this.actions.set({ turn: o.turn + step }); else if (['piece', 'cell'].includes(this.state.tool)) this.state.quarter = z.wrap(this.state.quarter + by, 4); else { this.state.turn = z.wrap(this.state.turn + step, 360); if (this._ghost) this._ghost.turn = this.state.turn; this._dirty = true; } },
     setLook: look => { if (this.state.object) this.actions.set({ state: look === this.state.looks[0] ? null : look }); },
     // Blows things up, for all to see, or puts them back in one piece. ids: the selected one, if not given, or 'all'
     blowUp: ids => {
@@ -552,7 +587,10 @@ export default class ZoneEditor {
     lay: area => { this._change(zone => z.layPieces(zone, area), { touch: ['pieces'] }); },
     road: line => { this._change(zone => z.layRoad(zone, line), { touch: ['pieces'] }); },
     // A runway needs level ground, so it gets some.
-    runway: line => { this._change(zone => { let box = line.along === 'y' ? { x: line.x, y: line.y, w: 3, h: line.long } : { x: line.x, y: line.y, w: line.long, h: 3 }; z.levelArea(zone, { ...box, edge: 4 }); if (this.state.autoGround) z.growGround(zone, { x: box.x - 4, y: box.y - 4, w: box.w + 8, h: box.h + 8 }); z.layRunway(zone, line); }, { touch: ['heights', 'ground', 'pieces'] }); },
+    runway: line => { this._change(zone => { let box = line.along === 'y' ? { x: line.x, y: line.y, w: 3, h: line.long } : { x: line.x, y: line.y, w: line.long, h: 3 }; if (!zone.cells) z.levelArea(zone, { ...box, edge: 4 }); if (this.state.autoGround && !zone.cells) z.growGround(zone, { x: box.x - 4, y: box.y - 4, w: box.w + 8, h: box.h + 8 }); z.layRunway(zone, line); }, { touch: ['heights', 'ground', 'pieces'] }); },
+    // In cells, not tiles
+    layCells: area => { this._change(zone => layCells(zone, area), { touch: ['heights'] }); },
+    raiseCorner: spot => this._change(zone => raiseCorner(zone, spot), { touch: ['heights'] }),
     sow: area => this._change(zone => z.sowPlants(zone, area)),
     pull: area => this._change(zone => z.pullPlants(zone, area)),
 
@@ -565,6 +603,16 @@ export default class ZoneEditor {
     keepCamera: () => { this._change(zone => { let all = zone.size * TILE; zone.camera = z.cleanCamera({ ...this._camera, x: z.wrap(this._camera.x, all), y: z.wrap(this._camera.y, all) }, zone.size); }); },
     homeCamera: () => { this.actions.aim(this.state.zone.camera); },
     levelCamera: () => { this.actions.aim({ roll: 0, pitch: clamp(this._camera.pitch, -60, 30) }); },
+
+    // Flies from where the camera is, the way that it looks, or stops there
+    toggleFlight: () => {
+      let on = (this.state.flying = !this._flight), { yaw, pitch } = this._camera;
+      this._flight = on ? takeOff({ ...this._camera, yaw, pitch }) : null;
+      this._ghost = null, this._dirty = true;
+      if (!on) return void this._setCamera({ roll: 0 });
+      this._setCamera({ roll: 0 }, true);
+      return this._need();
+    },
 
     undo: () => this._travel(this._undo, this._redo),
     redo: () => this._travel(this._redo, this._undo),

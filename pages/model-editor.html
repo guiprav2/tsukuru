@@ -209,6 +209,14 @@
               <i class="nf nf-fa-minus text-xs"></i>Beam</button
             ><button
               type="button"
+              title="Add a smooth skin over cross-sections, such as a hull or a wing"
+              class="Add-part--skin flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 px-2.5 bg-white hover:bg-stone-100"
+              wf-onclick="post('modelEditor.addPart', 'skin')"
+              value=""
+            >
+              <i class="nf nf-fa-paper_plane text-xs"></i>Skin</button
+            ><button
+              type="button"
               title="Add light in the air, such as a lamp's"
               class="Add-part--glow flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 px-2.5 bg-white hover:bg-stone-100"
               wf-onclick="post('modelEditor.addPart', 'glow')"
@@ -819,8 +827,8 @@
                   ><button
                     type="button"
                     class="h-7 min-w-0 flex-1 truncate rounded px-1 text-xs font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
-                    wf-class="{{!state.modelEditor.part()?.joint?.slide ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
-                    wf-onclick="post('modelEditor.setJoint', { slide: null })"
+                    wf-class="{{!state.modelEditor.part()?.joint?.slide &amp;&amp; !state.modelEditor.part()?.joint?.stretch ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
+                    wf-onclick="post('modelEditor.setJoint', { slide: null, stretch: null })"
                     value=""
                   >
                     Turns</button
@@ -828,10 +836,19 @@
                     type="button"
                     class="h-7 min-w-0 flex-1 truncate rounded px-1 text-xs font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
                     wf-class="{{state.modelEditor.part()?.joint?.slide ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
-                    wf-onclick="post('modelEditor.setJoint', { slide: 1 })"
+                    wf-onclick="post('modelEditor.setJoint', { slide: 1, stretch: null })"
                     value=""
                   >
-                    Slides
+                    Slides</button
+                  ><button
+                    type="button"
+                    title="Gets longer and brighter, such as an engine's exhaust"
+                    class="h-7 min-w-0 flex-1 truncate rounded px-1 text-xs font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                    wf-class="{{state.modelEditor.part()?.joint?.stretch ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
+                    wf-onclick="post('modelEditor.setJoint', { slide: null, stretch: 1 })"
+                    value=""
+                  >
+                    Stretches
                   </button>
                 </div>
                 <div

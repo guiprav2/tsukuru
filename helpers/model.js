@@ -14,6 +14,7 @@
 //     (0 to 1). With [1, 0, 0.5] and [1, 0.5, 1], two parts take turns. From 0.75 to 0.25 goes on into the next round. Parts in a group go by the group's, without one of their own.
 //   joint: for a group that moves by itself, such as a gun's barrels: { name, axis: 'x' | 'y' | 'z', slide, range: [least, most], speed, idle, every, aim, fires }
 //     It turns around its own `at`, in degrees, or slides along the axis in px with slide: 1. A pose, { [name]: number }, says how far.
+//     With stretch: 1, it gets as long along the axis as the pose says, in percent, and its lights as strong, such as an engine's exhaust. At 0 it's gone.
 //     speed: degrees or px a second. idle: what it does by itself, 'spin' at that speed, or 'sweep' from one end of the range to the other
 //     and back in `every` seconds. aim: 'turn' or 'tilt', for the joints that point the model's front at a target. fires: 1 if it spins
 //     while the model fires. Such a group can't be turned or repeated, and is only in the model itself or in another one with a joint.
@@ -24,6 +25,9 @@
 //   tube: path [[x, y, z], ...], radius, bend (the radius of its corners), sides, closed (a ring)
 //   cut: outline [[x, y], ...], thick, axis (z). A flat shape with thickness.
 //   beam: from, to, size [w, h], bevel
+//   skin: sections [[[x, y, z], ...], ...], one after the other, each with as many points, in the same order around. A smooth skin over them, closed
+//     at both ends, as for hulls and wings. crease: edges sharper than that many degrees stay sharp (35). faces can paint every piece
+//     on its own: '2.5' is the one from section 2 to 3 and from point 5 to 6, both from 0, and 'start' and 'end' are the ends.
 //   group: parts
 //   glow: light in the air, without a shape: radius, height (as radius if not given), color '#rrggbb', strength and flicker (0 to 1),
 //     lying: 1 if it lies on what's under it. It only lightens, and has no swatch. In flight zones, it can also burn:
@@ -33,7 +37,7 @@
 // `cutaway`: 1, for walls that only show while their front, the y+ side, faces the viewer, as in a dollhouse.
 // Parts are never changed in place: what's been worked out for one is kept by the object.
 export let RISE = Math.sqrt(3 / 2);
-export let TYPES = ['box', 'turned', 'tube', 'cut', 'beam', 'glow', 'group'];
+export let TYPES = ['box', 'turned', 'tube', 'cut', 'beam', 'skin', 'glow', 'group'];
 export let isModelName = x => typeof x === 'string' && /^[\w-]{1,60}$/.test(x);
 export let STRIDE = 13; // numbers per corner: place 3, normal 3, outward 3 (for outlines), on the swatch 2, swatch, shine
 
@@ -161,9 +165,26 @@ function beam({ from, to, size: [w, h], bevel = 0 }) {
   return box({ size: [w, long, h], bevel }).map(t => Object.assign(t.map(v => ({ ...v, at: add(middle, on([v.at[0], v.at[1], v.at[2] - h / 2])), normal: on(v.normal) })), { face: t.face }));
 }
 
+function skin({ sections, crease = 35 }) {
+  let round = sections[0].length, tris = [], last = sections.length - 1;
+  for (let i = 0; i < last; i++) for (let k = 0; k < round; k++) {
+    let m = (k + 1) % round, [a, b, c, e] = [sections[i][k], sections[i][m], sections[i + 1][m], sections[i + 1][k]];
+    // Along the shorter diagonal, which bulges less
+    for (let t of Math.hypot(...sub(a, c)) <= Math.hypot(...sub(b, e)) ? [[a, b, c], [a, c, e]] : [[a, b, e], [b, c, e]]) tris.push({ t, face: `${i}.${k}` });
+  }
+  for (let [i, face] of [[0, 'start'], [last, 'end']]) { let ring = sections[i], middle = times(ring.reduce(add), 1 / round); ring.forEach((p, k) => { let q = ring[(k + 1) % round]; tris.push({ t: i ? [middle, p, q] : [middle, q, p], face }); }); }
+  tris = tris.map(x => ({ ...x, normal: cross(sub(x.t[1], x.t[0]), sub(x.t[2], x.t[0])) })).filter(x => Math.hypot(...x.normal) > 1e-6);
+  let way = Math.sign(tris.reduce((n, { t: [a, b, c] }) => n + dot(a, cross(b, c)), 0)) || 1, key = p => p.map(n => Math.round(n * 100)).join(), there = new Map(), flat = Math.cos((crease * Math.PI) / 180);
+  for (let x of tris) { x.normal = times(x.normal, way), x.out = unit(x.normal); for (let p of x.t) { let k = key(p); if (!there.has(k)) there.set(k, []); there.get(k).push(x); } }
+  return tris.map(({ t, face, out }) => {
+    let [a, b, c] = out.map(Math.abs), uv = c >= a && c >= b ? p => [p[0], p[1]] : a >= b ? p => [p[1], -p[2]] : p => [p[0], -p[2]];
+    return Object.assign(t.map(at => ({ at, normal: unit(there.get(key(at)).filter(x => dot(x.out, out) >= flat).reduce((n, x) => add(n, x.normal), [0, 0, 0])), uv: uv(at), shine: 0 })), { face });
+  });
+}
+
 // Only a place, which goes through turns and copies like any shape. See glowsOf.
 let glow = () => { let v = { at: [0, 0, 0], normal: [0, 0, 1], uv: [0, 0], shine: 0 }; return [[v, v, v]]; };
-let SHAPES = { box, turned, tube, cut, beam, glow };
+let SHAPES = { box, turned, tube, cut, beam, skin, glow };
 let map = (list, place, way = place) => list.map(({ triangles, ...x }) => ({ ...x, triangles: triangles.map(t => Object.assign(t.map(v => ({ ...v, at: place(v.at), normal: way(v.normal) })), { face: t.face })) }));
 
 // A part's pieces: [{ triangles, part }], one for each thing that gets an outline of its own. part is the one it's a shape of.
@@ -177,6 +198,7 @@ function makePieces(part) {
   let { type, at = [0, 0, 0], rotate, repeat = [], hidden } = part;
   if (hidden) return [];
   let list = type === 'group' ? part.parts.flatMap(piecesOf) : [{ triangles: SHAPES[type](part), part }];
+  if (part.stretch) list = map(list, p => p.map((n, i) => n * part.stretch[i]), n => unit(n.map((v, i) => v / part.stretch[i]))); // only from posed
   if (rotate) list = map(list, turn(rotate));
   for (let { row, ring, radius = 0 } of repeat) {
     if (row) list = Array.from({ length: row[0] }, (_, i) => map(list, p => add(p, times(row[1], i)), n => n)).flat();
@@ -195,7 +217,8 @@ export function posed(model, pose) {
   if (!pose || !jointsOf(model).length) return model;
   let look = parts => parts.map(p => {
     if (!p.joint) return p;
-    let { name, axis = 'z', slide } = p.joint, n = withinRange(p.joint, pose[name] || 0), i = 'xyz'.indexOf(axis);
+    let { name, axis = 'z', slide, stretch } = p.joint, n = withinRange(p.joint, pose[name] || 0), i = 'xyz'.indexOf(axis);
+    if (stretch) return n > 0 ? { ...p, parts: look(p.parts).map(q => (q.type === 'glow' ? { ...q, strength: Math.min(1, ((q.strength ?? 0.6) * n) / 100) } : q)), stretch: [0, 1, 2].map(j => (i === j ? n / 100 : 1)) } : { ...p, parts: [] };
     return { ...p, parts: look(p.parts), ...(slide ? { at: (p.at || [0, 0, 0]).map((v, j) => (i === j ? v + n : v)) } : { rotate: [0, 1, 2].map(j => (i === j ? n % 360 : 0)) }) };
   });
   return { ...model, parts: look(model.parts) };
@@ -213,6 +236,9 @@ export function bonesOf(model) {
   bones.set(model, out);
   return out;
 }
+
+// What a slider for a joint goes by, and what a number of it is
+export let sliderOf = ({ name, range, slide, stretch }) => ({ name, least: range?.[0] ?? (stretch ? 0 : slide ? -100 : -180), most: range?.[1] ?? (stretch ? 150 : slide ? 100 : 180), unit: stretch ? '%' : slide ? 'px' : '°' });
 
 export let DESTROYED = 'Destroyed', INTACT = 'Intact';
 // The names of a model's states, in the order of its parts
@@ -327,6 +353,12 @@ export function cleanModel(x) {
     if (p.type === 'cut') out.outline = points(p.outline, 2, 3, `The outline of ${what}`), out.thick = number(p.thick, `The thickness of ${what}`, 0.1);
     if (p.type === 'tube') out.path = points(p.path, 3, 2, `The path of ${what}`), out.radius = number(p.radius, `The radius of ${what}`, 0.1), has('bend', n => number(n, `The bend of ${what}`, 0)), p.closed && (out.closed = true);
     if (p.type === 'beam') out.from = numbers(p.from, 3, `The start of ${what}`), out.to = numbers(p.to, 3, `The end of ${what}`), out.size = numbers(p.size, 2, `The size of ${what}`, 0.1);
+    if (p.type === 'skin') {
+      ok(Array.isArray(p.sections) && p.sections.length >= 2 && p.sections.length <= 60 && p.sections.every(s => s?.length === p.sections[0]?.length && s.length <= 64), `The sections of ${what}`);
+      out.sections = p.sections.map(s => points(s, 3, 3, `The sections of ${what}`));
+      has('crease', n => number(n, `The crease of ${what}`, 0, 180));
+      has('faces', f => { ok(typeof f === 'object', `The faces of ${what}`); return Object.fromEntries(Object.entries(f).filter(([k, v]) => /^(\d{1,2}\.\d{1,2}|start|end)$/.test(k) && v).map(([k, v]) => [k, label(v, 'A swatch')])); });
+    }
     if (['turned', 'tube'].includes(p.type)) has('sides', n => { ok(Number.isInteger(n) && n >= 3 && n <= 64, `The sides of ${what}`); return n; });
     if (['turned', 'cut'].includes(p.type)) has('axis', a => { ok(a in AXES, `The axis of ${what}`); return a; });
     if (['box', 'beam'].includes(p.type)) has('bevel', n => number(n, `The bevel of ${what}`, 0)), has('faces', f => { ok(typeof f === 'object', `The faces of ${what}`); return Object.fromEntries(Object.entries(f).filter(([k, v]) => /^[xyz][+-]$/.test(k) && v).map(([k, v]) => [k, label(v, 'A swatch')])); });
@@ -359,6 +391,7 @@ export function cleanModel(x) {
       out.joint = { name: label(j.name, its), axis: ok(j.axis === undefined || j.axis in AXES, its) || j.axis || 'z' };
       ok(out.joint.name, its);
       if (Number(j.slide)) out.joint.slide = 1;
+      else if (Number(j.stretch)) out.joint.stretch = 1;
       set('range', v => { let list = numbers(v, 2, its); ok(list[0] <= list[1], its); return list; });
       set('speed', n => number(n, its, 0, 5000)), set('every', n => number(n, its, 0.5, 600));
       if (j.idle) out.joint.idle = ok(['spin', 'sweep'].includes(j.idle), its) || j.idle;
@@ -372,7 +405,7 @@ export function cleanModel(x) {
   ok(x && typeof x === 'object' && Array.isArray(x.parts), 'This model');
   let out = { name: label(x.name || 'Model', 'Its name'), size: numbers(x.size, 3, 'Its size', 1), ...(x.outline !== undefined && { outline: number(x.outline, 'Its outline', 0, 4) }), ...(x.light !== undefined && { light: number(x.light, 'Its light', 0.2, 3) }), ...(x.soft && { soft: number(x.soft, 'Its soft light', 0, 1) }), ...(Number(x.cutaway) && { cutaway: 1 }), parts: x.parts.map(p => part(p, 0)) };
   // Repeats of repeats add up quickly, so this counts before anything is made.
-  let sum = p => { let one = p.type === 'group' ? p.parts.reduce((n, q) => n + sum(q), 0) : p.type === 'turned' ? p.outline.length * (p.sides || 20) * 2 : p.type === 'tube' ? p.path.length * (p.sides || 12) * 8 : p.type === 'cut' ? p.outline.length * 4 : 44; return (p.repeat || []).reduce((n, r) => n * (r.row?.[0] || r.ring || 2), one); };
+  let sum = p => { let one = p.type === 'group' ? p.parts.reduce((n, q) => n + sum(q), 0) : p.type === 'turned' ? p.outline.length * (p.sides || 20) * 2 : p.type === 'tube' ? p.path.length * (p.sides || 12) * 8 : p.type === 'cut' ? p.outline.length * 4 : p.type === 'skin' ? (p.sections.length + 1) * p.sections[0].length * 2 : 44; return (p.repeat || []).reduce((n, r) => n * (r.row?.[0] || r.ring || 2), one); };
   ok(out.parts.reduce((n, p) => n + sum(p), 0) <= MOST.triangles, 'The number of copies');
   return out;
 }

@@ -1,5 +1,6 @@
 // Operations for an outside program, through the bridge: everything a user can do in the zone editor (controllers/ZoneEditor.js).
 // Each is [help, function(args)]. When you add a feature for users, add its operation here too.
+import { CELL, CELLS, cellAt } from './cells.js';
 import { jointsOf } from './model.js';
 import * as tips from './tips.js';
 import * as z from './zone.js';
@@ -13,6 +14,8 @@ async function toBase64(blob) { let bytes = new Uint8Array(await blob.arrayBuffe
 // Returns run(op, args), for the bridge.
 export function zoneHarness(app) {
   let { state, actions } = app, zone = () => state.zone || fail('No zone is open. See zones.list, then zone.open or zone.new');
+  let free = () => (zone().cells ? fail('This zone is made of cells. See cell.lay and corner.set') : zone());
+  let celled = () => (zone().cells ? zone() : fail("This zone isn't made of cells. See land.shape"));
   let find = x => { let list = zone().objects.filter(o => o.id === x || (typeof x === 'string' && o.name === x)); return list.length === 1 ? list[0] : fail(list.length ? `Several are named "${x}": ${list.map(o => o.id).join(', ')}` : `There's no object ${JSON.stringify(x)}. See object.list`); };
   let spot = a => ({ x: num(a.x, 'x'), y: num(a.y, 'y') }), wide = a => num(a.radius, 'radius', 0, 100 * z.TILE);
   let tiles = a => ({ x: Math.floor(num(a.x, 'x')), y: Math.floor(num(a.y, 'y')), w: num(a.w ?? 1, 'w', 1, 1024), h: num(a.h ?? 1, 'h', 1, 1024) });
@@ -33,7 +36,7 @@ export function zoneHarness(app) {
   let ops = {
     'state.get': ['() the open zone, the camera, and what the user is doing', () => ({ page: 'zone editor', ...(state.zone ? { zone: about(), camera: app._camera, tool: state.tool, selected: state.object || null, saving: state.saving, canUndo: state.canUndo } : { zone: null, zones: state.zones }), error: state.error || undefined, touched: tips.lastTouched() || undefined })],
     'zones.list': ['() own: whether it was made or changed on this computer. project: whether it has a file in media/zones/', () => state.zones],
-    'zone.new': ['{name, size = 500} a new one, all sea. size: tiles a side, of 128 px, from 32 to 1024', async a => { Object.assign(state.setup, { name: text(a.name, 'name'), size: num(a.size ?? 500, 'size', 32, z.MOST) }); await actions.create(); return about(); }],
+    'zone.new': [`{name, size = 512, cells = true} a new one, all sea. size: tiles a side, of 128 px, from 32 to 1024. cells: its land is made of squares of ${CELL} tiles (cell.lay), as in old flight games, and not shaped freely`, async a => { Object.assign(state.setup, { name: text(a.name, 'name'), size: num(a.size ?? 512, 'size', 32, z.MOST), cells: a.cells !== false }); await actions.create(); return about(); }],
     'zone.open': ['{zone}', async a => { await actions.open(one(a.zone, state.zones.map(x => x.id), 'zone')); if (state.error) fail(state.error); return about(); }],
     'zone.close': ['() back to the list', async () => { await actions.close(); return state.zones; }],
     'zone.set': [`{name?, repeat?, sky?: ${z.SKIES.join(' | ')}, view?: tiles that one can see} repeat: the zone goes on over its edges, with itself`, a => {
@@ -52,14 +55,17 @@ export function zoneHarness(app) {
     'rooms.back': ['() to the room builder, which then answers the bridge', () => { actions.toRooms(); return {}; }],
 
     'spot.get': ['{x, y} in px: how high the land is there, its ground and piece', a => { let { x, y } = spot(a), { size } = zone(), n = z.wrap(Math.floor(y / z.TILE), size) * size + z.wrap(Math.floor(x / z.TILE), size); return { height: Math.round(z.landAt(zone(), x, y)), ground: z.GROUNDS[zone().ground[n]], ...z.pieceOf(zone().pieces[n]), tile: [Math.floor(x / z.TILE), Math.floor(y / z.TILE)] }; }],
-    'land.shape': [`{kind: ${z.BRUSHES.join(' | ')}, x, y, radius, much = 0.5, to?} in px. to: the height that level goes to`, a => { zone(); actions.sculpt({ kind: one(a.kind, z.BRUSHES, 'kind'), ...spot(a), radius: wide(a), much: num(a.much ?? 0.5, 'much', 0, 1), to: num(a.to ?? 0, 'to', -4000, 12000) }); return { height: Math.round(z.landAt(zone(), a.x, a.y)) }; }],
-    'land.island': [`{x, y, radius, height = 1200, kind: ${z.LAND.join(' | ')}, seed?} in px`, a => { zone(); actions.island({ ...spot(a), radius: wide(a), height: num(a.height ?? 1200, 'height', 50, 5000), kind: one(a.kind ?? 'hills', z.LAND, 'kind'), ...(a.seed !== undefined && { seed: num(a.seed, 'seed') }) }); return { height: Math.round(z.landAt(zone(), a.x, a.y)) }; }],
-    'land.level': ['{x, y, w, h, to?, edge = 5} in tiles, but to in px: level ground for building, with a slope around it', a => { zone(); return { height: actions.level({ ...tiles(a), ...(a.to !== undefined && { to: num(a.to, 'to', -4000, 12000) }), edge: num(a.edge ?? 5, 'edge', 0, 40) }) }; }],
-    'ground.paint': [`{ground: ${z.GROUNDS.join(' | ')}, x, y, radius} in px`, a => { zone(); actions.paint({ ground: one(a.ground, z.GROUNDS, 'ground'), ...spot(a), radius: wide(a) }); return {}; }],
+    'cell.lay': [`{kind: ${CELLS.join(' | ')}, or null for sea, x, y, w = 1, h = 1, quarter = 0} in cells of ${CELL} tiles, for zones made of them. Makes land where there's sea. Coasts go straight or cut corners by themselves`, a => { celled(); if (a.kind !== null) one(a.kind, CELLS, 'kind'); actions.layCells({ ...tiles(a), kind: a.kind, quarter: one(a.quarter ?? 0, [0, 1, 2, 3], 'quarter') }); return {}; }],
+    'cell.get': ['{x, y} in cells: its kind, and its north-west corner', a => { let { x, y } = tiles(a), n = celled().size / CELL; return { ...cellAt(zone(), x * CELL * z.TILE, y * CELL * z.TILE), corner: zone().cells.corners[z.wrap(y, n) * n + z.wrap(x, n)] }; }],
+    'corner.set': ['{x, y, to?, by?} the north-west corner of that cell, in px up. At the coast it stays flat, and at sea there are none', a => { celled(); let { x, y } = tiles(a), to = actions.raiseCorner({ x, y, ...(a.to !== undefined ? { to: num(a.to, 'to', 0, 6000) } : { by: num(a.by, 'by', -6000, 6000) }) }); return to === null ? fail("That corner is at sea") : { height: to }; }],
+    'land.shape': [`{kind: ${z.BRUSHES.join(' | ')}, x, y, radius, much = 0.5, to?} in px. to: the height that level goes to`, a => { free(); actions.sculpt({ kind: one(a.kind, z.BRUSHES, 'kind'), ...spot(a), radius: wide(a), much: num(a.much ?? 0.5, 'much', 0, 1), to: num(a.to ?? 0, 'to', -4000, 12000) }); return { height: Math.round(z.landAt(zone(), a.x, a.y)) }; }],
+    'land.island': [`{x, y, radius, height = 1200, kind: ${z.LAND.join(' | ')}, seed?} in px`, a => { free(); actions.island({ ...spot(a), radius: wide(a), height: num(a.height ?? 1200, 'height', 50, 5000), kind: one(a.kind ?? 'hills', z.LAND, 'kind'), ...(a.seed !== undefined && { seed: num(a.seed, 'seed') }) }); return { height: Math.round(z.landAt(zone(), a.x, a.y)) }; }],
+    'land.level': ['{x, y, w, h, to?, edge = 5} in tiles, but to in px: level ground for building, with a slope around it', a => { free(); return { height: actions.level({ ...tiles(a), ...(a.to !== undefined && { to: num(a.to, 'to', -4000, 12000) }), edge: num(a.edge ?? 5, 'edge', 0, 40) }) }; }],
+    'ground.paint': [`{ground: ${z.GROUNDS.join(' | ')}, x, y, radius} in px`, a => { free(); actions.paint({ ground: one(a.ground, z.GROUNDS, 'ground'), ...spot(a), radius: wide(a) }); return {}; }],
     'piece.lay': [`{piece: ${z.PIECES.join(' | ')}, or null to take away, x, y, w = 1, h = 1, quarter = 0} in tiles`, a => { zone(); if (a.piece !== null) one(a.piece, z.PIECES, 'piece'); actions.lay({ ...tiles(a), piece: a.piece, quarter: one(a.quarter ?? 0, [0, 1, 2, 3], 'quarter') }); return {}; }],
     'road.lay': ['{x, y, x2, y2, erase = false} in tiles: along x first, then y. Roads join by themselves', a => { zone(); for (let k of ['x', 'y', 'x2', 'y2']) num(a[k], k); actions.road({ x: Math.floor(a.x), y: Math.floor(a.y), x2: Math.floor(a.x2), y2: Math.floor(a.y2), erase: !!a.erase }); return {}; }],
     'runway.lay': ['{x, y, long, along = "x" | "y"} in tiles, from its north-west corner. It is 3 tiles wide, and levels the ground', a => { zone(); actions.runway({ x: Math.floor(num(a.x, 'x')), y: Math.floor(num(a.y, 'y')), long: Math.round(num(a.long, 'long', 12, 400)), along: one(a.along ?? 'x', ['x', 'y'], 'along') }); return {}; }],
-    'plants.sow': [`{kind: ${z.PLANTS.join(' | ')}, x, y, radius, thick = 0.4, seed = 1} in px. Not on steep land, the beach, or what's built`, a => { zone(); return { sown: actions.sow({ kind: one(a.kind, z.PLANTS, 'kind'), ...spot(a), radius: wide(a), thick: num(a.thick ?? 0.4, 'thick', 0, 2), seed: num(a.seed ?? 1, 'seed') }) }; }],
+    'plants.sow': [`{kind: ${z.PLANTS.join(' | ')}, x, y, radius, thick = 0.4, seed = 1} in px. Not on steep land, the beach, or what's built`, a => { free(); return { sown: actions.sow({ kind: one(a.kind, z.PLANTS, 'kind'), ...spot(a), radius: wide(a), thick: num(a.thick ?? 0.4, 'thick', 0, 2), seed: num(a.seed ?? 1, 'seed') }) }; }],
     'plants.pull': ['{x, y, radius} takes them all away there', a => { zone(); return { gone: actions.pull({ ...spot(a), radius: wide(a) }) }; }],
 
     'models.list': ['() what can be placed', () => state.models.map(m => m.id)],
@@ -82,7 +88,16 @@ export function zoneHarness(app) {
       if (a.save) actions.keepCamera();
       return app._camera;
     }],
-    'view.set': ['{tool?, grid?, grain?: 1 | 2 | 3, live?} what the user sees, not the zone. grain: how big pixels are. live: whether things move', a => { zone(); if (a.tool !== undefined) actions.setTool(one(a.tool, state.tools.map(t => t[0]), 'tool')); if (a.grid !== undefined) actions.pick('grid', !!a.grid); if (a.live !== undefined) actions.pick('live', !!a.live); if (a.grain !== undefined) actions.setGrain(one(a.grain, [1, 2, 3], 'grain')); return { tool: state.tool, grid: state.grid, grain: state.grain, live: state.live }; }],
+    'flight.set': ['{on?, hold?: [up | down | left | right | fast], seconds = 0} flies a jet from where the camera is, as Space does, with WASD as its stick and J for fast. up puts the nose down. hold: moves on by that many seconds at once, with those held. Says where it is, and its speed in km/h', async a => {
+      zone();
+      if (a.on !== undefined && !!a.on !== state.flying) await actions.toggleFlight();
+      let stick = Object.fromEntries((a.hold || []).map(k => [one(k, ['up', 'down', 'left', 'right', 'fast'], 'hold'), true])), left = Math.round(num(a.seconds ?? 0, 'seconds', 0, 120) * 60);
+      if (left && !state.flying) fail('Nobody is flying. Pass on: true');
+      for (; left > 0; left--) app._steer(stick, 1 / 60);
+      let f = app._flight;
+      return { flying: state.flying, ...(f && { speed: Math.round(f.speed), exhaust: Math.round(f.exhaust), low: f.low, jet: { yaw: Math.round(f.yaw), pitch: Math.round(f.pitch), roll: Math.round(f.roll), ahead: Math.round(f.gap) } }), camera: app._camera };
+    }],
+    'view.set': ['{tool?, grid?, grain?: 1 | 2 | 3 | ps1, live?} what the user sees, not the zone. grain: how big pixels are, or ps1 for about 240 lines. live: whether things move', a => { zone(); if (a.tool !== undefined) actions.setTool(one(a.tool, state.tools.map(t => t[0]), 'tool')); if (a.grid !== undefined) actions.pick('grid', !!a.grid); if (a.live !== undefined) actions.pick('live', !!a.live); if (a.grain !== undefined) actions.setGrain(one(a.grain, [1, 2, 3, 'ps1'], 'grain')); return { tool: state.tool, grid: state.grid, grain: state.grain, live: state.live }; }],
     'view.picture': ['{x?, y?, z?, yaw?, pitch?, roll?, fov?, w = 1280, h = 720, at = 4, settle = 6, blast?: {object, age}} a PNG (use --out) from the camera, or from anywhere else without moving it. at: seconds. settle: how many seconds guns had to move before. blast: as if that had blown up so many seconds ago', async a => {
       let camera = z.cleanCamera({ ...app._camera, ...Object.fromEntries(['x', 'y', 'z', 'yaw', 'pitch', 'roll', 'fov'].filter(k => a[k] !== undefined).map(k => [k, num(a[k], k)])) }, zone().size);
       let { canvas, triangles, things, puffs, error } = await app._picture({ camera, w: num(a.w ?? 1280, 'w', 16, 2560), h: num(a.h ?? 720, 'h', 16, 1600), t: num(a.at ?? 4, 'at', 0, 1e6), settle: num(a.settle ?? 6, 'settle', 0, 30), ...(a.blast && { blast: { ids: [find(a.blast.object).id], age: num(a.blast.age, 'age', 0, 6) } }) }), blob = await new Promise(done => canvas.toBlob(done, 'image/png'));

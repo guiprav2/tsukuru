@@ -22,5 +22,5 @@ export async function saveZone(id, zone) { await set(`zone.${id}`, zone); await 
 // Back to the project's, if there's a file for it
 export async function deleteZone(id) { await remove(`zone.${id}`); tell({ zone: id }); }
 
-// land: what's in GROUNDS, each for 4 x 4 tiles. pieces: what's in PIECES, each for one tile. One square under the other
-export async function loadGround() { let [land, pieces] = await Promise.all(['land.png', 'ground.png'].map(async file => { let img = new Image(); img.src = url(file); await img.decode(); return img; })); return { land, pieces }; }
+// land: what's in GROUNDS, as seen from high up, each for about 32 x 32 tiles. pieces: what's in PIECES, each for one tile. cells: what's in CELLS of helpers/cells.js, and the sea. One square under the other
+export async function loadGround() { let [land, pieces, cells, borders] = await Promise.all(['land.jpg', 'ground.png', 'cells.png', 'borders.png'].map(async file => { let img = new Image(); img.src = url(file); await img.decode(); return img; })); return { land, pieces, cells, borders }; }

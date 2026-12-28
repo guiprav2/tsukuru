@@ -6,11 +6,13 @@
 // Where the land is under 0, the grid is flat and shows the sea. Everything is drawn from the camera's place, not from the zone's
 // corner, which keeps numbers small, however far one flies.
 import { DESTROYED, bonesOf, glowsOf, inState, isThere, meshOf, statesOf, STRIDE } from './model.js';
+import { placeInAir } from './flight.js';
 import { flickerAt } from './space.js';
 import { framesOf, placeOf, stepJoints, through } from './turrets.js';
-import { DEEP, GROUNDS, PLANTS, TILE, facingOf, landAt, surfaceAt, wrap } from './zone.js';
+import { BUILT, CELL, CELLS, SEA, families, meetings, pieces as places } from './cells.js';
+import { DEEP, GROUNDS, PIECES, PLANTS, TILE, facingOf, landAt, surfaceAt, wrap } from './zone.js';
 
-let CELLS = 96, LEVELS = 4; // tiles across each grid, which has to be a multiple of 4
+let ACROSS = 96, LEVELS = 4; // tiles across each grid, which has to be a multiple of 4
 export let FARTHEST = 360; // tiles
 let SMALLEST = { object: 1.5, plant: 5 }; // px on the screen: what's smaller isn't drawn
 let CLOUDS = 16000; // px, how high up they are
@@ -18,27 +20,112 @@ let CLOUDS = 16000; // px, how high up they are
 // sun: where from, and its color. top, low: the sky's colors, straight up and at the horizon. sea: far down, and near the shore
 let rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), unit = v => { let n = Math.hypot(...v); return v.map(x => x / n); };
 export let LOOKS = {
-  day: { sun: unit([-0.55, -0.35, 0.72]), light: [1.12, 1.06, 0.94], shade: [0.42, 0.48, 0.58], top: rgb('#2f6fc4'), low: rgb('#bcd9ec'), deep: rgb('#0f4a78'), shallow: rgb('#37a7a8'), cloud: rgb('#ffffff'), clouds: 0.46 },
+  day: { sun: unit([-0.55, -0.35, 0.72]), light: [1.12, 1.06, 0.94], shade: [0.42, 0.48, 0.58], top: rgb('#3f6ea8'), low: rgb('#c3d3dc'), deep: rgb('#173f5f'), shallow: rgb('#3f8f92'), cloud: rgb('#ffffff'), clouds: 0.46 },
   dusk: { sun: unit([-0.86, 0.2, 0.2]), light: [1.25, 0.74, 0.42], shade: [0.4, 0.33, 0.47], top: rgb('#3a3f7d'), low: rgb('#f3a267'), deep: rgb('#2b3560'), shallow: rgb('#5f7f8d'), cloud: rgb('#ffb58a'), clouds: 0.5 },
   overcast: { sun: unit([-0.3, -0.3, 0.9]), light: [0.62, 0.64, 0.66], shade: [0.5, 0.53, 0.57], top: rgb('#8795a3'), low: rgb('#b9c2c8'), deep: rgb('#36505f'), shallow: rgb('#5f8a8c'), cloud: rgb('#dfe5ea'), clouds: 0.78 },
   night: { sun: unit([0.4, -0.5, 0.6]), light: [0.24, 0.3, 0.46], shade: [0.11, 0.14, 0.24], top: rgb('#070b1c'), low: rgb('#1c2a48'), deep: rgb('#07142a'), shallow: rgb('#143a4c'), cloud: rgb('#3a4868'), clouds: 0.42 },
+  // Those of old games: a plain sky with a band of clouds along the horizon, and one tone over everything. mist: what's far away turns into it
+  'sea air': { sun: unit([-0.55, -0.35, 0.72]), light: [1.0, 0.98, 0.92], shade: [0.3, 0.32, 0.3], top: rgb('#6f9a9c'), low: rgb('#a3c0ac'), deep: rgb('#355f66'), shallow: rgb('#497575'), cloud: rgb('#d3dfc8'), clouds: 0.5, band: 1, mist: rgb('#5d8583') },
+  'city haze': { sun: unit([-0.6, -0.3, 0.6]), light: [1.12, 1.08, 0.84], shade: [0.33, 0.33, 0.28], top: rgb('#5f665b'), low: rgb('#94937a'), deep: rgb('#2d352a'), shallow: rgb('#414b3a'), cloud: rgb('#a8a57f'), clouds: 0.5, band: 1, mist: rgb('#4d5344') },
 };
 
 let HEAD = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2DArray; precision highp usampler2D;
 uniform mat4 clip;
 uniform vec3 sun, light, shade, top, low;
-uniform float far, size, tile, time;
+uniform float far, size, tile, time, retro, band;
+uniform vec3 mist;
 uniform bool repeats;
 vec3 skyAt(vec3 d) {
   float up = max(d.z, 0.0), near = max(dot(d, sun), 0.0);
   return mix(low, top, pow(up, 0.55)) + light * (0.22 * pow(near, 6.0) + 0.25 * pow(near, 60.0)) * (1.0 - 0.5 * up);
 }
+// The 32 768 colors that games had then, with a pattern of dots in between them
+vec3 old(vec3 color, vec2 spot) {
+  if (retro < 0.5) return color;
+  ivec2 p = ivec2(spot) & 3; int dots[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+  return floor(clamp(color, 0.0, 1.0) * 31.0 + (float(dots[p.y * 4 + p.x]) + 0.5) / 16.0) / 31.0;
+}
 vec3 fogged(vec3 color, vec3 from) {
+  if (band > 0.5) return mix(color, mist, pow(smoothstep(0.12, 1.05, length(from) / far), 1.5) * 0.95);
   float d = length(from), much = smoothstep(0.25, 1.0, d / far);
   return mix(color, skyAt(normalize(vec3(from.xy, max(from.z, 0.0) + d * 0.01))), much * much * (3.0 - 2.0 * much) * 0.4 + much * 0.6);
 }
 `;
+let DOTS = 128; // how many px a cell of land gets
+let SHARED = `float dots(vec2 p) { p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 19.19); return fract(p.x * p.y * 43.7); }
+float rough(vec2 p) { vec2 i = floor(p), f = fract(p); return mix(mix(dots(i), dots(i + vec2(1, 0)), f.x), mix(dots(i + vec2(0, 1)), dots(i + 1.0), f.x), f.y); }
+float cut(vec2 f, float x, float y) { return 0.5 - abs(f.x - x) - abs(f.y - y); }
+float inland(bvec4 a, vec2 f) { // as in helpers/cells.js
+  int many = int(a.x) + int(a.y) + int(a.z) + int(a.w);
+  if (many == 4) return 1.0;
+  if (many == 0) return -1.0;
+  if (many == 1) return a.x ? cut(f, 0.0, 0.0) : a.y ? cut(f, 1.0, 0.0) : a.z ? cut(f, 0.0, 1.0) : cut(f, 1.0, 1.0);
+  if (many == 3) return -(!a.x ? cut(f, 0.0, 0.0) : !a.y ? cut(f, 1.0, 0.0) : !a.z ? cut(f, 0.0, 1.0) : cut(f, 1.0, 1.0));
+  if (a.x && a.y) return 0.5 - f.y;
+  if (a.z && a.w) return f.y - 0.5;
+  if (a.x && a.z) return 0.5 - f.x;
+  if (a.y && a.w) return f.x - 0.5;
+  return a.x ? max(cut(f, 0.0, 0.0), cut(f, 1.0, 1.0)) : max(cut(f, 1.0, 0.0), cut(f, 0.0, 1.0));
+}
+`;
+// Paints cells of land into one picture, from which they're drawn: every kind of ground, the paintings for where they meet, coasts and roads
+let BAKE = [`#version 300 es
+uniform vec4 spot; out vec2 c;
+void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1); c = spot.xy + p * spot.zw; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`, `#version 300 es
+precision highp float; precision highp int; precision highp usampler2D; precision highp sampler2DArray;
+in vec2 c; out vec4 result; uniform float size, cell; uniform usampler2D cells, pieces; uniform sampler2DArray blocks, borders, ground;
+const int FAMILY[${CELLS.length}] = int[${CELLS.length}](${families.join(', ')}), MEET[${meetings.length}] = int[${meetings.length}](${meetings.join(', ')}), PLACE[16] = int[16](${places.join(', ')});
+${SHARED}
+// Crisper than it was painted: roofs and streets get hard edges
+vec3 crisp(sampler2DArray from, vec3 at, float lod, float more) { vec3 a = textureLod(from, at, lod).rgb; return clamp(a + (a - textureLod(from, at, lod + 2.2).rgb) * more, 0.0, 1.0); }
+uvec2 cellAt(vec2 at) { return texelFetch(cells, ivec2(mod(at, vec2(size / cell))), 0).rg; }
+bool paved(uint k) { k &= 63u; return k == ${CELLS.indexOf('concrete')}u || k == ${CELLS.indexOf('port')}u; }
+bool built(uint k) { k &= 63u; return ${BUILT.map(k => `k == ${CELLS.indexOf(k)}u`).join(' || ')}; }
+vec3 groundOf(uint k) {
+  uint kind = k & 63u, q = k >> 6; bool small = kind == ${CELLS.indexOf('town')}u || kind == ${CELLS.indexOf('suburb')}u; // the others are 2 cells wide
+  vec2 p = c * (small ? 1.0 : 0.5);
+  p = q == 1u ? vec2(p.y, -p.x) : q == 2u ? -p : q == 3u ? vec2(-p.y, p.x) : p;
+  return crisp(blocks, vec3(p, float(kind)), small ? 0.6 : 0.0, built(k) ? 0.4 : 0.25);
+}
+// The ground at c as the four cells around a corner have it, with the painting for the two kinds that are nearest. With a third kind, it counts as the second one
+vec3 around(vec2 four, uint own) {
+  vec2 in4 = c - 0.5 - four; uint ks[4]; int fs[4]; float ds[4]; int fa = -1, fb = -1; float da = 9.0, db = 9.0;
+  for (int i = 0; i < 4; i++) {
+    vec2 o = vec2(i & 1, i >> 1), away = abs(in4 - o); uvec2 it = cellAt(four + o);
+    ks[i] = it.r; fs[i] = (it.g & 2u) > 0u && !paved(it.r) ? FAMILY[it.r & 63u] : -1; ds[i] = max(away.x, away.y);
+    if (fs[i] >= 0 && ds[i] < da) da = ds[i], fa = fs[i];
+  }
+  for (int i = 0; i < 4; i++) if (fs[i] >= 0 && fs[i] != fa && ds[i] < db) db = ds[i], fb = fs[i];
+  int meet = fa >= 0 && fb >= 0 ? MEET[fa * 8 + fb] : -1;
+  if (meet < 0) return groundOf(own);
+  int first = meet >= 8 ? fb : fa, mask = 0; meet &= 7;
+  for (int i = 0; i < 4; i++) if (fs[i] == first || (first == fa && fs[i] < 0)) mask |= 1 << i;
+  int place = PLACE[mask]; vec2 at = vec2(place & 3, place >> 2) + in4;
+  vec4 told = texelFetch(borders, ivec3(ivec2(mod(floor(at * 128.0), 512.0)), meet + 8), 0); float best = 9.0;
+  for (int i = 0; i < 4; i++) if (((mask >> i) & 1) == (told.g > 0.5 ? 1 : 0) && fs[i] >= 0 && ds[i] < best) best = ds[i], own = ks[i];
+  return mix(groundOf(own), crisp(borders, vec3(at / 4.0, float(meet)), 0.0, built(own) ? 0.4 : 0.25), smoothstep(0.1, 0.9, told.r));
+}
+void main() {
+  vec2 at = floor(c), f = fract(c), dot1 = floor(c * ${DOTS}.0); uvec2 mine = cellAt(at); uint own = mine.r; vec3 paint;
+  if (paved(own)) paint = groundOf(own);
+  else {
+    // Kinds without a painting reach into each other in rough lines
+    vec2 off = (vec2(rough(dot1 / 26.0), rough(dot1 / 26.0 + 37.0)) - 0.5) * 0.6 + (vec2(rough(dot1 / 7.0 + 11.0), rough(dot1 / 7.0 + 71.0)) - 0.5) * 0.22;
+    uvec2 near = cellAt(floor(c + off)); if ((near.g & 2u) > 0u && !paved(near.r)) own = near.r;
+    // Paintings of neighboring corners blend into each other
+    vec2 q = c - 0.5, edge = floor(q + 0.5), more = smoothstep(-0.05, 0.05, q - edge); paint = vec3(0.0);
+    for (int i = 0; i < 4; i++) { vec2 o = vec2(i & 1, i >> 1), w = mix(1.0 - more, more, o); if (w.x * w.y > 0.0) paint += around(edge - 1.0 + o, own) * w.x * w.y; }
+  }
+  bvec4 dry = bvec4(mine.g & 1u, cellAt(at + vec2(1, 0)).g & 1u, cellAt(at + vec2(0, 1)).g & 1u, cellAt(at + 1.0).g & 1u); float s = inland(dry, f);
+  if (built(own) ? s < 0.02 : s < 0.026) paint = built(own) ? vec3(0.53, 0.52, 0.44) : textureLod(blocks, vec3(c * 0.5, ${CELLS.indexOf('sand')}.0), 0.0).rgb * (s < 0.009 ? 0.8 : 1.0);
+  vec2 tileAt = c * cell; uint piece = texelFetch(pieces, ivec2(mod(floor(tileAt), size)), 0).r, what = piece & 63u;
+  if (what > ${PIECES.indexOf('road')}u && what <= ${PIECES.indexOf('road end') + 1}u) {
+    vec2 t = fract(tileAt); uint q = piece >> 6; t = q == 1u ? vec2(t.y, 1.0 - t.x) : q == 2u ? 1.0 - t : q == 3u ? vec2(1.0 - t.y, t.x) : t;
+    vec4 over = textureLod(ground, vec3(t, float(what) - 1.0), 4.0); paint = mix(paint, over.rgb * vec3(1.12, 1.1, 0.98), over.a * 0.85);
+  }
+  result = vec4(paint, 1.0);
+}`];
 let LAND = [HEAD + `
 layout(location = 0) in vec2 cell;
 uniform vec2 base, middle, start; uniform float step, height; uniform sampler2D heights;
@@ -50,28 +137,69 @@ float highAt(vec2 c) {
 }
 void main() {
   vec2 c = cell * step, odd = mod(cell, 2.0) * step, away = abs(c * tile + start) / (step * tile);
-  float turn = clamp((max(away.x, away.y) - ${CELLS / 2 - 14}.0) / 10.0, 0.0, 1.0), h = highAt(c);
+  float turn = clamp((max(away.x, away.y) - ${ACROSS / 2 - 14}.0) / 10.0, 0.0, 1.0), h = highAt(c);
   if (turn > 0.0 && (odd.x > 0.0 || odd.y > 0.0)) h = mix(h, (highAt(c - odd) + highAt(c + odd)) * 0.5, turn);
   at = c; from = vec3(c * tile + start, h - height);
   gl_Position = clip * vec4(from, 1.0);
 }`, HEAD + `
 in vec2 at; in vec3 from; out vec4 result;
 uniform vec2 base, middle, drift; uniform float height; uniform sampler2D heights, slopes, noise; uniform usampler2D kinds, pieces; uniform sampler2DArray ground, wide;
-uniform vec3 deep, shallow; uniform float gridded;
+uniform vec3 deep, shallow; uniform float gridded, cell; uniform usampler2D cells; uniform sampler2DArray blocks; uniform sampler2D baked;
+${SHARED}vec3 landOf(uint kind, vec2 map, vec2 dx, vec2 dy) {
+  // About 32 tiles for each picture, or 21 for a town, as many as fit around the zone without a gap. Wild land is moved here and there, so that it isn't seen to repeat
+  float often = max(1.0, floor(size / (kind < ${GROUNDS.indexOf('town')}u ? 32.0 : 21.0) + 0.5)) / size;
+  vec2 at = map * often + (kind < ${GROUNDS.indexOf('farmland')}u && texture(noise, map / 67.0).g + (texture(noise, map * 0.31).r - 0.5) * 0.12 > 0.5 ? vec2(0.37, 0.61) : vec2(0.0));
+  return textureGrad(wide, vec3(at, float(kind)), dx * often, dy * often).rgb;
+}
 uint kindAt(ivec2 c) { return texelFetch(kinds, ivec2(mod(vec2(c), size)), 0).r; }
 void main() {
   vec2 whole = middle + at, map = base + at, dx = dFdx(at), dy = dFdy(at), uv = (map + 0.5) / size;
   bool off = !repeats && (whole.x < 0.0 || whole.y < 0.0 || whole.x > size || whole.y > size);
   float h = off ? ${DEEP}.0 : texture(heights, uv).r, d = length(from);
+  // Land and sea in big cells: pictures laid side by side, coasts in straight lines, and a sea that's only a picture too
+  if (cell > 0.0) {
+    vec2 c = map / cell, f = (floor(fract(c) * ${DOTS}.0) + 0.5) / ${DOTS}.0; ivec2 at = ivec2(floor(c)), many = ivec2(size / cell + 0.5);
+    #define CELL_AT(a, b) (texelFetch(cells, ivec2(mod(vec2(at + ivec2(a, b)), vec2(many))), 0).g & 1u)
+    bvec4 dry = bvec4(CELL_AT(0, 0), CELL_AT(1, 0), CELL_AT(0, 1), CELL_AT(1, 1));
+    float s = off ? -1.0 : inland(dry, f);
+    vec3 paint = textureGrad(blocks, vec3(c * 2.0, ${CELLS.length}.0), dx / cell * 2.0, dy / cell * 2.0).rgb * 2.0 * deep;
+    if (s > 0.0) {
+      // Hardly smoothed, not even far away, as games of the time couldn't
+      float longer = max(length(dx), length(dy)), thin = min(length(dx), length(dy));
+      paint = textureLod(baked, c / vec2(many), max(0.0, log2(max(thin, longer * 0.3) / cell * ${DOTS}.0))).rgb;
+      uint piece = texelFetch(pieces, ivec2(mod(floor(map), size)), 0).r, what = piece & 63u;
+      if (piece > 0u && !(what > ${PIECES.indexOf('road')}u && what <= ${PIECES.indexOf('road end') + 1}u)) {
+        vec2 t = (floor(fract(map) * 16.0) + 0.5) / 16.0; uint q = piece >> 6;
+        t = q == 1u ? vec2(t.y, 1.0 - t.x) : q == 2u ? 1.0 - t : q == 3u ? vec2(1.0 - t.y, t.x) : t;
+        vec4 over = textureLod(ground, vec3(t, float(what) - 1.0), max(3.0, log2(longer * 90.0)));
+        paint = mix(paint, over.rgb * vec3(0.94, 0.94, 0.88), over.a);
+      }
+      vec3 n = vec3(0.0, 0.0, 1.0);
+      if (all(dry)) { // the same two triangles as in foldLand
+        #define HIGH_AT(a, b) texelFetch(heights, ivec2(mod(vec2(at + ivec2(a, b)) * cell, size)), 0).r
+        float a = HIGH_AT(0, 0), b = HIGH_AT(1, 0), e = HIGH_AT(0, 1), g = HIGH_AT(1, 1); vec2 w = fract(c);
+        vec2 up = abs(a - g) > abs(b - e) ? (w.x + w.y < 1.0 ? vec2(b - a, e - a) : vec2(g - e, g - b)) : (w.x > w.y ? vec2(b - a, g - b) : vec2(g - e, e - a));
+        n = normalize(vec3(-up / (cell * tile), 1.0));
+      }
+      paint *= shade + light * max(0.0, dot(n, sun));
+    } else if (s > -0.012 && s > -1.0) paint *= 0.72;
+    if (gridded > 0.0 && d < 40000.0) { vec2 g = abs(fract(c - 0.5) - 0.5) / max(fwidth(c), 1e-5); paint = mix(paint, vec3(1.0), (1.0 - smoothstep(0.6, 1.6, min(g.x, g.y))) * gridded); }
+    result = vec4(old(fogged(paint, from), gl_FragCoord.xy), 1.0); return;
+  }
   vec4 slope = off ? vec4(0.5, 0.5, 1.0, 1.0) : texture(slopes, uv);
   vec3 toward = from / d, color;
   if (h > 0.0 || h > -260.0) {
-    vec2 q = map - 0.5, f = fract(q); ivec2 i = ivec2(floor(q));
-    vec2 jag = texture(noise, map * 0.31).rg - 0.5;
-    f = clamp((floor(f * 32.0) + 0.5) / 32.0 + jag * 1.1, 0.0, 1.0);
-    uint kind = kindAt(i + ivec2(f.x < 0.5 ? 0 : 1, f.y < 0.5 ? 0 : 1));
-    vec2 far4 = map / 4.0 + (texture(noise, map / 41.0).g + jag.x * 0.2 > 0.5 ? vec2(0.37, 0.61) : vec2(0.0)); // so that it isn't seen to repeat
-    color = textureGrad(wide, vec3(far4, float(kind)), dx / 4.0, dy / 4.0).rgb * (0.78 + 0.28 * texture(noise, map / 23.0).r + 0.2 * texture(noise, map / 97.0).g);
+    // Kinds of ground wind into each other, and mix where they meet
+    vec2 q = map - 0.5 + (texture(noise, map * 0.045).rg - 0.5) * 2.2 + (texture(noise, map * 0.31).rg - 0.5) * 0.7, f = fract(q); ivec2 i = ivec2(floor(q)), side = ivec2(f.x < 0.5 ? 0 : 1, f.y < 0.5 ? 0 : 1);
+    vec2 close = abs(f - 0.5); ivec2 other = close.x < close.y ? ivec2(1 - side.x, side.y) : ivec2(side.x, 1 - side.y);
+    uint kind = kindAt(i + side), next = kindAt(i + other);
+    color = landOf(kind, map, dx, dy);
+    float mixed = 0.5 - 0.5 * smoothstep(0.0, 0.3, min(close.x, close.y));
+    if (next != kind && mixed > 0.0) color = mix(color, landOf(next, map, dx, dy), mixed);
+    color *= 0.86 + 0.28 * texture(noise, map / 53.0).r;
+    // Close up there's more to see than the pictures have
+    float near = 1.0 - smoothstep(500.0, 3800.0, d);
+    if (near > 0.0) color *= 1.0 + (texture(noise, map * 0.83).r - 0.5) * 0.5 * near + (texture(noise, map * 0.21).g - 0.5) * 0.3 * near;
     uint piece = texelFetch(pieces, ivec2(mod(floor(map), size)), 0).r;
     if (piece > 0u) {
       vec2 p = fract(map); uint q4 = piece >> 6;
@@ -79,6 +207,7 @@ void main() {
       else if (q4 == 2u) p = 1.0 - p, dx = -dx, dy = -dy;
       else if (q4 == 3u) p = vec2(1.0 - p.y, p.x), dx = vec2(-dx.y, dx.x), dy = vec2(-dy.y, dy.x);
       vec4 paint = textureGrad(ground, vec3(p, float(piece & 63u) - 1.0), dx, dy);
+      paint.rgb *= 0.80 + 0.36 * texture(noise, map / 7.3).r + 0.1 * texture(noise, map * 0.9).g; // stains, so that slabs don't all look the same
       color = mix(color, paint.rgb, paint.a);
     }
     vec3 n = normalize(vec3(slope.xy * 2.0 - 1.0, 0.0) + vec3(0.0, 0.0, 1.0) * sqrt(max(0.05, 1.0 - dot(slope.xy * 2.0 - 1.0, slope.xy * 2.0 - 1.0))));
@@ -113,6 +242,13 @@ in vec3 way; out vec4 result; uniform sampler2D noise; uniform vec2 clouds; unif
 float puff(vec2 p) { return texture(noise, p).r * 0.62 + texture(noise, p * 3.1 + 0.37).g * 0.38; }
 void main() {
   vec3 d = normalize(way), color = skyAt(vec3(d.xy, max(d.z, 0.01)));
+  if (band > 0.5) {
+    if (d.z < 0.0) { result = vec4(old(mist, gl_FragCoord.xy), 1.0); return; }
+    float around = atan(d.y, d.x) / 6.28319, puffs = texture(noise, vec2(around * 4.0 + clouds.x, d.z * 5.0)).r * 0.6 + texture(noise, vec2(around * 11.0, d.z * 15.0)).g * 0.4;
+    color = mix(low, top, smoothstep(0.0, 0.42, d.z));
+    color = mix(color, cloud, smoothstep(0.44, 0.62, puffs) * smoothstep(0.012, 0.035, d.z) * smoothstep(0.15, 0.075, d.z) * 0.8);
+    result = vec4(old(color, gl_FragCoord.xy), 1.0); return;
+  }
   float disc = dot(d, sun);
   color += light * smoothstep(0.9990, 0.9994, disc) * 1.4;
   if (max(light.r, light.b) < 0.6) { vec3 s = floor(d * 170.0); float star = fract(sin(dot(s, vec3(12.99, 78.23, 37.72))) * 43758.55); color += step(0.9975, star) * smoothstep(0.02, 0.3, d.z) * 0.8; }
@@ -141,7 +277,8 @@ void main() {
   vec3 n = normalize(facing); float lit = max(0.0, dot(n, sun)), gloss = pow(max(0.0, dot(n, normalize(sun - normalize(from)))), 24.0);
   float steps = floor(lit * 8.0 + 0.5) / 8.0;
   vec3 color = paint.rgb * (shade * (0.82 + 0.28 * n.z) + light * steps) + light * (gloss * 0.16 + shine * lit * 0.12);
-  result = vec4(fogged(color, from), 1.0);
+  if (band > 0.5) color = mix(color, vec3(dot(color, vec3(0.3, 0.59, 0.11))), 0.3);
+  result = vec4(old(fogged(color, from), gl_FragCoord.xy), 1.0);
 }`];
 // Shadows are the things themselves, laid down on whatever is under them, away from the sun.
 let SHADOWS = [HEAD + `
@@ -225,11 +362,11 @@ function noisePixels(n = 256) {
 
 export class ZoneView {
   // ground: { land, pieces }, from loadGround in helpers/zones.js. swatches: from helpers/models.js. Throws without WebGL 2.
-  constructor(canvas, { ground, swatches }) {
-    let gl = (this.gl = canvas.getContext('webgl2', { antialias: true, stencil: true, alpha: false, powerPreference: 'high-performance' }));
+  constructor(canvas, { ground, swatches, smooth = true }) {
+    let gl = (this.gl = canvas.getContext('webgl2', { antialias: smooth, stencil: true, alpha: false, powerPreference: 'high-performance' }));
     if (!gl) throw new Error("This browser can't show 3D (WebGL 2)");
     this.canvas = canvas;
-    this.land = this._program(LAND), this.sky = this._program(SKY), this.things = this._program(THINGS), this.shadows = this._program(SHADOWS), this.lights = this._program(LIGHTS), this.burns = this._program(BURNS), this.puffs = this._program(PUFFS);
+    this.land = this._program(LAND), this.bake = this._program(BAKE), this.sky = this._program(SKY), this.things = this._program(THINGS), this.shadows = this._program(SHADOWS), this.lights = this._program(LIGHTS), this.burns = this._program(BURNS), this.puffs = this._program(PUFFS);
     this.blasts = new Map(); // by object id, when it blew up, in the seconds that draw gets
     this.kinds = new Map(); // by model and state
     this.models = new Map();
@@ -242,16 +379,21 @@ export class ZoneView {
     let layers = (side, count, source) => {
       let texture = this._texture(gl.TEXTURE_2D_ARRAY, { wrap: gl.REPEAT, min: gl.LINEAR_MIPMAP_LINEAR, mag: gl.NEAREST }), more = gl.getExtension('EXT_texture_filter_anisotropic');
       gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, side, side, count, 0, gl.RGBA, gl.UNSIGNED_BYTE, source);
-      if (more) gl.texParameteri(gl.TEXTURE_2D_ARRAY, more.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+      if (more) gl.texParameteri(gl.TEXTURE_2D_ARRAY, more.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(12, gl.getParameter(more.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
       gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
       return texture;
     };
+    // One square at a time, so that big pictures don't need all that memory at once
     let squares = img => {
-      let side = img.naturalWidth, count = img.naturalHeight / side, page = Object.assign(document.createElement('canvas'), { width: side, height: side * count }).getContext('2d', { willReadFrequently: true });
-      page.drawImage(img, 0, 0);
-      return layers(side, count, new Uint8Array(page.getImageData(0, 0, side, side * count).data.buffer));
+      let side = img.naturalWidth, count = img.naturalHeight / side, page = Object.assign(document.createElement('canvas'), { width: side, height: side }).getContext('2d', { willReadFrequently: true });
+      let texture = layers(side, count, null);
+      for (let i = 0; i < count; i++) page.clearRect(0, 0, side, side), page.drawImage(img, 0, -i * side), gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, side, side, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(page.getImageData(0, 0, side, side).data.buffer));
+      gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+      return texture;
     };
-    this.ground = squares(ground.pieces), this.wide = squares(ground.land);
+    this.ground = squares(ground.pieces), this.wide = squares(ground.land), this.blocks = squares(ground.cells), this.borders = squares(ground.borders);
+    this.cellMap = this._texture(gl.TEXTURE_2D, { wrap: gl.REPEAT, min: gl.NEAREST, mag: gl.NEAREST });
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8UI, 1, 1, 0, gl.RG_INTEGER, gl.UNSIGNED_BYTE, new Uint8Array(4));
     this.swatches = layers(swatches.size, swatches.names.length, swatches.pixels);
     this.instances = gl.createBuffer();
     for (let [name, stride, parts] of [['puff', 36, [[4, 0], [4, 16], [1, 32]]], ['burn', 16, [[4, 0]]]]) {
@@ -289,11 +431,11 @@ export class ZoneView {
 
   // The grids share their corners. All but the innermost have a hole where the next one is, which can be at four places.
   _grid() {
-    let { gl } = this, n = CELLS + 1, corners = new Float32Array(n * n * 2), half = CELLS / 2, list = [], parts = [];
+    let { gl } = this, n = ACROSS + 1, corners = new Float32Array(n * n * 2), half = ACROSS / 2, list = [], parts = [];
     for (let i = 0; i < n * n; i++) corners[i * 2] = (i % n) - half, corners[i * 2 + 1] = Math.floor(i / n) - half;
     for (let hole of [null, [0, 0], [1, 0], [0, 1], [1, 1]]) {
       let from = list.length;
-      for (let y = 0; y < CELLS; y++) for (let x = 0; x < CELLS; x++) {
+      for (let y = 0; y < ACROSS; y++) for (let x = 0; x < ACROSS; x++) {
         if (hole && x >= half / 2 + hole[0] && x < half * 1.5 + hole[0] && y >= half / 2 + hole[1] && y < half * 1.5 + hole[1]) continue;
         let a = y * n + x;
         list.push(a, a + 1, a + n + 1, a, a + n + 1, a + n);
@@ -325,8 +467,44 @@ export class ZoneView {
     }
     if (quick || was.ground !== ground) put('kindMap', hard, gl.R8UI, gl.RED_INTEGER, gl.UNSIGNED_BYTE, ground);
     if (quick || was.pieces !== pieces) put('pieceMap', hard, gl.R8UI, gl.RED_INTEGER, gl.UNSIGNED_BYTE, pieces);
-    this.loaded = { heights, ground, pieces, sky, quick };
+    if (zone.cells && was.cells !== zone.cells) {
+      let n = size / CELL, { kinds, corners } = zone.cells;
+      gl.activeTexture(gl.TEXTURE0), gl.bindTexture(gl.TEXTURE_2D, this.cellMap), gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8UI, n, n, 0, gl.RG_INTEGER, gl.UNSIGNED_BYTE, Uint8Array.from(kinds.flatMap((k, i) => [k, (corners[i] === SEA ? 0 : 1) + ([0, 1].some(b => [0, 1].some(a => corners[((Math.floor(i / n) + b) % n) * n + (i + a) % n] !== SEA)) ? 2 : 0)])));
+    }
+    if (zone.cells) this._bake(zone);
+    this.loaded = { heights, ground, pieces, sky, quick, cells: zone.cells };
     this.zone = zone;
+  }
+
+  // Paints the land's picture again where something changed
+  _bake({ size, cells: { kinds, corners }, pieces }) {
+    let { gl } = this, n = size / CELL, was = this.painted, fresh = was?.n !== n, side = Math.min(DOTS, Math.floor(gl.getParameter(gl.MAX_TEXTURE_SIZE) / n)), stale = new Uint8Array(n * n);
+    if (fresh) {
+      if (this.baked) gl.deleteTexture(this.baked);
+      this.baked = this._texture(gl.TEXTURE_2D, { wrap: gl.REPEAT, min: gl.NEAREST_MIPMAP_NEAREST, mag: gl.NEAREST });
+      gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(n * side)) + 1, gl.RGB565, n * side, n * side);
+      this.bakery ||= gl.createFramebuffer(), stale.fill(1);
+    } else {
+      let around = k => { for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) stale[wrap(Math.floor(k / n) + b, n) * n + wrap((k % n) + a, n)] = 1; };
+      for (let k = 0; k < n * n; k++) if (kinds[k] !== was.kinds[k] || (corners[k] === SEA) !== (was.corners[k] === SEA)) around(k);
+      for (let k = 0; k < size * size; k++) if (pieces[k] !== was.pieces[k]) stale[Math.floor(Math.floor(k / size) / CELL) * n + Math.floor((k % size) / CELL)] = 1;
+    }
+    let sea = k => [0, 1].every(b => [0, 1].every(a => corners[((Math.floor(k / n) + b) % n) * n + (((k % n) + a) % n)] === SEA)), any = false, { program, to } = this.bake;
+    this.painted = { n, kinds, corners, pieces: pieces.slice() };
+    gl.useProgram(program), gl.bindVertexArray(null), gl.bindFramebuffer(gl.FRAMEBUFFER, this.bakery), gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.baked, 0);
+    gl.disable(gl.DEPTH_TEST), gl.disable(gl.BLEND), gl.disable(gl.STENCIL_TEST), gl.disable(gl.CULL_FACE), gl.disable(gl.DITHER);
+    gl.uniform1f(to.size, size), gl.uniform1f(to.cell, CELL);
+    [['cells', gl.TEXTURE_2D, this.cellMap], ['pieces', gl.TEXTURE_2D, this.pieceMap], ['blocks', gl.TEXTURE_2D_ARRAY, this.blocks], ['borders', gl.TEXTURE_2D_ARRAY, this.borders], ['ground', gl.TEXTURE_2D_ARRAY, this.ground]].forEach(([key, kind, texture], i) => { gl.activeTexture(gl.TEXTURE0 + i), gl.bindTexture(kind, texture), gl.uniform1i(to[key], i); });
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      let long = 0;
+      while (i + long < n && stale[j * n + i + long] && !sea(j * n + i + long)) long++;
+      if (!long) continue;
+      gl.viewport(i * side, j * side, long * side, side), gl.uniform4f(to.spot, i, j, long, 1), gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      i += long, any = true;
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    if (any) gl.activeTexture(gl.TEXTURE0), gl.bindTexture(gl.TEXTURE_2D, this.baked), gl.generateMipmap(gl.TEXTURE_2D);
   }
 
   // Which way the land faces, and whether the sun gets there
@@ -411,7 +589,7 @@ export class ZoneView {
   }
 
   // Draws it all. t: seconds. dt: since the last time. lines: [{ points: [[x, y, z], ...], color: [r, g, b, a] }], over everything.
-  // hidden: an object that isn't drawn. grid: 0 to 1
+  // extra: one more object, such as where one would be placed. With `way` { yaw, pitch, roll }, it's in the air, at its own z. grid: 0 to 1
   draw({ camera, t = 0, dt = 0, lines = [], grid = 0, extra }) {
     let { gl, zone, canvas } = this, look = LOOKS[zone.sky], { x, y, z } = camera, lens = this._lens(camera), { ahead, right, up, high, wide } = lens, all = zone.size * TILE, far = Math.min(FARTHEST, zone.view) * TILE;
     let near = Math.max(4, Math.min(60, (z - surfaceAt(zone, x, y)) * 0.1)), a = (far * 1.4 + near) / (far * 1.4 - near), b = (-2 * far * 1.4 * near) / (far * 1.4 - near);
@@ -419,12 +597,12 @@ export class ZoneView {
     let use = ({ program, to }) => {
       gl.useProgram(program);
       gl.uniformMatrix4fv(to.clip, false, clip);
-      for (let key of ['sun', 'light', 'shade', 'top', 'low', 'deep', 'shallow', 'cloud']) if (to[key]) gl.uniform3f(to[key], ...look[key]);
-      for (let [key, n] of [['far', far], ['size', zone.size], ['tile', TILE], ['time', t], ['height', z], ['cover', look.clouds], ['across', this.across], ['gridded', grid]]) if (to[key]) gl.uniform1f(to[key], n);
+      for (let key of ['sun', 'light', 'shade', 'top', 'low', 'deep', 'shallow', 'cloud', 'mist']) if (to[key]) gl.uniform3f(to[key], ...(look[key] || look.low));
+      for (let [key, n] of [['far', far], ['size', zone.size], ['tile', TILE], ['time', t], ['height', z], ['cover', look.clouds], ['across', this.across], ['gridded', grid], ['cell', zone.cells ? CELL : 0], ['retro', zone.cells ? 1 : 0], ['band', look.band || 0]]) if (to[key]) gl.uniform1f(to[key], n);
       if (to.repeats) gl.uniform1i(to.repeats, zone.repeat ? 1 : 0);
       if (to.drift) gl.uniform2f(to.drift, (t * 0.008) % 1, (t * 0.0053) % 1);
       let unitAt = 0;
-      for (let [key, kind, texture] of [['heights', gl.TEXTURE_2D, this.heightMap], ['slopes', gl.TEXTURE_2D, this.slopeMap], ['noise', gl.TEXTURE_2D, this.noise], ['kinds', gl.TEXTURE_2D, this.kindMap], ['pieces', gl.TEXTURE_2D, this.pieceMap], ['ground', gl.TEXTURE_2D_ARRAY, this.ground], ['wide', gl.TEXTURE_2D_ARRAY, this.wide], ['swatches', gl.TEXTURE_2D_ARRAY, this.swatches]]) {
+      for (let [key, kind, texture] of [['heights', gl.TEXTURE_2D, this.heightMap], ['slopes', gl.TEXTURE_2D, this.slopeMap], ['noise', gl.TEXTURE_2D, this.noise], ['kinds', gl.TEXTURE_2D, this.kindMap], ['pieces', gl.TEXTURE_2D, this.pieceMap], ['ground', gl.TEXTURE_2D_ARRAY, this.ground], ['wide', gl.TEXTURE_2D_ARRAY, this.wide], ['blocks', gl.TEXTURE_2D_ARRAY, this.blocks], ['baked', gl.TEXTURE_2D, this.baked], ['cells', gl.TEXTURE_2D, this.cellMap], ['swatches', gl.TEXTURE_2D_ARRAY, this.swatches]]) {
         if (!to[key]) continue;
         gl.activeTexture(gl.TEXTURE0 + unitAt), gl.bindTexture(kind, texture), gl.uniform1i(to[key], unitAt++);
       }
@@ -464,7 +642,7 @@ export class ZoneView {
     for (let o of extra ? [...zone.objects, extra] : zone.objects) {
       let kind = this._kind(o.model, o.state !== DESTROYED && o.act === 'fire' && this.joints.get(o.id)?.firing ? 'Firing' : o.state);
       if (!kind) continue;
-      let size = o.scale || 1, base = surfaceAt(zone, o.x, o.y) + (o.up || 0), joints = null;
+      let size = o.scale || 1, base = o.way ? o.z : surfaceAt(zone, o.x, o.y) + (o.up || 0), joints = null;
       if (kind.bones.length > 1) {
         this.joints.set(o.id, (joints = this._step(o, kind, camera, t, dt)));
       }
@@ -473,10 +651,12 @@ export class ZoneView {
       seen(o.x, o.y, base, (kind.radius + kind.smoky) * size, SMALLEST.object, (dx, dy, dz, d) => {
         if (kind.burnt && !o.up && landAt(zone, o.x, o.y) > 0) burns.push(dx, dy, kind.burnt * size, chance(o.id, 1));
         if (bang >= 0) bangs.push({ at: [dx, dy, dz + kind.most[2] * size * 0.3], radius: Math.min(300, Math.max(40, Math.sqrt((kind.most[0] - kind.least[0]) * (kind.most[1] - kind.least[1])) * size * 0.5)), age: bang, seed: o.id, d });
-        let frames = framesOf(kind.bones, joints?.pose || {}, placeOf(dx, dy, dz, o.turn, size));
+        let frames = framesOf(kind.bones, joints?.pose || {}, o.way ? placeInAir(dx, dy, dz, o.way, o.pivot) : placeOf(dx, dy, dz, o.turn, size));
         kind.bones.forEach((bone, i) => {
+          let much = bone.joint?.stretch ? Math.max(0, (joints?.pose[bone.joint.name] || 0) / 100) : 1; // how strong what stretches is
+          if (!much) return;
           add(bone, frames[i], d);
-          for (let g of bone.glows) if (g.flames || g.smoke) fires.push({ ...g, at: through(frames[i], g.at), radius: g.radius * size, seed: chance(o.id, g.at[0] + g.at[1] * 3), d }), g.flames && g.strength && glows.push({ ...g, at: through(frames[i], g.at), radius: g.radius * 3 * size, tall: g.radius * 3 * size, strength: g.strength * 0.4, seed: o.id });
+          for (let g of much === 1 ? bone.glows : bone.glows.map(g => ({ ...g, strength: Math.min(1, g.strength * much), radius: g.radius * Math.sqrt(much), tall: g.tall * Math.sqrt(much) }))) if (g.flames || g.smoke) fires.push({ ...g, at: through(frames[i], g.at), radius: g.radius * size, seed: chance(o.id, g.at[0] + g.at[1] * 3), d }), g.flames && g.strength && glows.push({ ...g, at: through(frames[i], g.at), radius: g.radius * 3 * size, tall: g.radius * 3 * size, strength: g.strength * 0.4, seed: o.id });
           else if (isThere(g.blink, t + (o.id % 5) * 0.4)) glows.push({ ...g, at: through(frames[i], g.at), radius: g.radius * size, tall: g.tall * size, seed: o.id }), g.muzzle && this._tracers(glows, frames[i], g, t, o.id);
         });
       });

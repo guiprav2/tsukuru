@@ -126,3 +126,30 @@ test('blinking parts take turns', async () => {
   assert.deepEqual([0, 0.3, 0.8].map(t => isThere([1, 0.75, 0.25], t)), [true, false, true]); // on into the next round
   assert.throws(() => cleanModel({ ...m, parts: [{ ...box, blink: [0, 0, 1] }] }), /can't be right/);
 });
+
+test('skins are closed, face outward, and take paint piece by piece, which moves along with more points and sections', () => {
+  let ring = (y, r) => Array.from({ length: 32 }, (_, i) => [Math.cos((i / 16) * Math.PI) * r, y, Math.sin((i / 16) * Math.PI) * r]), skin = { type: 'skin', swatch: 'a', sections: [ring(0, 10), ring(30, 10)], faces: { '0.3': 'b' } };
+  near(volume(corners(skin)), Math.PI * 3000, 80);
+  near(volume(corners({ ...skin, sections: skin.sections.toReversed() })), Math.PI * 3000, 80);
+  let painted = p => corners(p).filter(v => v[11] === 1).length;
+  assert.equal(painted(skin), 6);
+  let more = edit.addSection(skin, 0);
+  assert.deepEqual([more.sections.length, more.sections[1][0][1], more.faces], [3, 15, { '0.3': 'b', '1.3': 'b' }]);
+  assert.deepEqual(edit.removeSection(more, 1).faces, skin.faces);
+  let point = edit.addPointTo(skin, { after: 0, place: [10, 0, 1] });
+  assert.deepEqual([point.sections.map(s => s.length), point.faces], [[33, 33], { '0.4': 'b' }]);
+  near(volume(corners(edit.removePointFrom(point, 1))), volume(corners(skin)), 0.5);
+  assert.equal(cleanModel({ name: 'S', size: [9, 9, 9], parts: [{ ...skin, faces: { '0.3': 'b', nose: 'b' } }] }).parts[0].faces.nose, undefined);
+  assert.throws(() => cleanModel({ name: 'S', size: [9, 9, 9], parts: [{ ...skin, sections: [ring(0, 5), [[0, 0, 0]]] }] }));
+});
+
+import { bonesOf, posed, sliderOf } from '../helpers/model.js';
+import { framesOf, placeOf, stepJoints, through } from '../helpers/turrets.js';
+test('what stretches gets longer along its axis by its percentage, in the editor as in zones, and is gone at 0', () => {
+  let model = cleanModel({ name: 'E', size: [9, 9, 9], parts: [{ type: 'group', at: [0, -10, 5], joint: { name: 'Exhaust', axis: 'y', stretch: 1, range: [0, 200] }, parts: [{ type: 'box', size: [2, 20, 2], at: [0, -10, 0] }, { type: 'glow', at: [0, -20, 0], radius: 4, strength: 0.4 }] }] });
+  let ends = n => { let m = meshOf(posed(model, { Exhaust: n }), ['a']), ys = Array.from({ length: m.length / STRIDE }, (_, i) => m[i * STRIDE + 1]); return ys.length ? [Math.min(...ys), Math.max(...ys)] : null; };
+  assert.deepEqual([ends(100), ends(50), ends(0)], [[-30, -10], [-20, -10], null]);
+  let bones = bonesOf(model), { pose } = stepJoints({ pose: { Exhaust: 50 } }, bones), frames = framesOf(bones, pose, placeOf(0, 0, 0));
+  assert.deepEqual(through(frames[1], [0, -30, 5]).map(n => Math.round(n)), [0, -20, 5]);
+  assert.deepEqual(sliderOf(model.parts[0].joint), { name: 'Exhaust', least: 0, most: 200, unit: '%' });
+});

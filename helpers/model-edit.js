@@ -15,9 +15,10 @@ export let NEW = {
   tube: { type: 'tube', radius: 4, bend: 8, sides: 12, path: [[-16, 0, 8], [16, 0, 8], [16, 0, 32]] },
   cut: { type: 'cut', axis: 'z', thick: 6, at: [0, 0, 3], outline: [[-14, -10], [14, -10], [14, 10], [-14, 10]] },
   beam: { type: 'beam', from: [-20, 0, 4], to: [20, 0, 4], size: [6, 6], bevel: 0.8 },
+  skin: { type: 'skin', sections: [[-24, 4], [-8, 10], [10, 10], [24, 3]].map(([y, r]) => Array.from({ length: 8 }, (_, i) => [round(Math.cos((i / 4) * Math.PI) * r), y, round(12 + Math.sin((i / 4) * Math.PI) * r)])) },
   glow: { type: 'glow', at: [0, 0, 20], radius: 20, color: '#ffd98a', strength: 0.6, flicker: 0 },
 };
-export let LABELS = { box: 'Box', turned: 'Turned shape', tube: 'Tube', cut: 'Cut shape', beam: 'Beam', glow: 'Glow', group: 'Group' };
+export let LABELS = { box: 'Box', turned: 'Turned shape', tube: 'Tube', cut: 'Cut shape', beam: 'Beam', skin: 'Skin', glow: 'Glow', group: 'Group' };
 
 export let partAt = (model, path) => path.reduce((at, i) => at?.parts?.[i], model);
 
@@ -129,6 +130,7 @@ export function sizers(part) {
   if (part.type === 'glow') return [{ at: at(0, to[0]), way: AXIS.x, pull: (by, snap) => ({ ...part, radius: least(snap(part.radius + by)) }) }];
   if (part.type === 'tube') return [{ at: at(2, to[2]), way: AXIS.z, pull: (by, snap) => ({ ...part, radius: least(snap(part.radius + by)) }) }];
   if (part.type === 'cut') { let i = 'xyz'.indexOf(part.axis || 'z'); return [{ at: at(i, to[i]), way: AXIS[part.axis || 'z'], pull: (by, snap) => ({ ...part, thick: least(snap(part.thick + by * 2)) }) }]; }
+  if (part.type === 'skin') return [0, 1, 2].map(i => ({ at: at(i, to[i]), way: AXIS['xyz'[i]], pull: (by, snap) => { let long = to[i] - from[i], k = least(snap(long + by)) / (long || 1); return { ...part, sections: part.sections.map(s => s.map(p => p.with(i, round(from[i] + (p[i] - from[i]) * k)))) }; } }));
   if (part.type === 'beam') return ['from', 'to'].flatMap(end => ['x', 'y', 'z'].map(a => ({ at: part[end], way: AXIS[a], end: true, pull: (by, snap) => ({ ...part, [end]: add(part[end], times(AXIS[a], by)).map((n, i) => ('xyz'[i] === a ? round(snap(n)) : n)) }) })));
   return [];
 }
@@ -145,15 +147,39 @@ export function along(way, yaw, [dx, dy]) {
   return long < 1e-6 ? 0 : (dx * x + dy * y) / long;
 }
 
-// The points of a part that can be drawn: { key, places, names: of the numbers in each, closed, least }
-export function pointsOf(part) {
+// The points of a part that can be drawn: { key, places, names: of the numbers in each, closed, least }. A skin's are those of one of its
+// sections, by its number
+export function pointsOf(part, section = 0) {
   if (part?.type === 'turned') return { key: 'outline', places: part.outline, names: ['Out', 'Along'], closed: false, least: 2 };
   if (part?.type === 'cut') return { key: 'outline', places: part.outline, names: ['x', 'y'], closed: true, least: 3 };
+  if (part?.type === 'skin') return { key: 'sections', section: Math.min(section, part.sections.length - 1), places: part.sections[Math.min(section, part.sections.length - 1)], names: ['x', 'y', 'z'], closed: true, least: 3 };
   if (part?.type === 'tube') return { key: 'path', places: part.path, names: ['x', 'y', 'z'], closed: !!part.closed, least: 2 };
   if (part?.type === 'beam') return { key: 'ends', places: [part.from, part.to], names: ['x', 'y', 'z'], closed: false, least: 2, fixed: true };
   return null;
 }
-export let withPoints = (part, places) => (part.type === 'beam' ? { ...part, from: places[0], to: places[1] } : { ...part, [pointsOf(part).key]: places });
+// Paint goes by the numbers of sections and points, so it moves along when there's one more or less. which: 0 for sections, 1 for points
+let paintMoved = (faces, which, after, by) => faces && Object.fromEntries(Object.entries(faces).flatMap(([key, swatch]) => {
+  let at = key.split('.').map(Number), n = at[which];
+  if (at.length < 2 || n < after) return [[key, swatch]];
+  if (by < 0) return n === after ? [] : [[at.with(which, n - 1).join('.'), swatch]];
+  return (n === after ? [n, n + 1] : [n + 1]).map(m => [at.with(which, m).join('.'), swatch]);
+}));
+// One more point, or one less, which all sections of a skin get, since they need as many
+export function addPointTo(part, { after, place, section = 0 }) {
+  if (part.type !== 'skin') return withPoints(part, pointsOf(part).places.toSpliced(after + 1, 0, place));
+  return { ...part, sections: part.sections.map((s, i) => s.toSpliced(after + 1, 0, i === section ? place : s[after].map((n, j) => round((n + s[(after + 1) % s.length][j]) / 2)))), ...(part.faces && { faces: paintMoved(part.faces, 1, after, 1) }) };
+}
+export function removePointFrom(part, point) {
+  if (part.type !== 'skin') return withPoints(part, pointsOf(part).places.toSpliced(point, 1));
+  return { ...part, sections: part.sections.map(s => s.toSpliced(point, 1)), ...(part.faces && { faces: paintMoved(part.faces, 1, point, -1) }) };
+}
+// One more section after that one, halfway to the next, or past the end. Or without that one
+export function addSection(part, after) {
+  let a = part.sections[after], b = part.sections[after + 1], before = part.sections[after - 1];
+  return { ...part, sections: part.sections.toSpliced(after + 1, 0, a.map((p, i) => p.map((n, j) => round(b ? (n + b[i][j]) / 2 : n * 2 - before[i][j])))), ...(part.faces && { faces: b ? paintMoved(part.faces, 0, after, 1) : part.faces }) };
+}
+export let removeSection = (part, n) => ({ ...part, sections: part.sections.toSpliced(n, 1), ...(part.faces && { faces: paintMoved(part.faces, 0, n, -1) }) });
+export let withPoints = (part, places, section = 0) => (part.type === 'skin' ? { ...part, sections: part.sections.with(section, places) } : part.type === 'beam' ? { ...part, from: places[0], to: places[1] } : { ...part, [pointsOf(part).key]: places });
 
 // A square of a picture as a swatch that tiles: pixels in, pixels out, RGBA, size by size. even: takes out what's only light
 // and shadow. Its edges fade into the opposite ones.

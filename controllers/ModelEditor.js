@@ -2,7 +2,7 @@
 // the same to outside programs.
 import { startBridge, stopBridge } from '../helpers/bridge.js';
 import { DIRS, loadCharacter } from '../helpers/characters.js';
-import { RISE, cleanModel, frameOf, inState, jointsOf, posed, statesOf } from '../helpers/model.js';
+import { RISE, cleanModel, frameOf, inState, jointsOf, posed, statesOf, sliderOf } from '../helpers/model.js';
 import * as edit from '../helpers/model-edit.js';
 import { modelHarness } from '../helpers/model-harness.js';
 import { SWATCH, deleteModel, deleteSwatch, listModels, loadModel, newModelId, loadPictures, loadSwatches, saveModel, savePictures, saveSwatch } from '../helpers/models.js';
@@ -24,6 +24,7 @@ export default class ModelEditor {
     selected: [], // paths, see helpers/model-edit.js
     rows: [], // the list of parts
     sections: [], // what can be set on what's selected: { title, fields: [{ label, value, path, step }], repeat }
+    section: 0, // of a skin, whose points show
     points: null, // of the outline or path that's selected: { names, x, y: which numbers are across and up }
     point: 0,
     plane: 'top', // from where a path is drawn: top, front or side
@@ -128,7 +129,7 @@ export default class ModelEditor {
   _refresh() {
     let { model, state = this.state } = this.state;
     if (!model) return;
-    let states = statesOf(model), joints = jointsOf(model).map(({ joint: j }) => ({ name: j.name, least: j.range?.[0] ?? (j.slide ? -100 : -180), most: j.range?.[1] ?? (j.slide ? 100 : 180), unit: j.slide ? 'px' : '°', value: this.state.pose[j.name] || 0 }));
+    let states = statesOf(model), joints = jointsOf(model).map(({ joint: j }) => ({ ...sliderOf(j), value: this.state.pose[j.name] || 0 }));
     if (JSON.stringify(joints.map(({ value, ...j }) => j)) === JSON.stringify(state.joints.map(({ value, ...j }) => j))) joints.forEach((j, i) => Object.assign(state.joints[i], j)); else state.joints = joints;
     if (!states.includes(state.shown)) state.shown = states[0] || '';
     state.canUndo = this._undo.length;
@@ -138,7 +139,8 @@ export default class ModelEditor {
     state.canRedo = this._redo.length;
     state.selected = state.selected.filter(p => edit.partAt(model, p));
     state.rows = edit.rowsOf(model.parts, p => !this._closed.has(p.name || '')).map(r => ({ ...r, open: !this._closed.has(r.part.name || '') }));
-    let part = state.part(), points = edit.pointsOf(part);
+    let part = state.part(), points = edit.pointsOf(part, this.state.section);
+    if (points?.section !== undefined) state.section = points.section;
     let [x, y] = part?.type === 'turned' || part?.type === 'cut' ? [0, 1] : { top: [0, 1], front: [0, 2], side: [1, 2] }[state.plane];
     state.points = points && { ...points, x, y };
     state.point = clamp(state.point, 0, Math.max(0, (points?.places.length || 1) - 1));
@@ -170,6 +172,7 @@ export default class ModelEditor {
     if (part.type === 'tube') list.push({ title: 'Tube', closes: true, fields: [field('Radius', ['radius'], part.radius), field('Bend', ['bend'], part.bend ?? part.radius * 1.5), field('Sides', ['sides'], part.sides ?? 12, { step: 1 })] });
     if (part.type === 'turned') list.push({ title: 'Around', axis: true, fields: [field('Sides', ['sides'], part.sides ?? 20, { step: 1 })] });
     if (part.type === 'cut') list.push({ title: 'Through', axis: true, fields: [field('Thick', ['thick'], part.thick)] });
+    if (part.type === 'skin') list.push({ title: `Section ${points.section + 1} of ${part.sections.length}`, fields: [field('Which', ['section'], points.section + 1, { step: 1 }), field('How many', ['howMany'], part.sections.length, { step: 1 }), field('Crease', ['crease'], part.crease ?? 35, { step: 5 })] });
     if (part.type === 'glow') list.push({ title: 'Light', color: part.color || '#ffd98a', fields: [field('Radius', ['radius'], part.radius), field('Height', ['height'], part.height ?? part.radius), field('Strength', ['strength'], part.strength ?? 0.6, { step: 0.05 }), field('Flames', ['flames'], part.flames ?? 0, { step: 0.1 }), field('Smoke', ['smoke'], part.smoke ?? 0, { step: 0.1 }), field('Flicker', ['flicker'], part.flicker ?? 0, { step: 0.05 }), field('Lies flat', ['lying'], part.lying ?? 0, { step: 1 })] });
     if (points) list.push({ title: `Point ${point + 1} of ${points.places.length}`, drawn: true, fields: points.names.map((n, i) => field(n, ['point', i], points.places[point][i])) });
     (part.repeat || []).forEach((r, i) => {
@@ -380,7 +383,7 @@ export default class ModelEditor {
 
   _setPoint(place, group) {
     let { point } = this.state;
-    this._set(p => { if (p.type === 'turned') place[0] = Math.max(0, place[0]); return edit.withPoints(p, edit.pointsOf(p).places.with(point, place)); }, { group });
+    this._set(p => { if (p.type === 'turned') place[0] = Math.max(0, place[0]); let { section } = this.state; return edit.withPoints(p, edit.pointsOf(p, section).places.with(point, place), section); }, { group });
   }
 
   async _readSwatches() {
@@ -560,6 +563,11 @@ export default class ModelEditor {
       if (!Number.isFinite(n)) return this._refresh();
       if (path[1] === 'range') { let { range } = this.state.part().joint; return this.actions.setJoint({ range: (range || [path[2] ? -90 : n, path[2] ? n : 90]).with(path[2], n) }); }
       if (path[0] === 'point') return this._setPoint(this.state.points.places[this.state.point].with(path[1], n));
+      if (path[0] === 'section') { this.state.section = clamp(Math.round(n) - 1, 0, this.state.part().sections.length - 1); this._fit = null; return this._refresh(); }
+      if (path[0] === 'howMany') { // more go after the section that shows, and fewer take that one away
+        let { section } = this.state, more = Math.round(n) - this.state.part().sections.length;
+        return this._set(p => { for (let i = 0; i < Math.min(60, Math.abs(more)); i++) if (more > 0 && p.sections.length < 60) p = edit.addSection(p, section); else if (more < 0 && p.sections.length > 2) p = edit.removeSection(p, Math.min(section, p.sections.length - 1)); return p; });
+      }
       let next = p => { let whole = { at: [0, 0, 0], rotate: [0, 0, 0], shift: [0, 0], blink: [1, 0, 0.5] }[path[0]]; if (path[0] === 'blink' && path[1] === 0 && n <= 0) { let { blink, ...rest } = p; return rest; } return put(whole ? { ...p, [path[0]]: p[path[0]] || whole } : p, path, ['sides', 'ring'].includes(path.at(-1)) || (path[2] === 'row' && path[3] === 0) ? Math.round(n) : n); };
       try {
         let changed = selected.length ? edit.changePart(model, selected[0], next) : next(model);
@@ -604,11 +612,11 @@ export default class ModelEditor {
       let a = points.places[after], b = points.places[(after + 1) % points.places.length] || a, last = !points.closed && after === points.places.length - 1;
       let next = last ? a.map((n, i) => (i === points.x ? n + 8 : n)) : a.map((n, i) => this._snap((n + b[i]) / 2));
       if (place) next = next.with(points.x, place[0]).with(points.y, place[1]);
-      this._set(p => edit.withPoints(p, points.places.toSpliced(after + 1, 0, next)));
+      this._set(p => edit.addPointTo(p, { after, place: next, section: this.state.section }));
       this.state.point = after + 1;
       this._refresh();
     },
-    removePoint: () => { let { points, point } = this.state; if (points && !points.fixed && points.places.length > points.least) this._set(p => edit.withPoints(p, points.places.toSpliced(point, 1))); },
+    removePoint: () => { let { points, point } = this.state; if (points && !points.fixed && points.places.length > points.least) this._set(p => edit.removePointFrom(p, point)); },
 
     // Paints what's selected, or whatever gets clicked from now on. '' stops.
     pickBrush: name => {
@@ -617,9 +625,9 @@ export default class ModelEditor {
       this._dirty = true;
     },
     toggleFace: () => { this.state.onlyFace = !this.state.onlyFace; },
-    // path: of a part, or several. A group's parts all get it. face: of a box or beam, like 'z+', for only that one
+    // path: of a part, or several. A group's parts all get it. face: of a box or beam, like 'z+', or a piece of a skin, like '2.5', for only that one
     paint: (paths, swatch, face) => {
-      let all = p => { if (p.type === 'glow') return p; if (p.type === 'group') return { ...p, parts: p.parts.map(all) }; if (face && ['box', 'beam'].includes(p.type)) return { ...p, faces: { ...p.faces, [face]: swatch } }; let { faces, ...rest } = p; return { ...rest, swatch }; };
+      let all = p => { if (p.type === 'glow') return p; if (p.type === 'group') return { ...p, parts: p.parts.map(all) }; if (face && ['box', 'beam', 'skin'].includes(p.type)) return { ...p, faces: { ...p.faces, [face]: swatch } }; let { faces, ...rest } = p; return { ...rest, swatch }; };
       this._change((Array.isArray(paths[0]) ? paths : [paths]).reduce((m, path) => edit.changePart(m, path, all), this.state.model));
     },
     quarter: () => this._set(p => ({ ...p, quarter: ((p.quarter || 0) + 1) % 4 })),

@@ -4,6 +4,7 @@
 // A zone is { name, size: tiles a side, repeat, sky, view, camera, heights, ground, pieces, objects, plants }.
 //   Places are in px: x to the east, y to the south, z up from the sea's surface. A tile is 128 px, and stands for about 10 m.
 //   heights  Int16Array, one for each tile's north-west corner, in px. Under 0 is under water. The last ones join the first ones.
+//   cells    only for land made of cells (helpers/cells.js), which heights then come from, and ground isn't used
 //   ground   Uint8Array, one for each tile: which of GROUNDS
 //   pieces   Uint8Array, one for each tile: 0 for none, or the number in PIECES + 1, plus 64 for each quarter that it's turned
 //   objects  [{ id, model, x, y, turn, up?, scale?, state?, name?, act?, pose? }], turn in degrees, clockwise. At 0 the front is south.
@@ -12,11 +13,13 @@
 //   repeat   whether the zone goes on over its edges, with itself, so that one can fly on in any direction
 //   view     how far one can see, in tiles
 // Arrays of an open zone are never changed in place, except by a stroke in the editor, which works on its own copy.
+import { cleanCells } from './cells.js';
+
 export let TILE = 128, MOST = 1024, DEEP = -700, VERSION = 1;
-export let GROUNDS = ['seabed', 'sand', 'grass', 'dry grass', 'woods', 'dirt', 'rock', 'cliff', 'dark rock', 'snow', 'scrub', 'palm grove'];
-export let PIECES = ['concrete', 'worn concrete', 'runway', 'runway edge', 'runway line', 'threshold', 'number 09', 'number 27', 'touchdown', 'taxiway', 'taxi line', 'taxi corner', 'helipad', 'road', 'road corner', 'road tee', 'road cross', 'road end', 'hazard', 'parking', 'scorch', 'green field', 'gold field', 'plowed field', 'orchard', 'houses', 'gardens', 'warehouses', 'city block'];
+export let GROUNDS = ['seabed', 'sand', 'grass', 'dry grass', 'woods', 'dirt', 'rock', 'cliff', 'dark rock', 'snow', 'scrub', 'jungle', 'farmland', 'town', 'city'];
+export let PIECES = ['concrete', 'worn concrete', 'runway', 'runway edge', 'runway line', 'threshold', 'number 09', 'number 27', 'touchdown', 'taxiway', 'taxi line', 'taxi corner', 'helipad', 'road', 'road corner', 'road tee', 'road cross', 'road end', 'hazard', 'parking', 'scorch'];
 export let PLANTS = ['palm', 'pine', 'bush', 'boulder'];
-export let SKIES = ['day', 'dusk', 'overcast', 'night'];
+export let SKIES = ['day', 'dusk', 'overcast', 'night', 'sea air', 'city haze'];
 export let ACTS = ['still', 'idle', 'track', 'fire'];
 export let LAND = ['hills', 'mountain', 'volcano', 'atoll', 'flat'];
 
@@ -131,13 +134,13 @@ export function levelArea(zone, { x, y, w, h, to, edge = 5 }) {
 export function growGround(zone, { x = 0, y = 0, w = zone.size, h = zone.size, dark = false, seed = 5 } = {}) {
   let { heights, ground, size } = zone;
   for (let b = y; b < y + h; b++) for (let a = x; a < x + w; a++) {
-    let [i, j] = [wrap(a, size), wrap(b, size)], n = j * size + i, high = heights[n], steep = slopeAt(zone, i, j), one = rough(i / 9, j / 9, seed), two = rough(i / 6, j / 6, seed + 40), name;
+    let [i, j] = [wrap(a, size), wrap(b, size)], n = j * size + i, high = heights[n], steep = slopeAt(zone, i, j), one = rough(i / 24, j / 24, seed), two = rough(i / 15, j / 15, seed + 40), name;
     if (high < -90) name = 'seabed';
     else if (high < 62 + one * 50 && steep < 0.7) name = 'sand';
     else if (steep > 0.85) name = dark ? 'dark rock' : 'cliff';
     else if (steep > 0.55 || high > 2900) name = dark ? 'dark rock' : 'rock';
     else if (dark && high > 500 + one * 900) name = 'dark rock';
-    else name = one > 0.54 ? (high < 230 ? 'palm grove' : 'woods') : one > 0.49 ? 'scrub' : two > 0.58 ? 'dry grass' : two < 0.31 ? 'dirt' : 'grass';
+    else name = one > 0.5 ? (high < 190 ? 'jungle' : 'woods') : one > 0.455 ? 'scrub' : two > 0.57 ? 'dry grass' : two < 0.27 ? 'dirt' : 'grass';
     ground[n] = GROUNDS.indexOf(name);
   }
 }
@@ -236,7 +239,7 @@ export function cleanZone(z) {
   ok(Array.isArray(z.objects) && z.objects.length <= 3000 && Array.isArray(z.plants) && z.plants.length <= 30000, 'What stands in the zone');
   let ids = new Set(), objects = z.objects.map(o => {
     ok(Number.isInteger(o.id) && !ids.has(o.id) && /^[\w-]{1,60}$/.test(o.model), 'An object'), ids.add(o.id);
-    ok(o.act === undefined || ACTS.includes(o.act), `What ${o.model} does`);
+    ok(o.act == null || ACTS.includes(o.act), `What ${o.model} does`);
     return {
       id: o.id, model: o.model, x: number(o.x, 'A place', 0, all), y: number(o.y, 'A place', 0, all), turn: number(o.turn ?? 0, 'A turn', -360, 360),
       ...(o.up && { up: number(o.up, 'A height', -5000, 12000) }), ...(o.scale && o.scale !== 1 && { scale: number(o.scale, 'A scale', 0.1, 10) }), ...(o.name && { name: text(o.name, 'A name') }), ...(o.state && { state: text(o.state, 'A state') }), ...(o.act && o.act !== 'still' && { act: o.act }),
@@ -244,7 +247,7 @@ export function cleanZone(z) {
     };
   });
   let plants = z.plants.map(p => { ok(Array.isArray(p) && p.length === 5 && PLANTS[p[0]], 'A plant'); return [p[0], number(p[1], 'A plant', 0, all), number(p[2], 'A plant', 0, all), number(p[3], 'A plant', -360, 360), number(p[4], 'A plant', 0.1, 10)]; });
-  return { name: text(z.name || 'Zone', 'The name'), size: z.size, repeat: z.repeat !== false, sky: SKIES.includes(z.sky) ? z.sky : 'day', view: clamp(Math.round(Number(z.view) || 260), 40, 380), camera: cleanCamera(z.camera, z.size), heights: z.heights, ground: z.ground, pieces: z.pieces, objects, plants };
+  return { name: text(z.name || 'Zone', 'The name'), size: z.size, repeat: z.repeat !== false, sky: SKIES.includes(z.sky) ? z.sky : 'day', view: clamp(Math.round(Number(z.view) || 260), 40, 380), ...(z.cells && { cells: cleanCells(z.cells, z.size) }), camera: cleanCamera(z.camera, z.size), heights: z.heights, ground: z.ground, pieces: z.pieces, objects, plants };
 }
 export let CEILING = 14000;
 export function cleanCamera(c = {}, size = 500) {

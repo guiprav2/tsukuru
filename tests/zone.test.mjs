@@ -96,3 +96,44 @@ test("an island's shallows never end in a straight line", async () => {
     for (let k = -edge; k <= edge; k++) for (let [i, j] of [[k, edge], [k, -edge], [edge, k], [-edge, k]]) assert.equal(zone.heights[(64 + j) * 128 + 64 + i], DEEP, kind);
   }
 });
+
+test('land made of cells: straight coasts, flat hillsides, and files', async () => {
+  let c = await import('../helpers/cells.js'), { TILE, landAt, newZone, packZone, unpackZone } = await import('../helpers/zone.js'), px = c.CELL * TILE;
+  let zone = newZone({ name: 'x', size: 128 }); zone.cells = c.newCells(128), c.foldLand(zone);
+  assert.ok(zone.heights.every(h => h < 0));
+  c.layCells(zone, { x: 2, y: 2, w: 3, h: 3, kind: 'forest' });
+  assert.ok(landAt(zone, 3.5 * px, 3.5 * px) > 0);
+  assert.deepEqual([1.6, 1.4].map(n => landAt(zone, 3.5 * px, n * px) > 0), [true, false]); // halfway to the next corner
+  assert.deepEqual([1.8, 1.6].map(n => landAt(zone, n * px, n * px) > 0), [true, false]); // corners are cut off
+  assert.equal(c.cellAt(zone, 1.8 * px, 3 * px).kind, 'forest');
+  assert.equal(c.raiseCorner(zone, { x: 0, y: 0, by: 100 }), null);
+  c.raiseCorner(zone, { x: 2, y: 2, to: 900 }), assert.ok(landAt(zone, 2 * px, 2 * px) < 10); // stays flat at the coast
+  c.raiseCorner(zone, { x: 3, y: 3, to: 800 }), assert.equal(landAt(zone, 3 * px, 3 * px), 800);
+  let again = await unpackZone(JSON.parse(JSON.stringify(await packZone(zone))));
+  assert.deepEqual([again.cells, again.heights], [zone.cells, zone.heights]);
+  c.layCells(zone, { x: 2, y: 2, w: 3, h: 3, kind: null });
+  assert.ok(zone.heights.every(h => h < 0));
+  assert.throws(() => c.cleanCells({ kinds: [1], corners: [1] }, 128));
+});
+
+test('things that stand still can be saved and opened again', async () => {
+  let { cleanZone, newZone } = await import('../helpers/zone.js'), zone = newZone({ name: 'x', size: 64 });
+  zone.objects = [{ id: 1, model: 'house', x: 10, y: 10, turn: 0, act: null }];
+  let [o] = cleanZone(zone).objects;
+  assert.equal(o.model, 'house'), assert.ok(!o.act);
+});
+
+test('every way that two kinds of ground can meet has its painting', async () => {
+  let { CELLS, PAIRS, families, meetings, pieces } = await import('../helpers/cells.js');
+  assert.equal(new Set(pieces).size, 16);
+  assert.equal(families.length, CELLS.length);
+  let family = k => families[CELLS.indexOf(k)];
+  PAIRS.forEach(([a, b], i) => { assert.equal(meetings[family(a) * 8 + family(b)], i); assert.equal(meetings[family(b) * 8 + family(a)], i + 8); });
+  assert.equal(meetings[family('city') * 8 + family('woods')], 0); // as towns do
+});
+
+test('the view loads, and its shaders have no words that are reserved', async () => {
+  await import('../helpers/zone-view.js');
+  let { readFile } = await import('node:fs/promises'), code = await readFile(new URL('../helpers/zone-view.js', import.meta.url), 'utf8');
+  assert.equal(code.match(/\b(?:float|int|uint|bool|[iu]?vec[234])\s+(?:long|short|double|half|fixed|input|output|filter|sample|patch|active|common)\b/), null);
+});

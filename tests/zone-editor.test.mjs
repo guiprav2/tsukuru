@@ -10,7 +10,7 @@ let { TILE, landAt, newZone, pieceOf } = await import('../helpers/zone.js');
 // Looks straight down at the middle, with a canvas of 1000 x 1000
 function setup() {
   let app = new ZoneEditor(), { state } = app, zone = newZone({ name: 'Trial', size: 64 }), view = Object.create(ZoneView.prototype), middle = 32 * TILE;
-  Object.assign(view, { zone, canvas: { width: 1000, height: 1000 }, load: z => (view.zone = z), setModels() {}, _kind: () => ({ least: [-60, -60, 0], most: [60, 60, 120], bones: [], radius: 100 }) });
+  Object.assign(view, { zone, canvas: { width: 1000, height: 1000, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1000, height: 1000 }) }, load: z => (view.zone = z), setModels() {}, _kind: () => ({ least: [-60, -60, 0], most: [60, 60, 120], bones: [], radius: 100 }) });
   Object.assign(state, { zone, id: 'trial' });
   Object.assign(app, { _view: view, _camera: { x: middle, y: middle, z: 3000, yaw: 0, pitch: -89.9, roll: 0, fov: 60 }, _host: { clientHeight: 1000, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1000, height: 1000 }) }, _save() {}, _drawMap() {} });
   let at = (x, y, more) => ({ clientX: x, clientY: y, button: 0, preventDefault() {}, target: { closest: s => s === '[data-zone]' }, ...more });
@@ -90,4 +90,23 @@ test('things are blown up and repaired, one step each', async () => {
   assert.equal('state' in state.object, false);
   assert.deepEqual(app.actions.blowUp([b.id]), []);
   assert.match(state.error, /no wreckage/);
+});
+
+test('Space flies and stops, WASD and the arrows are the stick meanwhile, and undo stays as it was', async () => {
+  let { app, state, middle } = setup(), key = (code, more) => app._key({ code, key: code, preventDefault() {}, target: {}, ...more });
+  app._need = async () => {};
+  app.actions.aim({ z: 3000, pitch: 0, yaw: 0 });
+  key('Space'), key('Space', { repeat: true });
+  assert.ok(state.flying);
+  for (let i = 0; i < 120; i++) app._fly(1 / 60);
+  assert.ok(app._camera.y < middle - 1000 && app._camera.x === middle);
+  key('KeyD'), key('KeyJ');
+  for (let i = 0; i < 60; i++) app._fly(1 / 60);
+  assert.ok(app._camera.yaw > 5 && app._flight.speed > 300);
+  app._keyUp({ code: 'KeyD' }), app._keyUp({ code: 'KeyJ' }), key('ArrowUp');
+  for (let i = 0; i < 30; i++) app._fly(1 / 60);
+  assert.ok(app._camera.pitch < -3);
+  app._keyUp({ code: 'ArrowUp' }), key('Space');
+  assert.ok(!state.flying && !app._flight && app._camera.roll === 0 && state.canUndo === 0);
+  clearTimeout(app._telling);
 });
