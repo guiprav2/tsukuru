@@ -7,7 +7,7 @@
 //
 // Places are in the room's px: x and y on the floor, z up. On paintings, turned by an angle around the floor's middle,
 // they're at (u - v, (u + v) / 2 - z). How near they are is as in helpers/lens.js: 1 px toward the viewer on each of them adds 3.
-import { STRIDE, blinksOf, glowsOf, isThere, meshOf, stand } from './model.js';
+import { STRIDE, blinksOf, coatsOf, glowsOf, isThere, meshOf, stand } from './model.js';
 import { DEEP, lensOf } from './lens.js';
 import { heightAt } from './view.js';
 
@@ -20,7 +20,7 @@ let FADE = 350; // ms
 let area = points => points.reduce((sum, [x, y], i) => { let [a, b] = points[(i + 1) % points.length]; return sum + x * b - y * a; }, 0);
 
 // Whether a model's front, its y+ side, faces the viewer. turn: the view's cosine and sine
-export let showsFront = (facing = 0, [cos, sin]) => { let [c, s] = QUARTERS[facing], [x, y] = [-s, c]; return cos * x - sin * y + (sin * x + cos * y) > 0.01; };
+export let showsFront = (facing = 0, [cos, sin], spin = 0) => { let a = ((facing * 90 + spin) * Math.PI) / 180, [c, s] = spin ? [Math.cos(a), Math.sin(a)] : QUARTERS[facing], [x, y] = [-s, c]; return cos * x - sin * y + (sin * x + cos * y) > 0.01; };
 
 // A box's faces that can be seen from above, each { points: four [x, y, z], clockwise from outside, normal: [x, y] or
 // [0, 0] for tops, dark, seen }, where seen has a bit for each side of the room that it can be seen from: 1 << side.
@@ -100,11 +100,11 @@ void main() {
 // Things with a shape of their own (helpers/model.js). They're drawn twice: a little bigger, dark and inside out, which leaves
 // an outline around every part, and then as they are. The light always comes from the upper left of the picture.
 let MODELS = [HEAD + `
-layout(location = 0) in vec3 place; layout(location = 1) in vec3 normal; layout(location = 2) in vec3 outward; layout(location = 3) in vec4 look; // on the swatch, which, shine
+layout(location = 0) in vec3 place; layout(location = 1) in vec3 normal; layout(location = 2) in vec3 outward; layout(location = 3) in vec4 look; layout(location = 4) in float its; // on the swatch, which, shine; its own brightness
 uniform float outline, ground;
-out vec3 facing; out vec2 uv; flat out float swatch; out float shine; out float height;
+out vec3 facing; out vec2 uv; flat out float swatch; out float shine; out float height; out float own;
 void main() {
-  vec4 p = seen(place); vec3 o = turnedBy(outward, turn);
+  own = its; vec4 p = seen(place); vec3 o = turnedBy(outward, turn);
   vec2 away = vec2((o.x - o.y) * HALF, (o.x + o.y) * HALF * tilt.x - o.z * tilt.y);
   if (outline > 0.0) p = moved(p, away / max(length(away), 0.001) * outline * max(p.w, 1.0), -1.5);
   facing = turnedBy(normal, turn); uv = look.xy; swatch = look.z; shine = look.w; height = (place.z - ground) / 1.2247;
@@ -112,7 +112,7 @@ void main() {
 }`, `#version 300 es
 precision highp float; precision highp int; precision highp sampler2DArray;
 uniform vec2 tilt;
-in vec3 facing; in vec2 uv; flat in float swatch; in float shine; in float height;
+in vec3 facing; in vec2 uv; flat in float swatch; in float shine; in float height; in float own;
 uniform sampler2DArray swatches; uniform float outline, alpha, across, bright, soft;
 out vec4 result;
 const float ORDER[16] = float[](0., 8., 2., 10., 12., 4., 14., 6., 3., 11., 1., 9., 15., 7., 13., 5.);
@@ -127,10 +127,23 @@ void main() {
   vec3 n = normalize(facing), sun = normalize(vec3(-0.05, 0.62, 0.78));
   float lit = max(0.0, dot(n, sun)), gloss = pow(max(0.0, dot(n, normalize(sun + vec3(vec2(tilt.y * 0.70710678), tilt.x)))), 28.0);
   float light = (mix(0.34, 0.76, soft) + mix(1.2, 0.55, soft) * pow(lit, 1.3) + 0.12 * max(0.0, -0.7 * n.y - 0.2 * n.x)) * mix(0.72 + 0.28 * min(1.0, height / 22.0), 1.0, soft);
-  light *= bright;
+  light *= bright * own;
   light = (floor(light * 9.0 + dither * 0.2) + 0.6) / 9.0;
   color *= light * (1.0 + max(0.0, 1.0 - light) * vec3(-0.18, 0.0, 0.12) + max(0.0, light - 1.0) * vec3(0.1, 0.0, -0.12));
   result = vec4(color + (gloss * 0.3 + shine * lit * lit * 0.32) * vec3(1.0, 0.93, 0.74), 1.0);
+}`];
+// The same with a painting, smooth, and cut out along the edges of leaves
+let PAINTED = [MODELS[0], `#version 300 es
+precision highp float; precision highp int;
+in vec3 facing; in vec2 uv; in float height; in float own; flat in float swatch; in float shine;
+uniform sampler2D painting; uniform float alpha, bright, soft; uniform bool leaves; out vec4 result;
+const float ORDER[16] = float[](0., 8., 2., 10., 12., 4., 14., 6., 3., 11., 1., 9., 15., 7., 13., 5.);
+void main() {
+  if (alpha <= ORDER[(int(gl_FragCoord.y) % 4) * 4 + int(gl_FragCoord.x) % 4] / 16.0) discard;
+  vec4 c = texture(painting, uv / 64.0);
+  if (leaves && c.a < 0.45) discard;
+  vec3 n = normalize(facing); float lit = max(0.0, dot(n, normalize(vec3(-0.05, 0.62, 0.78)))), light = (mix(0.52, 0.8, soft) + mix(0.72, 0.4, soft) * lit) * bright * own;
+  result = vec4(c.rgb * light * (1.0 + max(0.0, 1.0 - light) * vec3(-0.12, 0.0, 0.08)), 1.0);
 }`];
 // Light in the air. It's added to what's behind it, and also tints that, or it wouldn't show on anything white. In a few steps, with a dither between them, like the models' own light.
 let GLOWS = [HEAD + `
@@ -187,6 +200,8 @@ export class Space {
     this.figures = this._program(FIGURES);
     this.shapes = this._program(MODELS);
     this.glows = this._program(GLOWS);
+    this.coats = this._program(PAINTED);
+    this.paintings = new Map(); // by image
     this.models = [];
     this.textures = new Map(); // by image, canvas or sheet
     this.groups = [];
@@ -305,13 +320,14 @@ export class Space {
     }
     this.models = boxes.map(({ rect, start, model }) => {
       let split = blinksOf(model), meshes = split.map(s => stand(meshOf(s.model, swatches.names), model, rect)), corners = 0;
-      let pieces = meshes.map((m, i) => { let from = corners; corners += m.length / STRIDE; return { blink: split[i].blink, from, count: m.length / STRIDE }; }), mesh = new Float32Array(corners * STRIDE);
-      meshes.forEach((m, i) => mesh.set(m, pieces[i].from * STRIDE));
+      let coats = meshes.flatMap((m, i) => coatsOf(m, swatches.names).map(c => ({ ...c, blink: split[i].blink })));
+      let pieces = coats.map(({ mesh, ...c }) => { let from = corners; corners += mesh.length / STRIDE; return { ...c, from, count: mesh.length / STRIDE }; }), mesh = new Float32Array(corners * STRIDE);
+      coats.forEach((c, i) => mesh.set(c.mesh, pieces[i].from * STRIDE));
       let array = gl.createVertexArray(), buffer = gl.createBuffer(), key = `${model.name} ${rect.x} ${rect.y} ${start}`;
       gl.bindVertexArray(array);
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
       gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.STATIC_DRAW);
-      for (let [i, n, from] of [[0, 3, 0], [1, 3, 3], [2, 3, 6], [3, 4, 9]]) gl.enableVertexAttribArray(i), gl.vertexAttribPointer(i, n, gl.FLOAT, false, STRIDE * 4, from * 4);
+      for (let [i, n, from] of [[0, 3, 0], [1, 3, 3], [2, 3, 6], [3, 4, 9], [4, 1, 13]]) gl.enableVertexAttribArray(i), gl.vertexAttribPointer(i, n, gl.FLOAT, false, STRIDE * 4, from * 4);
       // Where its glows are, and next to that 1 px further, for how much bigger or smaller it stands there
       let glows = split.flatMap(({ blink, model }) => glowsOf(model).map(g => ({ ...g, blink }))), spots = new Float32Array(glows.length * STRIDE * 2);
       glows.forEach(({ at }, i) => { spots.set(at, i * STRIDE * 2); spots.set([at[0] + 1, at[1], at[2]], (i * 2 + 1) * STRIDE); });
@@ -327,7 +343,7 @@ export class Space {
   _models(lens, t) {
     let { gl } = this, shown = this.models.filter(m => m.alpha > 0), { to } = this.shapes;
     if (!shown.length) return;
-    let shadows = shown.filter(m => m.alpha === 1).map(({ soft, rect: { x, y, w, h, under, bottom } }) => ({ source: soft > 0.4 ? this.softShadow : this.shadow, corners: [[x - 7, y - 7, 0, 0], [x + w + 7, y - 7, 1, 0], [x + w + 7, y + h + 7, 1, 1], [x - 7, y + h + 7, 0, 1]].map(([px, py, u, v]) => [px, py, under || bottom || 0, 0, 0, 1, u, v]) }));
+    let shadows = shown.filter(m => m.alpha === 1 && !m.rect.bare).map(({ soft, rect: { x, y, w, h, under, bottom } }) => ({ source: soft > 0.4 ? this.softShadow : this.shadow, corners: [[x - 7, y - 7, 0, 0], [x + w + 7, y - 7, 1, 0], [x + w + 7, y + h + 7, 1, 1], [x - 7, y + h + 7, 0, 1]].map(([px, py, u, v]) => [px, py, under || bottom || 0, 0, 0, 1, u, v]) }));
     this._use(lens, this.shapes);
     gl.disable(gl.BLEND);
     gl.enable(gl.CULL_FACE);
@@ -341,13 +357,39 @@ export class Space {
       gl.uniform1f(to.ground, m.rect.under || m.rect.bottom || 0);
       gl.uniform1f(to.bright, m.light);
       gl.uniform1f(to.soft, m.soft);
-      for (let [outline, side] of [[m.outline, gl.FRONT], [0, gl.BACK]]) (outline || side === gl.BACK) && (gl.uniform1f(to.outline, outline), gl.cullFace(side), m.pieces.forEach(p => isThere(p.blink, t) && gl.drawArrays(gl.TRIANGLES, p.from, p.count)));
+      for (let [outline, side] of [[m.outline, gl.FRONT], [0, gl.BACK]]) (outline || side === gl.BACK) && (gl.uniform1f(to.outline, outline), gl.cullFace(side), m.pieces.forEach(p => (outline ? !p.card : !p.painting) && isThere(p.blink, t) && gl.drawArrays(gl.TRIANGLES, p.from, p.count)));
     }
+    this._coats(shown, lens, t);
     gl.cullFace(gl.BACK);
     // After what they fall on, which can be other models, and without getting in the way of what's drawn later
     gl.depthMask(false);
     this._quads(shadows, lens);
     gl.depthMask(true);
+  }
+
+  // What's painted with whole paintings
+  _coats(shown, lens, t) {
+    let { gl } = this, { to } = this.coats, names = new Set(shown.flatMap(m => m.pieces.map(p => p.painting).filter(Boolean)));
+    if (!names.size) return;
+    let { paintings } = this.swatches.from, of = new Map([...names].map(n => [n, paintings?.get(n) && this._painting(paintings.get(n))]));
+    this._use(lens, this.coats);
+    gl.disable(gl.CULL_FACE), gl.activeTexture(gl.TEXTURE0), gl.uniform1i(to.painting, 0), gl.uniform1f(to.outline, 0);
+    for (let m of shown) {
+      gl.bindVertexArray(m.array), gl.uniform1f(to.alpha, m.alpha), gl.uniform1f(to.ground, 0), gl.uniform1f(to.bright, m.light), gl.uniform1f(to.soft, m.soft);
+      for (let p of m.pieces) if (of.get(p.painting) && isThere(p.blink, t)) gl.uniform1i(to.leaves, p.card), gl.bindTexture(gl.TEXTURE_2D, of.get(p.painting)), gl.drawArrays(gl.TRIANGLES, p.from, p.count);
+    }
+    gl.enable(gl.CULL_FACE);
+  }
+  _painting(img) {
+    let { gl } = this;
+    if (!this.paintings.has(img)) {
+      let x = gl.createTexture(), sharp = gl.getExtension('EXT_texture_filter_anisotropic');
+      gl.activeTexture(gl.TEXTURE0), gl.bindTexture(gl.TEXTURE_2D, x), gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false), gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img), gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR), gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      if (sharp) gl.texParameteri(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+      this.paintings.set(img, x);
+    }
+    return this.paintings.get(img);
   }
 
   // Whether anything that shows moves by itself

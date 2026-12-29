@@ -120,11 +120,38 @@
               wf-onclick="post('roomBuilder.pickView', 'isometric')"
               value=""
             >
-              <i class="nf nf-fa-cube text-xs"></i>Isometric
+              <i class="nf nf-fa-cube text-xs"></i>Isometric</button
+            ><button
+              type="button"
+              title="Rooms with 4, 6 or 8 walls that repeat, to walk through. It can't be changed later"
+              class="flex h-full min-w-0 flex-1 items-center justify-center gap-2 rounded px-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+              wf-class="{{state.roomBuilder.setup.view === 'maze' ? 'bg-stone-900 text-white' : 'hover:bg-white'}}"
+              wf-onclick="post('roomBuilder.pickView', 'maze')"
+              value=""
+            >
+              <i class="nf nf-fa-sitemap text-xs"></i>Maze
+            </button>
+          </div>
+          <div
+            wf-if="state.roomBuilder.setup.view === 'maze'"
+            title="How many walls each room has. It can't be changed later"
+            class="Setup-walls mt-3 flex h-10 items-center gap-0.5 rounded bg-stone-200 p-0.5 font-semibold"
+          >
+            <button
+              wf-map="n of state.roomBuilder.wallCounts"
+              type="button"
+              class="h-full min-w-0 flex-1 rounded px-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+              wf-class="{{state.roomBuilder.setup.walls === n ? 'bg-stone-900 text-white' : 'hover:bg-white'}}"
+              wf-onclick="post('roomBuilder.pickWalls', n)"
+              value=""
+            >
+              <span class="block max-w-full truncate">{{n}} walls</span>
             </button>
           </div>
           <div class="mt-3 flex gap-3">
-            <label class="flex-1 min-w-0 font-semibold"
+            <label
+              class="flex-1 min-w-0 font-semibold"
+              wf-if="state.roomBuilder.setup.view !== 'maze'"
               >Width
               <input
                 type="number"
@@ -166,7 +193,7 @@
             </label>
           </div>
           <label
-            wf-if="state.roomBuilder.setup.view === 'isometric'"
+            wf-if="state.roomBuilder.setup.view !== ''"
             title="Space in the picture over the floor's far corner, for walls and tall things. It can't be changed later"
             class="mt-3 block font-semibold"
             >Space above the floor, px<input
@@ -386,6 +413,12 @@
             </div>
           </div>
         </div>
+        <div
+          wf-if="state.roomBuilder.walking"
+          class="Maze-walk fixed inset-0 z-10 touch-none select-none overflow-hidden bg-stone-900"
+          wf-onattach="post('roomBuilder.mountWalk', _1)"
+          wf-ondetach="post('roomBuilder.unmountWalk', _1)"
+        ></div>
         <div
           data-toolbar=""
           class="fixed left-4 top-4 z-20 flex max-w-[calc(100vw-18rem)] flex-wrap items-center gap-2"
@@ -655,6 +688,32 @@
                 </div>
               </div>
             </div>
+          </div>
+          <div wf-if="state.roomBuilder.maze" class="flex items-center gap-2">
+            <button
+              type="button"
+              role="switch"
+              title="See the maze from inside. Up and down arrows go to the next and previous room, left and right turn"
+              class="View-walk flex h-8 items-center gap-1.5 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px active:shadow-[0_1px_0_#78716c] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+              wf-class="{{state.roomBuilder.walking ? 'bg-stone-900 text-white' : 'bg-stone-200 hover:bg-white'}}"
+              wf-onclick="post('roomBuilder.toggleWalking')"
+              value=""
+            >
+              <i class="nf nf-fa-street_view text-xs"></i>Walk</button
+            ><button
+              wf-if="state.roomBuilder.walking"
+              type="button"
+              title="Back to where the maze begins"
+              class="flex h-8 items-center rounded bg-stone-200 px-3 font-semibold shadow-[0_2px_0_#78716c] hover:bg-white cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+              wf-onclick="post('roomBuilder.walkHome')"
+              value=""
+            >
+              <i class="nf nf-fa-home text-xs"></i></button
+            ><span
+              wf-if="state.roomBuilder.walking"
+              class="rounded bg-stone-900/70 px-2 py-1 text-sm text-white"
+              >↑ ↓ rooms · ← → turn · drag to look · Esc</span
+            >
           </div>
           <div class="menu relative">
             <button
@@ -1727,8 +1786,22 @@
                     wf-onclick="post('roomBuilder.setModel', rect.model, (rect.facing || 0) + 1)"
                     value=""
                   >
-                    <i class="nf nf-fa-rotate_right text-xs"></i>
-                  </button>
+                    <i class="nf nf-fa-rotate_right text-xs"></i></button
+                  ><label
+                    title="Turn the model by any angle, in degrees clockwise from above, on top of the quarters"
+                    class="Model-spin flex items-center gap-0.5"
+                    ><input
+                      type="number"
+                      min="-360"
+                      max="360"
+                      step="5"
+                      class="h-7 w-14 rounded bg-stone-100 px-1.5 tabular-nums disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-amber-500"
+                      wf-disabled="!rect.model"
+                      wf-onattach="_1.value = rect.spin || 0"
+                      wf-onchange="post('roomBuilder.setSpin', event.target.value)"
+                      value=""
+                    />°</label
+                  >
                 </div>
                 <button
                   type="button"
@@ -1764,6 +1837,302 @@
             </button>
           </div>
         </aside>
+        <div
+          wf-if="state.roomBuilder.maze"
+          class="Maze-panel fixed bottom-4 left-4 z-20 flex max-h-[calc(100dvh-8rem)] w-72 flex-col gap-2 overflow-y-auto rounded-md bg-white p-2 text-sm shadow-lg"
+        >
+          <div class="flex shrink-0 items-center gap-1 pl-1">
+            <h2 class="text-base font-semibold">Maze</h2>
+            <span class="min-w-0 flex-1 truncate pl-1 text-stone-500"
+              >{{state.roomBuilder.mazeInfo.rooms}} rooms</span
+            >
+            <button
+              wf-map="t of state.roomBuilder.mazeTools"
+              type="button"
+              wf-title="t[1]"
+              class="size-7 rounded cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+              wf-class="{{state.roomBuilder.mazeTool === t[0] ? 'bg-stone-900 text-white' : 'hover:bg-black/10'}}"
+              wf-onclick="post('roomBuilder.pickMazeTool', t[0])"
+              value=""
+            >
+              <i class="nf text-xs" wf-class="{{t[2]}}"></i>
+            </button>
+          </div>
+          <div
+            class="Maze-plan relative h-56 shrink-0 overflow-hidden rounded bg-stone-800"
+          >
+            <canvas
+              class="absolute left-0 top-0 touch-none cursor-pointer"
+              wf-onattach="post('roomBuilder.mountPlan', _1)"
+              wf-ondetach="post('roomBuilder.unmountPlan', _1)"
+            ></canvas>
+          </div>
+          <div
+            wf-if="state.roomBuilder.mazeInfo.loose || state.roomBuilder.mazeInfo.unreached"
+            class="px-1 text-xs text-stone-500"
+          >
+            <span class="line-clamp-2"
+              >{{state.roomBuilder.mazeInfo.loose}} open walls lead nowhere.
+              {{state.roomBuilder.mazeInfo.unreached}} rooms can't be
+              reached.</span
+            >
+          </div>
+          <div class="flex flex-wrap gap-1">
+            <button
+              type="button"
+              title="Turns what's in the picked room by one wall. Its open and closed walls stay where they are"
+              class="flex h-7 items-center justify-center gap-1.5 rounded bg-stone-200 px-2 font-semibold hover:bg-stone-300 cursor-pointer disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-2 focus-visible:outline-amber-500"
+              wf-disabled="!state.roomBuilder.mazeInfo.room"
+              wf-onclick="post('roomBuilder.turnMazeRoom', 1)"
+              value=""
+            >
+              <i class="nf nf-fa-rotate_right text-xs"></i>Turn</button
+            ><button
+              type="button"
+              title="Closes the picked room's walls that lead nowhere"
+              class="flex h-7 items-center justify-center gap-1.5 rounded bg-stone-200 px-2 font-semibold hover:bg-stone-300 cursor-pointer disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-2 focus-visible:outline-amber-500"
+              wf-disabled="!state.roomBuilder.mazeInfo.room"
+              wf-onclick="post('roomBuilder.closeLoose', false)"
+              value=""
+            >
+              Close loose</button
+            ><button
+              type="button"
+              title="Closes every wall that leads nowhere"
+              class="flex h-7 items-center justify-center gap-1.5 rounded bg-stone-200 px-2 font-semibold hover:bg-stone-300 cursor-pointer disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-2 focus-visible:outline-amber-500"
+              wf-disabled="!state.roomBuilder.mazeInfo.loose"
+              wf-onclick="post('roomBuilder.closeLoose', true)"
+              value=""
+            >
+              Close all loose</button
+            ><button
+              type="button"
+              title="The maze begins in the picked room"
+              class="flex h-7 items-center justify-center gap-1.5 rounded bg-stone-200 px-2 font-semibold hover:bg-stone-300 cursor-pointer disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-2 focus-visible:outline-amber-500"
+              wf-disabled="!state.roomBuilder.mazeInfo.room"
+              wf-onclick="post('roomBuilder.startHere')"
+              value=""
+            >
+              Start here</button
+            ><button
+              type="button"
+              title="Removes the picked room from the maze. Its subroom stays"
+              class="flex h-7 items-center justify-center gap-1.5 rounded bg-stone-200 px-2 font-semibold hover:bg-stone-300 cursor-pointer disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-2 focus-visible:outline-amber-500"
+              wf-disabled="!state.roomBuilder.mazeInfo.room || state.roomBuilder.mazeInfo.rooms &lt; 2"
+              wf-onclick="post('roomBuilder.removeMazeRoom')"
+              value=""
+            >
+              Remove
+            </button>
+          </div>
+          <div class="border-t border-stone-200 pt-2">
+            <div class="px-1 pb-1 font-semibold">Subrooms</div>
+            <div
+              wf-map="t of state.roomBuilder.subrooms"
+              class="flex h-8 items-center gap-2 rounded px-1"
+              wf-class="{{t.id === state.roomBuilder.subroom ? 'bg-amber-200' : 'hover:bg-stone-100'}}"
+            >
+              <button
+                type="button"
+                title="Edit this subroom. All its rooms change together"
+                class="flex h-full min-w-0 flex-1 items-center gap-2 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                wf-onclick="post('roomBuilder.pickSubroom', t.id)"
+                value=""
+              >
+                <span
+                  class="size-3 shrink-0 rounded-full"
+                  wf-onattach="_1.style.background = t.color"
+                ></span
+                ><span class="min-w-0 max-w-40 flex-1 truncate">{{t.name}}</span
+                ><span
+                  class="max-w-8 shrink-0 truncate tabular-nums text-stone-500"
+                  >{{t.rooms}}</span
+                ></button
+              ><button
+                type="button"
+                title="Use it for the picked room"
+                class="size-6 shrink-0 rounded hover:bg-black/10 cursor-pointer disabled:invisible focus-visible:outline-2 focus-visible:outline-amber-500"
+                wf-disabled="t.id === state.roomBuilder.subroom || !state.roomBuilder.mazeInfo.room"
+                wf-onclick="post('roomBuilder.assignSubroom', t.id)"
+                value=""
+              >
+                <i class="nf nf-fa-check text-xs"></i></button
+              ><button
+                type="button"
+                title="Delete it: no room uses it"
+                class="size-6 shrink-0 rounded hover:bg-black/10 cursor-pointer disabled:invisible focus-visible:outline-2 focus-visible:outline-amber-500"
+                wf-disabled="t.rooms || state.roomBuilder.subrooms.length &lt; 2"
+                wf-onclick="post('roomBuilder.removeSubroom', t.id)"
+                value=""
+              >
+                <i class="nf nf-fa-close text-xs"></i>
+              </button>
+            </div>
+            <button
+              type="button"
+              title="The picked room gets a subroom of its own: the same at first, but it no longer changes with the others"
+              class="Maze-new-subroom mt-1 flex h-8 w-full items-center justify-center gap-2 rounded bg-stone-900 font-semibold text-white hover:bg-stone-700 cursor-pointer disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-2 focus-visible:outline-amber-500"
+              wf-disabled="!state.roomBuilder.mazeInfo.room"
+              wf-onclick="post('roomBuilder.makeSubroom')"
+              value=""
+            >
+              <i class="nf nf-fa-clone text-xs"></i>Make new subroom
+            </button>
+          </div>
+          <div class="flex flex-col gap-1.5 border-t border-stone-200 pt-2">
+            <label
+              wf-map="t of state.roomBuilder.subrooms.filter(t =&gt; t.id === state.roomBuilder.subroom)"
+              class="flex items-center gap-1.5"
+              ><span class="w-14 shrink-0">Name</span
+              ><input
+                type="text"
+                maxlength="60"
+                class="h-7 min-w-0 flex-1 rounded bg-stone-100 px-1.5 focus-visible:outline-2 focus-visible:outline-amber-500"
+                wf-value="t.name"
+                wf-onchange="post('roomBuilder.nameSubroom', t.name)"
+                value=""
+            /></label>
+            <div class="flex items-center gap-1.5">
+              <span class="w-14 shrink-0">Floor</span
+              ><select
+                title="A painting for the floor of all its rooms"
+                data-what="ground"
+                class="h-7 min-w-0 flex-1 cursor-pointer rounded bg-stone-100 px-1 focus-visible:outline-2 focus-visible:outline-amber-500"
+                wf-onattach="post('roomBuilder.mountPicker', _1)"
+                wf-onchange="post('roomBuilder.setSubroom', { ground: event.target.value })"
+                value=""
+              ></select>
+            </div>
+            <div class="px-1 pt-1 font-semibold">Walls</div>
+            <div class="flex gap-1">
+              <div
+                wf-map="s of state.roomBuilder.mazeSides"
+                class="flex min-w-0 flex-1 flex-col overflow-hidden rounded bg-stone-100"
+              >
+                <button
+                  type="button"
+                  title="Choose this wall's models, below"
+                  class="h-6 text-xs font-semibold cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-amber-500"
+                  wf-class="{{state.roomBuilder.mazeWall === s.own || state.roomBuilder.mazeWall === 'all' ? 'bg-amber-200' : 'hover:bg-stone-200'}}"
+                  wf-onclick="post('roomBuilder.pickWall', s.own)"
+                  value=""
+                >
+                  <span class="block max-w-full truncate"
+                    >{{s.name}}</span
+                  ></button
+                ><button
+                  type="button"
+                  title="Opens or closes this wall, only of the picked room and the one behind it"
+                  class="h-6 cursor-pointer hover:bg-stone-200 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-amber-500"
+                  wf-class="{{s.loose ? 'text-orange-600' : ''}}"
+                  wf-onclick="post('roomBuilder.toggleDoor', s.side)"
+                  value=""
+                >
+                  <i
+                    class="nf text-xs"
+                    wf-class="{{s.open ? 'nf-fa-unlock_alt' : 'nf-fa-lock'}}"
+                  ></i>
+                </button>
+              </div>
+              <button
+                type="button"
+                title="Choose the models of all its walls at once"
+                class="w-9 rounded text-xs font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                wf-class="{{state.roomBuilder.mazeWall === 'all' ? 'bg-amber-200' : 'bg-stone-100 hover:bg-stone-200'}}"
+                wf-onclick="post('roomBuilder.pickWall', 'all')"
+                value=""
+              >
+                All
+              </button>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="w-14 shrink-0">Open</span
+              ><select
+                title="The 3D model that stands there while the wall is open"
+                data-what="open"
+                class="h-7 min-w-0 flex-1 cursor-pointer rounded bg-stone-100 px-1 focus-visible:outline-2 focus-visible:outline-amber-500"
+                wf-onattach="post('roomBuilder.mountPicker', _1)"
+                wf-onchange="post('roomBuilder.setWall', 'open', event.target.value)"
+                value=""
+              ></select
+              ><button
+                type="button"
+                title="Edit this model"
+                class="size-7 shrink-0 rounded hover:bg-black/10 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                wf-onclick="post('roomBuilder.editWall', 'open')"
+                value=""
+              >
+                <i class="nf nf-fa-pencil text-xs"></i>
+              </button>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="w-14 shrink-0">Closed</span
+              ><select
+                title="The 3D model that stands there while the wall is closed"
+                data-what="closed"
+                class="h-7 min-w-0 flex-1 cursor-pointer rounded bg-stone-100 px-1 focus-visible:outline-2 focus-visible:outline-amber-500"
+                wf-onattach="post('roomBuilder.mountPicker', _1)"
+                wf-onchange="post('roomBuilder.setWall', 'closed', event.target.value)"
+                value=""
+              ></select
+              ><button
+                type="button"
+                title="Edit this model"
+                class="size-7 shrink-0 rounded hover:bg-black/10 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                wf-onclick="post('roomBuilder.editWall', 'closed')"
+                value=""
+              >
+                <i class="nf nf-fa-pencil text-xs"></i>
+              </button>
+            </div>
+          </div>
+          <div class="flex flex-col gap-1.5 border-t border-stone-200 pt-2">
+            <div class="px-1 font-semibold">Whole maze</div>
+            <div class="flex items-center gap-1.5">
+              <span class="w-14 shrink-0">Look</span
+              ><select
+                title="Its light and mist, seen from inside"
+                data-what="look"
+                class="h-7 min-w-0 flex-1 cursor-pointer rounded bg-stone-100 px-1 focus-visible:outline-2 focus-visible:outline-amber-500"
+                wf-onattach="post('roomBuilder.mountPicker', _1)"
+                wf-onchange="post('roomBuilder.setMaze', { look: event.target.value })"
+                value=""
+              ></select>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="w-14 shrink-0">Around</span
+              ><select
+                title="The ground between and around all rooms"
+                data-what="mazeGround"
+                class="h-7 min-w-0 flex-1 cursor-pointer rounded bg-stone-100 px-1 focus-visible:outline-2 focus-visible:outline-amber-500"
+                wf-onattach="post('roomBuilder.mountPicker', _1)"
+                wf-onchange="post('roomBuilder.setMaze', { ground: event.target.value })"
+                value=""
+              ></select>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button
+                type="button"
+                title="Opens and closes walls by chance, so that all rooms can be reached"
+                class="flex h-7 items-center justify-center gap-1.5 rounded bg-stone-200 px-2 font-semibold hover:bg-stone-300 cursor-pointer disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-2 focus-visible:outline-amber-500 flex-1"
+                wf-onclick="post('roomBuilder.weaveMaze')"
+                value=""
+              >
+                <i class="nf nf-fa-random text-xs"></i>Weave</button
+              ><label
+                class="flex items-center gap-1.5"
+                title="How many more ways stay open, for going around in circles"
+                >Loops, %<input
+                  type="number"
+                  min="0"
+                  max="100"
+                  class="h-7 w-14 rounded bg-stone-100 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500"
+                  wf-value="state.roomBuilder.mazeLoops"
+                  value=""
+              /></label>
+            </div>
+          </div>
+        </div>
       </div>
       <div
         wf-if="state.roomBuilder.error"

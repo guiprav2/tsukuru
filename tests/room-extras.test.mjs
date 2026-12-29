@@ -12,3 +12,16 @@ test('only what is right is kept', () => {
   assert.deepEqual(cleanExtras({ name: ' Door ', onaction: 'game/actions/door.js', ontouch: 'https://x.example/a.js', onlook: '../a.js', params: { to: 'inn' }, when: 'a &', evil: 1 }),
     { name: 'Door', onaction: 'game/actions/door.js', params: { to: 'inn' } });
 });
+
+test('a box that gets another model gets that one\'s states, but keeps its own pictures', async () => {
+  let { statesFor } = await import('../helpers/room-extras.js'), blank = names => names.map(name => ({ name, image: null, solid: 10 })), box = { w: 10, h: 20 };
+  assert.deepEqual(statesFor(box, 'chest', ['Closed', 'Open']), { states: blank(['Closed', 'Open']), state: 0 });
+  assert.deepEqual(statesFor({ ...box, model: 'lamp', states: blank(['Off', 'On']), state: 1 }, 'chest', ['Closed', 'Open']), { states: blank(['Closed', 'Open']), state: 0 });
+  assert.equal(statesFor({ ...box, model: 'chest', states: blank(['Closed', 'Open']), state: 1 }, 'moon', ['Closed', 'Open']).state, 1);
+  assert.equal(statesFor({ ...box, model: 'lamp', states: blank(['Off', 'On']), state: 1 }, undefined, []), null);
+  let { stateFor } = await import('../helpers/room-extras.js');
+  assert.equal(stateFor({ states: blank(['Off', 'On']), state: 1 }, ['Closed', 'Open']), undefined);
+  assert.equal(stateFor({ states: blank(['On', 'Broken']), state: 1 }, ['On']), 'Broken'); // with nothing of its own, on purpose
+  let own = { states: [{ name: 'Up', image: 3, solid: 5 }], state: 0 };
+  assert.deepEqual(statesFor({ ...box, model: 'lamp', ...own }, 'chest', ['Closed', 'Open']), own);
+});

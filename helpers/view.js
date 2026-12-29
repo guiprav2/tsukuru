@@ -2,7 +2,7 @@
 // rectangles, characters, what's solid and what's touched are all on it. Seen top-down, the picture is the same thing.
 // In an isometric room the floor is turned by 45° and pressed to half its height, so a tile is a diamond twice as wide
 // as it's high, with x going down to the right and y down to the left. Images, effects and the camera go by the picture.
-import { sizeOf } from './room-format.js';
+import { sizeOf, isIso } from './room-format.js';
 
 let HALF = Math.SQRT1_2;
 let FLAT = { down: [0, 1], right: [1, 0], up: [0, -1], left: [-1, 0] };
@@ -13,9 +13,14 @@ let TURNED = { down: [HALF, HALF], right: [HALF, -HALF], up: [-HALF, -HALF], lef
 // tiles: the same along the tiles' edges, for characters drawn facing the corners: see stepOf in helpers/characters.js }
 // turn is how many quarters the camera went around the room, from 0 to 3, for its 3D view (helpers/space.js). Then the view also
 // has turned(rect), which gives a rectangle as if the room had been turned instead. Paintings are always from 0.
+// The corners of a maze's floor, clockwise from the left one of its north wall: [[x, y], ...]
+export let floorCorners = room => { let { width: w, height: h } = sizeOf(room), n = room.walls, far = h / 2 / Math.cos(Math.PI / n); return Array.from({ length: n }, (_, i) => { let a = ((i - 0.5) * 2 * Math.PI) / n; return [w / 2 + Math.sin(a) * far, h / 2 - Math.cos(a) * far]; }); };
+// Its outline on a canvas, whatever its shape
+export function traceFloor(ctx, { floor, radius = 0, corners }) { if (!corners) return ctx.roundRect(0, 0, floor.width, floor.height, radius); corners.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](x, y)); ctx.closePath(); }
+
 export function viewOf(room, turn = 0) {
   let floor = sizeOf(room), { width: w, height: h } = floor;
-  if (room.view !== 'isometric') return { iso: false, ...floor, floor, to: (x, y) => [x, y], from: (x, y) => [x, y], matrix: [1, 0, 0, 1, 0, 0], step: FLAT, tiles: FLAT };
+  if (!isIso(room.view)) return { iso: false, ...floor, floor, to: (x, y) => [x, y], from: (x, y) => [x, y], matrix: [1, 0, 0, 1, 0, 0], step: FLAT, tiles: FLAT };
   if (turn) {
     let { cols, rows } = room, odd = turn % 2, plain = viewOf({ ...room, cols: odd ? rows : cols, rows: odd ? cols : rows });
     let there = (x, y) => [[x, y], [h - y, x], [w - x, h - y], [y, w - x]][turn], back = (u, v) => [[u, v], [v, h - u], [w - u, h - v], [w - v, u]][turn];
@@ -28,7 +33,7 @@ export function viewOf(room, turn = 0) {
   }
   let top = room.headroom || 0; // px over the floor's far corner, for walls and tall things. footroom is the same under its near one, for the sides of a slab
   return {
-    iso: true, radius: Math.min(room.radius || 0, w / 2, h / 2), width: w + h, height: Math.ceil((w + h) / 2) + top + (room.footroom || 0), floor, step: TURNED, tiles: FLAT,
+    iso: true, radius: room.walls ? 0 : Math.min(room.radius || 0, w / 2, h / 2), ...(room.view === 'maze' && { corners: floorCorners(room) }), width: w + h, height: Math.ceil((w + h) / 2) + top + (room.footroom || 0), floor, step: TURNED, tiles: FLAT,
     to: (x, y, up = 0) => [x - y + h, (x + y) / 2 + top - up],
     from: (x, y, up = 0) => [(x - h) / 2 + y + up - top, y + up - top - (x - h) / 2],
     matrix: [1, 0.5, -1, 0.5, h, top],

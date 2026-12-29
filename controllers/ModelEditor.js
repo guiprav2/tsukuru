@@ -2,10 +2,11 @@
 // the same to outside programs.
 import { startBridge, stopBridge } from '../helpers/bridge.js';
 import { DIRS, loadCharacter } from '../helpers/characters.js';
-import { RISE, cleanModel, frameOf, inState, jointsOf, posed, statesOf, sliderOf } from '../helpers/model.js';
+import { RISE, cleanModel, frameOf, inState, isPainting, jointsOf, posed, statesOf, sliderOf } from '../helpers/model.js';
 import * as edit from '../helpers/model-edit.js';
 import { modelHarness } from '../helpers/model-harness.js';
-import { SWATCH, deleteModel, deleteSwatch, listModels, loadModel, newModelId, loadPictures, loadSwatches, saveModel, savePictures, saveSwatch } from '../helpers/models.js';
+import { SWATCH, deleteModel, deleteSwatch, listModels, loadModel, newModelId, loadPictures, loadSwatches, savePainting, saveModel, savePictures, saveSwatch } from '../helpers/models.js';
+import * as sheets from '../helpers/model-sheet.js';
 import { BEAT } from '../helpers/ambience.js';
 import { hear } from '../helpers/db.js';
 import { Space, spaceIn } from '../helpers/space.js';
@@ -44,6 +45,7 @@ export default class ModelEditor {
     opacity: 0.5,
     cutting: null, // while swatches are cut from a picture: { url, w, h, names, across, down, even, tile, at: { x, y, size }, result }
     prompt: '',
+    sheet: null, // while the model's sides show on one sheet, to be painted: { url, painting: its name once there's one, count, prompt, picked, name, area: { x, y, w, h } in px }
     setup: { name: '', w: 48, d: 48, h: 48 },
     name: '', partName: '', placing: { x: 0, y: 0, w: 0, h: 0 }, // what's in the fields for those
     canUndo: 0,
@@ -170,10 +172,12 @@ export default class ModelEditor {
     if (part.type === 'box') list.push({ title: 'Size', fields: [...three('size', part.size, ['Wide', 'Deep', 'High']), field('Edge', ['bevel'], part.bevel ?? 0, { step: 0.2 })] });
     if (part.type === 'beam') list.push({ title: 'Size', fields: [field('Wide', ['size', 0], part.size[0]), field('High', ['size', 1], part.size[1]), field('Edge', ['bevel'], part.bevel ?? 0, { step: 0.2 })] });
     if (part.type === 'tube') list.push({ title: 'Tube', closes: true, fields: [field('Radius', ['radius'], part.radius), field('Bend', ['bend'], part.bend ?? part.radius * 1.5), field('Sides', ['sides'], part.sides ?? 12, { step: 1 })] });
-    if (part.type === 'turned') list.push({ title: 'Around', axis: true, fields: [field('Sides', ['sides'], part.sides ?? 20, { step: 1 })] });
+    if (part.type === 'tube') list.push({ title: 'Shape', fields: [field('End', ['taper'], part.taper ?? 1, { step: 0.1 }), field('Uneven', ['uneven'], part.uneven ?? 0, { step: 0.02 })] });
+    if (part.type === 'card') list.push({ title: 'Leaves', fields: [field('Wide', ['size', 0], part.size[0]), field('High', ['size', 1], part.size[1]), field('How many', ['count'], part.count ?? 3, { step: 1 }), field('Sways', ['sway'], part.sway ?? 0, { step: 1 }), field('Hangs', ['hang'], part.hang ?? 0, { step: 1 }), field('Lies flat', ['lying'], part.lying ?? 0, { step: 1 })] });
+    if (part.type === 'turned') list.push({ title: 'Around', axis: true, fields: [field('Sides', ['sides'], part.sides ?? 20, { step: 1 }), field('Uneven', ['uneven'], part.uneven ?? 0, { step: 0.02 })] });
     if (part.type === 'cut') list.push({ title: 'Through', axis: true, fields: [field('Thick', ['thick'], part.thick)] });
-    if (part.type === 'skin') list.push({ title: `Section ${points.section + 1} of ${part.sections.length}`, fields: [field('Which', ['section'], points.section + 1, { step: 1 }), field('How many', ['howMany'], part.sections.length, { step: 1 }), field('Crease', ['crease'], part.crease ?? 35, { step: 5 })] });
-    if (part.type === 'glow') list.push({ title: 'Light', color: part.color || '#ffd98a', fields: [field('Radius', ['radius'], part.radius), field('Height', ['height'], part.height ?? part.radius), field('Strength', ['strength'], part.strength ?? 0.6, { step: 0.05 }), field('Flames', ['flames'], part.flames ?? 0, { step: 0.1 }), field('Smoke', ['smoke'], part.smoke ?? 0, { step: 0.1 }), field('Flicker', ['flicker'], part.flicker ?? 0, { step: 0.05 }), field('Lies flat', ['lying'], part.lying ?? 0, { step: 1 })] });
+    if (part.type === 'skin') list.push({ title: `Section ${points.section + 1} of ${part.sections.length}`, fields: [field('Which', ['section'], points.section + 1, { step: 1 }), field('How many', ['howMany'], part.sections.length, { step: 1 }), field('Crease', ['crease'], part.crease ?? 35, { step: 5 }), field('Open', ['open'], part.open ?? 0, { step: 1 })] });
+    if (part.type === 'glow') list.push({ title: 'Light', color: part.color || '#ffd98a', fields: [field('Radius', ['radius'], part.radius), field('Height', ['height'], part.height ?? part.radius), field('Strength', ['strength'], part.strength ?? 0.6, { step: 0.05 }), field('Flames', ['flames'], part.flames ?? 0, { step: 0.1 }), field('Smoke', ['smoke'], part.smoke ?? 0, { step: 0.1 }), field('Flicker', ['flicker'], part.flicker ?? 0, { step: 0.05 }), field('Lies flat', ['lying'], part.lying ?? 0, { step: 1 }), field('Falls', ['beam'], part.beam ?? 0, { step: 1 })] });
     if (points) list.push({ title: `Point ${point + 1} of ${points.places.length}`, drawn: true, fields: points.names.map((n, i) => field(n, ['point', i], points.places[point][i])) });
     (part.repeat || []).forEach((r, i) => {
       if (r.row) list.push({ title: 'Row', repeat: i, fields: [field('Copies', ['repeat', i, 'row', 0], r.row[0], { step: 1 }), ...AXES.map((n, j) => field(n, ['repeat', i, 'row', 1, j], r.row[1][j]))] });
@@ -186,7 +190,7 @@ export default class ModelEditor {
       list.push({ title: 'Moves by itself', joint: true, name: j.name, fields: [field('Least', ['joint', 'range', 0], j.range?.[0] ?? '', { step: 5 }), field('Most', ['joint', 'range', 1], j.range?.[1] ?? '', { step: 5 }), field('Speed', ['joint', 'speed'], j.speed ?? 60, { step: 5 }), ...(j.idle === 'sweep' ? [field('Seconds', ['joint', 'every'], j.every ?? 12, { step: 1 })] : [])] });
     } else if (part.type === 'group' && !part.repeat?.length && !part.rotate?.some(Boolean) && selected[0].slice(0, -1).every((_, i) => edit.partAt(model, selected[0].slice(0, i + 1)).joint)) list.push({ title: 'Moves by itself', still: true, fields: [] });
     list.push({ title: 'Only in state', states: true, when: part.when || '', alone: !!part.alone, canBeAlone: !!part.when && selected[0].length === 1, fields: [] });
-    if (!['group', 'glow'].includes(part.type)) list.push({ title: 'Swatch', swatch: true, fields: [field('Scale', ['scale'], part.scale ?? 1, { step: 0.1 }), field('Right', ['shift', 0], part.shift?.[0] ?? 0), field('Down', ['shift', 1], part.shift?.[1] ?? 0)] });
+    if (!['group', 'glow'].includes(part.type)) list.push({ title: 'Swatch', swatch: true, fields: [field('Scale', ['scale'], part.scale ?? 1, { step: 0.1 }), field('Right', ['shift', 0], part.shift?.[0] ?? 0), field('Down', ['shift', 1], part.shift?.[1] ?? 0), field('Bright', ['bright'], part.bright ?? 1, { step: 0.1 })] });
     return list;
   }
 
@@ -208,6 +212,7 @@ export default class ModelEditor {
 
   _load(space) {
     let { model } = this.state, view = this._view, { width, height } = view.floor, [w, d] = model.size;
+    if (!space.still) { let loading = this._swatches.ready([model]); if (loading) loading.then(() => (this._dirty = this._drawn = true)); } // paintings show once they're there
     if (space.view !== view) {
       let flats = Object.assign(document.createElement('canvas'), { width, height }), c = flats.getContext('2d');
       for (let x = 0; x < width; x += TILE) for (let y = 0; y < height; y += TILE) c.fillStyle = (x + y) / TILE % 2 ? '#78736e' : '#807b75', c.fillRect(x, y, TILE, TILE);
@@ -249,7 +254,8 @@ export default class ModelEditor {
 
   // As a picture, also while the page is in the background
   async _canvas(turn = this.state.turn, painting = false, t = 0) {
-    let space = new Space(document.createElement('canvas')), { width, height } = this._view, out = Object.assign(document.createElement('canvas'), { width, height });
+    await this._swatches.ready([this.state.model]);
+    let space = Object.assign(new Space(document.createElement('canvas')), { still: true }), { width, height } = this._view, out = Object.assign(document.createElement('canvas'), { width, height });
     try {
       this._load(space);
       space.draw({ ...this._look(turn), t });
@@ -388,8 +394,9 @@ export default class ModelEditor {
 
   async _readSwatches() {
     this._swatches = await loadSwatches();
-    let { names, own, pixels, size } = this._swatches, one = size * size * 4;
+    let { names, own, pixels, size, urlOf } = this._swatches, urls = new Map(await Promise.all(names.filter(isPainting).map(async n => [n, await urlOf(n)]))), one = size * size * 4;
     this.state.swatches = names.map((name, i) => {
+      if (urls.has(name)) return { name, url: urls.get(name), own: own.includes(name) };
       let canvas = Object.assign(document.createElement('canvas'), { width: size, height: size }), data = new Uint8ClampedArray(pixels.slice(i * one, (i + 1) * one));
       for (let j = 3; j < one; j += 4) data[j] = 255;
       canvas.getContext('2d').putImageData(new ImageData(data, size), 0, 0);
@@ -403,8 +410,9 @@ export default class ModelEditor {
     model ||= await loadModel(id);
     this._closeSpaceView();
     Object.assign(this, { _undo: [], _redo: [], _group: null, _closed: new Set(), _yaw: 0, _yawTo: 0 });
-    Object.assign(this.state, { pose: {}, id, model, selected: [], point: 0, turn: 0, brush: '', error: '', prompt: '' });
-    this.state.zoom = clamp(Math.round((innerHeight - 110) / this._view.height), 1, 5);
+    Object.assign(this.state, { pose: {}, id, model, selected: [], point: 0, turn: 0, brush: '', error: '', prompt: '', sheet: null });
+    let fits = (innerHeight - 110) / this._view.height;
+    this.state.zoom = fits < 0.85 ? (fits < 0.4 ? 0.25 : 0.5) : clamp(Math.round(fits), 1, 5);
     await this._showPictures(await loadPictures(id));
     this._refresh();
     history.replaceState(null, '', `${location.pathname}?${new URLSearchParams({ ...Object.fromEntries(new URLSearchParams(location.search)), model: id })}`);
@@ -443,6 +451,9 @@ export default class ModelEditor {
 
   _keys = ev => {
     if (isTyping(ev) || !this.state.model || this.state.cutting) return;
+    if (this.state.sheet && ev.key === 'Escape') { this.actions.closeSheet(); return d.update(); }
+    if (this.state.sheet && ev.key.startsWith('Arrow') && this.state.sheet.picked >= 0) { ev.preventDefault(); let { x, y } = this.state.sheet.area, by = ev.shiftKey ? 10 : 1; this.actions.placeArea({ x: x + ({ ArrowLeft: -by, ArrowRight: by }[ev.key] || 0), y: y + ({ ArrowUp: -by, ArrowDown: by }[ev.key] || 0) }, 'area'); return d.update(); }
+    if (this.state.sheet && !(ev.ctrlKey || ev.metaKey)) return;
     let key = ev.key.toLowerCase(), { actions } = this, by = ev.shiftKey ? 5 : this.state.snap, did = true, ctrl = ev.ctrlKey || ev.metaKey;
     if (ctrl && key === 'z') actions[ev.shiftKey ? 'redo' : 'undo']();
     else if (ctrl && key === 'y') actions.redo();
@@ -537,7 +548,7 @@ export default class ModelEditor {
 
     // In the selected group, or beside the selected part
     addPart: (type, more = {}) => {
-      let { model, selected } = this.state, at = selected[0], into = at && edit.partAt(model, at).type === 'group' ? at : at?.slice(0, -1) || [], part = { ...edit.NEW[type], ...(type !== 'glow' && { swatch: this.state.brush || this.state.swatches[0]?.name || '' }), ...more };
+      let { model, selected } = this.state, at = selected[0], into = at && edit.partAt(model, at).type === 'group' ? at : at?.slice(0, -1) || [], part = { ...edit.NEW[type], ...(type !== 'glow' && { swatch: type === 'card' && !isPainting(this.state.brush) ? edit.NEW.card.swatch : this.state.brush || this.state.swatches[0]?.name || '' }), ...(type !== 'card' && isPainting(this.state.brush) && { scale: 5 }), ...more };
       let next = edit.addPart(model, into, part);
       this._change(next, { selected: [[...into, edit.partAt(next, into).parts.length - 1]] });
     },
@@ -627,7 +638,7 @@ export default class ModelEditor {
     toggleFace: () => { this.state.onlyFace = !this.state.onlyFace; },
     // path: of a part, or several. A group's parts all get it. face: of a box or beam, like 'z+', or a piece of a skin, like '2.5', for only that one
     paint: (paths, swatch, face) => {
-      let all = p => { if (p.type === 'glow') return p; if (p.type === 'group') return { ...p, parts: p.parts.map(all) }; if (face && ['box', 'beam', 'skin'].includes(p.type)) return { ...p, faces: { ...p.faces, [face]: swatch } }; let { faces, ...rest } = p; return { ...rest, swatch }; };
+      let all = p => { if (p.type === 'glow') return p; if (p.type === 'group') return { ...p, parts: p.parts.map(all) }; if (face && ['box', 'beam', 'skin', 'cut'].includes(p.type)) { let { [face]: gone, ...on } = p.on || {}, { on: _, ...rest } = p; return { ...rest, faces: { ...p.faces, [face]: swatch }, ...(Object.keys(on).length && { on }) }; } let { faces, on, scale, ...rest } = p, big = isPainting(swatch), was = isPainting(p.swatch) || p.type === 'card'; return { ...rest, swatch, ...(big && !was ? p.type !== 'skin' || !p.open ? { scale: 5 } : {} : !big && isPainting(p.swatch) ? {} : scale !== undefined && { scale }) }; }; // paintings are much larger than swatches
       this._change((Array.isArray(paths[0]) ? paths : [paths]).reduce((m, path) => edit.changePart(m, path, all), this.state.model));
     },
     quarter: () => this._set(p => ({ ...p, quarter: ((p.quarter || 0) + 1) % 4 })),
@@ -639,7 +650,8 @@ export default class ModelEditor {
     },
 
     turnBy: by => { this._yawTo += by; this.state.turn = ((this._yawTo % 4) + 4) % 4; this._placing(); this._dirty = true; },
-    zoomBy: by => { this.state.zoom = clamp(this.state.zoom + by, 1, 8); this._dirty = true; },
+    zoomBy: by => { let { zoom } = this.state; this.actions.zoomTo(by < 0 && zoom <= 1 ? zoom / 2 : by > 0 && zoom < 1 ? zoom * 2 : zoom + by); },
+    zoomTo: zoom => { this.state.zoom = clamp(zoom, 0.25, 8); this._dirty = true; },
     setOpacity: n => { this.state.opacity = clamp(Number(n) || 0, 0, 1); this._dirty = true; },
     toggleGuide: () => { this.state.guide = !this.state.guide; this._dirty = true; },
     togglePerson: () => { this.state.person = !this.state.person; this._dirty = true; },
@@ -692,6 +704,78 @@ export default class ModelEditor {
       await this._readSwatches();
       this._refresh();
     },
+    // All sides on one sheet, to paint over: a colored one, or the painting that's on the model already
+    openSheet: async colored => {
+      let { model } = this.state, painting = colored ? '' : sheets.sheetsOf(model)[0] || '', canvas = Object.assign(document.createElement('canvas'), { width: sheets.SHEET.w, height: sheets.SHEET.h }), ctx = canvas.getContext('2d');
+      let sides = (this._sides = sheets.layOut(sheets.sidesOf(model)));
+      if (!sides.length) return void (this.state.error = 'There are no sides to paint: only boxes, beams and cut shapes have them so far.');
+      sheets.drawSheet(ctx, sides);
+      let blob = await new Promise(done => canvas.toBlob(done)), prompt = sheets.sheetPrompt(model, sides), count = sides.length;
+      if (painting) await this._swatches.painting(painting);
+      this.actions.closeSheet();
+      this._sheetBlob = blob;
+      this.state.sheet = { url: painting ? await this._swatches.urlOf(painting) : URL.createObjectURL(blob), painting, count, prompt, picked: -1, name: '', area: { x: 0, y: 0, w: 0, h: 0 } };
+      this._drawSheet();
+    },
+    closeSheet: () => { if (this.state.sheet && !this.state.sheet.painting) URL.revokeObjectURL(this.state.sheet.url); this.state.sheet = null; },
+    downloadSheet: () => this._give(this._sheetBlob, `${this.state.id} sheet.png`),
+    // The model as it looks, to give along with the sheet
+    downloadLook: async () => { let canvas = await this._canvas(); this._give(await new Promise(done => canvas.toBlob(done)), `${this.state.id}.png`); },
+    copySheetPrompt: async () => { await navigator.clipboard?.writeText(this.state.sheet.prompt).catch(() => {}); },
+    // Puts a painted sheet on the model
+    addSheet: async file => {
+      file ||= await this._pickFile('image/*');
+      if (!file) return;
+      let { model, id } = this.state, { w, h } = sheets.SHEET, img = await createImageBitmap(file);
+      if (Math.abs(img.width / img.height / (w / h) - 1) > 0.02) return void (this.state.error = `That picture has other proportions than the sheet, which is ${w} by ${h}.`);
+      let canvas = Object.assign(document.createElement('canvas'), { width: w, height: h }), ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.imageSmoothingQuality = 'high', ctx.drawImage(img, 0, 0, w, h);
+      let data = ctx.getImageData(0, 0, w, h), sides = sheets.layOut(sheets.sidesOf(model)), found = sheets.findAreas(data.data, sides), sum = [0, 0, 0];
+      sheets.bleed(data.data), ctx.putImageData(data, 0, 0);
+      for (let i = 0; i < data.data.length; i += 4) for (let k = 0; k < 3; k++) sum[k] += data.data[i + k];
+      let color = '#' + sum.map(n => Math.round((n * 4) / data.data.length).toString(16).padStart(2, '0')).join(''), name = `sheets/${id}`.slice(0, 60);
+      await savePainting(name, await new Promise(done => canvas.toBlob(done, 'image/webp', 0.95)), color, h / w);
+      await this._readSwatches();
+      let next = model, share = ([x, y, a, b]) => [x / w, y / h, a / w, b / h].map(n => Math.round(n * 1e5) / 1e5);
+      for (let [i, s] of sides.entries()) for (let { path, face } of s.uses) next = edit.changePart(next, path, p => ({ ...p, faces: { ...p.faces, [face]: name }, on: { ...p.on, [face]: share(found[i].at) } }));
+      this._change(next, { group: null });
+      await this.actions.openSheet();
+      return found.map(({ at, found }, i) => ({ name: sides[i].name, asked: sides[i].at, at, found }));
+    },
+    // Takes the painting off the model again. It stays among the swatches.
+    clearSheet: () => {
+      let { painting } = this.state.sheet || {}, off = p => { if (p.parts) return { ...p, parts: p.parts.map(off) }; if (!p.on) return p; let { on, faces, ...rest } = p, left = Object.fromEntries(Object.entries(faces || {}).filter(([k, v]) => !(on[k] && v === painting))), still = Object.fromEntries(Object.entries(on).filter(([k]) => left[k])); return { ...rest, ...(Object.keys(left).length && { faces: left }), ...(Object.keys(still).length && { on: still }) }; };
+      if (!painting) return;
+      this._change({ ...this.state.model, parts: this.state.model.parts.map(off) });
+      this.actions.closeSheet();
+    },
+    pickArea: i => { this.state.sheet.picked = i; this._drawSheet(); },
+    // Moves or resizes the picked area, in px of the sheet: what its sides show changes at once
+    placeArea: (at, group) => {
+      let { sheet } = this.state, { w, h } = sheets.SHEET, area = this._areas()[sheet.picked], next = { ...sheet.area, ...at };
+      if (!area || !['x', 'y', 'w', 'h'].every(k => Number.isFinite(next[k]))) return;
+      next.w = clamp(next.w, 4, w), next.h = clamp(next.h, 4, h), next.x = clamp(next.x, 0, w - next.w), next.y = clamp(next.y, 0, h - next.h);
+      let on = [next.x / w, next.y / h, next.w / w, next.h / h].map(n => Math.round(n * 1e5) / 1e5);
+      this._change(area.uses.reduce((m, { path, face }) => edit.changePart(m, path, p => ({ ...p, on: { ...p.on, [face]: on } })), this.state.model), { group });
+      this._drawSheet();
+    },
+    mountSheet: el => {
+      this._sheetEl = el;
+      el.onpointerdown = ev => {
+        let i = ev.target.dataset?.area, corner = ev.target.dataset?.corner, k = sheets.SHEET.w / el.getBoundingClientRect().width;
+        ev.preventDefault();
+        if (!this.state.sheet?.painting) return;
+        if (i === undefined) this.actions.pickArea(-1);
+        else {
+          this.actions.pickArea(+i);
+          let was = { ...this.state.sheet.area }, group = {};
+          this._follow(ev, (dx, dy) => { dx = Math.round(dx * k), dy = Math.round(dy * k); this.actions.placeArea(corner === undefined ? { x: was.x + dx, y: was.y + dy } : { x: +corner % 2 ? was.x : Math.min(was.x + dx, was.x + was.w - 4), y: +corner > 1 ? was.y : Math.min(was.y + dy, was.y + was.h - 4), w: was.w + (+corner % 2 ? dx : -dx), h: was.h + (+corner > 1 ? dy : -dy) }, group); });
+        }
+        d.update();
+      };
+      this._drawSheet();
+    },
+
     copyPrompt: async () => {
       let names = this._missing();
       this.state.prompt = edit.swatchPrompt(names.length ? names : this.state.swatches.map(s => s.name));
@@ -731,7 +815,21 @@ export default class ModelEditor {
     this._group = null;
     this._save();
     this._refresh();
+    this._drawSheet();
     return was.by;
+  }
+
+  _areas() { let { sheet, model } = this.state; return sheet?.painting ? sheets.areasOf(model, sheet.painting) : []; }
+  // The frames around the areas of a painted sheet
+  _drawSheet() {
+    let { sheet } = this.state, el = this._sheetEl, { w, h } = sheets.SHEET;
+    if (!sheet) return;
+    let areas = this._areas(), now = areas[sheet.picked], frame = a => ({ x: a.at[0] * w, y: a.at[1] * h, w: a.at[2] * w, h: a.at[3] * h });
+    if (!now) sheet.picked = -1;
+    sheet.name = now?.name || '';
+    if (now) for (let [k, n] of Object.entries(frame(now))) sheet.area[k] = Math.round(n);
+    if (!el) return;
+    el.innerHTML = areas.map((a, i) => { let f = frame(a), on = i === sheet.picked; return `<rect data-area="${i}" x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" fill="#0000" stroke="${on ? '#f59e0b' : '#fff'}" stroke-width="${on ? 5 : 2}" style="cursor: move; pointer-events: all"/>${on ? [0, 1, 2, 3].map(c => `<rect data-area="${i}" data-corner="${c}" x="${f.x + (c % 2 ? f.w : 0) - 11}" y="${f.y + (c > 1 ? f.h : 0) - 11}" width="22" height="22" fill="#f59e0b" stroke="white" stroke-width="3" style="cursor: ${c === 0 || c === 3 ? 'nwse' : 'nesw'}-resize; pointer-events: all"/>`).join('') : ''}`; }).join('');
   }
 
   _cut() {

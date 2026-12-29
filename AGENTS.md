@@ -7,6 +7,10 @@ This guide explains how **projects inside Webfoundry** are structured and how to
 ## 📌 General Guidelines
 
 * MOST IMPORTANT (DO NOT IGNORE): While the project is open in Webfoundry (check with `wf instances`), never edit `.html` files with text-based tools (echo with redirect, python with read/write commands, apply\_patch, etc.); the IDE holds the page and would overwrite or fight your edit. Use `wf read-html` and the other DOM manipulation commands documented below. When no Webfoundry tab has the project open, you may edit HTML files directly, then run `wf reflect` (see **Editing HTML without Webfoundry**).
+* **Tsukuru: everything the user asks you to build must be buildable by hand, through the editors' own pages.** That goes for content (rooms, mazes, zones, models, textures, effects) as much as for features.
+  * Don't write special code for one thing: no shapes, layouts or behavior hardcoded for a certain room or theme, and no page of its own for something that's a kind of what an editor already makes. Use the existing editors' data and tools, so that the user can open, change and repeat all of it.
+  * An operation on the bridge isn't enough, and neither is a script that writes files the editors can open. Ask yourself how the user would make the same from nothing with the mouse, in reasonable time. If they couldn't, the editor lacks a tool.
+  * **If a request doesn't fit the existing editors' model, or needs a tool that they lack, stop before building it.** Tell the user what doesn't fit, suggest one or more ways to go on, with the one that you recommend, and ask how to proceed.
 * Don't run `wf select-file` before reading or editing HTML: it switches the page the user is looking at and can disrupt their work. Pass `--page pages/x.html` to `wf read-html` and the edit commands instead. Only use `wf select-file` to bring the user's attention to something, or when explicitly asked to.
 * No need for `wf select-file` before manipulating non-HTML files
 * This file documents everything you need. `webfoundry/*.js` in a project is the generated runtime, so don't read it to learn how things work.
@@ -133,6 +137,7 @@ Webfoundry templates support **declarative bindings**:
 ```
 
 * The syntax is exactly `name of expr`, with one variable. There's no index variable.
+* The list has to have the same objects every time that it's read. A getter that makes new ones (`.map(x => ({ ... }))`) replaces the elements on every render, which causes another render, and so on until the tab runs out of memory. Keep such lists in the state, and update their objects.
 * `wf-if` and `wf-map` can't share an element (it throws). Nest them instead.
 * At runtime, `wf-if` and `wf-map` elements and the page root lose the `hidden` attribute (what `wf toggle-hidden` sets), so it's safe for decluttering the visual editor. Classes are kept, so a `hidden` class stays hidden (and `hidden md:flex` still works). `id` is removed from `wf-map` items.
 
@@ -623,6 +628,7 @@ An outside program can do everything a user can in the open room builder (`pages
     * A part's `at` is in its group, so moving a group moves everything in it. Rows start where the part is, and rings go around that place. Mirrors flip across the middle of what the part is in, so put it off the middle first.
   * `view.space {"check": true}` tells whether the page's own 3D canvas shows something; `view.picture` draws in another one, so it looks fine even if the page's is blank. On a page, open views with `spaceIn`, in a new canvas each time: `wf-if` puts the same elements back, and a closed canvas stays blank.
   * Models are data in `media/models/<name>.json`: parts in px, such as boxes, turned shapes, tubes, cut shapes and beams, with repeats and mirrors (`helpers/model.js` describes them all, and `cleanModel` checks what comes from outside). `size` is what has to fit in the box. Heights are true there: a box of a room that's `tall` 89 is 73 high in a model.
+  * **Exact pictures on sides:** `on` in a part has a side of a box, beam or cut shape show one area of a painting (`helpers/model.js`). "Paint on a sheet" (`sheet.export`, `sheet.prompt`, `sheet.paint`, `sheet.areas`, `sheet.place`) lays all sides that show flat on one picture, each in a color of its own, to have painted: the sheet first, a picture of the model second. Add to the prompt which way boards run and what isn't painted because it's a part of its own. Sides that are alike share an area. The painting finds its own way back if areas moved a little; then drag what's still off. Turned shapes, tubes and skins aren't on sheets yet, and keep their swatches.
   * Parts are painted with swatches from `media/models/swatches.png`: squares seen straight on, one under the other, named in `swatches.json`. They have to tile, with no light or shadow in them, and little contrast, because the light and the outlines are added while drawing (`MODELS` in `helpers/space.js`).
   * With tiles shown, colors lie over the paintings. Effects don't show in 3D yet, only the glows of models do (`view.picture {"at": 1.5}` for how they flicker). `view.picture` gives what is seen, also when the page is in the background.
   * In code, `viewOf(room, turn)` is a view turned by quarters, with `turned(rect)` for functions that go by who's nearer (`arrange`, `cutOf`). In the builder, `_seen` is for the mouse, the camera and arrow keys, and `_view` for everything that belongs to the paintings. A character's `dir` is on the floor, so it doesn't change when the view turns.
@@ -667,6 +673,19 @@ An outside program can do everything a user can in the open room builder (`pages
 * `stretch: 1` in a joint makes a group longer and its lights stronger, in percent, such as `Exhaust` of the jet. Smooth hulls and wings are parts of type `skin`: sections with as many points each. Outlines of turned shapes have to go from the low end of their axis to the high one, or they're inside out.
 * While its tab is in the background, the browser hardly draws the page. `view.picture` still works, and `view.check {"frames": 10}` draws on the page's own canvas and times it.
 * `tests/zone.test.mjs` has the land, files and guns. `tests/zone-editor.test.mjs` has the mouse and undo.
+
+---
+
+## 🌲 Tsukuru: mazes
+
+A maze is a kind of room, made in the room builder: `"view": "maze"` with 4, 6 or 8 `walls`, both fixed once it's created. **Being rebuilt:** it has no bridge operations yet, and the Forest Maze (`media/mazes/forest-maze.json`, in the old format) hasn't been moved over.
+
+* Call things room, subroom and maze, in names and on the page.
+* A **subroom** holds what's inside: layers, images, characters, and a model for each wall when open and when closed. The **rooms** of a maze only say which subroom they are, where, and how they're turned, so a change to a subroom shows in all of them. "Make new subroom" parts one room from the others.
+* Only states belong to one room: its walls are open or closed, and rectangles with states get a `key` that the room keeps theirs by.
+* `helpers/maze.js` has the data, `maze-edit.js` what the builder has only for mazes, `maze-view.js` the view from inside, `maze-plan.js` the plan. Every change to the maze itself goes through `_changeMaze`.
+* The page's canvases are sized by the box around them, never by themselves.
+* `tests/maze-room.test.mjs` tests subrooms, undo and saving without a browser.
 
 ---
 

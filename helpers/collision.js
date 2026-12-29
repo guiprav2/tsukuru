@@ -1,5 +1,5 @@
 // Keeps characters out of a room's solid areas, sliding along their edges. A character's feet are a small ellipse.
-import { baseOf, storeysOf } from './view.js';
+import { baseOf, storeysOf, traceFloor } from './view.js';
 
 let FOOT = { x: 7, y: 4 }, HEIGHT = 56; // px, for a frame that high
 export let CLIMB = 12; // px up or down that feet can go at once, as on stairs
@@ -22,24 +22,24 @@ export let footOf = (iso, height) => { let { x, y } = iso ? ROUND : FOOT; return
 // Where a room is solid, from what paintSolids takes. ground is how high it is anywhere (groundOf in helpers/view.js), and
 // radius what's rounded off the floor's corners. Where there are bridges, it differs by how high someone is, so there are
 // also storeys: [{ from, solid }], see storeysOf there.
-export function solidMap(size, { iso, radius = 0, ground = null }, room) {
+export function solidMap(size, { iso, radius = 0, corners, ground = null }, room) {
   let storeys = (ground?.bridges && storeysOf(room.layers)) || [{ from: 0, layers: room.layers }];
-  storeys = storeys.map(({ from, layers }) => ({ from, solid: solidPixels(size, radius, ctx => paintSolids(ctx, { ...room, layers, iso })) }));
+  storeys = storeys.map(({ from, layers }) => ({ from, solid: solidPixels(size, { radius, corners }, ctx => paintSolids(ctx, { ...room, layers, iso })) }));
   return { ...size, solid: storeys[0].solid, storeys, iso, ground };
 }
 
 // draw(ctx) paints what's solid opaque on a canvas. Edges are smooth, so slopes are too.
-function solidPixels({ width, height }, radius, draw) {
+function solidPixels({ width, height }, { radius, corners }, draw) {
   let canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   let ctx = canvas.getContext('2d', { willReadFrequently: true });
   draw(ctx);
-  if (radius) {
+  if (radius || corners) {
     ctx.globalCompositeOperation = 'source-over';
     ctx.beginPath();
     ctx.rect(0, 0, width, height);
-    ctx.roundRect(0, 0, width, height, radius);
+    traceFloor(ctx, { floor: { width, height }, radius, corners });
     ctx.fill('evenodd');
   }
   let pixels = ctx.getImageData(0, 0, width, height).data, solid = new Uint8Array(width * height);

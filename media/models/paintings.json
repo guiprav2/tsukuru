@@ -1,0 +1,62 @@
+{
+ "forest/bank": [
+  "#104a35",
+  0.5
+ ],
+ "forest/bark": [
+  "#765c34",
+  2.0
+ ],
+ "forest/bough": [
+  "#357e2c",
+  0.5
+ ],
+ "forest/brick": [
+  "#436a3f",
+  1.0
+ ],
+ "forest/bush": [
+  "#38882e",
+  1.0
+ ],
+ "forest/fern": [
+  "#449b3b",
+  1.0
+ ],
+ "forest/flowers": [
+  "#bd9c63",
+  1.0
+ ],
+ "forest/grass": [
+  "#178b29",
+  1.0
+ ],
+ "forest/lily": [
+  "#388b21",
+  1.0
+ ],
+ "forest/litter": [
+  "#16472d",
+  1.0
+ ],
+ "forest/panel": [
+  "#619f6a",
+  0.5
+ ],
+ "forest/rock": [
+  "#5a7e59",
+  1.0
+ ],
+ "forest/tree": [
+  "#3b782d",
+  1.0
+ ],
+ "forest/tuft": [
+  "#3f901e",
+  0.5
+ ],
+ "forest/water": [
+  "#215957",
+  1.0
+ ]
+}

@@ -68,8 +68,9 @@ export function lensOf(view, camera = {}, far = view.width + view.height + 2000)
     return [at[0] + cos * u + sin * v, at[1] - sin * u + cos * v];
   };
   let toward = [(cos + sin) * HALF, (cos - sin) * HALF]; // where the viewer is, over the floor
-  let sees = ({ x, y, w, h }, facing = 0) => {
+  let sees = ({ x, y, w, h, spin = 0 }, facing = 0) => {
     let n = [[0, 1], [-1, 0], [0, -1], [1, 0]][facing];
+    if (spin) { let a = (spin * Math.PI) / 180, [c, s] = [Math.cos(a), Math.sin(a)]; n = [c * n[0] - s * n[1], s * n[0] + c * n[1]]; }
     if (fov) return (at[0] + toward[0] * flat * away - x - w / 2) * n[0] + (at[1] + toward[1] * flat * away - y - h / 2) * n[1] > 0;
     return toward[0] * n[0] + toward[1] * n[1] > 0.007;
   };

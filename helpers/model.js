@@ -23,23 +23,36 @@
 //   box: size [w, d, h], bevel, faces { 'z+': swatch, ... }. Stands on its `at`, in the middle.
 //   turned: outline [[radius, along], ...], sides, axis (z). Spun around, like on a lathe.
 //   tube: path [[x, y, z], ...], radius, bend (the radius of its corners), sides, closed (a ring)
-//   cut: outline [[x, y], ...], thick, axis (z). A flat shape with thickness.
+//   cut: outline [[x, y], ...], thick, axis (z). A flat shape with thickness. faces: start, end, and edge for all around it.
 //   beam: from, to, size [w, h], bevel
 //   skin: sections [[[x, y, z], ...], ...], one after the other, each with as many points, in the same order around. A smooth skin over them, closed
 //     at both ends, as for hulls and wings. crease: edges sharper than that many degrees stay sharp (35). faces can paint every piece
 //     on its own: '2.5' is the one from section 2 to 3 and from point 5 to 6, both from 0, and 'start' and 'end' are the ends.
 //   group: parts
+// turned and tube can be uneven: 0 to 1, how far they are from round, and a tube can have a taper: how thick its end is, as a share of its start.
+// Swatches with a slash in their name are paintings, such as 'forest/bark': pictures of any size, instead of squares of 64 px. At scale 1, one is 64 px wide too. '.../water' moves in mazes.
+// on: { 'y+': [x, y, w, h], ... } has sides of a box, beam, cut or skin show exactly that area of the painting that `faces` gives them, in shares of its
+//     width and height. scale, shift and quarter don't count there. See helpers/model-sheet.js, which paints all sides of a model on one sheet.
+// bright: 0 to 2, for a part that's darker or lighter than its light makes it, such as deep inside a cave.
+//     open: 1 leaves it open, as a sheet: the points go from one edge to the other, which a painting covers once, and it repeats along the sections.
+//   card: a painting that's cut out along its edges, such as leaves: size [w, h]. count: how many stand across each other (3), hang: 1 if
+//     it's held at the top, lying: 1 if it lies on its `at`, sway: how many px its loose end moves in the wind. Its swatch has to be a painting.
 //   glow: light in the air, without a shape: radius, height (as radius if not given), color '#rrggbb', strength and flicker (0 to 1),
 //     lying: 1 if it lies on what's under it. It only lightens, and has no swatch. In flight zones, it can also burn:
+//     beam: 1 has it fall at a slant, as through leaves, `height` px up and down from its place.
 //     flames and smoke (0 to 1) pour out of it, as wide as its radius. With strength 0, there's no light, such as for smoke alone.
 // A model can also have `outline`, how thick the dark lines around parts are (1.1), `light`, how bright it is (1),
 // `soft`: 0 to 1, how much light reaches its dark sides, for clean and cozy places (0), and
+// `solid`: how many px around its middle block those who walk in a maze (0 is nothing, and half its smaller side if not given), and
 // `cutaway`: 1, for walls that only show while their front, the y+ side, faces the viewer, as in a dollhouse.
 // Parts are never changed in place: what's been worked out for one is kept by the object.
 export let RISE = Math.sqrt(3 / 2);
-export let TYPES = ['box', 'turned', 'tube', 'cut', 'beam', 'skin', 'glow', 'group'];
+export let TYPES = ['box', 'turned', 'tube', 'cut', 'beam', 'skin', 'card', 'glow', 'group'];
 export let isModelName = x => typeof x === 'string' && /^[\w-]{1,60}$/.test(x);
-export let STRIDE = 13; // numbers per corner: place 3, normal 3, outward 3 (for outlines), on the swatch 2, swatch, shine
+export let STRIDE = 14; // numbers per corner: place 3, normal 3, outward 3 (for outlines), on the swatch 2, swatch, shine, bright
+export let CARD = 10, LYING = 50; // a card's shine is CARD and how much that corner sways, or LYING
+export let isPainting = name => !!name?.includes('/');
+let uneven = (much, a, left) => 1 + much * (Math.sin(a * 5) * 0.6 + Math.sin(a * 3 + 1) * 0.4) * Math.max(0.25, left);
 
 let sub = (a, b) => a.map((n, i) => n - b[i]), add = (a, b) => a.map((n, i) => n + b[i]), times = (a, k) => a.map(n => n * k);
 let dot = (a, b) => a.reduce((n, x, i) => n + x * b[i], 0), cross = ([a, b, c], [x, y, z]) => [b * z - c * y, c * x - a * z, a * y - b * x];
@@ -55,6 +68,10 @@ function turn([rx = 0, ry = 0, rz = 0]) {
 let quad = (a, b, c, d) => [[a, b, c], [a, c, d]];
 let flat = (points, normal, uv, shine = 0) => points.map(at => ({ at, normal, uv: uv(at), shine }));
 
+// For `on`: every corner says which side it's on, and its `spot` there, seen from outside, with y down. Bevels go with the side beside them.
+let seenFrom = (i, s, p) => (i === 2 ? [s * p[0], p[1]] : [i === 0 ? -s * p[1] : s * p[0], -p[2]]);
+let lies = (t, i, s, side = 'xyz'[i] + (s > 0 ? '+' : '-')) => { for (let v of t) v.side = side, v.spot = seenFrom(i, s, v.at); return t; };
+
 function box({ size: [w, d, h], bevel = 0 }) {
   let half = [w / 2, d / 2, h / 2], b = Math.min(bevel, ...half.map(n => n * 0.49)), out = [], move = p => [p[0], p[1], p[2] + h / 2];
   for (let i of [0, 1, 2]) for (let s of [-1, 1]) {
@@ -62,23 +79,23 @@ function box({ size: [w, d, h], bevel = 0 }) {
     // Upright on the sides, and not mirrored, so that screens can be read. 0, 0 is each side's middle.
     let uv = p => (i === 2 ? [p[0], p[1]] : [i === 0 ? -s * p[1] : s * p[0], -p[2]]);
     let point = (u, v) => { let p = [0, 0, 0]; p[i] = s * half[i]; p[j] = u * (half[j] - b); p[k] = v * (half[k] - b); return p; };
-    for (let t of quad(...flat([point(-1, -1), point(1, -1), point(1, 1), point(-1, 1)], n, uv))) out.push(Object.assign(t, { face: 'xyz'[i] + '-+'[(s + 1) / 2] }));
+    for (let t of quad(...flat([point(-1, -1), point(1, -1), point(1, 1), point(-1, 1)], n, uv))) out.push(Object.assign(lies(t.map(v => ({ ...v })), i, s), { face: 'xyz'[i] + '-+'[(s + 1) / 2] }));
   }
   if (b) {
     for (let i of [0, 1, 2]) for (let s of [-1, 1]) for (let t of [-1, 1]) {
       let [j, k] = [(i + 1) % 3, (i + 2) % 3], n = [0, 0, 0]; n[j] = s; n[k] = t; n = unit(n);
       let point = (u, onJ) => { let p = [0, 0, 0]; p[i] = u * (half[i] - b); p[j] = s * (half[j] - (onJ ? 0 : b)); p[k] = t * (half[k] - (onJ ? b : 0)); return p; };
-      out.push(...quad(...flat([point(-1, true), point(1, true), point(1, false), point(-1, false)], n, p => [p[i], p[j] + p[k]], 1)));
+      for (let q of quad(...flat([point(-1, true), point(1, true), point(1, false), point(-1, false)], n, p => [p[i], p[j] + p[k]], 1))) out.push(lies(q.map(v => ({ ...v })), ...(j === 2 ? [k, t] : [j, s])));
     }
     for (let x of [-1, 1]) for (let y of [-1, 1]) for (let z of [-1, 1]) {
       let s = [x, y, z], point = i => half.map((n, j) => s[j] * (n - (i === j ? 0 : b)));
-      out.push(flat([point(0), point(1), point(2)], unit(s), p => [p[0], p[2]], 1));
+      out.push(lies(flat([point(0), point(1), point(2)], unit(s), p => [p[0], p[2]], 1), 1, y));
     }
   }
   return out.map(t => Object.assign(t.map(v => ({ ...v, at: move(v.at) })), { face: t.face }));
 }
 
-function turned({ outline, sides = 20, axis = 'z', shine = 0 }) {
+function turned({ outline, sides = 20, axis = 'z', shine = 0, uneven: much = 0 }) {
   let out = [], to = AXES[axis], widest = Math.max(...outline.map(p => p[0])), along = 0;
   let slopes = outline.slice(1).map(([r, t], i) => unit([t - outline[i][1], outline[i][0] - r])); // each stretch's normal: outward, along
   let soft = (i, j) => (slopes[j] && dot(slopes[i], slopes[j]) > 0.75 ? unit(add(slopes[i], slopes[j])) : slopes[i]);
@@ -87,8 +104,8 @@ function turned({ outline, sides = 20, axis = 'z', shine = 0 }) {
     if (long < 1e-6) return;
     for (let k = 0; k < sides; k++) {
       let corner = (e, m) => {
-        let a = (m / sides) * 2 * Math.PI, [r, t] = e ? [r2, t2] : [r1, t1], [cos, sin] = [Math.cos(a), Math.sin(a)], [o, n] = ends[e];
-        return { at: to([r * cos, r * sin, t]), normal: to([o * cos, o * sin, n]), uv: lid ? [r * cos, r * sin] : [(m / sides) * 2 * Math.PI * widest, -(along + (e ? long : 0))], shine: shine || (long < 3 && !lid && slopes[i][0] > 0 ? 0.5 : 0) };
+        let a = (m / sides) * 2 * Math.PI, [r0, t] = e ? [r2, t2] : [r1, t1], r = r0 * (much ? uneven(much, a, 1 - (i + e) / 4) : 1), [cos, sin] = [Math.cos(a), Math.sin(a)], [o, n] = ends[e];
+        return { at: to([r * cos, r * sin, t]), normal: to([o * cos, o * sin, n]), uv: lid ? [r * cos, r * sin] : [(m / sides) * 2 * Math.PI * widest, -(along + (e ? long : 0))], round: lid ? 0 : 2 * Math.PI * widest, shine: shine || (long < 3 && !lid && slopes[i][0] > 0 ? 0.5 : 0) };
       };
       out.push(...quad(corner(0, k), corner(0, k + 1), corner(1, k + 1), corner(1, k)));
     }
@@ -111,7 +128,7 @@ function bent(path, bend, closed) {
   return [...out, path.at(-1)];
 }
 
-function tube({ path, radius, bend = radius * 1.5, sides = 12, closed = false }) {
+function tube({ path, radius, bend = radius * 1.5, sides = 12, closed = false, taper = 1, uneven: much = 0 }) {
   let line = bent(path, bend, closed), out = [], count = line.length, way = i => {
     let [a, b] = closed ? [line[(i - 1 + count) % count], line[(i + 1) % count]] : [line[Math.max(0, i - 1)], line[Math.min(count - 1, i + 1)]];
     return unit(sub(b, a));
@@ -122,7 +139,7 @@ function tube({ path, radius, bend = radius * 1.5, sides = 12, closed = false })
     side = unit(sub(side, times(w, dot(side, w))));
     let up = cross(w, side);
     if (i) along += Math.hypot(...sub(at, line[(i - 1) % count]));
-    rings.push({ w, at, corners: Array.from({ length: sides + 1 }, (_, k) => { let a = (k / sides) * 2 * Math.PI, normal = add(times(side, Math.cos(a)), times(up, Math.sin(a))); return { at: add(at, times(normal, radius)), normal, uv: [(k / sides) * 2 * Math.PI * radius, along], shine: 0 }; }) });
+    rings.push({ w, at, corners: Array.from({ length: sides + 1 }, (_, k) => { let a = (k / sides) * 2 * Math.PI, normal = add(times(side, Math.cos(a)), times(up, Math.sin(a))), share = i / Math.max(1, count - 1), r = radius * (closed ? 1 : 1 + (taper - 1) * share) * (much ? uneven(much, a, 1 - share * 1.5) : 1); return { at: add(at, times(normal, r)), normal, uv: [(k / sides) * 2 * Math.PI * radius, along], round: 2 * Math.PI * radius, shine: 0 }; }) });
   }
   for (let i = 1; i < rings.length; i++) for (let k = 0; k < sides; k++) out.push(...quad(rings[i - 1].corners[k], rings[i - 1].corners[k + 1], rings[i].corners[k + 1], rings[i].corners[k]));
   if (!closed) for (let [ring, s] of [[rings[0], -1], [rings.at(-1), 1]]) for (let k = 0; k < sides; k++) out.push([{ at: ring.at, uv: [0, 0] }, ring.corners[k], ring.corners[k + 1]].map(v => ({ at: v.at, uv: v.uv, normal: times(ring.w, s), shine: 0 })));
@@ -148,12 +165,12 @@ function fill(points) {
 
 function cut({ outline, thick, axis = 'z' }) {
   let out = [], to = AXES[axis], way = Math.sign(outline.reduce((n, [x, y], i) => { let [a, b] = outline[(i + 1) % outline.length]; return n + x * b - y * a; }, 0)) || 1, along = 0;
-  for (let s of [-1, 1]) for (let t of fill(outline)) out.push(t.map(i => ({ at: to([...outline[i], (s * thick) / 2]), normal: to([0, 0, s]), uv: outline[i], shine: 0 })));
+  for (let s of [-1, 1]) for (let t of fill(outline)) out.push(Object.assign(lies(t.map(i => ({ at: to([...outline[i], (s * thick) / 2]), normal: to([0, 0, s]), uv: outline[i], shine: 0 })), 'xyz'.indexOf(axis), s, s < 0 ? 'start' : 'end'), { face: s < 0 ? 'start' : 'end' }));
   outline.forEach((a, i) => {
     let b = outline[(i + 1) % outline.length], long = Math.hypot(b[0] - a[0], b[1] - a[1]), normal = to(times(unit([b[1] - a[1], a[0] - b[0], 0]), way)), from = along;
     if (long < 1e-6) return;
-    let corner = (p, u, s) => ({ at: to([...p, (s * thick) / 2]), normal, uv: [from + u, (s * thick) / 2], shine: 0.4 });
-    out.push(...quad(corner(a, 0, -1), corner(b, long, -1), corner(b, long, 1), corner(a, 0, 1)));
+    let corner = (p, u, s) => ({ at: to([...p, (s * thick) / 2]), normal, uv: [from + u, (s * thick) / 2], shine: 0.4, side: 'edge', spot: [from + u, (-way * s * thick) / 2] });
+    for (let t of quad(corner(a, 0, -1), corner(b, long, -1), corner(b, long, 1), corner(a, 0, 1))) out.push(Object.assign(t, { face: 'edge' }));
     along += long;
   });
   return out;
@@ -165,26 +182,39 @@ function beam({ from, to, size: [w, h], bevel = 0 }) {
   return box({ size: [w, long, h], bevel }).map(t => Object.assign(t.map(v => ({ ...v, at: add(middle, on([v.at[0], v.at[1], v.at[2] - h / 2])), normal: on(v.normal) })), { face: t.face }));
 }
 
-function skin({ sections, crease = 35 }) {
+function skin({ sections, crease = 35, open }) {
   let round = sections[0].length, tris = [], last = sections.length - 1;
-  for (let i = 0; i < last; i++) for (let k = 0; k < round; k++) {
+  for (let i = 0; i < last; i++) for (let k = 0; k < (open ? round - 1 : round); k++) {
     let m = (k + 1) % round, [a, b, c, e] = [sections[i][k], sections[i][m], sections[i + 1][m], sections[i + 1][k]];
     // Along the shorter diagonal, which bulges less
     for (let t of Math.hypot(...sub(a, c)) <= Math.hypot(...sub(b, e)) ? [[a, b, c], [a, c, e]] : [[a, b, e], [b, c, e]]) tris.push({ t, face: `${i}.${k}` });
   }
-  for (let [i, face] of [[0, 'start'], [last, 'end']]) { let ring = sections[i], middle = times(ring.reduce(add), 1 / round); ring.forEach((p, k) => { let q = ring[(k + 1) % round]; tris.push({ t: i ? [middle, p, q] : [middle, q, p], face }); }); }
+  // On a sheet, a painting reaches from one edge to the other, and repeats along the sections at the same size
+  let far = (a, b) => Math.hypot(...sub(a, b)), mid = sections[last >> 1], across = mid.map((p, k) => mid.slice(1, k + 1).reduce((n, q, j) => n + far(q, mid[j]), 0)), along = sections.map((s, i) => sections.slice(1, i + 1).reduce((n, q, j) => n + far(times(q.reduce(add), 1 / round), times(sections[j].reduce(add), 1 / round)), 0));
+  let spot = new Map(open ? sections.flatMap((s, i) => s.map((p, k) => [p, [(along[i] / across.at(-1)) * 64, (across[k] / across.at(-1)) * 64]])) : []);
+  if (!open) for (let [i, face] of [[0, 'start'], [last, 'end']]) { let ring = sections[i], middle = times(ring.reduce(add), 1 / round); ring.forEach((p, k) => { let q = ring[(k + 1) % round]; tris.push({ t: i ? [middle, p, q] : [middle, q, p], face }); }); }
   tris = tris.map(x => ({ ...x, normal: cross(sub(x.t[1], x.t[0]), sub(x.t[2], x.t[0])) })).filter(x => Math.hypot(...x.normal) > 1e-6);
-  let way = Math.sign(tris.reduce((n, { t: [a, b, c] }) => n + dot(a, cross(b, c)), 0)) || 1, key = p => p.map(n => Math.round(n * 100)).join(), there = new Map(), flat = Math.cos((crease * Math.PI) / 180);
+  let way = Math.sign(tris.reduce((n, { t: [a, b, c], normal }) => n + (open ? normal[1] + normal[2] : dot(a, cross(b, c))), 0)) || 1, key = p => p.map(n => Math.round(n * 100)).join(), there = new Map(), flat = Math.cos((crease * Math.PI) / 180);
   for (let x of tris) { x.normal = times(x.normal, way), x.out = unit(x.normal); for (let p of x.t) { let k = key(p); if (!there.has(k)) there.set(k, []); there.get(k).push(x); } }
   return tris.map(({ t, face, out }) => {
     let [a, b, c] = out.map(Math.abs), uv = c >= a && c >= b ? p => [p[0], p[1]] : a >= b ? p => [p[1], -p[2]] : p => [p[0], -p[2]];
-    return Object.assign(t.map(at => ({ at, normal: unit(there.get(key(at)).filter(x => dot(x.out, out) >= flat).reduce((n, x) => add(n, x.normal), [0, 0, 0])), uv: uv(at), shine: 0 })), { face });
+    return Object.assign(t.map(at => ({ at, normal: unit(there.get(key(at)).filter(x => dot(x.out, out) >= flat).reduce((n, x) => add(n, x.normal), [0, 0, 0])), uv: spot.get(at) || uv(at), side: face, spot: spot.get(at) || uv(at), whole: !!open, shine: 0 })), { face });
   });
 }
 
+// Its light comes from above on all sides, as if it were round
+function card({ size: [w, h], count = 3, hang, lying, sway = 0 }) {
+  let at = [[0, 64], [64, 64], [64, 0], [0, 0]];
+  if (lying) return quad(...[[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([x, y], i) => ({ at: [(x * w) / 2, (y * h) / 2, 0], normal: [0, 0, 1], uv: at[i], whole: true, shine: LYING, bright: 1 })));
+  return Array.from({ length: count }, (_, k) => {
+    let a = (k * Math.PI) / count + (count > 1 ? 0.12 : 0), [c, s] = [Math.cos(a), Math.sin(a)];
+    return quad(...[[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]].map(([x, z], i) => ({ at: [c * x * w, s * x * w, hang ? (z - 1) * h : z * h], normal: unit(count > 1 && !hang ? [c * x * 1.6 - s * 0.5, s * x * 1.6 + c * 0.5, 0.9] : [-s, c, 0.8]), uv: at[i], whole: true, shine: CARD + (z === (hang ? 0 : 1) ? sway : 0), bright: hang ? (z ? 0.75 : 1.1) : z ? 1.08 : 0.66 })));
+  }).flat();
+}
 // Only a place, which goes through turns and copies like any shape. See glowsOf.
 let glow = () => { let v = { at: [0, 0, 0], normal: [0, 0, 1], uv: [0, 0], shine: 0 }; return [[v, v, v]]; };
-let SHAPES = { box, turned, tube, cut, beam, skin, glow };
+let SHAPES = { box, turned, tube, cut, beam, skin, card, glow };
+export let shapeOf = part => SHAPES[part.type](part); // its triangles where it has its own 0, 0, 0
 let map = (list, place, way = place) => list.map(({ triangles, ...x }) => ({ ...x, triangles: triangles.map(t => Object.assign(t.map(v => ({ ...v, at: place(v.at), normal: way(v.normal) })), { face: t.face })) }));
 
 // A part's pieces: [{ triangles, part }], one for each thing that gets an outline of its own. part is the one it's a shape of.
@@ -283,9 +313,15 @@ export let glowsOf = model => model.parts.flatMap(piecesOf).filter(p => p.part.t
 
 // How a mesh stands in a rectangle on a room's floor: in its middle, on what's under it, turned by `facing` quarters and as big as
 // fits. Changes the places to the room's, and normals with them.
+// facing: quarters. spin: degrees on top of that, clockwise from above, which don't change its size
+export function standing([w, d], { x, y, w: wide, h: deep, facing = 0, spin = 0, under, bottom }) {
+  let odd = facing % 2, by = Math.min(wide / (odd ? d : w), deep / (odd ? w : d));
+  return { x: x + wide / 2, y: y + deep / 2, z: (under || bottom || 0) / RISE, by, turn: (((facing * 90 + spin) % 360) + 360) % 360 };
+}
 export function stand(mesh, { size: [w, d] }, rect) {
-  let { facing = 0 } = rect, odd = facing % 2, by = Math.min(rect.w / (odd ? d : w), rect.h / (odd ? w : d)), out = new Float32Array(mesh);
-  let [cos, sin] = [[1, 0], [0, 1], [-1, 0], [0, -1]][facing], [x, y, z] = [rect.x + rect.w / 2, rect.y + rect.h / 2, rect.under || rect.bottom || 0];
+  let { x, y, z, by, turn } = standing([w, d], rect), out = new Float32Array(mesh), quarter = [[1, 0], [0, 1], [-1, 0], [0, -1]][turn / 90];
+  let [cos, sin] = quarter || [Math.cos((turn * Math.PI) / 180), Math.sin((turn * Math.PI) / 180)];
+  z *= RISE;
   for (let i = 0; i < out.length; i += STRIDE) {
     for (let j of [i, i + 3, i + 6]) { let [a, b] = [out[j], out[j + 1]]; out[j] = cos * a - sin * b; out[j + 1] = sin * a + cos * b; }
     out[i] = out[i] * by + x; out[i + 1] = out[i + 1] * by + y; out[i + 2] = out[i + 2] * by * RISE + z;
@@ -311,16 +347,23 @@ function meshOfPart(part, swatches) {
   let known = meshes.get(part);
   if (known?.swatches === swatches) return known.data;
   let out = [];
-  for (let { triangles, part: { swatch = '', faces, scale = 1, shift: [right, down] = [0, 0], quarter = 0 } } of piecesOf(part)) {
+  for (let { triangles, part: { swatch = '', faces, scale = 1, shift: [right, down] = [0, 0], quarter = 0, bright = 1, on } } of piecesOf(part)) {
     let key = p => p.map(n => Math.round(n * 50)).join(), outward = new Map(); // what sides meet at a place point, on average
     for (let t of triangles) for (let v of t) { let k = key(v.at), list = outward.get(k) || outward.set(k, []).get(k); if (!list.some(n => dot(n, v.normal) > 0.999)) list.push(v.normal); }
+    let area = new Map(); // of each side that shows an area of a painting: what its spots go from and to
+    if (on) for (let v of triangles.flat()) if (on[v.side] && isPainting(faces?.[v.side])) { let [x, y] = v.spot, b = area.get(v.side) || area.set(v.side, [x, y, x, y]).get(v.side); b[0] = Math.min(b[0], x), b[1] = Math.min(b[1], y), b[2] = Math.max(b[2], x), b[3] = Math.max(b[3], y); }
     for (let whole of triangles) {
-      let [a, b, c] = whole, t = whole, face = cross(sub(b.at, a.at), sub(c.at, a.at)), which = Math.max(0, swatches.indexOf(faces?.[whole.face] || swatch));
+      let exact = area.get(whole[0].side), side = exact ? whole[0].side : whole.face;
+      let [a, b, c] = whole, t = whole, face = cross(sub(b.at, a.at), sub(c.at, a.at)), which = Math.max(0, swatches.indexOf(faces?.[side] || swatch));
       if (Math.hypot(...face) < 1e-6) continue;
       if (dot(face, add(add(a.normal, b.normal), c.normal)) < 0) t = [a, c, b];
+      let name = faces?.[side] || swatch, painted = isPainting(name), high = (painted && swatches.high?.[name]) || 1;
       for (let v of t) {
-        let [x, y] = [v.uv[0] / scale, v.uv[1] / scale], [u, w] = [[x, y], [y, -x], [-x, -y], [-y, x]][quarter];
-        out.push(...v.at, ...v.normal, ...unit(outward.get(key(v.at)).reduce(add)), u + right, w + down, which, v.shine);
+        // A painting covers sheets and cards once, and goes around round things a whole number of times, so that there's no seam
+        let around = painted && v.round ? Math.max(1, Math.round(v.round / scale / 64)) / (v.round / scale / 64) : 1, [x, y] = v.whole && painted ? (v.shine >= CARD ? v.uv : [(v.uv[0] * high) / scale, v.uv[1]]) : [(v.uv[0] / scale) * around, v.uv[1] / scale / high], [u, w] = [[x, y], [y, -x], [-x, -y], [-y, x]][quarter];
+        let spot = [u + right, w + down];
+        if (exact) { let [x, y, w, h] = on[side], [x0, y0, x1, y1] = exact; spot = [(x + ((v.spot[0] - x0) / (x1 - x0 || 1)) * w) * 64, (y + ((v.spot[1] - y0) / (y1 - y0 || 1)) * h) * 64]; }
+        out.push(...v.at, ...v.normal, ...unit(outward.get(key(v.at)).reduce(add)), ...spot, which, v.shine, bright * (v.bright ?? 1));
       }
     }
   }
@@ -334,6 +377,18 @@ export function meshOf(model, swatches) {
   let list = model.parts.map(p => meshOfPart(p, swatches)), out = new Float32Array(list.reduce((n, x) => n + x.length, 0)), at = 0;
   for (let x of list) out.set(x, at), at += x.length;
   return out;
+}
+
+// A mesh by what it's painted with: [{ painting: a swatch's name, or null for all with squares, card, lying, mesh }]. Cards without a painting don't show.
+export function coatsOf(mesh, swatches) {
+  let out = new Map();
+  for (let i = 0; i < mesh.length; i += STRIDE * 3) {
+    let name = swatches[mesh[i + 11]], painting = isPainting(name) ? name : null, card = mesh[i + 12] >= CARD, lying = mesh[i + 12] >= LYING, key = `${painting} ${card} ${lying}`;
+    if (card && !painting) continue;
+    if (!out.has(key)) out.set(key, { painting, card, lying, at: [] });
+    out.get(key).at.push(i);
+  }
+  return [...out.values()].map(({ at, ...more }) => { let part = new Float32Array(at.length * STRIDE * 3); at.forEach((from, i) => part.set(mesh.subarray(from, from + STRIDE * 3), i * STRIDE * 3)); return { ...more, mesh: part }; });
 }
 
 let MOST = { parts: 500, triangles: 60000, points: 200, repeats: 6, copies: 60, size: 2000 };
@@ -356,25 +411,35 @@ export function cleanModel(x) {
     if (p.type === 'skin') {
       ok(Array.isArray(p.sections) && p.sections.length >= 2 && p.sections.length <= 60 && p.sections.every(s => s?.length === p.sections[0]?.length && s.length <= 64), `The sections of ${what}`);
       out.sections = p.sections.map(s => points(s, 3, 3, `The sections of ${what}`));
+      if (Number(p.open)) out.open = 1;
       has('crease', n => number(n, `The crease of ${what}`, 0, 180));
       has('faces', f => { ok(typeof f === 'object', `The faces of ${what}`); return Object.fromEntries(Object.entries(f).filter(([k, v]) => /^(\d{1,2}\.\d{1,2}|start|end)$/.test(k) && v).map(([k, v]) => [k, label(v, 'A swatch')])); });
     }
     if (['turned', 'tube'].includes(p.type)) has('sides', n => { ok(Number.isInteger(n) && n >= 3 && n <= 64, `The sides of ${what}`); return n; });
     if (['turned', 'cut'].includes(p.type)) has('axis', a => { ok(a in AXES, `The axis of ${what}`); return a; });
     if (['box', 'beam'].includes(p.type)) has('bevel', n => number(n, `The bevel of ${what}`, 0)), has('faces', f => { ok(typeof f === 'object', `The faces of ${what}`); return Object.fromEntries(Object.entries(f).filter(([k, v]) => /^[xyz][+-]$/.test(k) && v).map(([k, v]) => [k, label(v, 'A swatch')])); });
+    if (p.type === 'cut') has('faces', f => { ok(typeof f === 'object', `The faces of ${what}`); return Object.fromEntries(Object.entries(f).filter(([k, v]) => /^(start|end|edge)$/.test(k) && v).map(([k, v]) => [k, label(v, 'A swatch')])); });
+    if (['box', 'beam', 'cut', 'skin'].includes(p.type)) has('on', f => { ok(typeof f === 'object', `The painted sides of ${what}`); return Object.fromEntries(Object.entries(f).filter(([k]) => out.faces?.[k]).map(([k, v]) => [k, numbers(v, 4, `The painted sides of ${what}`)])); });
+    if (p.type === 'card') {
+      out.size = numbers(p.size, 2, `The size of ${what}`, 0.1);
+      has('count', n => { ok(Number.isInteger(n) && n >= 1 && n <= 6, `The number of ${what}`); return n; }), has('sway', n => number(n, `The swaying of ${what}`, 0, 30));
+      if (Number(p.lying)) out.lying = 1; else if (Number(p.hang)) out.hang = 1;
+    }
+    if (['turned', 'tube'].includes(p.type)) has('uneven', n => number(n, `How uneven ${what} is`, 0, 1));
+    if (p.type === 'tube') has('taper', n => number(n, `The taper of ${what}`, 0, 3));
     if (p.type === 'glow') {
-      out.radius = number(p.radius, `The radius of ${what}`, 0.5, 500);
+      out.radius = number(p.radius, `The radius of ${what}`, 0.5, 1000);
       ok(p.color === undefined || /^#[\da-f]{6}$/i.test(p.color), `The color of ${what}`);
       if (p.color) out.color = p.color;
-      has('height', n => number(n, `The height of ${what}`, 0.5, 500));
-      for (let key of ['strength', 'flicker', 'lying', 'flames', 'smoke']) has(key, n => number(n, `The ${key} of ${what}`, 0, 1));
+      has('height', n => number(n, `The height of ${what}`, 0.5, 1000));
+      for (let key of ['strength', 'flicker', 'lying', 'beam', 'flames', 'smoke']) has(key, n => number(n, `The ${key} of ${what}`, 0, 1));
     }
     has('blink', v => { ok(Array.isArray(v) && v.length === 3, `The blinking of ${what}`); return [number(v[0], `The blinking of ${what}`, 0.1, 600), ...v.slice(1).map(n => number(n, `The blinking of ${what}`, 0, 1))]; });
     if (p.when) out.when = label(p.when, `The state of ${what}`);
     if (p.when && Number(p.alone) && !deep) out.alone = 1;
     has('at', v => numbers(v, 3, `The place of ${what}`));
     has('rotate', v => numbers(v, 3, `The turn of ${what}`, -360, 360));
-    if (!['group', 'glow'].includes(p.type)) has('swatch', s => label(s, 'A swatch')), has('scale', n => number(n, `The swatch of ${what}`, 0.1, 20)), has('shift', v => numbers(v, 2, `The swatch of ${what}`)), has('quarter', n => { ok([0, 1, 2, 3].includes(n), `The swatch of ${what}`); return n; });
+    if (!['group', 'glow'].includes(p.type)) has('swatch', s => label(s, 'A swatch')), has('bright', n => number(n, `The brightness of ${what}`, 0, 2)), has('scale', n => number(n, `The swatch of ${what}`, 0.1, 60)), has('shift', v => numbers(v, 2, `The swatch of ${what}`)), has('quarter', n => { ok([0, 1, 2, 3].includes(n), `The swatch of ${what}`); return n; });
     has('repeat', list => {
       ok(Array.isArray(list) && list.length <= MOST.repeats, `The copies of ${what}`);
       let some = n => { ok(Number.isInteger(n) && n >= 1 && n <= MOST.copies, `The copies of ${what}`); return n; };
@@ -403,9 +468,9 @@ export function cleanModel(x) {
     return out;
   };
   ok(x && typeof x === 'object' && Array.isArray(x.parts), 'This model');
-  let out = { name: label(x.name || 'Model', 'Its name'), size: numbers(x.size, 3, 'Its size', 1), ...(x.outline !== undefined && { outline: number(x.outline, 'Its outline', 0, 4) }), ...(x.light !== undefined && { light: number(x.light, 'Its light', 0.2, 3) }), ...(x.soft && { soft: number(x.soft, 'Its soft light', 0, 1) }), ...(Number(x.cutaway) && { cutaway: 1 }), parts: x.parts.map(p => part(p, 0)) };
+  let out = { name: label(x.name || 'Model', 'Its name'), size: numbers(x.size, 3, 'Its size', 1), ...(x.outline !== undefined && { outline: number(x.outline, 'Its outline', 0, 4) }), ...(x.light !== undefined && { light: number(x.light, 'Its light', 0.2, 3) }), ...(x.soft && { soft: number(x.soft, 'Its soft light', 0, 1) }), ...(Number(x.cutaway) && { cutaway: 1 }), ...(x.solid !== undefined && x.solid !== null && { solid: number(x.solid, 'How much it blocks', 0, 1000) }), parts: x.parts.map(p => part(p, 0)) };
   // Repeats of repeats add up quickly, so this counts before anything is made.
-  let sum = p => { let one = p.type === 'group' ? p.parts.reduce((n, q) => n + sum(q), 0) : p.type === 'turned' ? p.outline.length * (p.sides || 20) * 2 : p.type === 'tube' ? p.path.length * (p.sides || 12) * 8 : p.type === 'cut' ? p.outline.length * 4 : p.type === 'skin' ? (p.sections.length + 1) * p.sections[0].length * 2 : 44; return (p.repeat || []).reduce((n, r) => n * (r.row?.[0] || r.ring || 2), one); };
+  let sum = p => { let one = p.type === 'group' ? p.parts.reduce((n, q) => n + sum(q), 0) : p.type === 'turned' ? p.outline.length * (p.sides || 20) * 2 : p.type === 'tube' ? p.path.length * (p.sides || 12) * 8 : p.type === 'cut' ? p.outline.length * 4 : p.type === 'card' ? 12 : p.type === 'skin' ? (p.sections.length + 1) * p.sections[0].length * 2 : 44; return (p.repeat || []).reduce((n, r) => n * (r.row?.[0] || r.ring || 2), one); };
   ok(out.parts.reduce((n, p) => n + sum(p), 0) <= MOST.triangles, 'The number of copies');
   return out;
 }

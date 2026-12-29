@@ -229,7 +229,7 @@ export function harness(app) {
       for (let c of a.colors.map(color)) if (state.solid.includes(c) !== a.solid) actions.toggleSolid(c);
       return { solid: state.solid };
     }],
-    'tool.set': ['{tool: "draw" | "select" | "sprite"} switches the tool, and clears the selection', a => {
+    'tool.set': ['{tool: "draw" | "select" | "sprite"} switches the tool, and clears the selection. draw shows the tiles, if they were hidden', a => {
       room();
       actions.pickTool(['draw', 'select', 'sprite'].includes(a.tool) ? a.tool : fail('tool is draw, select or sprite'));
       return { tool: state.tool };
@@ -302,13 +302,14 @@ export function harness(app) {
       return selection();
     }],
     'select.raise': ['{tall?, low?, rises?, under?} makes the selected rectangles stand up from the floor of an isometric room, that many px high, or lie flat with 0. rises and low make ramps of them, and under bridges, as in tiles.fill. rises: "" and under: 0 undo that. A state shows what its image has over all of that box', a => { picked(); for (let r of state.selected) heights(a, r); let given = Object.fromEntries(['tall', 'low', 'rises', 'under'].filter(k => a[k] !== undefined).map(k => [k, a[k] || (k === 'rises' ? undefined : 0)])); app._raise(given); return selection(); }],
-    'select.model': ['{model, facing?: 0-3} makes the selected boxes of an isometric room show as a 3D model, in 3D: one that was made in the model editor, or from media/models/. facing turns it by quarters. model: null shows their own shape again. They still block characters as boxes. If the model has states, such as On and Off, the boxes get them, and states.set, states.next or Enter switch', async a => {
+    'select.model': ['{model, facing?: 0-3, spin?: 0-359} makes the selected boxes of an isometric room show as a 3D model, in 3D: one that was made in the model editor, or from media/models/. facing turns it by quarters, and spin by any angle on top of that, in degrees clockwise from above. model: null shows their own shape again. They still block characters as boxes. If the model has states, such as On and Off, the boxes get them, and states.set, states.next or Enter switch', async a => {
       picked();
       let list = state.selected.filter(r => r.tall);
       if (!list.length || !state.iso) fail('Only boxes in isometric rooms can have models');
       if (a.model !== null) await loadModel(a.model).catch(err => fail(err.message));
       if (![undefined, 0, 1, 2, 3].includes(a.facing)) fail('facing is from 0 to 3');
       await actions.setModel(a.model || '', a.facing ?? 0);
+      if (a.spin !== undefined) { if (!Number.isFinite(a.spin)) fail('spin should be a number of degrees'); actions.setSpin(a.spin); }
       return { changed: list.length };
     }],
     'select.editModel': ['() opens the selected box\'s 3D model in the model editor, or makes a new one of its size, with the paintings around it to work from. The model editor then answers the bridge, with operations of its own: see ops. room.back there comes back', async () => {

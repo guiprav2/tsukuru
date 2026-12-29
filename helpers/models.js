@@ -1,6 +1,6 @@
 // 3D models (helpers/model.js) and the swatches that they're painted with. The project's are files in media/models/, listed in
 // models.json and swatches.json. Those made or changed on this computer are in IndexedDB, and count before the project's.
-import { cleanModel, isModelName } from './model.js';
+import { cleanModel, isModelName, isPainting } from './model.js';
 import { get, hear, keys, remove, set, tell } from './db.js';
 
 let kept = new Map(), url = file => `${(globalThis.rootPrefix || '/').replace(/\/$/, '')}/media/models/${file}`;
@@ -44,13 +44,25 @@ export let loadSwatches = () => once('swatches', async () => {
   await img.decode();
   let ctx = Object.assign(document.createElement('canvas'), { width: SWATCH, height: SWATCH * about.names.length }).getContext('2d', { willReadFrequently: true });
   ctx.drawImage(img, 0, 0);
-  let names = ['', ...new Set([...about.names, ...own])], pixels = new Uint8Array(names.length * SWATCH * SWATCH * 4), one = SWATCH * SWATCH * 4;
+  let painted = await json('paintings.json').catch(() => ({})), mine = (await get('paintings')) || {}, all = { ...painted, ...mine }, there = new Map();
+  let names = ['', ...new Set([...about.names, ...own, ...Object.keys(all)])], pixels = new Uint8Array(names.length * SWATCH * SWATCH * 4), one = SWATCH * SWATCH * 4;
   for (let i = 0; i < one; i++) pixels[i] = i % 4 === 3 ? 255 : (Math.floor(i / 4 / 8) + Math.floor(i / 4 / SWATCH / 8)) % 2 ? 128 : 104;
   for (let [i, name] of names.entries()) {
     if (!i) continue;
+    if (isPainting(name)) { let rgb = [1, 3, 5].map(n => parseInt(all[name][0].slice(n, n + 2), 16)); for (let j = 0; j < one; j++) pixels[i * one + j] = rgb[j % 4] ?? 255; continue; } // until it's loaded
     let from = own.includes(name) ? (await get(`swatch.${name}`)).pixels : ctx.getImageData(0, about.names.indexOf(name) * SWATCH, SWATCH, SWATCH).data;
     pixels.set(from, i * one);
     if (!own.includes(name) && about.glow.includes(name)) for (let j = 3; j < one; j += 4) pixels[i * one + j] = 0;
   }
-  return { size: SWATCH, names, own, pixels };
+  names.high = Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v[1]])); // for how many times their width paintings are high
+  let once = new Map(), painting = name => { // loads one, as an image
+    if (!once.has(name)) once.set(name, (async () => { let img = new Image(), blob = mine[name] && (await get(`painting.${name}`)); img.src = blob ? URL.createObjectURL(blob) : url(`${name}.webp`); await img.decode(); there.set(name, img); return img; })().catch(err => { once.delete(name); console.error(`${name}:`, err); }));
+    return once.get(name);
+  };
+  let of = models => { let out = new Set(), look = p => { for (let n of [p.swatch, ...Object.values(p.faces || {})]) if (isPainting(n) && all[n]) out.add(n); p.parts?.forEach(look); }; for (let m of models) m?.parts.forEach(look); return [...out]; };
+  // paintings: those loaded so far, by name. ready(models): loads what those are painted with, and gives false if it all was there already
+  return { size: SWATCH, names, own: [...own, ...Object.keys(mine)], pixels, paintings: there, painting, ready: models => { let left = of(models).filter(n => !there.has(n)); return left.length ? Promise.all(left.map(painting)) : false; }, urlOf: async name => { let blob = mine[name] && (await get(`painting.${name}`)); return blob ? URL.createObjectURL(blob) : url(`${name}.webp`); } };
 });
+// A painting to put on models, of any size: its file, '#rrggbb' for from far away, and how many times its width it's high. Its name has a slash.
+export async function savePainting(name, blob, color, high) { await set(`painting.${name}`, blob); await set('paintings', { ...(await get('paintings')), [name]: [color, high] }); say('swatches'); }
+export async function deletePainting(name) { let { [name]: gone, ...rest } = (await get('paintings')) || {}; await remove(`painting.${name}`); await set('paintings', rest); say('swatches'); }

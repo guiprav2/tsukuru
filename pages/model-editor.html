@@ -1119,7 +1119,15 @@
                   wf-onclick="post('modelEditor.copyPrompt')"
                   value=""
                 >
-                  <i class="nf nf-fa-copy text-xs"></i>Copy swatch prompt
+                  <i class="nf nf-fa-copy text-xs"></i>Copy swatch prompt</button
+                ><button
+                  type="button"
+                  title="All sides of the model flat on one picture, each in a color of its own, to be painted and put back"
+                  class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 bg-white hover:bg-stone-100 h-7 px-2"
+                  wf-onclick="post('modelEditor.openSheet')"
+                  value=""
+                >
+                  <i class="nf nf-fa-th_large text-xs"></i>Paint on a sheet
                 </button>
               </div>
             </div>
@@ -1325,6 +1333,159 @@
                 Cancel
               </button>
             </div>
+          </div>
+        </div>
+      </div>
+      <div
+        wf-if="state.modelEditor.sheet"
+        class="Sheet fixed bottom-4 left-64 top-4 z-30 flex w-[min(60rem,calc(100vw-36rem))] flex-col gap-2 overflow-y-auto rounded-xl bg-white p-4 shadow-2xl"
+      >
+        <div class="flex items-center gap-2">
+          <div class="text-lg font-semibold">Paint on a sheet</div>
+          <span class="min-w-0 flex-1 truncate text-stone-500"
+            >{{state.modelEditor.sheet?.painting || state.modelEditor.sheet?.count + ' areas'}}</span
+          ><button
+            type="button"
+            title="Close"
+            class="size-8 rounded hover:bg-black/10 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+            wf-onclick="post('modelEditor.closeSheet')"
+            value=""
+          >
+            <i class="nf nf-fa-close"></i>
+          </button>
+        </div>
+        <div
+          class="relative w-full shrink-0 touch-none select-none overflow-hidden rounded bg-stone-800"
+        >
+          <img
+            alt=""
+            draggable="false"
+            class="block aspect-[4/3] w-full"
+            wf-src="state.modelEditor.sheet?.url"
+          /><svg
+            viewBox="0 0 1536 1152"
+            class="absolute inset-0 size-full"
+            wf-onattach="post('modelEditor.mountSheet', _1)"
+          ></svg>
+        </div>
+        <div wf-if="!state.modelEditor.sheet?.painting" class="text-stone-600">
+          Each color is one side of the model. Save the sheet, have it painted
+          with the prompt, and add the painting: it goes onto the same sides.
+        </div>
+        <div wf-if="state.modelEditor.sheet?.painting" class="text-stone-600">
+          Click an area, then drag it or its corners to where that side is on
+          the painting. Arrow keys move it by one px.
+        </div>
+        <div
+          wf-if="state.modelEditor.sheet?.picked &gt;= 0"
+          class="grid grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))] items-end gap-1.5"
+        >
+          <span class="h-7 truncate font-semibold"
+            >{{state.modelEditor.sheet?.name}}</span
+          ><label class="block min-w-0"
+            ><span class="block text-xs text-stone-600">x</span
+            ><input
+              type="number"
+              step="1"
+              class="h-7 w-full rounded bg-stone-100 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500"
+              wf-value="state.modelEditor.sheet.area.x"
+              wf-onchange="post('modelEditor.placeArea', { x: Number(event.target.value) })"
+              value="" /></label
+          ><label class="block min-w-0"
+            ><span class="block text-xs text-stone-600">y</span
+            ><input
+              type="number"
+              step="1"
+              class="h-7 w-full rounded bg-stone-100 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500"
+              wf-value="state.modelEditor.sheet.area.y"
+              wf-onchange="post('modelEditor.placeArea', { y: Number(event.target.value) })"
+              value="" /></label
+          ><label class="block min-w-0"
+            ><span class="block text-xs text-stone-600">Width</span
+            ><input
+              type="number"
+              step="1"
+              class="h-7 w-full rounded bg-stone-100 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500"
+              wf-value="state.modelEditor.sheet.area.w"
+              wf-onchange="post('modelEditor.placeArea', { w: Number(event.target.value) })"
+              value="" /></label
+          ><label class="block min-w-0"
+            ><span class="block text-xs text-stone-600">Height</span
+            ><input
+              type="number"
+              step="1"
+              class="h-7 w-full rounded bg-stone-100 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500"
+              wf-value="state.modelEditor.sheet.area.h"
+              wf-onchange="post('modelEditor.placeArea', { h: Number(event.target.value) })"
+              value=""
+          /></label>
+        </div>
+        <div
+          wf-if="!state.modelEditor.sheet?.painting"
+          class="flex flex-wrap gap-1.5"
+        >
+          <button
+            type="button"
+            title="Save the colored sheet"
+            class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 bg-white hover:bg-stone-100 h-7 px-2"
+            wf-onclick="post('modelEditor.downloadSheet')"
+            value=""
+          >
+            <i class="nf nf-fa-download text-xs"></i>Save sheet</button
+          ><button
+            type="button"
+            title="Save a picture of the model, to give along as the second one"
+            class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 bg-white hover:bg-stone-100 h-7 px-2"
+            wf-onclick="post('modelEditor.downloadLook')"
+            value=""
+          >
+            <i class="nf nf-fa-cube text-xs"></i>Save picture of model</button
+          ><button
+            type="button"
+            title="Copy the text for an image generator"
+            class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 bg-white hover:bg-stone-100 h-7 px-2"
+            wf-onclick="post('modelEditor.copySheetPrompt')"
+            value=""
+          >
+            <i class="nf nf-fa-copy text-xs"></i>Copy prompt
+          </button>
+        </div>
+        <textarea
+          wf-if="!state.modelEditor.sheet?.painting"
+          rows="5"
+          title="The prompt. Change it as you like before copying it"
+          class="w-full shrink-0 rounded bg-stone-100 p-2 text-sm focus-visible:outline-2 focus-visible:outline-amber-500"
+          wf-value="state.modelEditor.sheet.prompt"
+          value=""
+        ></textarea>
+        <div class="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            title="Put a painted sheet on the model"
+            class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 bg-stone-900 text-white hover:bg-stone-700"
+            wf-onclick="post('modelEditor.addSheet')"
+            value=""
+          >
+            <i class="nf nf-fa-upload text-xs"></i>Add painted sheet
+          </button>
+          <div wf-if="state.modelEditor.sheet?.painting" class="flex gap-1.5">
+            <button
+              type="button"
+              title="Show the colored sheet again, to have it painted anew"
+              class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 bg-white hover:bg-stone-100"
+              wf-onclick="post('modelEditor.openSheet', true)"
+              value=""
+            >
+              <i class="nf nf-fa-th_large text-xs"></i>Colored sheet</button
+            ><button
+              type="button"
+              title="The model goes back to its swatches"
+              class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 bg-white hover:bg-stone-100"
+              wf-onclick="post('modelEditor.clearSheet')"
+              value=""
+            >
+              <i class="nf nf-fa-eraser text-xs"></i>Take it off
+            </button>
           </div>
         </div>
       </div>

@@ -108,16 +108,23 @@ export function modelHarness(app) {
       ok();
       return state.swatches.map(s => s.name);
     }],
+    'sheet.export': ["{colored = true} all sides of the model that show on one picture, each in a color of its own, to paint over (--out x.png). With colored: false, the painting that's on it. sheet.prompt has the text to give along", async a => { model(); await actions.openSheet(a.colored ?? true); ok(); let res = await fetch(state.sheet.url); return { name: `${state.id} sheet.png`, mime: 'image/png', base64: await toBase64(await res.blob()) }; }],
+    'sheet.prompt': ['() text for an image generator, that asks for the sheet to be painted. The first picture for it is the sheet, the second the model (view.picture)', async () => { model(); if (!state.sheet) await actions.openSheet(true); ok(); return state.sheet.prompt; }],
+    'sheet.paint': ['(--file x.png) puts a painted sheet on the model. Gives where each area was asked for and where it was found, in px', async a => { model(); let out = await actions.addSheet(file(a, 'image/png')); ok(); return out; }],
+    'sheet.areas': ['() of the painting on the model, in px', async () => { model(); if (!state.sheet?.painting) await actions.openSheet(); ok(); return app._areas().map((x, area) => ({ area, name: x.name, sides: x.uses.length, x: Math.round(x.at[0] * 1536), y: Math.round(x.at[1] * 1152), w: Math.round(x.at[2] * 1536), h: Math.round(x.at[3] * 1152) })); }],
+    'sheet.place': ['{area, x?, y?, w?, h?} moves one, or changes its size', async a => { let { area, ...at } = a; if (!state.sheet?.painting) await actions.openSheet(); if (!app._areas()[area]) fail("There's no such area. See sheet.areas"); actions.pickArea(area), actions.placeArea(at); return { ...state.sheet.area }; }],
+    'sheet.clear': ["() takes the painting off the model. It stays among the swatches", async () => { model(); if (!state.sheet?.painting) await actions.openSheet(); actions.clearSheet(); return whole(); }],
+    'sheet.close': ['() closes the dialog', () => { actions.closeSheet(); return {}; }],
     'swatch.delete': ['{swatch, sure: true} deletes one that was added on this computer', async a => { let s = state.swatches.find(x => x.name === swatch(a.swatch)); if (!s.own) fail("That's the project's own"); if (!a.sure) fail("This can't be undone. If that's what the user wants, pass sure: true"); await actions.removeSwatch(s.name, true); return state.swatches.map(x => x.name); }],
     'swatch.prompt': ['() text for an image generator, that asks for a sheet of the swatches that are missing, or of all', async () => { await actions.copyPrompt(); let { prompt } = state; state.prompt = ''; return prompt; }],
 
     'picture.add': ['(with --file) a painting to work from, over the side that shows now', async a => { model(); await actions.addPicture(file(a, 'image/png')); let { x, y, w, h } = state.picture(); return { x, y, w, h }; }],
     'picture.place': ['{x?, y?, w?, h?} lines it up. In px on the picture, from the middle of the floor under the model', async ({ x, y, w, h }) => { if (!state.model || !state.picture()) fail('This side has no painting'); await actions.placePicture(Object.fromEntries(Object.entries({ x, y, w, h }).filter(([, v]) => v !== undefined))); let p = state.picture(); return { x: p.x, y: p.y, w: p.w, h: p.h }; }],
     'picture.delete': ["{sure: true} the painting on the side that shows", async a => { if (!state.model || !state.picture()) fail('This side has no painting'); if (!a.sure) fail("This can't be undone. Pass sure: true"); await actions.removePicture(); return {}; }],
-    'view.set': ['{turn?: 0-3, zoom?: 1-8, guide?, person?, opacity?: 0-1 of the painting, snap?: 1 | 0.1, mode?: move | size, plane?: top | front | side, state?: which of its states shows} changes what the user sees, not the model', a => {
+    'view.set': ['{turn?: 0-3, zoom?: 0.25-8, guide?, person?, opacity?: 0-1 of the painting, snap?: 1 | 0.1, mode?: move | size, plane?: top | front | side, state?: which of its states shows} changes what the user sees, not the model', a => {
       model();
       if (a.turn !== undefined) { let by = (one(a.turn, [0, 1, 2, 3], 'turn') - state.turn + 4) % 4; if (by) actions.turnBy(by === 3 ? -1 : by); }
-      if (a.zoom !== undefined) actions.zoomBy(a.zoom - state.zoom);
+      if (a.zoom !== undefined) actions.zoomTo(a.zoom);
       if (a.guide !== undefined && state.guide !== flag(a.guide, 'guide')) actions.toggleGuide();
       if (a.person !== undefined && state.person !== flag(a.person, 'person')) actions.togglePerson();
       if (a.opacity !== undefined) actions.setOpacity(a.opacity);

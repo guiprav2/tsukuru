@@ -5,8 +5,10 @@
 //   params    an object for those
 //   when      a condition on the game's flags: "sword & !festival", with & | ! and parentheses. Without it holding,
 //             a rectangle does nothing, and a character isn't there
+//   key       a number that a maze's rooms keep its state by, since each has its own
 //   about     what should be painted there, in words
-//   model     a 3D model's name, for a box in an isometric room to show as in 3D. facing: 1 to 3 quarters that it's turned
+//   model     a 3D model's name, for a box in an isometric room to show as in 3D. facing: 1 to 3 quarters that it's turned,
+//             and spin: 1 to 359 degrees more, which only turn its looks
 import { isModelName } from './model.js';
 
 export let ACTIONS = ['onaction', 'ontouch', 'onlook'];
@@ -21,7 +23,8 @@ export function cleanExtras(x) {
   let out = {};
   if (typeof x.name === 'string' && x.name.trim()) out.name = x.name.trim().slice(0, 100);
   for (let key of ACTIONS) if (isPath(x[key])) out[key] = x[key];
-  if (isModelName(x.model)) out.model = x.model, [1, 2, 3].includes(x.facing) && (out.facing = x.facing);
+  if (isModelName(x.model)) out.model = x.model, [1, 2, 3].includes(x.facing) && (out.facing = x.facing), Number.isInteger(x.spin) && x.spin > 0 && x.spin < 360 && (out.spin = x.spin);
+  if (Number.isInteger(x.key) && x.key > 0) out.key = x.key;
   if (plain(x.params)) out.params = x.params;
   if (typeof x.when === 'string' && parse(x.when)) out.when = x.when;
   if (typeof x.about === 'string' && x.about.trim()) out.about = x.about.trim().slice(0, 2000);
@@ -50,3 +53,13 @@ export function parse(text) {
 }
 
 export let holds = (when, flags) => !when || !!parse(when)?.(name => flags[name]);
+
+// The states of a box that gets another model, or null for none: { states, state }. names: those of the new model. What only came from the
+// old model goes with it, and the box stays in the state that it's in if the new one has that too. States with pictures are the user's own, and stay.
+export function statesFor(rect, model, names) {
+  let { model: was, states, state = 0, w, h } = rect, own = states && (!was || states.some(s => s.image || s.frames));
+  if (own || (states && was === model && states.some(s => names.includes(s.name)))) return { states, state };
+  return names.length ? { states: names.map(name => ({ name, image: null, solid: Math.min(w, h) })), state: Math.max(0, names.indexOf(states?.[state]?.name)) } : null;
+}
+// The state that a box's model shows in: the box's, or undefined for the usual one if the box has states that have nothing to do with the model
+export let stateFor = ({ states, state = 0 }, names) => (states?.some(s => names.includes(s.name)) ? states[state].name : undefined);

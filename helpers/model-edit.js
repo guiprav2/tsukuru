@@ -16,9 +16,10 @@ export let NEW = {
   cut: { type: 'cut', axis: 'z', thick: 6, at: [0, 0, 3], outline: [[-14, -10], [14, -10], [14, 10], [-14, 10]] },
   beam: { type: 'beam', from: [-20, 0, 4], to: [20, 0, 4], size: [6, 6], bevel: 0.8 },
   skin: { type: 'skin', sections: [[-24, 4], [-8, 10], [10, 10], [24, 3]].map(([y, r]) => Array.from({ length: 8 }, (_, i) => [round(Math.cos((i / 4) * Math.PI) * r), y, round(12 + Math.sin((i / 4) * Math.PI) * r)])) },
+  card: { type: 'card', size: [60, 60], count: 3, sway: 3, swatch: 'forest/bush' },
   glow: { type: 'glow', at: [0, 0, 20], radius: 20, color: '#ffd98a', strength: 0.6, flicker: 0 },
 };
-export let LABELS = { box: 'Box', turned: 'Turned shape', tube: 'Tube', cut: 'Cut shape', beam: 'Beam', skin: 'Skin', glow: 'Glow', group: 'Group' };
+export let LABELS = { box: 'Box', turned: 'Turned shape', tube: 'Tube', cut: 'Cut shape', beam: 'Beam', skin: 'Skin', card: 'Leaves', glow: 'Glow', group: 'Group' };
 
 export let partAt = (model, path) => path.reduce((at, i) => at?.parts?.[i], model);
 
@@ -128,6 +129,7 @@ export function sizers(part) {
     ];
   }
   if (part.type === 'glow') return [{ at: at(0, to[0]), way: AXIS.x, pull: (by, snap) => ({ ...part, radius: least(snap(part.radius + by)) }) }];
+  if (part.type === 'card') return [0, 1].map(i => { let up = i && !part.lying, end = up && part.hang ? from[2] : up ? to[2] : to[i], axis = up ? 2 : i, way = [0, 0, 0]; way[axis] = up && part.hang ? -1 : 1; return { at: at(axis, end), way, pull: (by, snap) => ({ ...part, size: part.size.with(i, least(snap(part.size[i] + by * (up ? 1 : 2)))) }) }; });
   if (part.type === 'tube') return [{ at: at(2, to[2]), way: AXIS.z, pull: (by, snap) => ({ ...part, radius: least(snap(part.radius + by)) }) }];
   if (part.type === 'cut') { let i = 'xyz'.indexOf(part.axis || 'z'); return [{ at: at(i, to[i]), way: AXIS[part.axis || 'z'], pull: (by, snap) => ({ ...part, thick: least(snap(part.thick + by * 2)) }) }]; }
   if (part.type === 'skin') return [0, 1, 2].map(i => ({ at: at(i, to[i]), way: AXIS['xyz'[i]], pull: (by, snap) => { let long = to[i] - from[i], k = least(snap(long + by)) / (long || 1); return { ...part, sections: part.sections.map(s => s.map(p => p.with(i, round(from[i] + (p[i] - from[i]) * k)))) }; } }));
@@ -152,7 +154,7 @@ export function along(way, yaw, [dx, dy]) {
 export function pointsOf(part, section = 0) {
   if (part?.type === 'turned') return { key: 'outline', places: part.outline, names: ['Out', 'Along'], closed: false, least: 2 };
   if (part?.type === 'cut') return { key: 'outline', places: part.outline, names: ['x', 'y'], closed: true, least: 3 };
-  if (part?.type === 'skin') return { key: 'sections', section: Math.min(section, part.sections.length - 1), places: part.sections[Math.min(section, part.sections.length - 1)], names: ['x', 'y', 'z'], closed: true, least: 3 };
+  if (part?.type === 'skin') return { key: 'sections', section: Math.min(section, part.sections.length - 1), places: part.sections[Math.min(section, part.sections.length - 1)], names: ['x', 'y', 'z'], closed: !part.open, least: part.open ? 2 : 3 };
   if (part?.type === 'tube') return { key: 'path', places: part.path, names: ['x', 'y', 'z'], closed: !!part.closed, least: 2 };
   if (part?.type === 'beam') return { key: 'ends', places: [part.from, part.to], names: ['x', 'y', 'z'], closed: false, least: 2, fixed: true };
   return null;
