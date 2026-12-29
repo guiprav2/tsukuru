@@ -2,11 +2,14 @@
 // It begins at the project's config (game/game.yaml) and follows every path it finds: in .yaml and .json files, and in
 // the strings of scripts. What data only names is found too: `rooms` and `data` of the config (rooms' folders, and
 // game/<name>.yaml), characters' sheets, fonts, and the files in audio.yaml. Under `preload`, the config lists anything else.
+import { portalsIn } from './portals.js';
 import { loadSound } from './audio.js';
 import { loadCharacter } from './characters.js';
 import { keep, load, urlOf } from './data.js';
+import { loadFigure } from './figures.js';
 import { loadFont } from './fonts.js';
 import { keepPicture } from './pictures.js';
+import { isIso } from './room_format.js';
 
 let PATH = /^(media|game|games|core|kits)\/[\w\-./ ]+\.(png|jpe?g|webp|gif|mp4|webm|ogg|js|yaml|json)$/i;
 let AT_ONCE = 5;
@@ -31,6 +34,9 @@ export async function preload(configPath, onProgress = () => {}) {
     first ? queue.unshift(path) : queue.push(path);
   };
 
+  // Characters that are 3D models
+  let addModel = (model, view) => { let it = `model:${isIso(view) ? 'iso' : ''}:${model}`; if (!seen.has(it)) seen.add(it), queue.push(it); };
+
   let addFont = family => {
     if (!seen.has('font:' + family)) seen.add('font:' + family), queue.push('font:' + family);
   };
@@ -40,7 +46,7 @@ export async function preload(configPath, onProgress = () => {}) {
     keep(path, value);
     for (let x of fonts(value)) addFont(x);
     if (path === configPath) {
-      let root = value.root || 'game';
+      root = value.root || 'game';
       for (let id of value.rooms || []) add(`${root}/rooms/${id}/room.yaml`, true);
       for (let name of value.data || []) add(`${root}/${name}.yaml`, true);
       if (value.audio) audio = value.audio;
@@ -52,11 +58,12 @@ export async function preload(configPath, onProgress = () => {}) {
     if (/(^|\/)characters\.yaml$/.test(path)) for (let x of Object.values(value)) if (x.sheet) add(`media/char/${x.sheet}.png`);
     if (path.endsWith('/room.yaml')) {
       for (let x of (value.images || []).filter(i => !i.side)) add(path.replace('room.yaml', x.file));
-      for (let x of value.sprites || []) add(`media/char/${x.sheet}.png`);
+      for (let x of portalsIn(value)) if (x.room === undefined) add(`${root}/rooms/${x.to}/room.yaml`);
+      for (let x of value.sprites || []) if (x.model) addModel(x.model, value.view); else add(`media/char/${x.sheet}.png`);
     }
     for (let x of strings(value)) add(x);
   };
-  let audio = 'game/audio.yaml';
+  let audio = 'game/audio.yaml', root = 'game';
 
   let script = async path => {
     let blob = await fetch(urlOf(path)).then(res => (res.ok ? res.text() : Promise.reject(new Error(`There's no ${path}`))));
@@ -66,6 +73,7 @@ export async function preload(configPath, onProgress = () => {}) {
   };
 
   let one = async path => {
+    if (path.startsWith('model:')) { let [, iso, model] = path.match(/^model:(\w*):(.*)$/); return loadFigure({ model }, iso); }
     if (path.startsWith('font:')) return loadFont(path.slice(5));
     if (/\.(yaml|json)$/.test(path)) return read(path);
     if (path.endsWith('.js')) return script(path);

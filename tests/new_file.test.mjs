@@ -15,6 +15,6 @@ test('new rooms, models and zones open as they were set', async () => {
   set.room.view = 'isometric', set.room.cols = '12'; json = await read('rooms/a.yaml', set); assert.equal(json.cols, 12), assert.equal(json.view, 'isometric'); await cleanRoom(json, ['green-500'], () => null);
   Object.assign(set.room, { view: 'maze', rows: 35, headroom: 800, walls: 8 }); json = await read('rooms/m.yaml', set); assert.equal(json.maze.rooms.length, 1); await cleanRoom(json, ['green-500'], () => null);
   set.room.rows = 3; await assert.rejects(newFile('rooms/m.yaml', set), /maze/);
-  assert.deepEqual(cleanModel(await read('models/chair.yaml')).size, [48, 48, 48]); set.model.w = 0; await assert.rejects(newFile('models/x.yaml', set), /800/);
+  assert.deepEqual(cleanModel(await read('models/chair.yaml')).size, [48, 48, 48]); set.model.w = 0; await assert.rejects(newFile('models/x.yaml', set), /at least 1 px/);
   set.zone.size = 64; assert.equal((await unpackZone(await read('zones/bay.yaml', set))).size, 64); assert.equal(await newFile('notes.md'), '');
 });

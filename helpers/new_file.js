@@ -26,7 +26,7 @@ export async function newFile(path, set = settings()) {
   }
   if (top === 'models') {
     let size = [set.model.w, set.model.d, set.model.h].map(whole);
-    if (size.some(n => !(n >= 1 && n <= 800))) throw new Error('A model can be from 1 to 800 px each way.');
+    if (size.some(n => !(n >= 1 && n < Infinity))) throw new Error('A model has to be at least 1 px each way.');
     return yamlBlob(cleanModel({ name, size, parts: [] }));
   }
   if (top === 'zones') {

@@ -1,5 +1,6 @@
 // Operations for projects and their files, which every editor's page has for the bridge (bin/bridge.mjs). The page of the editor has them all by hand.
 import { followModels } from './models.js';
+import { followRooms } from './portals.js';
 import { createFile, openFile, openProject as goProject, paneFile } from './pane.js';
 import { createProject, currentProject, deleteProject, listFiles, listProjects, makeFolder, moveFile, readFile, removeFile, renameProject, typeOf, withEnding, writeFile } from './projects.js';
 
@@ -32,7 +33,7 @@ export function fileOps({ open, openProject, leave = async () => {} }) {
       await writeFile(path, typeof a.text === 'string' ? a.text : Uint8Array.from(atob(a.base64), c => c.charCodeAt(0)));
       return { path };
     }],
-    'file.move': ['{from, to} renames or moves a file, or a folder with a / at the end', async a => { await leave(text(a.from, 'from')); let moved = await moveFile(a.from, a.from.endsWith('/') ? text(a.to, 'to') : withEnding(text(a.to, 'to'))); await followModels(moved); return { moved }; }],
+    'file.move': ['{from, to} renames or moves a file, or a folder with a / at the end', async a => { await leave(text(a.from, 'from')); let moved = await moveFile(a.from, a.from.endsWith('/') ? text(a.to, 'to') : withEnding(text(a.to, 'to'))); await followModels(moved), await followRooms(moved); return { moved }; }],
     'file.delete': ['{path, sure: true} deletes a file, or a folder with a / at the end, for good', async a => { let path = text(a.path, 'path'); if (!a.sure) fail(`This deletes ${path} for good. If that's what the user wants, pass sure: true`); if (!(await listFiles(path)).length && !(await readFile(path))) fail(`There's no ${path}`); await leave(path); return { deleted: await removeFile(path) }; }],
     'folder.create': ['{path}', async a => { await makeFolder(text(a.path, 'path')); return {}; }],
   };

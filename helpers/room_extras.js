@@ -9,7 +9,10 @@
 //   about     what should be painted there, in words
 //   model     a 3D model's name, for a box in an isometric room to show as in 3D. facing: 1 to 3 quarters that it's turned,
 //             and spin: 1 to 359 degrees more, which only turn its looks
+//   portal    where whoever walks onto a rectangle, or against it, comes out (helpers/portals.js)
+//   local     true for a character that portals do nothing to
 import { isModelName } from './model.js';
+import { cleanPortal } from './portals.js';
 
 export let ACTIONS = ['onaction', 'ontouch', 'onlook'];
 
@@ -26,6 +29,8 @@ export function cleanExtras(x) {
   if (isModelName(x.model)) out.model = x.model, [1, 2, 3].includes(x.facing) && (out.facing = x.facing), Number.isInteger(x.spin) && x.spin > 0 && x.spin < 360 && (out.spin = x.spin);
   if (Number.isInteger(x.key) && x.key > 0) out.key = x.key;
   if (plain(x.params)) out.params = x.params;
+  if (cleanPortal(x.portal)) out.portal = cleanPortal(x.portal);
+  if (x.local === true) out.local = true;
   if (typeof x.when === 'string' && parse(x.when)) out.when = x.when;
   if (typeof x.about === 'string' && x.about.trim()) out.about = x.about.trim().slice(0, 2000);
   return out;

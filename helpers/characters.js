@@ -8,12 +8,17 @@ export let DIRS = ['down', 'right', 'up', 'left'];
 // Sheets for isometric rooms have names that end in _iso. Their rows face the corners instead: down-left, down-right, up-right
 // and up-left. So whoever has one walks along the tiles, while others go straight down, right, up or left on the screen.
 // Gives the way that a direction goes on the floor, for a view of helpers/view.js.
-export let stepOf = (view, sheet, dir) => (sheet.endsWith('_iso') ? view.tiles : view.step)[dir];
+// Those that are 3D models (helpers/figures.js) have no sheet, and walk along the tiles too.
+export let stepOf = (view, sheet, dir) => (!sheet || sheet.endsWith('_iso') ? view.tiles : view.step)[dir];
 
 export let HEIGHT = 56; // px, a frame's usual height
 let ORIGIN = 10; // px from the bottom of a frame that high to the sprite's position, between its feet
-let CYCLE = 480; // ms for the 4 frames
-let STILL = 2; // the frame with the legs together, for standing
+export let FEET = 1 - ORIGIN / HEIGHT; // how much of a frame is above that position
+let WALK = { from: 0, count: 4, ms: 480 }; // the frames of a round
+let STAND = { from: 2, count: 1, ms: 0 }; // the one with the legs together
+
+// What a character's sheet goes by once it's loaded. Models are drawn onto one for each kind of view.
+export let keyOf = ({ sheet, model }, iso) => (model ? `model ${iso ? 'iso' : 'flat'} ${model}` : sheet);
 
 let sheets = new Map();
 
@@ -32,12 +37,12 @@ export function loadCharacter(name) {
 
 // How to show a sprite { height, dir } from its sheet: a box around its position, and the sheet's scale and offsets in it.
 export function frameOf(sheet, { height, dir }) {
-  let scale = height / (sheet.img.naturalHeight / 4), width = (sheet.img.naturalWidth / 4) * scale;
+  let scale = height / (sheet.img.naturalHeight / 4), width = (sheet.img.naturalWidth / (sheet.columns || 4)) * scale;
   return {
     x: -width / 2, y: (ORIGIN * height) / HEIGHT - height, width, height, scale,
     offsetX: f => -f * width,
     offsetY: -DIRS.indexOf(dir) * height,
-    still: STILL,
+    still: (sheet.stand || STAND).from,
   };
 }
 
@@ -51,7 +56,7 @@ export function showCharacter(el, sheet, sprite, walking) {
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, css];
     keyframes = true;
   }
-  let f = frameOf(sheet, sprite), px = n => n.toFixed(3) + 'px';
+  let plays = walking ? sheet.walk || WALK : sheet.stand || STAND, f = frameOf(sheet, sprite), px = n => n.toFixed(3) + 'px';
   let set = (name, value) => { if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value); };
   set('left', px(f.x));
   set('top', px(f.y));
@@ -61,11 +66,11 @@ export function showCharacter(el, sheet, sprite, walking) {
   set('background-size', `${px(sheet.img.naturalWidth * f.scale)} ${px(sheet.img.naturalHeight * f.scale)}`);
   set('background-repeat', 'no-repeat');
   set('background-position-y', px(f.offsetY));
-  set('background-position-x', px(f.offsetX(f.still)));
-  set('--first', px(f.offsetX(0)));
-  set('--after', px(f.offsetX(4)));
-  set('animation-name', walking ? 'character-walk' : 'none');
-  set('animation-duration', CYCLE + 'ms');
-  set('animation-timing-function', 'steps(4)');
+  set('background-position-x', px(f.offsetX(plays.count > 1 ? f.still : plays.from)));
+  set('--first', px(f.offsetX(plays.from)));
+  set('--after', px(f.offsetX(plays.from + plays.count)));
+  set('animation-name', plays.count > 1 ? 'character-walk' : 'none');
+  set('animation-duration', plays.ms + 'ms');
+  set('animation-timing-function', `steps(${plays.count})`);
   set('animation-iteration-count', 'infinite');
 }

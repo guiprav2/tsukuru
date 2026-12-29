@@ -37,6 +37,8 @@ export function modelHarness(app) {
   let file = (a, type) => (a.base64 ? new File([Uint8Array.from(atob(a.base64), c => c.charCodeAt(0))], a.name || 'file', { type: a.mime || type }) : fail('Give a file, with --file'));
   let ok = () => { if (state.error) { let { error } = state; state.error = ''; fail(error); } };
   let swatch = x => (state.swatches.some(s => s.name === x) ? x : fail(`There's no swatch "${x}". There's: ${state.swatches.map(s => s.name).join(', ')}`));
+  let known = list => (Array.isArray(list) ? list.map(s => one(s, state.states(), 'A state')) : fail('states should be a list'));
+  let animation = name => (model().animations || []).findIndex(x => x.name === one(name, (model().animations || []).map(x => x.name), 'animation'));
   let travel = (way, { steps = 1 }) => { let by = []; while (by.length < steps) { let who = actions[way](); if (!who) break; by.push(who); } return { [way === 'undo' ? 'undone' : 'redone']: by, canUndo: state.canUndo, canRedo: state.canRedo }; };
 
   let ops = {
@@ -100,8 +102,13 @@ export function modelHarness(app) {
     'view.pose': ['{[joint]: degrees or px} tries how it moves, without changing the model. {} puts it back', a => { model(); let names = jointsOf(state.model).map(j => j.joint.name); actions.resetPose(); for (let [name, n] of Object.entries(a)) actions.setPose(one(name, names, 'joint'), n); return state.pose; }],
     'part.repeat': ['{part?, kind: row | ring | scatter | x | y | z, ...} adds a row, a ring, copies scattered unevenly, or a mirror image across an axis. part.set {repeat} has the numbers. For scatter, they can come along here: scatter (how many), size [w, d, h], ball: 1 or 2 for a dome, scale [from, to], turn, tilt, lean, apart, seed. See helpers/model.js', a => { choose(a); if (state.selected.length !== 1) fail('One at a time'); actions.addRepeat(one(a.kind, ['row', 'ring', 'scatter', 'x', 'y', 'z'], 'kind')); let { part, parts, kind, ...more } = a; if (kind === 'scatter' && Object.keys(more).length) actions.setScatter(state.part().repeat.length - 1, more), cleanModel(state.model); return chosen(); }],
 
+    'animation.add': ['{name, states: [...], fps = 6} a list of the model\'s states that show one after the other, over and over, fps (up to 12) of them a second. A state can be in it several times. In isometric rooms, boxes with this model get its animations as states, seen in 3D', a => { let states = known(a.states); actions.addAnimation(states, { name: text(a.name, 'name'), ...(a.fps !== undefined && { fps: a.fps }) }); ok(); return state.model.animations; }],
+    'animation.set': ['{animation, name?, states?, fps?} changes one, by its name', a => { let i = animation(a.animation); actions.setAnimation(i, { ...(a.name !== undefined && { name: text(a.name, 'name') }), ...(a.states && { states: known(a.states) }), ...(a.fps !== undefined && { fps: a.fps }) }); ok(); return state.model.animations; }],
+    'animation.delete': ['{animation} the states stay', a => { actions.removeAnimation(animation(a.animation)); ok(); return state.model.animations || []; }],
+    'animation.play': ['{animation} plays it on the page, or stops with null', a => { model(); if (a.animation) animation(a.animation); actions.play(''); if (a.animation) actions.play(a.animation); return { playing: state.playing || null }; }],
+
     'swatches.list': ['() own: whether it was added on this computer', () => ({ swatches: state.swatches.map(({ name, own }) => ({ name, own })), missing: state.missing() })],
-    'swatch.paint': ["{part? | parts?, swatch, face?: x+ | x- | y+ | y- | z+ | z- | 2.5 | start | end} a group's parts all get it. face is for one side of a box or beam, or one piece of a skin: its section and point, both from 0", a => { let list = paths(a); if (a.face && !/^(\d{1,2}\.\d{1,2}|start|end)$/.test(a.face)) one(a.face, ['x+', 'x-', 'y+', 'y-', 'z+', 'z-'], 'face'); actions.paint(list, swatch(a.swatch), a.face); return list.map(about); }],
+    'swatch.paint': ["{part? | parts?, swatch, face?: x+ | x- | y+ | y- | z+ | z- | 2.5 | start | end} a group's parts all get it. face is for one side of a box or beam, or one piece of a skin: its section and point, both from 0", a => { let list = paths(a); if (a.face && !/^(\d+\.\d+|start|end)$/.test(a.face)) one(a.face, ['x+', 'x-', 'y+', 'y-', 'z+', 'z-'], 'face'); actions.paint(list, swatch(a.swatch), a.face); return list.map(about); }],
     'swatch.add': ['{names: [...], across = 1, down = 1, at?: {x, y, w, h}, even = true, tile = true, glow = false} cuts swatches from a picture (--file), or from the painting on the side that shows (without a file). at is the area in its pixels, all of it if not given. even takes light and shadow out, tile hides the seams, glow makes them shine by themselves', async a => {
       if (!Array.isArray(a.names) || !a.names.length) fail('names should be a list');
       if (!a.base64 && !state.picture?.()) fail('Give a file, or turn to a side with a painting');
@@ -137,20 +144,20 @@ export function modelHarness(app) {
       if (a.mode !== undefined) actions.setMode(one(a.mode, ['move', 'size'], 'mode'));
       if (a.plane !== undefined) actions.setPlane(one(a.plane, ['top', 'front', 'side'], 'plane'));
       if (a.state !== undefined) actions.showState(one(a.state, state.states(), 'state'));
-      return { turn: state.turn, zoom: state.zoom, ...(state.shown && { state: state.shown }) };
+      return { turn: state.turn, zoom: state.zoom, ...(state.shown && { state: state.shown }), ...(state.playing && { playing: state.playing }) };
     }],
-    'view.picture': ['{turn?: 0-3, painting = false, at = 0} a PNG of the model (use --out). painting: with that side\'s painting over it, as strongly as it shows on the page. at is a time in seconds, for what blinks or flickers', async a => { model(); let canvas = await app._canvas(a.turn, a.painting, a.at), blob = await new Promise(done => canvas.toBlob(done, 'image/png')); return { name: `${state.id}.png`, mime: 'image/png', width: canvas.width, height: canvas.height, base64: await toBase64(blob) }; }],
+    'view.picture': ['{turn?: 0-3, painting = false, at = 0, animation?} a PNG of the model (use --out). animation: as it is at that time while this one plays. painting: with that side\'s painting over it, as strongly as it shows on the page. at is a time in seconds, for what blinks or flickers', async a => { model(); if (a.animation) animation(a.animation); let canvas = await app._canvas(a.turn, a.painting, a.at, a.animation), blob = await new Promise(done => canvas.toBlob(done, 'image/png')); return { name: `${state.id}.png`, mime: 'image/png', width: canvas.width, height: canvas.height, base64: await toBase64(blob) }; }],
     'ui.tip': ['{target, title?, text?, side?, duration?, wait?, id?} points at a part of the page with a box of text', a => tips.tip(a)],
     'ui.untip': ['{id?}', a => tips.untip(a.id)],
     'ui.targets': ['{prefix?} the semantic classes on the page now', a => tips.targets(a.prefix || '')],
 
     'history.undo': ['{steps = 1} gives who made each step undone, last first', a => { model(); return travel('undo', a); }],
     'history.redo': ['{steps = 1}', a => { model(); return travel('redo', a); }],
-    batch: ['{ops: [[op, args], ...]} runs several part.*, select.*, swatch.paint and model.set as one undo step, all or nothing', async a => {
+    batch: ['{ops: [[op, args], ...]} runs several part.*, select.*, animation.add, animation.set, animation.delete, swatch.paint and model.set as one undo step, all or nothing', async a => {
       let was = { model: model(), selected: state.selected }, undo = [...app._undo], redo = [...app._redo], results = [];
       for (let [i, [op, args = {}]] of (Array.isArray(a.ops) ? a.ops : fail('ops should be a list of [op, args]')).entries()) {
         try {
-          if (!/^(part|select)\.|^(swatch\.paint|model\.set)$/.test(op) || !ops[op]) fail("it can't be in a batch");
+          if (!/^(part|select)\.|^animation\.(add|set|delete)$|^(swatch\.paint|model\.set)$/.test(op) || !ops[op]) fail("it can't be in a batch");
           results.push(await ops[op][1](args));
         } catch (err) {
           Object.assign(app, { _undo: undo, _redo: redo });

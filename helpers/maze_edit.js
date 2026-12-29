@@ -99,6 +99,7 @@ export let mazeParts = {
     for (let [now, tone] of [[state.tone, type.tone], [state.mazeTone, maze.tone]]) for (let [k, [, , or]] of Object.entries(g.TONES)) now[k] = tone?.[k] ?? or;
     if (state.mazeWall !== 'all' && state.mazeWall >= maze.sides) state.mazeWall = 0;
     this._mazePlanned = false;
+    this._refreshPortals();
     for (let el of this._mazePickers || []) this._showPicker(el);
     if (state.walking) this._loadWalk().catch(this._walkFailed);
   },
@@ -143,12 +144,14 @@ export let mazeParts = {
     await Promise.all([...[...ids].map(async id => models.set(id, await loadModel(id).catch(err => void (this.state.error = err.message)))), ...new Set([maze.ground, ...maze.types.map(t => t.ground)].filter(Boolean))].map(x => (typeof x === 'string' ? swatches.painting(x) : x)));
     await swatches.ready([...models.values()].filter(Boolean));
     let floors = new Map();
-    for (let t of maze.types) { if (!t.ground) floors.set(t.id, await this._flatCanvas(t.layers)); for (let s of t.sprites) await this._loadSheet(s.sheet).catch(console.error); }
+    for (let t of maze.types) { if (!t.ground) floors.set(t.id, await this._flatCanvas(t.layers)); for (let s of t.sprites) await this._loadSheet(s).catch(console.error); }
     return { swatches, models, maze, look: { size: [width, height], tiles: !hideTiles, colorOf: c => this._hex(c), floors, sheets: this._sheets } };
   },
   async _loadWalk() {
+    if (!this.state.maze) return; // it was left meanwhile
     let turn = (this._walkTurn = {}), { swatches, models, maze, look } = await this._walkLook();
     if (turn !== this._walkTurn || !this._walkHost || !this.state.maze) return;
+    if (this._walkView && this._walkView.from !== swatches) this._walkView.close(), (this._walkView = null); // there are other paintings now
     if (!this._walkView) {
       let canvas = Object.assign(document.createElement('canvas'), { className: 'block' });
       canvas.addEventListener('webglcontextlost', () => { if (this._walkView?.canvas === canvas) this._walkView = null, setTimeout(() => this._walkHost && this._loadWalk().catch(this._walkFailed), 500); });
@@ -167,8 +170,11 @@ export let mazeParts = {
     if (this._mazeGlide) { this._mazeNext = key; return; } // the last key during a step counts after it
     let room = g.roomAt(maze, ...g.spotAt(maze, c.x, c.y)) || g.roomOf(maze, maze.start.room), side = g.sideOf(maze, c.yaw), step = 360 / maze.sides, [x, y] = g.centerOf(maze, room), from = { x: c.x, y: c.y, yaw: c.yaw, pitch: c.pitch };
     if (key === 'left' || key === 'right') return void (this._mazeGlide = { from, to: { x, y, yaw: c.yaw + near((side + (key === 'left' ? -1 : 1)) * step - c.yaw), pitch: 0 }, long: 0.3, at: 0 });
-    let way = key === 'ahead' ? side : (side + maze.sides / 2) % maze.sides, next = g.through(maze, room, way), yaw = c.yaw + near(side * step - c.yaw), a = (g.angleOf(maze, way) * Math.PI) / 180;
-    if (next) { let [nx, ny] = g.centerOf(maze, next); this._mazeGlide = { from, to: { x: nx, y: ny, yaw, pitch: 0 }, long: 0.55, at: 0 }; }
+    let way = key === 'ahead' ? side : (side + maze.sides / 2) % maze.sides, portal = room.doors[way] === OPEN && room.portals?.[way], next = !portal && g.through(maze, room, way), yaw = c.yaw + near(side * step - c.yaw), a = (g.angleOf(maze, way) * Math.PI) / 180;
+    if (this._passing) return;
+    // Only a bit over half the way to the wall, or one would see past what stands there, such as a gate that's deep
+    if (portal) this._mazeGlide = { from, to: { x: x + Math.sin(a) * maze.radius * 0.55, y: y - Math.cos(a) * maze.radius * 0.55, yaw, pitch: 0 }, long: 0.35, at: 0, portal };
+    else if (next) { let [nx, ny] = g.centerOf(maze, next); this._mazeGlide = { from, to: { x: nx, y: ny, yaw, pitch: 0 }, long: 0.55, at: 0 }; }
     else this._mazeGlide = { from, to: { x, y, yaw, pitch: 0 }, long: 0.22, at: 0, bump: [Math.sin(a) * 26, -Math.cos(a) * 26] };
   },
   _mazeMove(dt) {
@@ -179,7 +185,8 @@ export let mazeParts = {
     for (let key of ['x', 'y', 'yaw', 'pitch']) c[key] = s.from[key] + (s.to[key] - s.from[key]) * k;
     if (s.bump) c.x += s.bump[0] * hop, c.y += s.bump[1] * hop;
     c.z = EYE + (far > 100 ? Math.abs(Math.sin(s.at * Math.PI * 2)) * -5 : 0), c.yaw = wrap(c.yaw, 360);
-    if (s.at === 1) { this._mazeGlide = null; let next = this._mazeNext; this._mazeNext = null; if (next) this._mazeGo(next); }
+    if (s.at === 1 && s.portal) { this._mazeGlide = this._mazeNext = null; this._leaveMaze(s.portal); }
+    else if (s.at === 1) { this._mazeGlide = null; let next = this._mazeNext; this._mazeNext = null; if (next) this._mazeGo(next); }
     return true;
   },
   _mazeTick(now) {
@@ -190,13 +197,23 @@ export let mazeParts = {
     if (this.state.walking && this._mazeEye && this._mazeMove(dt)) this._walkDirty = true, this._mazePlanned = false;
     if (!this._mazePlanned) this._drawMazePlan();
     let view = this._walkView, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!view || !view.maze || (!this._walkDirty && (still || now - (this._walkDrawn ?? 0) < 50))) return;
+    if (!view || !view.maze || (!this._walkDirty && (still || now - (this._walkDrawn || 0) < 50))) return;
     let { canvas } = view, box = { width: Math.min(4000, this._walkHost.clientWidth), height: Math.min(3000, this._walkHost.clientHeight) }, k = Math.min(window.devicePixelRatio || 1, 1100 / Math.max(1, box.width)), w = Math.max(1, Math.round(box.width * k)), h = Math.max(1, Math.round(box.height * k)); // softer when large, which is quicker
-    if (getComputedStyle(this._walkHost).position !== 'fixed') return; // the page's styles aren't there yet
+    if (getComputedStyle(this._walkHost).position === 'static') return; // the page's styles aren't there yet
     if (canvas.width !== w || canvas.height !== h) canvas.width = w, canvas.height = h;
     Object.assign(canvas.style, { width: `${box.width}px`, height: `${box.height}px` });
-    this._walkTime = (this._walkTime || 0) + (still ? 0 : Math.min(0.1, (now - (this._walkDrawn ?? now)) / 1000)), this._walkDrawn = now, this._walkDirty = false;
+    this._walkTime = (this._walkTime || 0) + (still ? 0 : Math.min(0.1, (now - (this._walkDrawn || now)) / 1000)), this._walkDrawn = now, this._walkDirty = false;
     view.draw({ camera: this._mazeEye, t: this._walkTime });
+  },
+  // Whether the page's own canvas fills its place and was drawn: { canvas, place, drawn: ms ago, colors: how many differ among some of its pixels }
+  async _checkWalk() {
+    for (let n = 0; n < 100 && !this._walkDrawn; n++) await new Promise(done => setTimeout(done, 100));
+    let view = this._walkView, host = this._walkHost, ago = Math.round(performance.now() - this._walkDrawn);
+    if (!view || !host || !this._walkDrawn) return { drawn: null };
+    let { gl, canvas } = view, colors = new Set(), p = new Uint8Array(4), box = canvas.getBoundingClientRect();
+    view.draw({ camera: this._mazeEye, t: this._walkTime });
+    for (let y = 1; y < 12; y++) for (let x = 1; x < 12; x++) gl.readPixels(Math.floor((canvas.width * x) / 12), Math.floor((canvas.height * y) / 12), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p), colors.add(p.join());
+    return { canvas: [canvas.width, canvas.height], shown: [Math.round(box.width), Math.round(box.height)], place: [host.clientWidth, host.clientHeight], drawn: ago, colors: colors.size };
   },
   _runMaze() { this._mazeLoop ||= requestAnimationFrame(now => this._mazeTick(now)); },
   // What a camera sees, also while the page is in the background
@@ -341,7 +358,7 @@ export let mazeActions = app => {
       app._runMaze();
       try { await app._loadWalk(); } catch (err) { console.error(err), Object.assign(state, { walking: false, error: `It couldn't be shown: ${err.message}` }), d.update(); }
     },
-    unmountWalk: el => { if (app._walkHost !== el) return; let view = app._walkView; app._walkHost = app._walkView = null, app._walkTurn = {}, view?.close(); },
+    unmountWalk: el => { if (app._walkHost !== el) return; let view = app._walkView; app._walkHost = app._walkView = null, app._walkDrawn = 0, app._walkTurn = {}, view?.close(); },
     mountPlan: el => {
       app._planEl = el, app._mazePlanned = false;
       el.addEventListener('pointerdown', ev => app._planDown(ev)), el.addEventListener('pointermove', ev => app._planMove(ev));

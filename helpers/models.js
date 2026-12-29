@@ -16,7 +16,7 @@ let kept = new Map();
 let once = (key, load) => { if (!kept.has(key)) kept.set(key, load().catch(err => { kept.delete(key); throw err; })); return kept.get(key); };
 // Has whatever comes from those files load again
 let changed = files => { for (let path of files) { let id = modelIdOf(path); if (id) forget(id); else if (path.startsWith(ART) && !path.startsWith(`${ART}guides/`)) kept.delete('swatches'); } };
-hearFiles(what => what.files && changed(what.files));
+hearFiles(what => what.files && changed(what.files), { own: true }); // also what the bridge writes
 // Whether some of these files change models or how they're painted
 export let touchModels = files => files.some(p => modelIdOf(p) || (p.startsWith(ART) && !p.startsWith(`${ART}guides/`)));
 

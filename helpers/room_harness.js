@@ -1,4 +1,5 @@
 import { editorFileOps } from './files_harness.js';
+import { portalOps } from './portal_edit.js';
 import { KINDS, LIVING, cleanEffect } from './ambience.js';
 import { DIRS, HEIGHT } from './characters.js';
 import { keys, remove } from './db.js';
@@ -107,7 +108,7 @@ export function harness(app) {
     if ((w === undefined) !== (h === undefined)) fail('Give both w and h');
     let to = cleanCamera(camera || state.camera, state.room);
     if (poses && !Array.isArray(poses)) fail('poses should be a list');
-    return { camera: to, w: px(w, 'w'), h: px(h, 'h'), poses: (poses || []).map(p => ({ ...looks(p), sprite: sprite(p.sprite).id, ...(p.step !== undefined && { step: [0, 1, 2, 3].includes(p.step) ? p.step : fail('step is from 0 to 3') }) })) };
+    return { camera: to, w: px(w, 'w'), h: px(h, 'h'), poses: (poses || []).map(p => ({ ...looks(p), sprite: sprite(p.sprite).id, ...(p.step !== undefined && { step: (Number.isInteger(p.step) && p.step >= 0 && p.step < (sprite(p.sprite).model ? 1000 : 4)) ? p.step : fail('step is from 0 to 3, or for 3D models, a frame of what they play while walking') }) })) };
   };
   let leave = async sure => {
     if (!state.room) return;
@@ -138,11 +139,17 @@ export function harness(app) {
 
   let sprite = x => {
     room();
-    let list = state.sprites.map(s => ({ id: s.id, name: s.sheet }));
-    let found = x === undefined ? app._sprite || (list.length === 1 ? list[0] : fail('No character is selected, so say which: { sprite }')) : pick(list, x, 'character');
+    let list = state.sprites.map(s => ({ id: s.id, name: s.model || s.sheet }));
+    let found = x === undefined ? app._sprite || (list.length === 1 ? list[0] : fail('No sprite is selected, so say which: { sprite }')) : pick(list, x, 'sprite');
     return state.sprites.find(s => s.id === found.id);
   };
-  let aboutSprite = s => ({ id: s.id, sheet: s.sheet, x: s.x, y: s.y, ...(app._heights().ground && { up: Math.round(app._groundAt(s.x, s.y, s.up)) }), dir: s.dir, height: s.height, above: state.images.find(i => i.id === s.above)?.name ?? null, selected: s.id === state.sprite });
+  let aboutSprite = s => ({ id: s.id, ...(s.model ? { model: s.model } : { sheet: s.sheet }), x: s.x, y: s.y, ...(app._heights().ground && { up: Math.round(app._groundAt(s.x, s.y, s.up)) }), dir: s.dir, height: s.height, ...(s.local && { local: true }), above: state.images.find(i => i.id === s.above)?.name ?? null, selected: s.id === state.sprite });
+  // Who it is, if that's given
+  let figure = ({ sheet, model }) => {
+    if (sheet !== undefined && model !== undefined) fail('Give a sheet or a model, not both');
+    if (model !== undefined) return state.models.some(m => m.id === model) ? { model } : fail(`There's no model "${model}"`);
+    if (sheet !== undefined) return state.sheets.includes(sheet) ? { sheet } : fail(`sheet is one of ${state.sheets.join(', ')}`);
+  };
   // The checked values among those given
   let looks = a => {
     let out = {}, room = size();
@@ -267,7 +274,7 @@ export function harness(app) {
       for (let r of list) app._draw(r, null, l);
       return about(l);
     }],
-    'view.zoom': ['{scale: 1 | 2} makes the map that big on the page, around the selected character if there is one', a => {
+    'view.zoom': ['{scale: 1 | 2} makes the map that big on the page, around the selected sprite if there is one', a => {
       room();
       if (![1, 2].includes(a.scale)) fail('scale is 1 or 2');
       if (state.zoom !== a.scale) actions.toggleZoom();
@@ -314,7 +321,7 @@ export function harness(app) {
       return selection();
     }],
     'select.raise': ['{tall?, low?, rises?, under?} makes the selected rectangles stand up from the floor of an isometric room, that many px high, or lie flat with 0. rises and low make ramps of them, and under bridges, as in tiles.fill. rises: "" and under: 0 undo that. A state shows what its image has over all of that box', a => { picked(); for (let r of state.selected) heights(a, r); let given = Object.fromEntries(['tall', 'low', 'rises', 'under'].filter(k => a[k] !== undefined).map(k => [k, a[k] || (k === 'rises' ? undefined : 0)])); app._raise(given); return selection(); }],
-    'select.model': ['{model, facing?: 0-3, spin?: 0-359} makes the selected boxes of an isometric room show as a 3D model, in 3D: one that was made in the model editor, or from media/models/. facing turns it by quarters, and spin by any angle on top of that, in degrees clockwise from above. model: null shows their own shape again. They still block characters as boxes. If the model has states, such as On and Off, the boxes get them, and states.set, states.next or Enter switch', async a => {
+    'select.model': ['{model, facing?: 0-3, spin?: 0-359} makes the selected boxes of an isometric room show as a 3D model, in 3D: one that was made in the model editor, or from media/models/. facing turns it by quarters, and spin by any angle on top of that, in degrees clockwise from above. model: null shows their own shape again. They still block characters as boxes. If the model has states, such as On and Off, the boxes get them (its animations count as states, in place of the ones in them), and states.set, states.next or Enter switch', async a => {
       picked();
       let list = state.selected.filter(r => r.tall);
       if (!list.length || !state.iso) fail('Only boxes in isometric rooms can have models');
@@ -344,7 +351,7 @@ export function harness(app) {
       if (wrong.length) fail(`This can't be right: ${wrong.join(', ')}. See ops`);
       let change = x => { let next = { ...x, ...cleanExtras(extras) }; for (let [k, v] of Object.entries(a)) if (v === null) delete next[k]; return next; };
       if (sprite !== undefined) {
-        if (!state.sprites.some(s => s.id === sprite)) fail(`There's no character ${sprite}`);
+        if (!state.sprites.some(s => s.id === sprite)) fail(`There's no sprite ${sprite}`);
         state.sprites = state.sprites.map(s => (s.id === sprite ? change(s) : s));
       } else {
         if (!state.selected.length) fail('Nothing is selected');
@@ -439,16 +446,17 @@ export function harness(app) {
       return { deleted: i.name };
     }],
 
-    'sprite.sheets': ['() the character sheets there are', () => state.sheets],
-    'sprite.add': [`{sheet, x, y, up?, above?, dir = "down", height = ${HEIGHT}} places a character with its feet at x, y, right on top of the image \`above\` (the bottom one if not given). Where there's a bridge it stands on that, or under it with up: 0`, a => {
+    'sprite.sheets': ['() the sprite sheets there are', () => state.sheets],
+    'sprite.add': [`{sheet | model, x, y, up?, above?, dir = "down", height = ${HEIGHT}} places a sprite with its feet at x, y, right on top of the image \`above\` (the bottom one if not given). Where there's a bridge it stands on that, or under it with up: 0. model is the id of a 3D model, which turns to where it goes, and plays its animation Walking while it moves and Standing while it doesn't, or its first one for what it lacks`, a => {
       room();
-      if (!state.sheets.includes(a.sheet)) fail(`sheet is one of ${state.sheets.join(', ')}`);
+      let who = figure(a);
+      if (!who) fail('Give a sheet or a model');
       if (a.x === undefined || a.y === undefined) fail('Give x and y');
       let values = looks(a);
       if (state.tool !== 'sprite') actions.pickTool('sprite');
-      return aboutSprite(app._addSprite({ sheet: a.sheet, ...values }));
+      return aboutSprite(app._addSprite({ ...who, ...values }));
     }],
-    'sprite.set': ['{sprite?, x?, y?, up?, dir?, height?, above?} changes one without walking. above: null puts it under all images. up is as in sprite.add', a => { let s = sprite(a.sprite); actions.setSprite(looks(a), s); return aboutSprite(s); }],
+    'sprite.set': ['{sprite?, sheet? | model?, x?, y?, up?, dir?, height?, above?, local?: true | false} changes one without walking. local: true keeps it in this room: portals do nothing to it. With sheet or model, it becomes that one, where it is. above: null puts it under all images. up is as in sprite.add', a => { let s = sprite(a.sprite); actions.setSprite({ ...figure(a), ...looks(a), ...(a.local !== undefined && { local: flag(a.local, 'local') || undefined }) }, s); return aboutSprite(s); }],
     'sprite.select': ['{sprite} makes it the one that the arrow keys walk', a => {
       let s = sprite(a.sprite);
       if (state.tool !== 'sprite') actions.pickTool('sprite');
@@ -458,13 +466,15 @@ export function harness(app) {
       app._followSprite();
       return aboutSprite(s);
     }],
-    'sprite.walk': ['{sprite?, dx = 0, dy = 0} walks it that many pixels across, then up or down, as directions on the screen (or along the tiles, for _iso sheets in isometric rooms; a turned 3D view changes nothing about it) and pixels of the floor, sliding along solid colors, and answers where it got to', async ({ dx = 0, dy = 0, ...a }) => {
+    'sprite.walk': ['{sprite?, dx = 0, dy = 0} walks it that many pixels across, then up or down, as directions on the screen (or along the tiles, for _iso sheets and 3D models in isometric rooms; a turned 3D view changes nothing about it) and pixels of the floor, sliding along solid colors, and answers where it got to', async ({ dx = 0, dy = 0, ...a }) => {
       let s = sprite(a.sprite);
       if (!Number.isInteger(dx) || !Number.isInteger(dy)) fail('dx and dy should be whole pixels');
       if (document.hidden) fail('The page is in the background, where nothing moves. Use sprite.set');
       let legs = [[dx > 0 ? 'right' : 'left', Math.abs(dx)], [dy > 0 ? 'down' : 'up', Math.abs(dy)]].filter(leg => leg[1]);
+      let from = state.room.id;
       await new Promise(done => app._startWalk(s, { legs, done }));
-      return aboutSprite(s);
+      if (state.walking) return { maze: state.room.id }; // it's seen from inside now, see view.walk
+      return { ...(state.room.id !== from && { room: state.room.id }), ...aboutSprite(state.sprites.includes(s) ? s : sprite()) }; // it can have gone through a portal
     }],
     'sprite.delete': ['{sprite} takes it out of the room', a => { let s = sprite(a.sprite); actions.removeSprite(s); return { deleted: s.id }; }],
 
@@ -519,7 +529,7 @@ export function harness(app) {
       return { space: state.space, turn: state.turn, ...(a.check && { check: app._checkSpace() }) };
     }],
     'view.motion': ['{on} plays or pauses everything that moves by itself, on the page', ({ on }) => { room(); state.paused = !on; return { playing: !state.paused }; }],
-    'view.scroll': ['{x, y, tiles?} scrolls so that this spot is in the middle, as far as it can, until the selected character walks', a => {
+    'view.scroll': ['{x, y, tiles?} scrolls so that this spot is in the middle, as far as it can, until the selected sprite walks', a => {
       room();
       let [left, top] = picture().to(length(a.x, 'x', a.tiles), length(a.y, 'y', a.tiles));
       app._camera.center({ x: left, y: top });
@@ -548,7 +558,7 @@ export function harness(app) {
       return results;
     }],
   };
-  Object.assign(ops, editorFileOps(async () => { if (state.room) await actions.closeRoom(); }), mazeOps(app, { fail, pick, flag, text, file }));
+  Object.assign(ops, editorFileOps(async () => { if (state.room) await actions.closeRoom(); }), mazeOps(app, { fail, pick, flag, text, file }), portalOps(app, { fail, pick }));
 
   return async (op, args) => {
     if (op === 'ops') return Object.entries(ops).map(([name, [help]]) => `${name} ${help}`).join('\n');

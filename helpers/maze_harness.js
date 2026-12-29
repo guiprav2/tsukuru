@@ -29,7 +29,7 @@ export function mazeOps(app, { fail, pick, flag, text, file }) {
       subrooms: m.types.map(t => ({ id: t.id, name: t.name, color: t.color, ground: t.ground, tone: t.tone, walls: t.walls })),
     };
   };
-  let settle = async () => { for (let i = 0; app._mazeGlide && i < 400; i++) app._mazeMove(0.1); app._walkDirty = true, app._mazePlanned = false; };
+  let settle = async () => { for (let i = 0; app._mazeGlide && i < 400; i++) app._mazeMove(0.1); if (app._passing) await app._passing; app._walkDirty = true, app._mazePlanned = false; };
   let done = async () => { if (state.walking) await app._loadWalk(); return about(); };
 
   return {
@@ -79,7 +79,7 @@ export function mazeOps(app, { fail, pick, flag, text, file }) {
       for (let key of ['open', 'closed']) if (a[key] !== undefined) actions.setWall(key, a[key]);
       return done();
     }],
-    'view.walk': [`{on?, room?, toward?: a side, go?: [${WAYS.join(', ')}, ...]} sees the maze from inside, in the middle of a room. go moves at once, as the arrow keys do`, async a => {
+    'view.walk': [`{on?, room?, toward?: a side, go?: [${WAYS.join(', ')}, ...], check?: true} sees the maze from inside, in the middle of a room. go moves at once, as the arrow keys do. check tells whether the page's own canvas shows it, since view.walkPicture draws in another one`, async a => {
       let { go = [] } = a, toward = a.toward === undefined ? undefined : sideOf(a.toward, 'toward');
       if (!Array.isArray(go) || go.some(x => !WAYS.includes(x))) fail(`go is a list of ${WAYS.join(', ')}`);
       if (a.on === false && (a.room !== undefined || toward !== undefined || go.length)) fail('Nobody can walk with on: false');
@@ -90,8 +90,9 @@ export function mazeOps(app, { fail, pick, flag, text, file }) {
       let eye = app._mazeEye, here = a.room ?? g.roomAt(state.maze, ...g.spotAt(state.maze, eye.x, eye.y))?.id ?? state.maze.start.room;
       if (a.room !== undefined || toward !== undefined) app._walkTo(here, toward === undefined ? eye.yaw : g.angleOf(state.maze, toward));
       await settle();
-      for (let key of go) app._mazeGo(key), await settle();
-      return { room: g.roomAt(state.maze, ...g.spotAt(state.maze, app._mazeEye.x, app._mazeEye.y))?.id, toward: names()[g.sideOf(state.maze, app._mazeEye.yaw)] };
+      for (let key of go) if (state.walking) app._mazeGo(key), await settle();
+      if (!state.maze || !state.walking) return { left: true, room: state.room?.id }; // through a portal
+      return { room: g.roomAt(state.maze, ...g.spotAt(state.maze, app._mazeEye.x, app._mazeEye.y))?.id, toward: names()[g.sideOf(state.maze, app._mazeEye.yaw)], ...(a.check && { check: await app._checkWalk() }) };
     }],
     'view.walkPicture': ['{at = 4, loop?, turn = 0, spot?: {room, toward?: a side, forward = 0}, w = 1280, h = 720} a PNG of what is seen from inside while walking (use --out), and how long it took to draw. at is a time in seconds, for what moves, and loop has that repeat every so many seconds, as in view.picture. turn: looks that many degrees further to the right. spot: from there, for this picture only: forward px from the middle of a room toward a side', async ({ at = 4, loop = 0, turn = 0, spot, w = 1280, h = 720 }) => {
       maze();

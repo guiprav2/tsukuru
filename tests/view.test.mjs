@@ -202,6 +202,12 @@ test('files keep bridges', async () => {
   assert.equal(pieceOf(rects[0], { x: 100, y: 72, w: 10, h: 48 }).under, 90);
 });
 
+test('files keep characters that are 3D models', async () => {
+  let sprites = [{ id: 1, model: 'people/carla_standing', x: 165, y: 96, dir: 'left', height: 112, above: null }], pack = sprites => packRoom({ name: 'R', ...room, layers: [{ id: 1, name: 'A', visible: true, autotile: false, rects: [] }], layer: 1, images: [], effects: [], sprites });
+  assert.deepEqual((await unpackRoom(await pack(sprites), ['red-500'])).sprites, sprites);
+  await assert.rejects(async () => unpackRoom(await pack([{ ...sprites[0], model: '../x' }]), ['red-500']));
+});
+
 test('ground that does not rise over their feet never covers them', () => {
   let flat = { x: 0, y: 0, w: 48, h: 48, tall: 36 }, next = (y, more) => ({ x: 0, y, w: 48, h: 48, ...more });
   let last = (person, ...boxes) => arrange([person, ...settle(boxes)], x => x).at(-1) === person;

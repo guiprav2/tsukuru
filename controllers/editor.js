@@ -10,6 +10,7 @@ import { newFile, settings } from '../helpers/new_file.js';
 import { FIXED, YAML, createProject, currentProject, deleteProject, extOf, folderOf, freePath, hearFiles, firstProject, isFixed, isText, isYaml, listFiles, listProjects, makeFolder, moveFile, nameOf, onlyAsked, problemWith, readFile, removeFile, renameProject, topOf, typeOf, useProject, withEnding, writeFile, writeFiles, yamlBlob } from '../helpers/projects.js';
 import { libraryBlob } from '../helpers/library.js';
 import { followModels, forgetModels, listModels } from '../helpers/models.js';
+import { followRooms } from '../helpers/portals.js';
 import { textEditor } from '../helpers/text_editor.js';
 import * as tips from '../helpers/tips.js';
 import { load } from '../helpers/yaml.js';
@@ -74,7 +75,7 @@ export default class Editor {
 
   // --- The parts for rooms, zones and models
   _shell = {
-    front: () => (this.state.making || this.state.dialog ? '' : this.state.view === 'editor' ? this.state.page : ''),
+    front: () => (this.state.making || this.state.dialog || document.querySelector('dialog[open]') ? '' : this.state.view === 'editor' ? this.state.page : ''),
     folder: () => this._folder,
     go: ({ page, file, back, as }) => { if (back && this._back.length) return this.actions.goBack(); return file ? this.actions.open(file, as) : this.actions.openList(Object.keys(PAGES).find(k => PAGES[k] === page) || 'rooms'); },
     project: id => this.actions.pickProject(id),
@@ -218,7 +219,7 @@ export default class Editor {
   }
   _harness() {
     let ops = {
-      ...fileOps({ open: async (path, as) => { await this._show(path, as); }, openProject: id => this.actions.pickProject(id), leave: async path => { if (this.state.file && (path === '' || this._inside(path, this.state.file))) await this._serial(() => this._leave()), this._now(''); } }),
+      ...fileOps({ open: async (path, as) => { await this._show(path, as); }, openProject: async id => { await this._started; await this.actions.pickProject(id); }, leave: async path => { if (this.state.file && (path === '' || this._inside(path, this.state.file))) await this._serial(() => this._leave()), this._now(''); } }),
       'state.get': ['() the project, the open file, and how it shows', () => ({ project: this.state.project && { id: this.state.project.id, name: this.state.project.name }, file: this.state.file, view: this.state.view, views: this.state.views, error: this.state.error || undefined })],
       'file.create': [CREATE, a => this._create(a)],
       'view.set': ['{as: "editor" | "text" | "hex" | "media" | "format"} shows the open file another way', async a => { if (!this.state.file) tell('No file is open'); if (!this.state.views.includes(a.as)) tell(`This file shows as ${this.state.views.join(', ')}`); await this._show(this.state.file, a.as); return {}; }],
@@ -244,6 +245,8 @@ export default class Editor {
       this.state.license = (await get('license').catch(() => '')) || '';
       setShell(this._shell), window.addEventListener('keydown', this._keys);
       this._deaf ||= hearFiles(what => { if (what.projects) this._projects().then(() => d.update()); else if (what.project === this.state.project?.id) this._look(); }, { own: true });
+      let started;
+      this._started = new Promise(done => (started = done)); // what's asked over the bridge before that would be lost
       startBridge((this._bridge = this._harness()));
       await this._try(async () => {
         this.state.loading = 'Opening your projects…', d.update();
@@ -254,7 +257,7 @@ export default class Editor {
         let file = new URLSearchParams(location.search).get('file');
         if (file && (await readAny(file))) await this._show(file);
       });
-      this.state.loading = '';
+      this.state.loading = '', started();
     },
     destroy: () => {
       window.removeEventListener('keydown', this._keys);
@@ -398,7 +401,7 @@ export default class Editor {
     if (moving) await this._serial(async () => { await this._leave(); this._now(''); });
     try {
       let pairs = await moveFile(from, to), at = new Map(pairs);
-      await followModels(pairs);
+      await followModels(pairs), await followRooms(pairs);
       this._back = this._back.map(p => at.get(p) || p);
       if (folder && this._open.has(from.slice(0, -1))) this._open.add(to.slice(0, -1));
       await this._files();

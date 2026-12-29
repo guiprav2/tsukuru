@@ -3,7 +3,8 @@ import { autotile } from '../helpers/autotile.js';
 import Camera from '../helpers/camera.js';
 import { slide, solidMap, standAt } from '../helpers/collision.js';
 import { emit, startBridge, stopBridge } from '../helpers/bridge.js';
-import { DIRS, HEIGHT, SHEETS, frameOf as spriteFrame, loadCharacter, showCharacter, stepOf } from '../helpers/characters.js';
+import { DIRS, FEET, HEIGHT, SHEETS, frameOf as spriteFrame, keyOf, loadCharacter, showCharacter, stepOf } from '../helpers/characters.js';
+import { loadFigure } from '../helpers/figures.js';
 import { hearFiles } from '../helpers/projects.js';
 import { guard } from '../helpers/license.js';
 import { goTo, isFront, listenToShell, paneFile, paneFolder, sayOpen } from '../helpers/pane.js';
@@ -13,8 +14,9 @@ import { cleanRoom, fileName, packRoom, unpackRoom } from '../helpers/room_file.
 import { HEADROOM, MAX, RADIUS, TILE, VERSION, WALLS, frameOf, isIso, isTile, mostTiles, sizeOf, wrongFrame } from '../helpers/room_format.js';
 import { newMaze, roomOf } from '../helpers/maze.js';
 import { mazeActions, mazeParts, mazeState } from '../helpers/maze_edit.js';
+import { portalActions, portalParts, portalState } from '../helpers/portal_edit.js';
 import { harness } from '../helpers/room_harness.js';
-import { RISE, inState, statesOf } from '../helpers/model.js';
+import { beatsOf, gaitOf, headingOf, RISE, inLook, looksOfModel, namesOf } from '../helpers/model.js';
 import { stateFor, statesFor } from '../helpers/room_extras.js';
 import { listModels, loadModel, loadSwatches, modelPath, newModelId, saveModel, savePictures, touchModels } from '../helpers/models.js';
 import { LIMITS, USUAL, cleanCamera, hitOf, lensOf, middleOf, sameCamera, viewThrough } from '../helpers/lens.js';
@@ -227,7 +229,8 @@ export default class RoomBuilder {
     color: 'green-500',
     solid: [], // the colors that characters can't walk on. Where layers overlap, the topmost visible one counts
     tool: 'draw', // or 'select' or 'sprite'
-    // Characters (helpers/characters.js): { id, sheet, x, y, dir, height, above }. x and y are where its feet are, in
+    // Characters (helpers/characters.js): { id, sheet, x, y, dir, height, above }, or with `model`, the id of a 3D model, in place
+    // of a sheet (helpers/figures.js). x and y are where its feet are, in
     // whole pixels, up is how high they are if they're not on the highest ground there, but under a bridge,
     // and above is the id of the image it's right on top of, or null for under all of them.
     sprites: [],
@@ -254,7 +257,7 @@ export default class RoomBuilder {
     get cameraMoved() { return !sameCamera(this.camera, this.homeCamera); },
     importing: false,
     sheets: SHEETS,
-    placing: '', // the sheet that the next click in the room places
+    placing: '', // the sheet that the next click in the room places, or `model:` and a 3D model's id
     spritesOn: image => this.state.sprites.filter(s => this._baseOf(s.above) === image),
     // Rectangles can have states, like a lever's: { ..., states: [{ name, image, solid }], state }, where state is the
     // index of the current one. It shows the part of that image (an id, or null for nothing) that's under the
@@ -283,6 +286,9 @@ export default class RoomBuilder {
     layers: [],
     layer: 0, // id of the one being drawn on
     ...mazeState,
+    ...portalState,
+    get spriteLocal() { return !!this.sprites.find(x => x.id === this.sprite)?.local; },
+    set spriteLocal(on) {}, // the checkbox does it with setSprite
     erasing: false,
     canUndo: false,
     canRedo: false,
@@ -439,6 +445,7 @@ export default class RoomBuilder {
     this._showCursor(null);
     let floor = document.querySelector('[data-cursor]')?.parentElement;
     if (floor) this.actions.mountFloor(floor);
+    this._drawPortals();
     for (let [el, rect] of this._outlined) if (el.isConnected) this.actions.mountSelected(el, rect); else this._outlined.delete(el);
     this._followSprite();
   }
@@ -446,7 +453,7 @@ export default class RoomBuilder {
   // Gives the 3D view what's in the room now, if that changed. Says whether it's there.
   async _loadSpace() {
     let { room, layers, images } = this.state, space = this._space, shown = layers.filter(l => l.visible);
-    let from = [space, room, room.radius, ...this._mazeLook(), ...shown.flatMap(l => [l.rects, l.autotile]), ...images.flatMap(i => [i.uri, i.at, i.from, i.side, i.visible])], side = this._side;
+    let from = [space, room, room.radius, ...this._mazeLook(), ...shown.flatMap(l => [l.rects, l.autotile]), ...images.flatMap(i => [i.uri, i.at, i.from, i.side, i.visible]), ...this._actorIds()], side = this._side;
     from.push(side);
     if (!space) return false;
     if (this._spaceFrom?.length === from.length && from.every((x, i) => x === this._spaceFrom[i])) return this._spaceReady;
@@ -460,6 +467,10 @@ export default class RoomBuilder {
     }));
     return ready;
   }
+
+  // The 3D models that characters here are
+  _actorIds() { return [...new Set(this.state.sprites.map(s => s.model).filter(Boolean))]; }
+  _actors = new Map(); // those that are loaded, by id
 
   // The side whose paintings show: the nearest one while it turns
   get _side() { return ((Math.round(this._eye.yaw / 90) % 4) + 4) % 4; }
@@ -483,18 +494,20 @@ export default class RoomBuilder {
     };
     let under = baseOf(all), borrowed = baseOf(usual, { side: 0 }), big = room.tile * 2, isFloor = r => !r.rises && !r.states && !r.model && (r.under || (r.w >= big && r.h >= big));
     let models = new Map(await Promise.all([...new Set(list.map(r => r.model).filter(Boolean))].map(async name => [name, await loadModel(name).catch(err => void (this.state.error = err.message))])));
+    let actors = new Map(await Promise.all(this._actorIds().map(async id => [id, await loadModel(id).catch(err => void (this.state.error = err.message))])));
     let boxes = list.map(rect => {
       let now = !side && rect.states?.[rect.state], own = now ? images.find(i => i.id === now.image) : pictureOf(floors, rect), hex = hexColor(rect.color);
       // An upper floor that isn't painted from this side yet doesn't get the ground's picture.
       let bare = side && !own && pictureOf(images.filter(i => i.from && !i.side), rect);
       let picture = own ? pictureOn(own) : now || bare ? null : under, lent = side && !picture && isFloor(rect) && pictureOf(usual.filter(i => i.from), rect);
-      return { rect, floor: lent ? pictureOn(lent, { side: 0 }) : side && !picture && !bare && isFloor(rect) ? borrowed : null, rgb: [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), start: startOf(rect), model: models.get(rect.model)?.parts.length ? inState(models.get(rect.model), stateFor(rect, statesOf(models.get(rect.model)))) : null, picture };
+      return { rect, floor: lent ? pictureOn(lent, { side: 0 }) : side && !picture && !bare && isFloor(rect) ? borrowed : null, rgb: [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), start: startOf(rect), model: models.get(rect.model)?.parts.length ? inLook(models.get(rect.model), stateFor(rect, namesOf(models.get(rect.model)))) : null, picture };
     });
-    let walls = await this._wallBoxes(), swatches = models.size || walls.length || this.state.ground ? await loadSwatches() : null;
-    await swatches?.ready([...models.values(), ...walls.map(b => b.model)]);
+    let walls = await this._wallBoxes(), swatches = models.size || actors.size || walls.length || this.state.ground ? await loadSwatches() : null;
+    await swatches?.ready([...models.values(), ...actors.values(), ...walls.map(b => b.model)]);
     if (this.state.ground) flats = await this._groundCanvas(flats, swatches);
     boxes.push(...walls);
-    return { swatches, view, side, tile: room.tile, flats, rects: shown.filter(l => !l.autotile).flatMap(l => onFloor(l)), boxes, floorPicture: under || borrowed, slab: room.footroom || 0 };
+    this._actors = actors;
+    return { swatches, actors: [...new Set(actors.values())].filter(Boolean), view, side, tile: room.tile, flats, rects: shown.filter(l => !l.autotile).flatMap(l => onFloor(l)), boxes, floorPicture: under || borrowed, slab: room.footroom || 0 };
   }
 
   // The part of each side's painting around a box, for the model editor (see loadPictures in helpers/models.js)
@@ -516,13 +529,30 @@ export default class RoomBuilder {
   _spaceLook(now, done, t) {
     let { hideTiles, lines, sprites, pictured, tool, sprite: chosen } = this.state;
     let figures = sprites.flatMap(s => {
+      let walking = this._walk?.sprite === s && this._walk.moving, place = { x: s.x, y: s.y, up: this._groundAt(s.x, s.y, s.up), height: s.height, chosen: !done && tool === 'sprite' && chosen === s.id };
+      if (s.model) return this._acting(s, place, walking, now, done, t);
       let sheet = this._sheets.get(s.sheet);
-      if (!sheet) return void this._loadSheet(s.sheet).catch(console.error) || [];
-      let walking = this._walk?.sprite === s && this._walk.moving, column = s.step ?? (walking ? (Math.floor((now - this._walk.from) / 120) + 1) % 4 : 2);
-      return { x: s.x, y: s.y, up: this._groundAt(s.x, s.y, s.up), height: s.height, sheet: sheet.img, column, row: DIRS.indexOf(this._dirOf(s.dir, -1)), chosen: !done && tool === 'sprite' && chosen === s.id };
+      if (!sheet) return void this._loadSheet(s).catch(console.error) || [];
+      let column = s.step ?? (walking ? (Math.floor((now - this._walk.from) / 120) + 1) % 4 : 2);
+      return { ...place, sheet: sheet.img, column, row: DIRS.indexOf(this._dirOf(s.dir, -1)) };
     });
     let side = done ? this.state.turn : this._side, painted = (side && this._paintingsOf(side).length > 0) || pictured();
     return { camera: this._cameraOf(done ? this._eyeTo : this._eye), cut: this._cut(), painted, tint: painted && !hideTiles ? 0.4 : 0, lines, figures, t };
+  }
+
+  _facing = new WeakMap(); // by character that's a 3D model, { angle, at }: how far it's turned, and since when
+
+  // How one of those shows: turned to where it goes, a little at a time unless it's done, in a frame of what it plays then
+  _acting(s, place, walking, now, done, t) {
+    let model = this._actors.get(s.model), angle = headingOf(stepOf(this._view, s.sheet, s.dir)), walks = walking || s.step !== undefined;
+    if (!model) return [];
+    if (!done) {
+      let was = this._facing.get(s) || { angle, at: now }, left = Math.atan2(Math.sin(angle - was.angle), Math.cos(angle - was.angle));
+      if (Math.abs(left) > 0.01) angle = was.angle + left * (1 - Math.exp(-Math.min(50, now - was.at) / 70));
+      this._facing.set(s, { angle, at: now });
+    }
+    let plays = gaitOf(model, walks), beats = beatsOf(model, plays), seconds = walking ? Math.max(0, (done ? performance.now() : now) - this._walk.from) / 1000 : done ? t || 0 : this.state.paused ? 0 : now / 1000;
+    return [{ ...place, model, walks, beat: (s.step ?? Math.floor(seconds * (plays?.fps || 6))) % beats, angle }];
   }
 
   // Without its `at` if that's the usual one, so that it can be the usual camera
@@ -541,7 +571,7 @@ export default class RoomBuilder {
       this._eye = there ? to : { ...Object.fromEntries(['yaw', 'pitch', 'fov', 'scale'].map(k => [k, go(was[k], to[k])])), at: was.at.map((n, i) => go(n, to.at[i])) };
     }
     this._yawAt = now;
-    let look = this._spaceLook(now, false, t), key = JSON.stringify({ ...look, t: space.phase(t), figures: look.figures.map(f => ({ ...f, sheet: f.sheet.src })) });
+    let look = this._spaceLook(now, false, t), key = JSON.stringify({ ...look, t: space.phase(t), figures: look.figures.map(f => ({ ...f, sheet: f.sheet?.src, model: f.model?.name })) });
     if (key === this._spaceDrawn) return;
     this._spaceDrawn = space.draw({ ...look, now }) ? null : key;
   }
@@ -557,7 +587,7 @@ export default class RoomBuilder {
   // shot: another camera, and characters in other places, for this picture alone: { camera, poses: [{ sprite, step, x, y, up, dir }], w, h }.
   // The first of the poses is who the floors above open up for. With w and h, only that much around the place that the camera looks at.
   async _spaceCanvas(t = 0, { camera, poses = [], w, h } = {}) {
-    for (let x of this.state.sprites) await this._loadSheet(x.sheet);
+    for (let x of this.state.sprites) if (!x.model) await this._loadSheet(x);
     let { state } = this, eye = camera && { at: middleOf(state.room), ...camera }, turn = eye ? Math.round(eye.yaw / 90) % 4 : state.turn;
     let what = await this._inSpace(turn), space = new Space(document.createElement('canvas')), out = document.createElement('canvas');
     let posed = fn => { // nothing waits in here, so the page never shows any of it
@@ -628,7 +658,7 @@ export default class RoomBuilder {
 
   // The area of the floor that a part, a box or a character stands on
   _areaOf(x) {
-    if (x.sheet) {
+    if (x.sheet || x.dir) {
       let up = this._groundAt(x.x, x.y, x.up);
       return areaOfPerson(x.x, x.y, up, this._heights().ground?.over(x.x, x.y, up));
     }
@@ -651,7 +681,7 @@ export default class RoomBuilder {
   _drag = null; // the cell where a drag began
   _lastSpriteId = 0;
   _elements = new Map(); // by sprite id
-  _sheets = new Map(); // by name, once loaded
+  _sheets = new Map(); // by keyOf in helpers/characters.js, once loaded
   _camera = new Camera();
   _pan = null; // { x, y }, where the mouse was, while panning
   _carry = null; // { sprite, dx, dy }, while dragging one
@@ -675,8 +705,9 @@ export default class RoomBuilder {
 
   // Moving doesn't go through rendering, so that it stays smooth.
   _showSprite(sprite) {
-    let el = this._elements.get(sprite.id), sheet = this._sheets.get(sprite.sheet);
-    if (!el || !sheet || !this.state.room) return;
+    let el = this._elements.get(sprite.id), sheet = this._sheets.get(this._keyOf(sprite));
+    if (!el?.isConnected || !this.state.room) return;
+    if (!sheet) return void this._loadSheet(sprite).then(() => this.state.sprites.includes(sprite) && this._showSprite(sprite), err => { console.error(err), (this.state.error = err.message), d.update(); });
     let [left, top] = this._standsAt(sprite);
     el.style.left = Math.round(left) + 'px';
     el.style.top = Math.round(top) + 'px';
@@ -685,13 +716,23 @@ export default class RoomBuilder {
     showCharacter(el.querySelector('[data-figure]'), sheet, sprite, this._walk?.sprite === sprite && this._walk.moving);
   }
 
-  async _loadSheet(name) {
-    if (!this._sheets.has(name)) this._sheets.set(name, await loadCharacter(name));
-    return this._sheets.get(name);
+  _keyOf(sprite) { return keyOf(sprite, this._view.iso); }
+
+  // The sheet of a character, { sheet } or { model }
+  async _loadSheet(sprite) {
+    let key = this._keyOf(sprite);
+    if (!this._sheets.has(key)) this._sheets.set(key, await loadFigure(sprite, this._view.iso));
+    return this._sheets.get(key);
   }
 
-  _addSprite({ sheet, x, y, up, dir = 'down', height = HEIGHT, above = this.state.images[0]?.id ?? null }) {
-    let sprite = { id: ++this._lastSpriteId, sheet, x, y, dir, height, above };
+  // Has those that are 3D models be drawn again, after some changed
+  _redrawFigures() {
+    for (let key of this._sheets.keys()) if (key.startsWith('model ')) this._sheets.delete(key);
+    if (this.state.room) for (let s of this.state.sprites) if (s.model) this._showSprite(s);
+  }
+
+  _addSprite({ sheet, model, x, y, up, dir = 'down', height = HEIGHT, above = this.state.images[0]?.id ?? null }) {
+    let sprite = { id: ++this._lastSpriteId, ...(model ? { model } : { sheet }), x, y, dir, height, above };
     this._putSprite(sprite, { x, y, up });
     this.state.sprites = [...this.state.sprites, sprite];
     this.state.sprite = sprite.id;
@@ -745,7 +786,7 @@ export default class RoomBuilder {
     let { x, y, up } = this._roomPoint(ev), [left, top] = this._spot(ev), { images, placing } = this.state;
     let front = [null, ...images.map(i => i.id)].flatMap(id => this.state.spritesOn(id).sort((a, b) => this._seen.to(a.x, a.y)[1] - this._seen.to(b.x, b.y)[1])).reverse();
     let hit = front.find(s => {
-      let sheet = this._sheets.get(s.sheet), f = sheet && spriteFrame(sheet, s), [sx, sy] = this._standsAt(s, this._seen);
+      let sheet = this._sheets.get(s.sheet), f = s.model ? { width: s.height, y: -s.height * FEET, height: s.height } : sheet && spriteFrame(sheet, s), [sx, sy] = this._standsAt(s, this._seen);
       return f && Math.abs(left - sx) < f.width / 4 && top > sy + f.y && top < sy + f.y + f.height; // about half the frame is empty
     });
     this._stopWalk();
@@ -753,7 +794,7 @@ export default class RoomBuilder {
       this.state.sprite = hit.id;
       this._openUp();
       this._carry = { sprite: hit, dx: hit.x - x, dy: hit.y - y };
-    } else if (placing && this._inRoom({ x, y })) this._addSprite({ sheet: placing, x, y, up });
+    } else if (placing && this._inRoom({ x, y })) this._addSprite({ ...(placing.startsWith('model:') ? { model: placing.slice(6) } : { sheet: placing }), x, y, up });
     else this.state.sprite = 0, this._openUp();
   }
 
@@ -771,6 +812,7 @@ export default class RoomBuilder {
   // With a goal { legs: [[dir, px], ...], done }, walks those one after the other, each until something stops it.
   // Without one, walks the way of the last arrow key pressed that's still held, until there's none.
   _startWalk(sprite, goal) {
+    if (this._passing) return void goal?.done(); // it's on its way through a portal
     if (this._walk) this._stopWalk();
     this._walk = { sprite, x: sprite.x, y: sprite.y, up: sprite.up, at: performance.now(), from: performance.now(), goal };
     if (sprite === this._sprite) this._followSprite();
@@ -798,6 +840,7 @@ export default class RoomBuilder {
     this._putSprite(sprite, { x: Math.round(walk.x), y: Math.round(walk.y), up: walk.up });
     this._showSprite(sprite);
     if (sprite === this._sprite && this._followed) this._camera.track(this._followed);
+    if (this._checkPortals(walk, [ux, uy], !tiny && ahead < far / 2)) return;
     walk.frame = requestAnimationFrame(this._step);
   };
 
@@ -839,15 +882,29 @@ export default class RoomBuilder {
     el.value = now;
   }
 
+  _figurePickers = new Map(); // the lists of models in the characters' panel, and whether each is for the selected one
+
+  _showFigures() {
+    let { models, sheets, placing } = this.state, ids = models.map(m => m.id), sprite = this._sprite;
+    for (let [el, own] of this._figurePickers) {
+      if (!el.isConnected) { this._figurePickers.delete(el); continue; }
+      let now = own ? (sprite?.model ? `model:${sprite.model}` : sprite?.sheet || '') : placing.startsWith('model:') ? placing : '', all = [...new Set([...ids, ...(now.startsWith('model:') ? [now.slice(6)] : [])])], key = all.join();
+      let group = (label, list) => { let g = document.createElement('optgroup'); g.label = label, g.append(...list); return g; };
+      if (el.dataset.names !== key) el.dataset.names = key, el.replaceChildren(...(own ? [] : [new Option('Pick one', '')]), group('3D models', all.map(n => new Option(n, `model:${n}`))), ...(own ? [group('Drawn', sheets.map(n => new Option(n, n)))] : []));
+      el.value = now;
+    }
+  }
+
   async _listModels() {
     this.state.models = await listModels().catch(err => (console.error(err), []));
     if (this.state.maze) this._refreshMaze();
-    this._showModels();
+    this._showModels(), this._showFigures();
     d.update();
   }
 
   async _list() {
     this.state.rooms = await listRooms();
+    this._refreshPortals();
     d.update();
   }
 
@@ -894,6 +951,7 @@ export default class RoomBuilder {
   // To the room in a file, or the list with ''
   async _goTo(file) {
     await this._ready;
+    if (!this._passing) this._traveler = null;
     let id = roomIdOf(file);
     if (this.state.room && this.state.room.id !== id) await this.actions.closeRoom();
     if (id && !this.state.room) await this.actions.openRoom({ id });
@@ -943,7 +1001,7 @@ export default class RoomBuilder {
     let { room, layers, layer, images, sprites, selected } = this.state;
     return {
       name: room.name, layers: layers.map(x => ({ ...x })), layer, images: images.map(x => ({ from: undefined, side: undefined, at: undefined, ...x })),
-      sprites: sprites.map(x => ({ up: undefined, ...x })), // that one too, so that undo takes it away again
+      portals: this.state.portals, sprites: sprites.map(x => ({ up: undefined, sheet: undefined, model: undefined, local: undefined, ...x })), // those too, so that undo takes them away again
       solid: this.state.solid, effects: this.state.effects,
       maze: this.state.maze, mazeStep: this._mazeStep || 0, subroom: this.state.subroom, mazeRoom: this.state.mazeRoom,
       selected, under: this._under, by: this._byHarness ? 'harness' : 'user',
@@ -953,7 +1011,7 @@ export default class RoomBuilder {
   _record(group) {
     let same = (a, b) => a.length === b.length && a.every((x, i) => Object.keys(x).every(k => x[k] === b[i][k]));
     let was = this._now, now = this._copy();
-    if (now.name === was.name && now.mazeStep === was.mazeStep && same(now.layers, was.layers) && same(now.images, was.images) && same(now.sprites, was.sprites) && now.solid === was.solid && now.effects === was.effects) return;
+    if (now.name === was.name && now.mazeStep === was.mazeStep && same(now.layers, was.layers) && same(now.images, was.images) && same(now.sprites, was.sprites) && now.solid === was.solid && now.portals === was.portals && now.effects === was.effects) return;
     if (!group || group !== this._group) {
       this._undo.push(was);
       if (this._undo.length > STEPS) this._undo.shift();
@@ -965,8 +1023,10 @@ export default class RoomBuilder {
   }
 
   _showSteps() {
+    this._refreshPortals();
     this.state.canUndo = this._undo.length > 0;
     this.state.canRedo = this._redo.length > 0;
+    this._showFigures();
     for (let [image, el] of this._pictures) if (el.isConnected) this._fit(el, image); else this._pictures.delete(image);
   }
 
@@ -995,6 +1055,7 @@ export default class RoomBuilder {
     this.state.sprites = into(sprites, copy.sprites);
     this.state.solid = copy.solid;
     this.state.effects = copy.effects;
+    this.state.portals = copy.portals;
     for (let x of this.state.sprites) this._showSprite(x);
     if (!copy.images.length) this.state.hideTiles = false;
     if (this.state.iso) this._showFloor();
@@ -1032,7 +1093,7 @@ export default class RoomBuilder {
     let { room, layers, layer, sprites, solid, effects } = this.state;
     let images = this.state.images.map(({ id, name, visible, key, from, side, at }) => ({ id, name, visible, key, from, side, at }));
     let { id, name } = room;
-    let inside = this.state.maze ? this._mazeSaved() : { layers, layer, images, sprites, effects };
+    let inside = this.state.maze ? this._mazeSaved() : { layers, layer, images, sprites, effects, ...(this.state.portals && { portals: this.state.portals }) };
     let json = JSON.stringify({ version: VERSION, ...inside, solid, look: this._look() });
     if (json + name === this._saved && !blobs.length) return;
     this._saved = json + name;
@@ -1064,7 +1125,7 @@ export default class RoomBuilder {
     return { zoom, space, tilesHidden: hideTiles, camera: homeCamera };
   }
 
-  _open(room, { layers, layer, images = [], sprites = [], solid = [], effects = [], look = {}, maze, subroom, mazeRoom }) {
+  _open(room, { layers, layer, images = [], sprites = [], solid = [], effects = [], look = {}, maze, subroom, mazeRoom, portals }) {
     if (this.state.walking) this.state.walking = false;
     for (let uri of this._uris.splice(0)) URL.revokeObjectURL(uri);
     this._ahead.clear();
@@ -1077,7 +1138,8 @@ export default class RoomBuilder {
       ({ layers, layer, images, sprites, effects } = this._insideOf(maze, subroom, mazeRoom));
     } else images = images.map(x => this._withUri(x));
     this._mazeSynced = null;
-    Object.assign(this.state, { maze: maze || null, subroom: subroom || '', mazeRoom: mazeRoom || 0 });
+    this._landed = [];
+    Object.assign(this.state, { portals: portals || null, maze: maze || null, subroom: subroom || '', mazeRoom: mazeRoom || 0 });
     layers = layers.map(x => ({ ...x, autotile: !!x.autotile })); // rooms from before it don't say
     sayOpen('room_builder', roomPath(room.id));
     Object.assign(this.state, { room, layers, layer, images, sprites, solid, effects, sprite: 0, placing: '', fitting: 0, lighting: null, hideTiles: !!look.tilesHidden, menu: '', error: '', zoom: look.zoom === 2 ? 2 : 1, space: isIso(room.view) && !!look.space, homeCamera: cleanCamera(look.camera, room) });
@@ -1159,6 +1221,7 @@ export default class RoomBuilder {
     this.state.selected = rects;
     this._under = new Map();
     this._nudges = null;
+    this._refreshPortals();
     if (this._now) Object.assign(this._now, { selected: rects, under: this._under }); // to select them again on undo
   }
 
@@ -1431,7 +1494,7 @@ export default class RoomBuilder {
     for (let x of images) loaded.set(x, await loadImage(x.uri));
     let effects = this._shownEffects(), living = effects.filter(e => images.some(i => i.id === e.image) && LIVING.includes(e.kind) && e.kind !== 'shake');
     for (let e of living) if (!this._livingOf(e)) await this._living.get(e).ready;
-    for (let x of sprites) await this._loadSheet(x.sheet);
+    for (let x of sprites) await this._loadSheet(x);
     let tiles = await this._tilesCanvas({ boxes: !among, lines: this.state.lines, by: 1 });
     let canvas = document.createElement('canvas');
     canvas.width = tiles.width;
@@ -1471,7 +1534,7 @@ export default class RoomBuilder {
       ctx.restore();
     };
     let person = x => {
-      let { img } = this._sheets.get(x.sheet), f = spriteFrame(this._sheets.get(x.sheet), x), [left, top] = this._standsAt(x).map(Math.round), by = 1 / f.scale;
+      let sheet = this._sheets.get(this._keyOf(x)), { img } = sheet, f = spriteFrame(sheet, x), [left, top] = this._standsAt(x).map(Math.round), by = 1 / f.scale;
       ctx.drawImage(img, -f.offsetX(f.still) * by, -f.offsetY * by, f.width * by, f.height * by, left + f.x, top + f.y, f.width, f.height);
     };
     for (let image of [null, ...images]) {
@@ -1827,11 +1890,12 @@ export default class RoomBuilder {
         if (what.files?.some(p => p.startsWith('rooms/'))) this._list().catch(console.error);
         if (this.state.room && what.files?.includes(roomPath(this.state.room.id))) this._again().catch(console.error);
       });
-      this._deafToModels ||= hearFiles(what => { if (what.files && touchModels(what.files)) this._spaceFrom = null, this._listModels(); }, { own: true }); // a 3D model changed, here or in another tab
+      this._deafToModels ||= hearFiles(what => { if (what.files && touchModels(what.files)) this._spaceFrom = null, this._redrawFigures(), this._listModels(); }, { own: true }); // a 3D model changed, here or in another tab
       startBridge((this._bridge = harness(this)));
       this._shell?.();
       this._shell = listenToShell('room_builder', { open: file => this._goTo(file), flush: async () => { this._stopWalk(); this._save(); await this._written; if (this._unsaved) throw new Error(this.state.error); } });
       this._spaceFrom = null; // models may have changed in their editor
+      this._redrawFigures();
       this._listModels();
     },
 
@@ -2160,7 +2224,7 @@ export default class RoomBuilder {
     // Has the selected boxes show as a 3D model, or as themselves with ''. facing: quarters it's turned. Boxes get the states
     // that the model has, unless they have some, and then they block characters as far as they're wide.
     setModel: async (model, facing) => {
-      let list = this.state.selected.filter(r => r.tall), names = model ? await loadModel(model).then(statesOf, () => []) : [];
+      let list = this.state.selected.filter(r => r.tall), names = model ? await loadModel(model).then(looksOfModel, () => []) : [];
       this._replace(new Map(list.map(r => {
         let { model: was, facing: way, spin, states, state, ...rest } = r, now = (facing ?? way ?? 0) % 4;
         return [r, { ...rest, ...statesFor(r, model || undefined, names), ...(model && { model, ...(now && { facing: now }), ...(spin && { spin }) }) }];
@@ -2323,24 +2387,32 @@ export default class RoomBuilder {
 
     mountSprite: async (el, sprite) => {
       this._elements.set(sprite.id, el);
-      await this._loadSheet(sprite.sheet);
       this._showSprite(sprite);
     },
 
     mountSheet: async (el, name) => {
-      showCharacter(el, await this._loadSheet(name), { height: HEIGHT, dir: 'down' }, false);
+      showCharacter(el, await loadCharacter(name), { height: HEIGHT, dir: 'down' }, false);
     },
 
     pickSheet: name => {
       this.state.placing = this.state.placing === name ? '' : name;
       this.state.sprite = 0;
+      this._showFigures();
       this._openUp();
     },
 
-    // values: { above, height, ... }
+    // The lists of 3D models. own: for the selected character, and not for placing a new one
+    mountFigures: (el, own) => { this._figurePickers.set(el, own); this._showFigures(); },
+
+    // Has the selected character be another one, where it is: a sheet, or `model:` and a 3D model's id
+    dressSprite: name => this.actions.setSprite(name.startsWith('model:') ? { model: name.slice(6) } : { sheet: name }),
+
+    // values: { above, height, sheet or model, ... }
     setSprite: (values, sprite = this._sprite) => {
       this._stopWalk();
       Object.assign(sprite, values);
+      if (values.model) delete sprite.sheet;
+      else if (values.sheet) delete sprite.model;
       if ('x' in values || 'y' in values || 'up' in values) this._putSprite(sprite, { x: sprite.x, y: sprite.y, up: values.up });
       this._showSprite(sprite);
       this._save();
@@ -2358,6 +2430,7 @@ export default class RoomBuilder {
       if (this.state.selected.length) document.activeElement?.blur(); // so that Enter goes on to their next state, not here
       this.state.hideTiles = !this.state.hideTiles;
       if (this.state.hideTiles && this.state.tool === 'draw') this.actions.pickTool('select');
+      this._drawPortals();
       this._store();
     },
 
@@ -2432,6 +2505,7 @@ export default class RoomBuilder {
     usualCamera: () => { this.actions.aimCamera({ ...USUAL, at: null, yaw: Math.round(this._eyeTo.yaw / 90) * 90 }); },
 
     ...mazeActions(this),
+    ...portalActions(this),
 
     mountSpace: async el => {
       this._space?.close();
@@ -2545,3 +2619,4 @@ export default class RoomBuilder {
 }
 
 Object.defineProperties(RoomBuilder.prototype, Object.getOwnPropertyDescriptors(mazeParts));
+Object.defineProperties(RoomBuilder.prototype, Object.getOwnPropertyDescriptors(portalParts));

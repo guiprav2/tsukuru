@@ -226,7 +226,7 @@
               >
                 <i class="nf nf-fa-mouse_pointer text-xs"></i>Select</button
               ><button
-                title="Place characters and walk them around"
+                title="Place sprites and walk them around"
                 type="button"
                 class="flex h-full items-center gap-2 rounded px-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
                 wf-class="{{state.roomBuilder.tool === 'sprite' ? 'bg-[#0071b2] text-white' : 'hover:bg-white/20'}}"
@@ -1916,6 +1916,10 @@
                         </div>
                       </div>
                       <div
+                        class="Portal-marks absolute inset-0 pointer-events-none"
+                        wf-onattach="post('roomBuilder.mountPortals', _1)"
+                      ></div>
+                      <div
                         wf-map="rect of state.roomBuilder.selected"
                         class="absolute pointer-events-none"
                         wf-onattach="post('roomBuilder.mountSelected', _1, rect)"
@@ -1929,7 +1933,7 @@
                 </div>
                 <div
                   wf-if="state.roomBuilder.walking"
-                  class="Maze-walk absolute inset-0 z-10 touch-none select-none overflow-hidden bg-[#0071b2]"
+                  class="Maze-walk absolute inset-0 z-10 touch-none select-none overflow-hidden bg-[#060a0f]"
                   wf-onattach="post('roomBuilder.mountWalk', _1)"
                   wf-ondetach="post('roomBuilder.unmountWalk', _1)"
                 ></div>
@@ -3714,17 +3718,9 @@
                         Cover the room</button
                       ><label
                         wf-if="state.roomBuilder.iso"
-                        title="For buildings with a picture for each floor: this one shows only on boxes that begin this high or more, and fades out when it hides the selected character. 0 is the room's own picture"
+                        title="For buildings with a picture for each floor: this one shows only on boxes that begin this high or more, and fades out when it hides the selected sprite. 0 is the room's own picture"
                         class="mt-1.5 flex items-center justify-between gap-2.5"
-                        >Floor starts at, px<input
-                          type="number"
-                          min="0"
-                          max="800"
-                          step="1"
-                          class="h-9 w-16 rounded bg-black/40 px-1.5 font-normal tabular-nums focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
-                          wf-onattach="_1.value = image.from || 0"
-                          wf-onchange="post('roomBuilder.setFloor', image, event.target.value)"
-                          value="" /></label
+                      ></label
                       ><label
                         wf-if="state.roomBuilder.iso"
                         title="In 3D, every side of the room has its own pictures. All but side 0 only show there, once it's turned to them"
@@ -3941,6 +3937,46 @@
                   </div>
                 </div>
               </div>
+              <div class="Portals mt-3 shrink-0 border-t border-white/10 pt-4">
+                <h2 class="pb-2 pl-2 text-base font-semibold">Portals</h2>
+                <div class="flex flex-col gap-1">
+                  <div
+                    wf-map="row of state.roomBuilder.portalRows"
+                    class="flex items-center gap-1"
+                  >
+                    <button
+                      type="button"
+                      title="Say where whoever goes there comes out"
+                      class="flex h-9 min-w-0 flex-1 items-center gap-3 rounded px-3 text-left text-sm hover:bg-white/10 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                      wf-class="{{row.on ? 'bg-white/10' : ''}}"
+                      wf-onclick="post('roomBuilder.editPortal', row.key)"
+                      value=""
+                    >
+                      <span
+                        class="w-24 max-w-24 shrink-0 truncate font-semibold"
+                        >{{row.label}}</span
+                      ><span
+                        class="max-w-52 min-w-0 flex-1 truncate"
+                        wf-class="{{row.on ? '' : 'text-neutral-400'}}"
+                        >{{row.text}}</span
+                      ></button
+                    ><button
+                      type="button"
+                      title="Open the room that it leads to"
+                      aria-label="Open the room that it leads to"
+                      class="size-9 shrink-0 rounded hover:bg-white/10 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                      wf-if="row.on"
+                      wf-onclick="post('roomBuilder.visitPortal', row.key)"
+                      value=""
+                    >
+                      <i class="nf nf-fa-arrow_right text-sm"></i>
+                    </button>
+                  </div>
+                </div>
+                <p class="px-3 pt-2 text-sm leading-snug text-neutral-400">
+                  {{state.roomBuilder.maze ? 'Go through that side of the picked room, and you come out elsewhere.' : 'Sprites that walk there come out elsewhere. For a rectangle, select it first.'}}
+                </p>
+              </div>
               <div
                 wf-if="state.roomBuilder.stateful"
                 class="mt-3 shrink-0 border-t border-white/10 pt-4"
@@ -4015,17 +4051,8 @@
                       </select>
                       <label
                         class="flex shrink-0 items-center gap-2"
-                        title="How many px of it characters can't walk on, from its bottom, or in isometric rooms, how wide a square in its middle blocks them. 0 is none. Empty goes by its color"
-                        >Solid<input
-                          type="number"
-                          min="0"
-                          max="3200"
-                          placeholder="auto"
-                          class="h-9 w-14 rounded bg-black/40 px-1.5 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
-                          wf-onattach="_1.value = item.solid ?? ''"
-                          wf-onchange="post('roomBuilder.setState', item, { solid: event.target.value === '' ? null : Math.min(3200, Math.max(0, Math.round(event.target.valueAsNumber))) })"
-                          value=""
-                      /></label>
+                        title="How many px of it sprites can't walk on, from its bottom, or in isometric rooms, how wide a square in its middle blocks them. 0 is none. Empty goes by its color"
+                      ></label>
                     </div>
                   </div>
                 </div>
@@ -4037,7 +4064,7 @@
                 wf-if="state.roomBuilder.tool === 'sprite'"
                 class="mt-3 shrink-0 border-t border-white/10 pt-4"
               >
-                <h2 class="pb-2 pl-2 text-base font-semibold">Characters</h2>
+                <h2 class="pb-2 pl-2 text-base font-semibold">Sprites</h2>
                 <div class="flex flex-wrap gap-2.5 px-3">
                   <button
                     wf-map="sheet of state.roomBuilder.sheets"
@@ -4056,6 +4083,17 @@
                     </div>
                   </button>
                 </div>
+                <label
+                  class="Sprite-models flex items-center gap-2.5 px-3 pt-3 text-sm"
+                  ><span class="shrink-0 font-semibold">3D model</span
+                  ><select
+                    title="Places one of the 3D models as a sprite"
+                    class="h-9 min-w-0 flex-1 cursor-pointer rounded bg-[#131c26] px-1 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                    wf-onattach="post('roomBuilder.mountFigures', _1, false)"
+                    wf-onchange="post('roomBuilder.pickSheet', event.target.value)"
+                    value=""
+                  ></select
+                ></label>
                 <p
                   wf-if="state.roomBuilder.placing"
                   class="px-3 pt-4 text-sm leading-snug text-neutral-400"
@@ -4066,12 +4104,27 @@
                   wf-if="!state.roomBuilder.placing &amp;&amp; !state.roomBuilder.sprite"
                   class="px-3 pt-4 text-sm leading-snug text-neutral-400"
                 >
-                  Pick a character to place, or click one in the room.
+                  Pick a sprite to place, or click one in the room.
                 </p>
                 <div
                   wf-if="state.roomBuilder.sprites.find(x =&gt; x.id === state.roomBuilder.sprite)"
                   class="px-3 pt-4"
                 >
+                  <div
+                    wf-map="who of state.roomBuilder.sprites.filter(x =&gt; x.id === state.roomBuilder.sprite)"
+                    class="Sprite-look pb-3"
+                  >
+                    <label class="flex items-center gap-2.5 text-sm"
+                      ><span class="shrink-0 font-semibold">Looks like</span
+                      ><select
+                        title="Has this sprite be another one. 3D models turn to where they go, and play their animations Walking and Standing, or else their first one"
+                        class="h-9 min-w-0 flex-1 cursor-pointer rounded bg-[#131c26] px-1 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                        wf-onattach="post('roomBuilder.mountFigures', _1, true)"
+                        wf-onchange="post('roomBuilder.dressSprite', event.target.value)"
+                        value=""
+                      ></select
+                    ></label>
+                  </div>
                   <div wf-if="state.roomBuilder.images.length" class="pb-2">
                     <div class="pb-1 text-sm font-semibold">Right above</div>
                     <button
@@ -4139,7 +4192,7 @@
                     </button>
                     <button
                       type="button"
-                      title="Delete character"
+                      title="Delete sprite"
                       class="ml-2 flex size-9 items-center justify-center rounded hover:bg-[#b3331c] hover:text-white cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
                       wf-onclick="post('roomBuilder.removeSprite')"
                       value=""
@@ -4147,6 +4200,17 @@
                       <i class="nf nf-fa-trash text-sm"></i>
                     </button>
                   </div>
+                  <label
+                    class="Sprite-local flex cursor-pointer items-center gap-2.5 pt-3 text-sm font-semibold"
+                    title="Portals do nothing to it"
+                    ><input
+                      type="checkbox"
+                      class="size-4 cursor-pointer accent-[#0071b2]"
+                      wf-checked="state.roomBuilder.spriteLocal"
+                      wf-onchange="post('roomBuilder.setSprite', { local: event.target.checked || undefined })"
+                      value="on"
+                    />Local only: stays in this room</label
+                  >
                   <p class="pt-4 text-sm leading-snug text-neutral-400">
                     Arrow keys walk it. Drag to move it. Page Up and Down change
                     its floor. Delete removes it.
@@ -4984,6 +5048,161 @@
                   >
                     {{w}}
                   </button>
+                </div>
+              </div>
+              <div
+                wf-if="state.modelEditor.states().length"
+                class="Animations mb-3"
+              >
+                <div class="flex items-center justify-between">
+                  <span
+                    class="text-xs font-semibold uppercase tracking-wide text-neutral-400"
+                    >Animations</span
+                  >
+                  <button
+                    type="button"
+                    title="Make a new animation, which starts with the state that shows"
+                    class="Animation-new shrink-0 rounded px-2 text-xs font-semibold hover:bg-white/15 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                    wf-onclick="post('modelEditor.addAnimation')"
+                    value=""
+                  >
+                    New
+                  </button>
+                </div>
+                <div
+                  wf-map="a of state.modelEditor.animations"
+                  class="Animation mt-2 rounded bg-white/5 p-2"
+                >
+                  <div class="flex items-center gap-1">
+                    <button
+                      type="button"
+                      title="Play it, or stop"
+                      aria-label="Play or stop"
+                      class="Animation-play size-8 shrink-0 rounded cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                      wf-class="{{state.modelEditor.playing === a.name ? 'bg-[#0071b2] hover:bg-[#008ad9]' : 'bg-white/5 hover:bg-white/15'}}"
+                      wf-onclick="post('modelEditor.play', a.name)"
+                      value=""
+                    >
+                      <i
+                        class="nf"
+                        wf-class="{{state.modelEditor.playing === a.name ? 'nf-fa-stop' : 'nf-fa-play'}}"
+                      ></i>
+                    </button>
+                    <input
+                      type="text"
+                      maxlength="60"
+                      title="The name of the animation"
+                      aria-label="The name of the animation"
+                      class="Animation-name h-8 min-w-0 flex-1 rounded bg-black/40 px-2 font-semibold focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                      wf-value="a.name"
+                      wf-onchange="post('modelEditor.setAnimation', a.index, { name: event.target.value })"
+                      value=""
+                    />
+                    <label
+                      class="flex shrink-0 items-center gap-1 text-neutral-400"
+                      title="How many states show in a second, up to 12"
+                      ><input
+                        type="number"
+                        min="1"
+                        max="12"
+                        step="1"
+                        class="Animation-speed h-8 w-14 rounded bg-black/40 px-2 text-neutral-100 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                        wf-value="a.fps"
+                        wf-onchange="post('modelEditor.setAnimation', a.index, { fps: Number(event.target.value) })"
+                        value=""
+                      /><span>a second</span></label
+                    >
+                    <button
+                      type="button"
+                      title="Delete this animation. Its states stay"
+                      aria-label="Delete this animation"
+                      class="Animation-delete size-8 shrink-0 rounded hover:bg-white/15 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                      wf-onclick="post('modelEditor.removeAnimation', a.index)"
+                      value=""
+                    >
+                      <i class="nf nf-fa-trash"></i>
+                    </button>
+                  </div>
+                  <div class="Animation-states mt-1">
+                    <div
+                      wf-map="f of a.frames"
+                      class="Animation-state flex items-center gap-1"
+                    >
+                      <span
+                        class="w-6 max-w-6 shrink-0 truncate text-right tabular-nums text-neutral-400"
+                        >{{f.at + 1}}</span
+                      >
+                      <button
+                        type="button"
+                        title="Show the model in this state"
+                        class="h-6 min-w-0 max-w-56 flex-1 truncate rounded px-2 text-left cursor-pointer hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                        wf-class="{{f.gone ? 'line-through text-neutral-500' : ''}} {{!state.modelEditor.playing &amp;&amp; state.modelEditor.shown === f.state ? 'bg-white/10' : ''}}"
+                        wf-disabled="f.gone"
+                        wf-onclick="post('modelEditor.showState', f.state)"
+                        value=""
+                      >
+                        {{f.state}}
+                      </button>
+                      <button
+                        type="button"
+                        title="Earlier"
+                        aria-label="Earlier"
+                        class="Animation-earlier ml-auto size-6 shrink-0 rounded enabled:hover:bg-white/15 enabled:cursor-pointer disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                        wf-disabled="f.at === 0"
+                        wf-onclick="post('modelEditor.moveFrame', a.index, f.at, -1)"
+                        value=""
+                      >
+                        <i class="nf nf-fa-arrow_up"></i>
+                      </button>
+                      <button
+                        type="button"
+                        title="Later"
+                        aria-label="Later"
+                        class="Animation-later size-6 shrink-0 rounded enabled:hover:bg-white/15 enabled:cursor-pointer disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                        wf-disabled="f.at === a.frames.length - 1"
+                        wf-onclick="post('modelEditor.moveFrame', a.index, f.at, 1)"
+                        value=""
+                      >
+                        <i class="nf nf-fa-arrow_down"></i>
+                      </button>
+                      <button
+                        type="button"
+                        title="Take it out of the animation"
+                        aria-label="Take it out of the animation"
+                        class="Animation-remove size-6 shrink-0 rounded hover:bg-white/15 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                        wf-onclick="post('modelEditor.removeFrame', a.index, f.at)"
+                        value=""
+                      >
+                        <i class="nf nf-fa-close"></i>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="mt-1 flex items-center gap-1">
+                    <select
+                      aria-label="Add a state at the end"
+                      title="Add a state at the end. One can be there several times"
+                      class="Animation-add h-8 min-w-0 flex-1 rounded border border-white/10 bg-black/50 px-2 text-neutral-100 outline-none focus:border-[#0071b2]"
+                      wf-onchange="(el =&gt; { let i = el.selectedIndex - 1; el.selectedIndex = 0; post('modelEditor.addFrame', a.index, state.modelEditor.states()[i]); })(event.target)"
+                      value=""
+                    >
+                      <option value="" selected="">Add a state…</option>
+                      <option
+                        wf-map="w of state.modelEditor.states()"
+                        value="{{w}}"
+                      >
+                        {{w}}
+                      </option>
+                    </select>
+                    <button
+                      type="button"
+                      title="Add all states that no animation has yet, in their order"
+                      class="Animation-rest h-8 shrink-0 rounded bg-white/5 px-2 font-semibold hover:bg-white/15 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                      wf-onclick="post('modelEditor.addUnused', a.index)"
+                      value=""
+                    >
+                      Add unused
+                    </button>
+                  </div>
                 </div>
               </div>
               <div wf-if="state.modelEditor.joints.length" class="Pose mt-3">

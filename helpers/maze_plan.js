@@ -26,6 +26,7 @@ export function drawMaze(ctx, d, { fit, size: [w, h], floor: size2, room: chosen
       let [p, q] = [points[i], points[(i + 1) % d.sides]], half = Math.min(0.42, d.wide / longOf(d) / 2), at = f => [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f], line = (a, b, color, wide) => { ctx.beginPath(), ctx.moveTo(...at(a)), ctx.lineTo(...at(b)), (ctx.strokeStyle = color), (ctx.lineWidth = wide), ctx.stroke(); }, wide = Math.max(1.6, R * 0.075);
       let lit = over?.room?.id === r.id && over.door === i && (tool === 'door' || (tool === 'select' && r.id === chosen));
       if (state === CLOSED) line(0, 1, '#f0fdf4', wide); else { line(0, 0.5 - half, '#f0fdf4', wide), line(0.5 + half, 1, '#f0fdf4', wide); if (leadsNowhere(d, r, i)) line(0.5 - half + 0.05, 0.5 + half - 0.05, '#fb923c', wide * 0.7); }
+      if (r.portals?.[i]) line(0.5 - half + 0.05, 0.5 + half - 0.05, '#38bdf8', wide * 1.6); // it leads elsewhere
       if (lit) line(0.5 - half, 0.5 + half, '#fde047', wide * 1.6);
     });
     if (r.id === chosen) trace(ctx, cornersOf(d, c, d.radius - 6).map(on)), (ctx.strokeStyle = '#fde047'), (ctx.lineWidth = 3), ctx.stroke();

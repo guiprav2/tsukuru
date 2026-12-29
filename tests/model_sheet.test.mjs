@@ -51,7 +51,7 @@ test('scattered copies stay in their area, are always the same, and another seed
   for (let [p, way] of out) assert.ok(p.reduce((n, x, i) => n + (x / 25) * way[i], 0) > 0.999);
   let part = cleanModel({ name: 'x', size: [9, 9, 9], parts: [{ type: 'box', size: [2, 2, 2], repeat: [r] }] }).parts[0];
   assert.equal(piecesOf(part).length, 40);
-  assert.throws(() => cleanModel({ name: 'x', size: [9, 9, 9], parts: [{ type: 'box', size: [2, 2, 2], repeat: [{ ...r, scatter: 5000 }] }] }));
+  assert.throws(() => cleanModel({ name: 'x', size: [9, 9, 9], parts: [{ type: 'box', size: [2, 2, 2], repeat: [{ ...r, scatter: 0.5 }] }] }));
 });
 
 test('cutouts get an area each by name, whatever is magenta in them gets see-through, and what is on them is kept', () => {

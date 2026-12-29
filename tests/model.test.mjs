@@ -44,7 +44,6 @@ test('models from files are checked', () => {
   for (let m of models) assert.deepEqual(cleanModel(m), m);
   let bad = part => assert.throws(() => cleanModel({ name: 'x', size: [9, 9, 9], parts: [part] }), /can't be right/);
   bad({ type: 'sphere' }); bad({ type: 'box', size: [1, 2] }); bad({ type: 'box', size: [1, 2, NaN] }); bad({ type: 'tube', path: [[0, 0, 0]], radius: 1 });
-  bad({ type: 'box', size: [1, 1, 1], repeat: Array(4).fill({ row: [60, [1, 0, 0]] }) });
   assert.deepEqual(cleanModel({ name: 'x', size: [9, 9, 9], parts: [{ type: 'box', size: [1, 1, 1], evil: 1 }] }).parts, [{ type: 'box', size: [1, 1, 1] }]);
 });
 
@@ -153,4 +152,59 @@ test('what stretches gets longer along its axis by its percentage, in the editor
   let bones = bonesOf(model), { pose } = stepJoints({ pose: { Exhaust: 50 } }, bones), frames = framesOf(bones, pose, placeOf(0, 0, 0));
   assert.deepEqual(through(frames[1], [0, -30, 5]).map(n => Math.round(n)), [0, -20, 5]);
   assert.deepEqual(sliderOf(model.parts[0].joint), { name: 'Exhaust', least: 0, most: 200, unit: '%' });
+});
+
+import { blinksOf, inAnimation, inLook, inState, isThere, looksOfModel, piecesOf } from '../helpers/model.js';
+let box = (name, more) => ({ name, type: 'box', size: [2, 2, 2], ...more });
+let walker = { name: 'Walker', size: [9, 9, 9], parts: [box('Body'), box('Lamp', { blink: [1, 0, 0.5] }), { type: 'group', name: 'Legs', parts: [box('Hip'), box('Left', { when: 'A' }), box('Right', { when: 'B' })] }, box('Both', { when: 'C' })] };
+let seen = (model, t) => blinksOf(model).filter(b => isThere(b.blink, t)).flatMap(b => b.model.parts.flatMap(piecesOf)).map(p => p.part.name).filter(n => n !== 'Lamp').sort();
+
+test('an animation shows its states in order, one at a time, over and over', () => {
+  for (let fps of [3, 6, 12]) {
+    let model = inAnimation(walker, { states: ['A', 'B', 'C', 'B'], fps });
+    for (let i = 0; i < 40; i++) assert.deepEqual(seen(model, i / fps), ['Body', 'Hip', { A: 'Left', B: 'Right', C: 'Both' }['ABCB'[i % 4]]].sort(), `${fps} fps, frame ${i}`);
+  }
+  assert.ok(seen(inAnimation(walker, { states: ['A', 'gone', 'B'] }), 1 / 6).includes('Right')); // skips what isn't there
+  assert.equal(inAnimation(walker, { states: ['A'] }), inState(walker, 'A'));
+});
+
+test('states that are alone hide the rest during their frames', () => {
+  let ruin = { ...walker, parts: [...walker.parts, box('Rubble', { when: 'D', alone: 1 })] }, model = inAnimation(ruin, { states: ['A', 'D'], fps: 1 });
+  assert.deepEqual(seen(model, 1), ['Rubble']);
+  assert.ok(!seen(model, 0).includes('Rubble') && seen(model, 0).includes('Body') && seen(model, 0).includes('Left'));
+  assert.ok(!seen(model, 0).includes('Right'));
+});
+
+test('animations are cleaned, and go before states', () => {
+  let animations = [{ name: ' Walk ', states: ['A', 'B'] }], model = cleanModel({ ...walker, animations });
+  assert.deepEqual(model.animations, [{ name: 'Walk', states: ['A', 'B'], fps: 6 }]);
+  assert.deepEqual(looksOfModel(model), ['Walk', 'C']);
+  assert.deepEqual(looksOfModel(walker), ['A', 'B', 'C']);
+  assert.equal(inLook(model, 'C'), inState(model, 'C'));
+  assert.equal(inLook(model), inLook(model, 'Walk'));
+  for (let bad of [[{ name: '', states: [] }], [{ name: 'x', states: 'A' }], [{ name: 'x', states: [] }, { name: 'x', states: [] }], [{ name: 'x', states: [], fps: 99 }], 'x']) assert.throws(() => cleanModel({ ...walker, animations: bad }));
+  assert.ok(!('animations' in cleanModel({ ...walker, animations: [] })));
+});
+
+test('models can be as large as someone wants', async () => {
+  let { cleanModel, meshOf } = await import('../helpers/model.js'), box = { type: 'box', size: [2, 2, 2] }, clean = parts => cleanModel({ name: 'Big', size: [9, 9, 9], parts });
+  assert.equal(clean(Array.from({ length: 3000 }, () => box)).parts.length, 3000);
+  let ring = z => Array.from({ length: 100 }, (_, i) => [Math.cos(i / 16) * 5000, Math.sin(i / 16) * 5000, z]), skin = clean([{ type: 'skin', faces: { '120.99': 'b' }, sections: Array.from({ length: 150 }, (_, z) => ring(z)) }]);
+  assert.equal(skin.parts[0].faces['120.99'], 'b');
+  let one = meshOf(clean([box]), ['']).length, many = meshOf(clean([{ ...box, repeat: [{ row: [100, [3, 0, 0]] }, { row: [100, [0, 3, 0]] }] }]), ['']);
+  assert.equal(many.length, one * 10000);
+  let deep = box; for (let i = 0; i < 30; i++) deep = { type: 'group', parts: [deep] };
+  assert.equal(meshOf(clean([deep]), ['']).length, one);
+  for (let n of [NaN, Infinity]) assert.throws(() => clean([{ ...box, at: [n, 0, 0] }]), /can't be right/);
+});
+
+test('characters play Walking and Standing, or else their first animation, and face where they go', async () => {
+  let { beatsOf, gaitOf, headingOf } = await import('../helpers/model.js');
+  let parts = ['A', 'B', 'C'].map(when => ({ type: 'box', size: [1, 1, 1], when })), named = (...names) => ({ parts, animations: names.map(name => ({ name, states: ['A', 'B', 'gone'], fps: 6 })) }), plays = model => [false, true].map(m => gaitOf(model, m)?.name);
+  assert.deepEqual(plays(named('Wave', 'Walking', 'Standing')), ['Standing', 'Walking']);
+  assert.deepEqual(plays(named('Wave', 'Spin')), ['Wave', 'Wave']);
+  assert.deepEqual(plays(named('Standing', 'Spin')), ['Standing', 'Standing']);
+  assert.deepEqual(plays({ parts }), [undefined, undefined]);
+  assert.deepEqual([beatsOf({ parts }, null), beatsOf({ parts }, { states: ['C'] }), beatsOf({ parts }, { states: ['A', 'B', 'gone', 'A'] })], [1, 1, 3]);
+  for (let [x, y] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) { let a = headingOf([x, y]); near(-Math.sin(a), x, 1e-9), near(Math.cos(a), y, 1e-9); }
 });

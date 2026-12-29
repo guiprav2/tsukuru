@@ -2,9 +2,10 @@
 // way the room builder does.
 import { LIVING, Pace, SCALE, drawAmbience, cleanEffect } from '../helpers/ambience.js';
 import { autotile } from '../helpers/autotile.js';
-import { loadCharacter, stepOf, showCharacter } from '../helpers/characters.js';
+import { stepOf, showCharacter } from '../helpers/characters.js';
 import { footOf, passes, slide, solidMap, standAt } from '../helpers/collision.js';
 import { load, urlOf } from '../helpers/data.js';
+import { loadFigure } from '../helpers/figures.js';
 import { Living, mountLiving, mountRising, shakeAt, shakes, shownOn, sourceOf, trace } from '../helpers/living.js';
 import { keepPicture } from '../helpers/pictures.js';
 import { holds } from '../helpers/room_extras.js';
@@ -167,8 +168,8 @@ export default class Scene {
     }
   }
 
-  async add({ sheet, x, y, dir = 'down', height = 88, ...rest }) {
-    let person = { ...rest, sheet, x, y, dir, height, walking: false, look: await loadCharacter(sheet) };
+  async add({ sheet, model, x, y, dir = 'down', height = 88, ...rest }) {
+    let person = { ...rest, ...(model ? { model } : { sheet }), x, y, dir, height, walking: false, look: await loadFigure({ sheet, model }, this.view.iso) };
     person.el = d.el('div', { class: `Room-person${person.name ? ` Room-person--${slug(person.name)}` : ''} absolute size-0` });
     person.figure = d.el('div', { class: 'absolute' });
     person.el.append(person.figure);

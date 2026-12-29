@@ -8,7 +8,8 @@
 // Places are in the room's px: x and y on the floor, z up. On paintings, turned by an angle around the floor's middle,
 // they're at (u - v, (u + v) / 2 - z). How near they are is as in helpers/lens.js: 1 px toward the viewer on each of them adds 3.
 import { again, wave } from './ambience.js';
-import { STRIDE, blinksOf, coatsOf, glowsOf, isThere, meshOf, stand } from './model.js';
+import { STRIDE, blinksOf, coatsOf, glowsOf, gaitOf, inAnimation, inState, isThere, meshOf, RISE as TALLER, stand } from './model.js';
+import { FEET } from './characters.js';
 import { DEEP, lensOf } from './lens.js';
 import { heightAt } from './view.js';
 
@@ -102,13 +103,13 @@ void main() {
 // an outline around every part, and then as they are. The light always comes from the upper left of the picture.
 let MODELS = [HEAD + `
 layout(location = 0) in vec3 place; layout(location = 1) in vec3 normal; layout(location = 2) in vec3 outward; layout(location = 3) in vec4 look; layout(location = 4) in float its; // on the swatch, which, shine; its own brightness
-uniform float outline, ground;
+uniform float outline, ground; uniform vec4 stands; uniform vec2 faces; // where it is and how big, and how far it's turned, for characters
 out vec3 facing; out vec2 uv; flat out float swatch; out float shine; out float height; out float own;
 void main() {
-  own = its; vec4 p = seen(place); vec3 o = turnedBy(outward, turn);
+  own = its; vec3 at = turnedBy(place, faces) * stands.w + stands.xyz; vec4 p = seen(at); vec3 o = turnedBy(turnedBy(outward, faces), turn);
   vec2 away = vec2((o.x - o.y) * HALF, (o.x + o.y) * HALF * tilt.x - o.z * tilt.y);
   if (outline > 0.0) p = moved(p, away / max(length(away), 0.001) * outline * max(p.w, 1.0), -1.5);
-  facing = turnedBy(normal, turn); uv = look.xy; swatch = look.z; shine = look.w; height = (place.z - ground) / 1.2247;
+  facing = turnedBy(turnedBy(normal, faces), turn); uv = look.xy; swatch = look.z; shine = look.w; height = (at.z - ground) / 1.2247;
   gl_Position = p;
 }`, `#version 300 es
 precision highp float; precision highp int; precision highp sampler2DArray;
@@ -204,6 +205,8 @@ export class Space {
     this.coats = this._program(PAINTED);
     this.paintings = new Map(); // by image
     this.models = [];
+    this.actors = new Map(); // by model, what it plays while it stands and while it walks
+    this.cast = []; // the characters among the models, in the last picture
     this.textures = new Map(); // by image, canvas or sheet
     this.groups = [];
     this.figureBuffer = gl.createBuffer();
@@ -261,8 +264,8 @@ export class Space {
   // boxes: [{ rect, rgb: [0..1], start: how high up it goes off, picture }], and floorPicture, for the floor. A picture is
   // { key, source: an image or canvas, at: { x, y, w, h } on the room's picture, side: that it was painted from, if not the one
   // that shows }. A box's floor is a picture for its top alone. slab: px that the floor is thick, if painted.
-  // A box with a model, as from helpers/models.js, shows as that. swatches are theirs.
-  load({ view, side = 0, tile, flats, rects, boxes, floorPicture, slab = 0, swatches }) {
+  // A box with a model, as from helpers/models.js, shows as that. actors: the models that characters can be. swatches are theirs.
+  load({ view, side = 0, tile, flats, rects, boxes, floorPicture, slab = 0, swatches, actors = [] }) {
     let { gl } = this, { floor } = view, groups = new Map(), old = this.groups;
     this._drop();
     Object.assign(this, { view, side, middle: [floor.width / 2, floor.height / 2, ...view.to(floor.width / 2, floor.height / 2)], size: [view.width, view.height, view.width + view.height + 2000] });
@@ -302,14 +305,46 @@ export class Space {
     for (let [i, count, from] of [[0, 3, 0], [1, 4, 12], [2, 4, 28]]) gl.enableVertexAttribArray(i), gl.vertexAttribPointer(i, count, gl.FLOAT, false, 44, from);
     this.flats = this._texture(flats);
     this.shape(boxes.filter(b => b.model), swatches);
+    this._ready(actors, swatches);
     this._hide();
   }
 
   // The things with a model, alone, for when only those changed: [{ rect, start, model }]
   shape(boxes, swatches) {
-    let { gl } = this, had = this.models;
-    for (let m of had) gl.deleteVertexArray(m.array), gl.deleteBuffer(m.buffer);
-    if (boxes.length && this.swatches?.from !== swatches) {
+    let had = this.models;
+    this._free(had);
+    if (boxes.length) this._paints(swatches);
+    this.models = boxes.map(({ rect, start, model }) => {
+      let key = `${model.name} ${rect.x} ${rect.y} ${start}`;
+      return { ...this._made(model, rect, swatches), cutaway: model.cutaway, key, rect, start, alpha: had.find(m => m.key === key)?.alpha };
+    });
+  }
+
+  _free(list) { let { gl } = this; for (let m of list) gl.deleteVertexArray(m.array), gl.deleteBuffer(m.buffer); }
+
+  // Makes what characters show, ahead, so that nothing stops for it when they start to walk.
+  _ready(models, swatches) {
+    if (models.length) this._paints(swatches);
+    for (let [model, x] of this.actors) if (!models.includes(model) || x.swatches !== swatches) this._free([...new Set([x.still, x.moving])]), this.actors.delete(model);
+    for (let model of models) if (!this.actors.has(model)) {
+      let { size: [w, d] } = model, make = a => ({ ...this._made(a ? inAnimation(model, a) : inState(model), { x: -w / 2, y: -d / 2, w, h: d }, swatches), fps: a?.fps || 6 });
+      let [a, b] = [gaitOf(model, false), gaitOf(model, true)], still = make(a);
+      this.actors.set(model, { swatches, still, moving: a === b ? still : make(b) });
+    }
+  }
+
+  // A character as one of the models, where it is now. beat: which frame of what it plays
+  _actor({ x, y, up, height, model, walks, beat = 0, angle }) {
+    let of = this.actors.get(model)?.[walks ? 'moving' : 'still'], by = (height * FEET) / (model.size[2] * TALLER), [cos, sin] = [Math.cos(angle), Math.sin(angle)], r = height * 0.16;
+    if (!of) return [];
+    let glows = of.glows.map(g => ({ ...g, at: [x + (cos * g.at[0] - sin * g.at[1]) * by, y + (sin * g.at[0] + cos * g.at[1]) * by, up + g.at[2] * by], radius: g.radius * by, height: g.height * by }));
+    return [{ ...of, glows, stands: [x, y, up, by], faces: [cos, sin], t: (beat + 0.5) / of.fps, alpha: 1, rect: { x: x - r + 7, y: y - r + 7, w: 2 * r - 14, h: 2 * r - 14, under: up } }]; // shadows are 7 px wider than that
+  }
+
+  // Puts the swatches on the graphics card, unless they're there
+  _paints(swatches) {
+    let { gl } = this;
+    if (this.swatches?.from !== swatches) {
       let texture = gl.createTexture(), { size, names, pixels } = swatches;
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, texture);
@@ -319,30 +354,33 @@ export class Space {
       if (this.swatches) gl.deleteTexture(this.swatches.texture);
       this.swatches = { from: swatches, texture, size };
     }
-    this.models = boxes.map(({ rect, start, model }) => {
-      let split = blinksOf(model), meshes = split.map(s => stand(meshOf(s.model, swatches.names), model, rect)), corners = 0;
-      let coats = meshes.flatMap((m, i) => coatsOf(m, swatches.names).map(c => ({ ...c, blink: split[i].blink })));
-      let pieces = coats.map(({ mesh, ...c }) => { let from = corners; corners += mesh.length / STRIDE; return { ...c, from, count: mesh.length / STRIDE }; }), mesh = new Float32Array(corners * STRIDE);
-      coats.forEach((c, i) => mesh.set(c.mesh, pieces[i].from * STRIDE));
-      let array = gl.createVertexArray(), buffer = gl.createBuffer(), key = `${model.name} ${rect.x} ${rect.y} ${start}`;
-      gl.bindVertexArray(array);
-      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-      gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.STATIC_DRAW);
-      for (let [i, n, from] of [[0, 3, 0], [1, 3, 3], [2, 3, 6], [3, 4, 9], [4, 1, 13]]) gl.enableVertexAttribArray(i), gl.vertexAttribPointer(i, n, gl.FLOAT, false, STRIDE * 4, from * 4);
-      // Where its glows are, and next to that 1 px further, for how much bigger or smaller it stands there
-      let glows = split.flatMap(({ blink, model }) => glowsOf(model).map(g => ({ ...g, blink }))), spots = new Float32Array(glows.length * STRIDE * 2);
-      glows.forEach(({ at }, i) => { spots.set(at, i * STRIDE * 2); spots.set([at[0] + 1, at[1], at[2]], (i * 2 + 1) * STRIDE); });
-      spots = stand(spots, model, rect);
-      glows = glows.map(({ blink, part: { radius, height = radius, color = '#ffd98a', strength = 0.6, flicker = 0, lying } }, i) => {
-        let [a, b] = [0, 1].map(j => [...spots.subarray((i * 2 + j) * STRIDE, (i * 2 + j) * STRIDE + 3)]), by = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        return { at: a, radius: radius * by, height: height * by, light: [...[1, 3, 5].map(n => (parseInt(color.slice(n, n + 2), 16) / 255) * strength), strength * 0.5], flicker, lying, blink, seed: rect.x * 0.37 + rect.y * 0.71 }; // all of a lamp's together
-      });
-      return { glows, outline: model.outline ?? 1.1, light: model.light ?? 1, soft: model.soft || 0, cutaway: model.cutaway, key, rect, start, array, buffer, pieces, alpha: had.find(m => m.key === key)?.alpha };
+  }
+
+  // A model as it's drawn, standing in a rectangle: its corners, on the graphics card, and its lights
+  _made(model, rect, swatches) {
+    let { gl } = this;
+    let split = blinksOf(model), meshes = split.map(s => stand(meshOf(s.model, swatches.names), model, rect)), corners = 0;
+    let coats = meshes.flatMap((m, i) => coatsOf(m, swatches.names).map(c => ({ ...c, blink: split[i].blink })));
+    let pieces = coats.map(({ mesh, ...c }) => { let from = corners; corners += mesh.length / STRIDE; return { ...c, from, count: mesh.length / STRIDE }; }), mesh = new Float32Array(corners * STRIDE);
+    coats.forEach((c, i) => mesh.set(c.mesh, pieces[i].from * STRIDE));
+    let array = gl.createVertexArray(), buffer = gl.createBuffer();
+    gl.bindVertexArray(array);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.STATIC_DRAW);
+    for (let [i, n, from] of [[0, 3, 0], [1, 3, 3], [2, 3, 6], [3, 4, 9], [4, 1, 13]]) gl.enableVertexAttribArray(i), gl.vertexAttribPointer(i, n, gl.FLOAT, false, STRIDE * 4, from * 4);
+    // Where its glows are, and next to that 1 px further, for how much bigger or smaller it stands there
+    let glows = split.flatMap(({ blink, model }) => glowsOf(model).map(g => ({ ...g, blink }))), spots = new Float32Array(glows.length * STRIDE * 2);
+    glows.forEach(({ at }, i) => { spots.set(at, i * STRIDE * 2); spots.set([at[0] + 1, at[1], at[2]], (i * 2 + 1) * STRIDE); });
+    spots = stand(spots, model, rect);
+    glows = glows.map(({ blink, part: { radius, height = radius, color = '#ffd98a', strength = 0.6, flicker = 0, lying } }, i) => {
+      let [a, b] = [0, 1].map(j => [...spots.subarray((i * 2 + j) * STRIDE, (i * 2 + j) * STRIDE + 3)]), by = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      return { at: a, radius: radius * by, height: height * by, light: [...[1, 3, 5].map(n => (parseInt(color.slice(n, n + 2), 16) / 255) * strength), strength * 0.5], flicker, lying, blink, seed: rect.x * 0.37 + rect.y * 0.71 }; // all of a lamp's together
     });
+    return { glows, outline: model.outline ?? 1.1, light: model.light ?? 1, soft: model.soft || 0, array, buffer, pieces };
   }
 
   _models(lens, t) {
-    let { gl } = this, shown = this.models.filter(m => m.alpha > 0), { to } = this.shapes;
+    let { gl } = this, shown = [...this.models, ...this.cast].filter(m => m.alpha > 0), { to } = this.shapes;
     if (!shown.length) return;
     let shadows = shown.filter(m => m.alpha === 1 && !m.rect.bare).map(({ soft, rect: { x, y, w, h, under, bottom } }) => ({ source: soft > 0.4 ? this.softShadow : this.shadow, corners: [[x - 7, y - 7, 0, 0], [x + w + 7, y - 7, 1, 0], [x + w + 7, y + h + 7, 1, 1], [x - 7, y + h + 7, 0, 1]].map(([px, py, u, v]) => [px, py, under || bottom || 0, 0, 0, 1, u, v]) }));
     this._use(lens, this.shapes);
@@ -355,10 +393,11 @@ export class Space {
     for (let m of shown) {
       gl.bindVertexArray(m.array);
       gl.uniform1f(to.alpha, m.alpha);
+      this._place(m, to);
       gl.uniform1f(to.ground, m.rect.under || m.rect.bottom || 0);
       gl.uniform1f(to.bright, m.light);
       gl.uniform1f(to.soft, m.soft);
-      for (let [outline, side] of [[m.outline, gl.FRONT], [0, gl.BACK]]) (outline || side === gl.BACK) && (gl.uniform1f(to.outline, outline), gl.cullFace(side), m.pieces.forEach(p => (outline ? !p.card : !p.painting) && isThere(p.blink, t) && gl.drawArrays(gl.TRIANGLES, p.from, p.count)));
+      for (let [outline, side] of [[m.outline, gl.FRONT], [0, gl.BACK]]) (outline || side === gl.BACK) && (gl.uniform1f(to.outline, outline), gl.cullFace(side), m.pieces.forEach(p => (outline ? !p.card : !p.painting) && isThere(p.blink, m.t ?? t) && gl.drawArrays(gl.TRIANGLES, p.from, p.count)));
     }
     this._coats(shown, lens, t);
     gl.cullFace(gl.BACK);
@@ -368,6 +407,9 @@ export class Space {
     gl.depthMask(true);
   }
 
+  // Characters are the only ones that move about: everything else already has its place in its corners.
+  _place({ stands = [0, 0, 0, 1], faces = [1, 0] }, to) { this.gl.uniform4f(to.stands, ...stands), this.gl.uniform2f(to.faces, ...faces); }
+
   // What's painted with whole paintings
   _coats(shown, lens, t) {
     let { gl } = this, { to } = this.coats, names = new Set(shown.flatMap(m => m.pieces.map(p => p.painting).filter(Boolean)));
@@ -376,8 +418,8 @@ export class Space {
     this._use(lens, this.coats);
     gl.disable(gl.CULL_FACE), gl.activeTexture(gl.TEXTURE0), gl.uniform1i(to.painting, 0), gl.uniform1f(to.outline, 0);
     for (let m of shown) {
-      gl.bindVertexArray(m.array), gl.uniform1f(to.alpha, m.alpha), gl.uniform1f(to.ground, 0), gl.uniform1f(to.bright, m.light), gl.uniform1f(to.soft, m.soft);
-      for (let p of m.pieces) if (of.get(p.painting) && isThere(p.blink, t)) gl.uniform1i(to.leaves, p.card), gl.bindTexture(gl.TEXTURE_2D, of.get(p.painting)), gl.drawArrays(gl.TRIANGLES, p.from, p.count);
+      this._place(m, to), gl.bindVertexArray(m.array), gl.uniform1f(to.alpha, m.alpha), gl.uniform1f(to.ground, 0), gl.uniform1f(to.bright, m.light), gl.uniform1f(to.soft, m.soft);
+      for (let p of m.pieces) if (of.get(p.painting) && isThere(p.blink, m.t ?? t)) gl.uniform1i(to.leaves, p.card), gl.bindTexture(gl.TEXTURE_2D, of.get(p.painting)), gl.drawArrays(gl.TRIANGLES, p.from, p.count);
     }
     gl.enable(gl.CULL_FACE);
   }
@@ -405,8 +447,8 @@ export class Space {
   // After everything else, because it changes how that looks
   _glows(lens, t) {
     let { gl } = this, data = [], wide = lens.big, { standing } = this._slopes(lens); // a ball's radius on the picture
-    for (let m of this.models) if (m.alpha > 0) for (let { at: [x, y, z], radius, height, light, flicker, lying, seed, blink } of m.glows) {
-      if (!isThere(blink, t)) continue;
+    for (let m of [...this.models, ...this.cast]) if (m.alpha > 0) for (let { at: [x, y, z], radius, height, light, flicker, lying, seed, blink } of m.glows) {
+      if (!isThere(blink, m.t ?? t)) continue;
       let color = light.map(n => n * m.alpha * flickerAt(t, flicker, seed)), w = radius * wide, h = height * wide;
       let corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [...(lying ? [x + u * radius, y + v * radius, z, 0, 0, 1.5] : [x, y, z, u * w, v * h, -v * h * standing]), u, v, ...color]);
       for (let i of [0, 1, 2, 0, 2, 3]) data.push(...corners[i]);
@@ -495,7 +537,8 @@ export class Space {
   }
 
   // yaw: in quarter turns. cut: from how high up everything is off, or undefined. painted: whether paintings show, with
-  // tint from 0 to 1 of the colors over them. figures: { x, y, up, height, sheet: an image, column, row, chosen }.
+  // tint from 0 to 1 of the colors over them. figures: { x, y, up, height, sheet: an image, column, row, chosen }, or
+  // for 3D models { x, y, up, height, model: one of load's actors, walks, beat: its frame, angle: as from headingOf, chosen }.
   // whole: walls with a cutaway show from behind too. t: seconds, for what flickers and blinks, or none for it to be still. now: ms, for fading, or Infinity to be done with it. Says whether it's still fading.
   draw({ camera, yaw = 0, cut, painted, tint = 0, lines = false, figures = [], whole, now, t }) {
     let { gl } = this, lens = lensOf(this.view, camera || { yaw: yaw * 90 }), passed = Math.min(1, (now - (this.last ?? now)) / FADE), busy = false;
@@ -552,6 +595,7 @@ export class Space {
     this._use(lens);
     gl.disable(gl.BLEND);
     for (let g of this.groups) if (g.alpha === 1) group(g), ink(g);
+    this.cast = figures.filter(f => f.model).flatMap(f => this._actor(f));
     this._models(lens, t);
     this._figures(figures, lens);
     // What's fading is drawn as a whole, so that its own insides don't show through it.
@@ -570,9 +614,12 @@ export class Space {
   // the ground in front of them.
   _figures(list, lens) {
     let quads = [], { standing, lying } = this._slopes(lens), by = lens.scale;
-    for (let { x, y, up, height, sheet, column, row, chosen } of list) {
+    let ringed = ({ x, y, up }, near) => quads.push({ source: this.ring, corners: [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [x + u * 8.5, y + v * 8.5, up, 0, 0, near, (u + 1) / 2, (v + 1) / 2]) });
+    for (let f of list) if (f.model && f.chosen) ringed(f, 1.5);
+    for (let { x, y, up, height, sheet, column, row, chosen, model } of list) {
+      if (model) continue;
       let wide = ((height * sheet.naturalWidth) / sheet.naturalHeight / 2) * by, above = Math.round((height * 46) / 56), below = height - above, split = (row + above / height) / 4, front = 3 * NEAR;
-      if (chosen) quads.push({ source: this.ring, corners: [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [x + u * 8.5, y + v * 8.5, up, 0, 0, 8, (u + 1) / 2, (v + 1) / 2]) });
+      if (chosen) ringed({ x, y, up }, 8);
       let quad = (top, bottom, nearTop, nearBottom, v0, v1) => quads.push({ source: sheet, small: true, corners: [[-wide, top, nearTop, column / 4, v0], [wide, top, nearTop, (column + 1) / 4, v0], [wide, bottom, nearBottom, (column + 1) / 4, v1], [-wide, bottom, nearBottom, column / 4, v1]].map(c => [x, y, up, ...c]) });
       quad(-above * by, 0, front + above * by * standing, front, row / 4, split);
       quad(0, below * by, front, front + below * by * Math.abs(lying), split, (row + 1) / 4);

@@ -1,0 +1,153 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>portal_dialog.html</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1"
+    />
+    <script>
+      // rootPrefix is the project's base URL, so the runtime loads from pages at any depth.
+      window.rootPrefix = /^\/(files|preview)\//.test(location.pathname)
+        ? location.pathname.split('/').slice(0, 4).join('/')
+        : '/';
+      for (let [src, module] of [
+        ['webfoundry/ifdesigner.js', true],
+        ['webfoundry/head.js', false],
+      ]) {
+        let s = document.createElement('script');
+        s.src = rootPrefix.replace(/\/$/, '') + '/' + src;
+        module ? (s.type = 'module') : (s.async = false);
+        document.head.append(s);
+      }
+    </script>
+  </head>
+  <body
+    class="flex flex-col [&amp;&gt;div:first-child]:flex-1 min-h-screen"
+    style="display: none"
+  >
+    <div>
+      <div
+        id="PortalDialog"
+        class="text-neutral-100 gfont-[Inter] scheme-dark w-[min(46rem,calc(100vw-4rem))]"
+      >
+        <form
+          wf-if="state.roomBuilder.portaling"
+          class="Portal-box flex max-h-[calc(100dvh-4rem)] flex-col gap-4 overflow-y-auto rounded-lg border border-white/10 bg-[#0b131c] p-6 shadow-2xl"
+          role="dialog"
+          aria-modal="true"
+          wf-onsubmit="event.preventDefault(), post('roomBuilder.savePortal')"
+        >
+          <h2 class="max-w-full truncate text-lg font-semibold">
+            {{state.roomBuilder.portaling.title}}
+          </h2>
+          <label class="flex items-center gap-3 text-sm"
+            ><span class="w-20 shrink-0">Leads to</span
+            ><select
+              class="Portal-room min-w-0 flex-1 cursor-pointer bg-[#131c26] h-10 rounded border border-white/10 bg-black/50 px-2 text-base outline-none focus:border-[#0071b2]"
+              wf-onattach="post('roomBuilder.mountPortalRoom', _1)"
+              wf-onchange="post('roomBuilder.pickPortalRoom', event.target.value)"
+              value=""
+            ></select
+          ></label>
+          <div
+            class="flex flex-col gap-2"
+            wf-class="{{state.roomBuilder.portaling.to ? '' : 'hidden'}}"
+          >
+            <p class="text-sm text-neutral-400">
+              {{state.roomBuilder.portaling.maze ? 'Click the room of the maze where one comes out.' : 'Click where one comes out.'}}
+            </p>
+            <div class="flex justify-center rounded bg-[#060a0f]">
+              <canvas
+                class="Portal-place max-h-[45dvh] max-w-full cursor-crosshair"
+                wf-onattach="post('roomBuilder.mountPortalPlace', _1)"
+                wf-onpointerdown="post('roomBuilder.pickPlace', event)"
+              ></canvas>
+            </div>
+          </div>
+          <div
+            class="flex flex-wrap items-center gap-2"
+            wf-if="state.roomBuilder.portaling.to"
+          >
+            <span class="w-20 shrink-0 text-sm">Looking</span
+            ><button
+              type="button"
+              wf-map="look of state.roomBuilder.portaling.looks"
+              class="h-10 max-w-32 truncate rounded px-3 text-sm outline-none"
+              wf-class="{{(state.roomBuilder.portaling.maze ? state.roomBuilder.portaling.toward : state.roomBuilder.portaling.dir) === look.id ? 'bg-[#0071b2]' : 'bg-white/10 hover:bg-white/20'}}"
+              wf-onclick="post('roomBuilder.pickLook', look.id)"
+              value=""
+            >
+              {{look.name}}
+            </button>
+          </div>
+          <div
+            class="flex flex-wrap items-center gap-4 text-sm"
+            wf-if="state.roomBuilder.portaling.to &amp;&amp; !state.roomBuilder.portaling.maze"
+          >
+            <label class="flex items-center gap-2"
+              >x<input
+                type="number"
+                min="0"
+                class="w-24 h-10 rounded border border-white/10 bg-black/50 px-2 text-base outline-none focus:border-[#0071b2]"
+                wf-value="state.roomBuilder.portaling.x"
+                wf-onchange="post('roomBuilder.placeMoved')"
+                value="" /></label
+            ><label class="flex items-center gap-2"
+              >y<input
+                type="number"
+                min="0"
+                class="w-24 h-10 rounded border border-white/10 bg-black/50 px-2 text-base outline-none focus:border-[#0071b2]"
+                wf-value="state.roomBuilder.portaling.y"
+                wf-onchange="post('roomBuilder.placeMoved')"
+                value="" /></label
+            ><label
+              class="flex items-center gap-2"
+              title="How tall sprites are there, in px, for rooms that are painted at another size"
+              >Height<input
+                type="number"
+                min="24"
+                max="160"
+                placeholder="Same"
+                class="w-24 h-10 rounded border border-white/10 bg-black/50 px-2 text-base outline-none focus:border-[#0071b2]"
+                wf-value="state.roomBuilder.portaling.height"
+                value=""
+            /></label>
+          </div>
+          <p
+            class="text-sm text-[#ff9d7a]"
+            role="alert"
+            wf-if="state.roomBuilder.portaling.wrong"
+          >
+            {{state.roomBuilder.portaling.wrong}}
+          </p>
+          <div class="flex justify-end gap-2">
+            <button
+              type="button"
+              class="mr-auto h-10 rounded px-4 outline-none hover:bg-[#b3331c]"
+              wf-if="state.roomBuilder.portaling.had"
+              wf-onclick="post('roomBuilder.clearPortal')"
+              value=""
+            >
+              Remove portal</button
+            ><button
+              type="button"
+              class="h-10 rounded bg-white/10 px-4 outline-none hover:bg-white/20"
+              wf-onclick="post('roomBuilder.closePortal')"
+              value=""
+            >
+              Cancel</button
+            ><button
+              type="submit"
+              class="h-10 rounded bg-[#0071b2] px-5 outline-none hover:bg-[#008ad9]"
+              value=""
+            >
+              Save
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </body>
+</html>

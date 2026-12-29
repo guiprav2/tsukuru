@@ -3,6 +3,7 @@
 import { OPEN, angleOf, centerOf, cornersOf, isCorner, leadsNowhere, longOf, stepOf, toMaze, turned, typeOf, wallOf } from './maze.js';
 import { CARD, RISE, STRIDE as LONG, bonesOf, coatsOf, glowsOf, inState, meshOf, standing, statesOf } from './model.js';
 import { loopOf, wave } from './ambience.js';
+import { keyOf as sheetOf } from './characters.js';
 import { facesOf, flickerAt } from './space.js';
 import { settle } from './view.js';
 import { framesOf, placeOf, through } from './turrets.js';
@@ -14,6 +15,7 @@ let MOODS = {
   emerald: { low: [0.25, 0.62, 0.45], high: [0.6, 0.9, 0.66], sun: [1.24, 1.26, 0.82], shade: [0.6, 0.8, 0.66], far: 1650, beam: [0.72, 1, 0.62] },
   dusk: { low: [0.5, 0.3, 0.2], high: [0.98, 0.7, 0.4], sun: [1.6, 1.05, 0.56], shade: [0.66, 0.5, 0.46], far: 1600, beam: [1, 0.7, 0.36] },
   azure: { low: [0.05, 0.14, 0.27], high: [0.2, 0.42, 0.62], sun: [0.62, 0.92, 1.24], shade: [0.2, 0.32, 0.5], far: 1500, beam: [0.42, 0.7, 1] },
+  cavern: { low: [0.02, 0.05, 0.06], high: [0.03, 0.08, 0.09], sun: [1, 1.12, 1.12], shade: [0.52, 0.66, 0.7], far: 1900, beam: [0.4, 0.9, 0.85], clear: true },
 };
 let HEAD = `#version 300 es
 precision highp float; precision highp sampler2D; precision highp sampler2DArray;
@@ -88,7 +90,7 @@ in vec3 way; out vec4 result; void main() { vec3 w = normalize(way); result = ve
 // Light in the air: soft quads, and specks that float
 let LIGHTS = [HEAD + `
 layout(location = 0) in vec3 place; layout(location = 1) in vec2 corner; layout(location = 2) in vec4 color; out vec2 uv; out vec4 tint; out vec3 at;
-void main() { uv = corner; tint = color; at = place; gl_Position = clip * vec4(place, 1.0); }`, HEAD + `
+void main() { uv = corner; tint = color; at = place; gl_Position = clip * vec4(place, 1.0); vec3 way = eye - place; vec4 nearer = clip * vec4(place + way * min(0.5, 70.0 / max(1.0, length(way))), 1.0); if (gl_Position.w > 0.0 && nearer.w > 0.0) gl_Position.z = nearer.z / nearer.w * gl_Position.w; } // as if it were nearer, or what it shines on would cut it off in a straight line`, HEAD + `
 in vec2 uv; in vec4 tint; in vec3 at; out vec4 result;
 void main() { float a = tint.a > 0.5 ? pow(max(0.0, 1.0 - length(uv)), 1.8) : pow(max(0.0, 1.0 - abs(uv.x)), 1.5) * smoothstep(-1.0, -0.7, uv.y) * smoothstep(1.0, 0.1, uv.y) * (0.7 + 0.3 * texture(noise, at.xy / 500.0 + t * whole(0.01)).r); a *= exp(-length(at - eye) / far); result = vec4(tint.rgb * a, 0.0); }`];
 let MOTES = [HEAD + `
@@ -178,6 +180,7 @@ export class MazeView {
   _model(id, state) {
     let from = this.models.get(id);
     if (!from?.parts.length) return null;
+    state = from.animations?.find(a => a.name === state)?.states[0] ?? state; // animations stand still here, at their first state
     let states = statesOf(from), key = `${id} ${states.includes(state) ? state : states[0] || ''}`;
     if (!this.made.has(key)) {
       let model = inState(from, states.includes(state) ? state : states[0]);
@@ -234,7 +237,7 @@ export class MazeView {
     // A wall's model at a place, from the middle of the wall's foot, with its front toward where `a` comes from
     let wall = (id, [x, y], a) => { let m = this.models.get(id); if (m) put({ model: id, x, y, turn: a, scale: long / m.size[0] }, true); };
     for (let i = 0; i < d.sides; i++) {
-      let a = angleOf(d, i), its = wallOf(d, room, i), out = far => { let [x, y] = turned([0, -far], a); return [c[0] + x, c[1] + y]; }, nowhere = leadsNowhere(d, room, i);
+      let a = angleOf(d, i), its = wallOf(d, room, i), out = far => { let [x, y] = turned([0, -far], a); return [c[0] + x, c[1] + y]; }, nowhere = leadsNowhere(d, room, i) || (room.portals?.[i] && room.doors[i] === OPEN); // behind a portal there's nothing either
       wall(its[room.doors[i]], out(d.radius), a);
       if (nowhere) wall(its.closed, out(d.radius + 330), a); // so that one doesn't look out of the maze
       // Across a corner, two rooms side by side leave a hole on the sides of the junction where there's none
@@ -245,7 +248,7 @@ export class MazeView {
     for (let o of models) { let [x, y] = toMaze(d, room, [o.x, o.y]); put({ ...o, x, y, turn: o.turn + whole, state: room.states[o.key] ?? o.states?.[0]?.name }); }
     let rim = cornersOf(d, c, d.radius + 60), core = cornersOf(d, c, d.radius - 90), edge = cornersOf(d, c), floor = [], own = [];
     for (let i = 0; i < d.sides; i++) { let j = (i + 1) % d.sides, v = ([x, y], e) => [x, y, e]; floor.push(...v(c, 1), ...v(core[i], 1), ...v(core[j], 1), ...v(core[i], 1), ...v(rim[i], 0), ...v(rim[j], 0), ...v(core[i], 1), ...v(rim[j], 0), ...v(core[j], 1)), own.push(...v(c, 1), ...v(edge[i], 1), ...v(edge[j], 1)); }
-    let people = type.sprites.map(s => { let [x, y] = toMaze(d, room, [s.x - this.look.size[0] / 2, s.y - this.look.size[1] / 2]); return { x, y, high: s.height, sheet: s.sheet, turn: whole + { down: 180, left: 270, up: 0, right: 90 }[s.dir] }; });
+    let people = type.sprites.map(s => { let [x, y] = toMaze(d, room, [s.x - this.look.size[0] / 2, s.y - this.look.size[1] / 2]); return { x, y, high: s.height, sheet: sheetOf(s, true), turn: whole + { down: 180, left: 270, up: 0, right: 90 }[s.dir] }; });
     for (let p of people) disc(shadows, p.x, p.y, p.high * 0.3, 0.8);
     let out = { lists: [...lists].map(([shape, l]) => [shape, new Float32Array(l)]), shadows, water, glows, floor: type.ground ? floor : own, ground: type.ground, tone: type.tone, type: type.id, turn: whole, people, c };
     this.rooms.set(room.id, out);
@@ -253,9 +256,9 @@ export class MazeView {
   }
   // A character stands as a picture that faces the viewer, from the side that they're seen from
   _person(sheet, row) {
-    let img = this.look.sheets?.get(sheet)?.img, key = `${sheet} ${row}`;
+    let { img, columns = 4, stand } = this.look.sheets?.get(sheet) || {}, column = (stand?.from ?? 2) + 0.5, key = `${sheet} ${row}`;
     if (!img) return null;
-    if (!this.sheets.has(key)) { let out = [], w = img.width / 4 / (img.height / 4); for (let [x, z] of [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 0], [0.5, 1], [-0.5, 1]]) out.push(x * w, 0, z, 0, 0.3, 0.9, (2.5 + x * 0.98) / 4, (row + 0.99 - z * 0.98) / 4, 0, 1.05); if (!this.paintings.has(sheet)) this.paintings.set(sheet, this._texture(img)); this.sheets.set(key, { painting: sheet, card: true, person: true, ...this._shape(out) }); }
+    if (!this.sheets.has(key)) { let out = [], w = img.width / columns / (img.height / 4); for (let [x, z] of [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 0], [0.5, 1], [-0.5, 1]]) out.push(x * w, 0, z, 0, 0.3, 0.9, (column + x * 0.98) / columns, (row + 0.99 - z * 0.98) / 4, 0, 1.05); if (!this.paintings.has(sheet)) this.paintings.set(sheet, this._texture(img)); this.sheets.set(key, { painting: sheet, card: true, person: true, ...this._shape(out) }); }
     return this.sheets.get(key);
   }
 

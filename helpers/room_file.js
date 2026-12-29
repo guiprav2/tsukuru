@@ -4,7 +4,9 @@ import { DIRS, SHEETS } from './characters.js';
 import { cleanCamera } from './lens.js';
 import { MAX, VERSION, frameOf, sizeOf, unitOf, wrongFrame } from './room_format.js';
 import { cleanMaze } from './maze.js';
+import { isModelName } from './model.js';
 import { RISES, heightsOf, isPlace, viewOf } from './view.js';
+import { cleanPortals } from './portals.js';
 import { cleanExtras } from './room_extras.js';
 import { unzip, zip } from './zip.js';
 import { dump, load } from './yaml.js';
@@ -16,7 +18,7 @@ export let fileName = name => name.replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').trim(
 // room: { name, cols, rows, tile, view, headroom, layers, layer, solid, sprites, effects, look, images: [{ id, name, visible, blob }] }
 // look: { zoom: 1 or 2, space: whether it opens in 3D, tilesHidden, camera (helpers/lens.js) }
 // A maze's `maze` has the same for each of its subrooms (helpers/maze.js), and then there's no more than that and `solid` outside of it.
-export async function packRoom({ name, layers, layer, solid = [], sprites = [], effects = [], images, look, maze, ...room }) {
+export async function packRoom({ name, layers, layer, solid = [], sprites = [], effects = [], images, look, maze, portals, ...room }) {
   let files = [], list = [], packed = new Map();
   if (maze) {
     let types = [];
@@ -37,7 +39,7 @@ export async function packRoom({ name, layers, layer, solid = [], sprites = [], 
     files.push([file, new Uint8Array(await blob.arrayBuffer())]);
     list.push({ id, name, visible, ...(from && { from }), ...(side && { side }), ...(at && { at }), file });
   }
-  let json = { format: 'tsukuru-room', version: VERSION, name, ...frameOf(room), layers, layer, solid, sprites, effects, ...(look && { look }), images: list };
+  let json = { format: 'tsukuru-room', version: VERSION, name, ...frameOf(room), layers, layer, solid, sprites, effects, ...(portals && { portals }), ...(look && { look }), images: list };
   return zip([['room.yaml', dump(json)], ...files]);
 }
 
@@ -117,12 +119,16 @@ export async function cleanRoom(json, colors, image) {
     }
 
     let sprites = [];
-    for (let { id, sheet, x, y, up, dir, height, above, ...rest } of list(json.sprites ?? [], 'characters')) {
+    for (let { id, sheet, model, x, y, up, dir, height, above, ...rest } of list(json.sprites ?? [], 'characters')) {
       ok(whole(x) && whole(y) && x >= 0 && y >= 0 && x <= width && y <= deep && DIRS.includes(dir), 'characters');
       ok(Number.isInteger(height) && height >= 24 && height <= 160, 'characters');
       ok(up === undefined || (whole(up) && up >= 0 && up <= MAX), 'characters');
-      if (!SHEETS.includes(sheet)) notes.push(`There's no character "${label(sheet, '?')}" here, so it was left out.`);
-      else sprites.push({ id, sheet, x, y, ...(up !== undefined && { up }), dir, height, above: images.some(i => i.id === above) ? above : null, ...cleanExtras(rest) });
+      if (model !== undefined) ok(isModelName(model), 'characters');
+      else if (!SHEETS.includes(sheet)) {
+        notes.push(`There's no character "${label(sheet, '?')}" here, so it was left out.`);
+        continue;
+      }
+      sprites.push({ id, ...(model !== undefined ? { model } : { sheet }), x, y, ...(up !== undefined && { up }), dir, height, above: images.some(i => i.id === above) ? above : null, ...cleanExtras(rest) });
     }
     ids(sprites, 'characters');
 
@@ -142,7 +148,7 @@ export async function cleanRoom(json, colors, image) {
   let { zoom, space, tilesHidden, camera } = Object(json.look); // how it opens
   return {
     look: { zoom: zoom === 2 ? 2 : 1, space: space === true, tilesHidden: tilesHidden === true, camera: cleanCamera(camera, frame) },
-    name: label(json.name, 'Room'), ...frame, ...content, ...(maze && { maze, subroom: json.subroom, mazeRoom: json.mazeRoom }),
+    name: label(json.name, 'Room'), ...frame, ...content, ...(!maze && cleanPortals(json.portals) && { portals: cleanPortals(json.portals) }), ...(maze && { maze, subroom: json.subroom, mazeRoom: json.mazeRoom }),
     solid: colors.filter(c => Array.isArray(json.solid) && json.solid.includes(c)), notes: [...new Set(notes)],
   };
 }

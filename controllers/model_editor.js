@@ -3,7 +3,7 @@
 import { slug } from '../helpers/tips.js';
 import { startBridge, stopBridge } from '../helpers/bridge.js';
 import { DIRS, loadCharacter } from '../helpers/characters.js';
-import { RISE, cleanModel, frameOf, inState, isPainting, jointsOf, posed, statesOf, sliderOf, bare, insideOf, looksOf } from '../helpers/model.js';
+import { RISE, animationOf, cleanModel, frameOf, inAnimation, inState, isPainting, jointsOf, posed, statesOf, sliderOf, bare, insideOf, looksOf } from '../helpers/model.js';
 import * as edit from '../helpers/model_edit.js';
 import { modelHarness } from '../helpers/model_harness.js';
 import { SWATCH, deleteModel, deleteSwatch, listModels, loadModel, newModelId, loadPictures, loadSwatches, savePainting, saveModel, savePictures, saveSwatch, hasInside, loadInside, modelIdOf, modelPath, touchModels } from '../helpers/models.js';
@@ -38,6 +38,8 @@ export default class ModelEditor {
     snap: 1, // px, or 0.1
     mode: 'move', // or 'size'
     shown: '', // the state that the model shows in, if it has any
+    playing: '', // the name of the animation that plays, if one does
+    animations: [], // for the page: { index, name, fps, frames: [{ at, state, gone: whether the model has no such state }] }
     pose: {}, // how its joints are now, only while looking at it: { [name]: degrees or px }
     joints: [], // for the sliders of that: { name, least, most, value, unit }
     guide: true, // whether the box that it should fit in shows
@@ -116,6 +118,20 @@ export default class ModelEditor {
     if (selected.length) this._change(selected.reduce((m, path) => edit.changePart(m, path, fn), model), options);
   }
 
+  // Gives the model these animations, and says whether they were right. The parts stay the same objects.
+  _animate(list) {
+    let { model } = this.state, { animations: _, parts, ...rest } = model;
+    try {
+      let { animations } = cleanModel({ ...model, animations: list });
+      this._change({ ...rest, ...(animations && { animations }), parts });
+      return true;
+    } catch (err) {
+      this.state.error = `${err.message}.`;
+      this._refresh();
+      return false;
+    }
+  }
+
   // Something changed in another tab. If it's the open model, this one takes it over, or it would undo that when it saves.
   async _elsewhere(files) {
     if (!touchModels(files)) return;
@@ -140,6 +156,12 @@ export default class ModelEditor {
     let states = statesOf(model), joints = jointsOf(model).map(({ joint: j }) => ({ ...sliderOf(j), value: this.state.pose[j.name] || 0 }));
     if (JSON.stringify(joints.map(({ value, ...j }) => j)) === JSON.stringify(state.joints.map(({ value, ...j }) => j))) joints.forEach((j, i) => Object.assign(state.joints[i], j)); else state.joints = joints;
     if (!states.includes(state.shown)) state.shown = states[0] || '';
+    if (!animationOf(model, state.playing)) state.playing = '';
+    // As with the fields below, whatever stays the same keeps its object
+    state.animations = (model.animations || []).map(({ name, fps, states: list }, index) => {
+      let was = state.animations[index], frames = list.map((s, at) => ({ at, state: s, gone: !states.includes(s) }));
+      return Object.assign(was || {}, { index, name, fps, frames: was && JSON.stringify(was.frames) === JSON.stringify(frames) ? was.frames : frames });
+    });
     state.canUndo = this._undo.length;
     state.name = model.name;
     state.partName = state.part()?.name || '';
@@ -219,15 +241,15 @@ export default class ModelEditor {
   // The middle of the floor, on the picture
   get _middle() { let { floor, to } = this._view; return to(floor.width / 2, floor.height / 2); }
 
-  _load(space) {
-    let { model } = this.state, view = this._view, { width, height } = view.floor, [w, d] = model.size;
+  _load(space, playing = this.state.playing) {
+    let { model } = this.state, animation = animationOf(model, playing), view = this._view, { width, height } = view.floor, [w, d] = model.size;
     if (!space.still) { let loading = this._swatches.ready([model]); if (loading) loading.then(() => (this._dirty = this._drawn = true)); } // paintings show once they're there
     if (space.view !== view) {
       let flats = Object.assign(document.createElement('canvas'), { width, height }), c = flats.getContext('2d');
       for (let x = 0; x < width; x += TILE) for (let y = 0; y < height; y += TILE) c.fillStyle = (x + y) / TILE % 2 ? '#78736e' : '#807b75', c.fillRect(x, y, TILE, TILE);
       space.load({ view, tile: TILE, flats, rects: [], boxes: [], floorPicture: null, slab: 0 });
     }
-    space.shape([{ rect: { x: (width - w) / 2, y: (height - d) / 2, w, h: d, tall: model.size[2] * RISE }, start: 0, model: posed(inState(model, this.state.shown || undefined), this.state.pose) }], this._swatches);
+    space.shape([{ rect: { x: (width - w) / 2, y: (height - d) / 2, w, h: d, tall: model.size[2] * RISE }, start: 0, model: posed(animation ? inAnimation(model, animation) : inState(model, this.state.shown || undefined), this.state.pose) }], this._swatches);
   }
 
   _look(yaw) {
@@ -246,7 +268,8 @@ export default class ModelEditor {
     }
     this._yawAt = now;
     // What blinks or flickers does here too, without touching the handles over it
-    let t = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : Math.floor((now / 1000) * BEAT) / BEAT, phase = this._space.view && this._space.phase(t), moved = phase !== this._phase;
+    // An animation that someone plays starts with its first state, and plays even with less motion
+    let { playing } = this.state, t = playing ? Math.floor(((now - (this._playedAt ??= now)) / 1000) * BEAT) / BEAT : matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : Math.floor((now / 1000) * BEAT) / BEAT, phase = this._space.view && this._space.phase(t), moved = phase !== this._phase;
     this._phase = phase;
     if (!this._dirty) return void (moved && this._space.view && this._space.draw({ ...this._look(this._yaw), t }));
     this._dirty = false;
@@ -262,11 +285,11 @@ export default class ModelEditor {
   }
 
   // As a picture, also while the page is in the background
-  async _canvas(turn = this.state.turn, painting = false, t = 0) {
+  async _canvas(turn = this.state.turn, painting = false, t = 0, playing = undefined) {
     await this._swatches.ready([this.state.model]);
     let space = Object.assign(new Space(document.createElement('canvas')), { still: true }), { width, height } = this._view, out = Object.assign(document.createElement('canvas'), { width, height });
     try {
-      this._load(space);
+      this._load(space, playing);
       space.draw({ ...this._look(turn), t });
       let ctx = out.getContext('2d'), over = painting && this.state.pictures[turn], [mx, my] = this._middle;
       ctx.drawImage(space.canvas, 0, 0); // right away, before the browser clears it
@@ -419,7 +442,7 @@ export default class ModelEditor {
     model ||= await loadModel(id);
     this._closeSpaceView();
     Object.assign(this, { _undo: [], _redo: [], _group: null, _closed: new Set(), _yaw: 0, _yawTo: 0 });
-    Object.assign(this.state, { pose: {}, id, model, selected: [], point: 0, turn: 0, brush: '', error: '', prompt: '', sheet: null });
+    Object.assign(this.state, { pose: {}, playing: '', id, model, selected: [], point: 0, turn: 0, brush: '', error: '', prompt: '', sheet: null });
     let fits = (innerHeight - 110) / this._view.height;
     this.state.zoom = fits < 0.85 ? (fits < 0.4 ? 0.25 : 0.5) : clamp(Math.round(fits), 1, 5);
     await this._showPictures(await loadPictures(id));
@@ -530,7 +553,7 @@ export default class ModelEditor {
     dismissError: () => { this.state.error = ''; },
 
     create: async () => {
-      let { name, w, d: deep, h } = this.state.setup, size = [w, deep, h].map(n => clamp(Math.round(Number(n)) || 48, 1, 800));
+      let { name, w, d: deep, h } = this.state.setup, size = [w, deep, h].map(n => clamp(Math.round(Number(n)) || 48, 1, Infinity));
       await this._make({ name: name.trim() || 'Model', size, pictures: {} });
       this.state.setup.name = '';
     },
@@ -552,7 +575,7 @@ export default class ModelEditor {
     renameModel: name => name.trim() && this._change({ ...this.state.model, name: name.trim().slice(0, 60) }),
 
     // Also shows the state that the part is only there in
-    select: paths => { Object.assign(this.state, { selected: paths, point: 0 }); if (paths.length === 1) this.state.shown = edit.whenOf(this.state.model, paths[0]) || this.state.shown; if (!this._opGroup) this._group = null; this._refresh(); },
+    select: paths => { Object.assign(this.state, { selected: paths, point: 0, playing: '' }); if (paths.length === 1) this.state.shown = edit.whenOf(this.state.model, paths[0]) || this.state.shown; if (!this._opGroup) this._group = null; this._refresh(); },
     pickRow: (row, more) => this.actions.select(more ? (this.state.isSelected(row.path) ? this.state.selected.filter(p => !edit.same(p, row.path)) : [...this.state.selected, row.path]) : [row.path]),
     toggleOpen: row => { let name = row.part.name || ''; this._closed.has(name) ? this._closed.delete(name) : this._closed.add(name); this._refresh(); },
 
@@ -602,7 +625,7 @@ export default class ModelEditor {
       if (path[0] === 'section') { this.state.section = clamp(Math.round(n) - 1, 0, this.state.part().sections.length - 1); this._fit = null; return this._refresh(); }
       if (path[0] === 'howMany') { // more go after the section that shows, and fewer take that one away
         let { section } = this.state, more = Math.round(n) - this.state.part().sections.length;
-        return this._set(p => { for (let i = 0; i < Math.min(60, Math.abs(more)); i++) if (more > 0 && p.sections.length < 60) p = edit.addSection(p, section); else if (more < 0 && p.sections.length > 2) p = edit.removeSection(p, Math.min(section, p.sections.length - 1)); return p; });
+        return this._set(p => { for (let i = 0; i < Math.abs(more); i++) if (more > 0) p = edit.addSection(p, section); else if (more < 0 && p.sections.length > 2) p = edit.removeSection(p, Math.min(section, p.sections.length - 1)); return p; });
       }
       let next = p => { let whole = { at: [0, 0, 0], rotate: [0, 0, 0], shift: [0, 0], blink: [1, 0, 0.5] }[path[0]]; if (path[0] === 'blink' && path[1] === 0 && n <= 0) { let { blink, ...rest } = p; return rest; } return put(whole ? { ...p, [path[0]]: p[path[0]] || whole } : p, path, ['sides', 'ring', 'scatter'].includes(path.at(-1)) || (path[2] === 'row' && path[3] === 0) ? Math.round(n) : n); };
       try {
@@ -625,10 +648,30 @@ export default class ModelEditor {
     mountJoint: (el, j) => { Object.assign(el, { min: j.least, max: j.most, value: j.value }); },
     setColor: color => this._set(p => ({ ...p, color })),
     // The state that a part is only there in, or '' for all
-    setWhen: when => { when = String(when).trim().slice(0, 60); this._set(({ when: _, ...p }) => (when ? { ...p, when } : p)); this.state.shown = when || this.state.shown; this._refresh(); },
+    setWhen: when => { when = String(when).trim().slice(0, 60); this._set(({ when: _, ...p }) => (when ? { ...p, when } : p)); this.state.shown = when || this.state.shown, this.state.playing = ''; this._refresh(); },
     // Whether all else is gone in that state, as with wreckage
     toggleAlone: () => this._set(({ alone, ...p }) => (alone ? p : { ...p, alone: 1 })),
-    showState: state => { this.state.shown = state; this._refresh(); },
+    showState: state => { Object.assign(this.state, { shown: state, playing: '' }); this._refresh(); },
+    // Animations: lists of states, one after the other (helpers/model.js). index: which one. Plays one, or stops it if it's playing
+    play: name => { this.state.playing = name && this.state.playing !== name && animationOf(this.state.model, name) ? name : ''; this._playedAt = undefined; this._refresh(); },
+    addAnimation: (states = [this.state.shown], more) => {
+      let list = this.state.model.animations || [], name = 'Animation';
+      for (let i = 2; list.some(a => a.name === name); i++) name = `Animation ${i}`;
+      this._animate([...list, { name, fps: 6, states: states.filter(Boolean), ...more }]);
+    },
+    setAnimation: (index, change) => {
+      let list = this.state.model.animations, was = list[index].name, plays = this.state.playing === was;
+      if (this._animate(list.with(index, { ...list[index], ...change })) && plays) this.state.playing = this.state.model.animations[index].name, this._refresh();
+    },
+    removeAnimation: index => { this._animate(this.state.model.animations.toSpliced(index, 1)); },
+    addFrame: (index, state) => { if (state) this.actions.setAnimation(index, { states: [...this.state.model.animations[index].states, state] }); },
+    // All states that no animation has yet, in their order
+    addUnused: index => { let list = this.state.model.animations, used = new Set(list.flatMap(a => a.states)); this.actions.setAnimation(index, { states: [...list[index].states, ...this.state.states().filter(s => !used.has(s))] }); },
+    moveFrame: (index, at, by) => {
+      let { states } = this.state.model.animations[index], to = at + by;
+      if (to >= 0 && to < states.length) this.actions.setAnimation(index, { states: states.toSpliced(at, 1).toSpliced(to, 0, states[at]) });
+    },
+    removeFrame: (index, at) => { this.actions.setAnimation(index, { states: this.state.model.animations[index].states.toSpliced(at, 1) }); },
     setAxis: axis => this._set(p => ({ ...p, axis })),
     toggleClosed: () => this._set(({ closed, ...p }) => (closed ? p : { ...p, closed: true })),
     turnPart: axis => this._set(p => ({ ...p, rotate: (p.rotate || [0, 0, 0]).map((n, i) => (AXES[i] === axis ? (n + 90) % 360 : n)) })),

@@ -6,11 +6,13 @@
 //   font      the title's, if not the game's
 //   music     a name from the audio file
 //   onenter   the path of a module, called each time the hero comes in, before the room fades in
+// Portals (helpers/portals.js) take the hero to other rooms, but not to mazes, which games can't show yet.
 // From the project's config (game/game.yaml): hero { name, sheet, height }, and view, how many px of a room fit in the
 // window from top to bottom. What rooms remember is in play.rooms, and play.followers walk behind the hero.
 import Module from './module.js';
 import Scene from './scene.js';
 import { makeScript } from './script.js';
+import { edgeAt, portalsAt } from '../helpers/portals.js';
 import { holds } from '../helpers/room_extras.js';
 
 let WALK = 128, RUN = 215; // px a second
@@ -60,16 +62,17 @@ export default class Room extends Module {
   get play() { return this.engine.play; }
   get flags() { return this.play.flags; }
 
-  async load(id, { at, dir } = {}) {
+  async load(id, { at, dir, height } = {}) {
     let states = ((this.play.rooms ||= {})[id] ||= {}), { hero } = this.engine.config;
     let scene = await Scene.load(id, { flags: this.flags, states, root: this.engine.dataRoot });
     let start = scene.room.sprites.find(s => s.name === 'hero') || { x: scene.floor.width / 2, y: scene.floor.height / 2 };
     this.scene = scene;
-    this.hero = await scene.add({ ...hero, name: 'hero', x: at?.[0] ?? start.x, y: at?.[1] ?? start.y, up: at ? at[2] : start.up, dir: dir || start.dir || 'down' });
+    this.hero = await scene.add({ ...hero, ...(height && { height }), name: 'hero', x: at?.[0] ?? start.x, y: at?.[1] ?? start.y, up: at ? at[2] : start.up, dir: dir || start.dir || 'down' });
     this.trail = [];
     this.followers = [];
     for (let who of this.play.followers || []) await this.follow(who);
     this.inside = new Set(this.touching());
+    this.landed = this.portals();
     this.stage.replaceChildren(scene.el);
     this.look();
     this.engine.music(scene.room.game?.music ?? this.engine.song);
@@ -82,12 +85,12 @@ export default class Room extends Module {
   }
 
   // Goes to another room. at and dir are the hero's, or else where the room says.
-  async go(id, { at, dir, fade = FADE } = {}) {
+  async go(id, { at, dir, height, fade = FADE } = {}) {
     this.busy++;
     try {
       await this.fade(true, fade);
       if (id === this.scene.id && !at) at = this.here();
-      await this.load(id, { at, dir });
+      await this.load(id, { at, dir, height });
     } finally {
       this.busy--;
     }
@@ -165,6 +168,17 @@ export default class Room extends Module {
     return this.scene.rects.filter(r => r.ontouch && !far(r.px, x, y) && !this.scene.apart(this.hero, r));
   }
 
+  // The rectangles with portals that the hero is on, or walks against
+  portals(way, blocked) {
+    return portalsAt(this.scene.room.layers, this.scene.solidsFor(this.hero), this.hero, way, blocked).filter(r => r.portal.room === undefined && holds(r.when, this.flags));
+  }
+  // The portal that the hero goes through now, if any. One that they came out on does nothing until they've stepped off
+  portal(blocked) {
+    let { hero, scene } = this, way = scene.step(hero, hero.dir), on = this.portals(way, blocked), edge = scene.room.portals?.[edgeAt(scene.floor, hero, way)];
+    this.landed = this.landed.filter(r => on.includes(r));
+    return edge && edge.room === undefined ? edge : on.find(r => !this.landed.includes(r))?.portal;
+  }
+
   async act() {
     let it = this.ahead();
     if (!it) return;
@@ -211,7 +225,11 @@ export default class Room extends Module {
     this.lead(ms);
     let now = this.touching(), hit = now.find(r => !this.inside.has(r) && this.runs(r, 'ontouch'));
     this.inside = new Set(now);
-    if (hit) this.script(hit.ontouch, { from: hit, button: null });
+    if (hit) return this.script(hit.ontouch, { from: hit, button: null });
+    let portal = this.portal(came < want / 2);
+    if (!portal) return;
+    this.stand();
+    this.go(portal.to, { at: [portal.x, portal.y, portal.up], dir: portal.dir, height: portal.height }).catch(err => this.engine._fail(new Error(`The portal to ${portal.to}: ${err.message}`, { cause: err })));
   }
 
   // Those who follow take the hero's way, a bit behind.

@@ -6,11 +6,13 @@
 //     there while the way is open and while it's closed, or '' for none, layers, layer, images, sprites, effects }
 //   The models of walls stand on y 0 with their front, y+, toward the room, and get as wide as the wall is.
 // A room is one placed on the grid. It only has what's its own, which are states:
-//   { id, type, q, r, turn: by how many sides, doors: ['open' or 'closed'], one a side, states: { [a rectangle's key]: its state's name } }
+//   { id, type, q, r, turn: by how many sides, doors: ['open' or 'closed'], one a side, states: { [a rectangle's key]: its state's name },
+//     portals: { [side]: where one goes on through it instead (helpers/portals.js) } }
 // x goes east, y south, and z up. Side 0 is the north one, and the others go around clockwise. Doors go by the maze's sides, and walls
 // by the type's own, which turn with the room. The doors of two rooms side by side are one, except across corners (8 walls).
+import { cleanPortals } from './portals.js';
 export let SIDES = [4, 6, 8], OPEN = 'open', CLOSED = 'closed', DEEP = 150; // px that walls take of a room
-export let LOOKS = { plain: 'Daylight', emerald: 'Emerald woods', dusk: 'Amber dusk', azure: 'Moonlit' };
+export let LOOKS = { plain: 'Daylight', emerald: 'Emerald woods', dusk: 'Amber dusk', azure: 'Moonlit', cavern: 'Underground' };
 export let COLORS = ['#4ade80', '#f9a8d4', '#38bdf8', '#fbbf24', '#c084fc', '#fb923c', '#a3e635', '#f87171'];
 let rad = Math.PI / 180, wrap = (n, by) => ((n % by) + by) % by, clamp = (n, a, b) => Math.max(a, Math.min(b, n)), fail = text => { throw new Error(text); };
 let STEPS = { 4: [[0, -1], [1, 0], [0, 1], [-1, 0]], 6: [[0, -1], [1, -1], [1, 0], [0, 1], [-1, 1], [-1, 0]], 8: [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]] };
@@ -54,7 +56,7 @@ export function junctionOf(d, room, side) {
   let [dq, dr] = stepOf(d, side), at = (q, r) => { let side = STEPS[8].findIndex(([a, b]) => a === (q ? -dq : dq) && b === (r ? -dr : dr)), spot = { q: room.q + (q ? dq : 0), r: room.r + (r ? dr : 0) }; return { ...spot, side, room: roomAt(d, spot.q, spot.r) }; };
   return [at(0, 0), at(1, 0), at(1, 1), at(0, 1)];
 }
-export let leadsNowhere = (d, room, side) => room.doors[side] === OPEN && !waysFrom(d, room, side).length;
+export let leadsNowhere = (d, room, side) => room.doors[side] === OPEN && !room.portals?.[side] && !waysFrom(d, room, side).length;
 
 // --- Making them. All of these change the maze that they get.
 let nextId = list => list.reduce((n, x) => Math.max(n, x.id), 0) + 1;
@@ -87,6 +89,12 @@ export function setDoor(d, id, side, state) {
   room.doors[side] = state;
   if (to) to.doors[opposite(d, side)] = state;
 }
+// Has a side lead elsewhere, or no more with null. It's open then
+export function setPortal(d, id, side, portal) {
+  let room = roomOf(d, id), { [side]: _, ...rest } = room.portals || {};
+  if (portal) rest[side] = portal, setDoor(d, id, side, OPEN);
+  if (Object.keys(rest).length) room.portals = rest; else delete room.portals;
+}
 // Closes the ways that lead nowhere, of some rooms or all, and gives how many
 export function closeLoose(d, ids) {
   let loose = d.rooms.filter(x => !ids || ids.includes(x.id)).flatMap(x => x.doors.map((_, i) => [x, i]).filter(([, i]) => leadsNowhere(d, x, i)));
@@ -109,7 +117,7 @@ export let turnRoom = (d, id, by) => { let room = roomOf(d, id); room.turn = wra
 // Closes ways until there's only one from each room to each other, but for some more: loops, 0 to 1, is how many of the rest stay open
 export function weave(d, { seed = 1, loops = 0.1 } = {}) {
   let rnd = random(seed), left = new Set(d.rooms.map(x => x.id)), links = d.rooms.flatMap(a => a.doors.map((_, side) => ({ a, side, b: nextTo(d, a, side) })).filter(l => l.b && !isCorner(d, l.side) && l.a.id < l.b.id));
-  for (let r of d.rooms) r.doors = r.doors.map(() => CLOSED);
+  for (let r of d.rooms) r.doors = r.doors.map((_, i) => (r.portals?.[i] ? OPEN : CLOSED));
   while (left.size) {
     let path = [d.rooms.find(x => left.has(x.id))];
     left.delete(path[0].id);
@@ -156,7 +164,7 @@ export function cleanMaze(x, { sides: n, radius }, content = ({ layers, layer, i
     let [id, q, y] = [r?.id, r?.q, r?.r].map(Number);
     if (![id, q, y].every(Number.isInteger) || Math.abs(q) > 999 || Math.abs(y) > 999 || ids.has(id) || spots.has(key(q, y)) || !types.some(t => t.id === r.type)) fail("one of its rooms can't be right");
     ids.add(id), spots.add(key(q, y));
-    rooms.push({ id, type: r.type, q, r: y, turn: wrap(Math.round(num(r.turn, -1e4, 1e4, 0)), n), doors: Array.from({ length: n }, (_, i) => (r.doors?.[i] === CLOSED ? CLOSED : OPEN)), states: Object.fromEntries(Object.entries(r.states || {}).filter(([k, v]) => /^\d+$/.test(k) && typeof v === 'string').map(([k, v]) => [k, v.slice(0, 60)])) });
+    rooms.push({ id, type: r.type, q, r: y, turn: wrap(Math.round(num(r.turn, -1e4, 1e4, 0)), n), doors: Array.from({ length: n }, (_, i) => (r.doors?.[i] === CLOSED ? CLOSED : OPEN)), states: Object.fromEntries(Object.entries(r.states || {}).filter(([k, v]) => /^\d+$/.test(k) && typeof v === 'string').map(([k, v]) => [k, v.slice(0, 60)])), ...(cleanPortals(r.portals, n) && { portals: cleanPortals(r.portals, n) }) });
   }
   if (!rooms.length) fail('its maze has no rooms');
   let start = { room: ids.has(x.start?.room) ? x.start.room : rooms[0].id, yaw: round(wrap(num(x.start?.yaw, -1e5, 1e5, 0), 360)) }, long = 2 * radius * Math.tan(Math.PI / n), out = { sides: n, radius, wide: Math.round(num(x.wide, 60, long - 60, long * 0.53)), look: oneOf(x.look, LOOKS, 'plain'), ...(cleanTone(x.tone) && { tone: cleanTone(x.tone) }), ground: painting(x.ground), types, rooms, start };
