@@ -1820,7 +1820,7 @@ export default class RoomBuilder {
 
     // How a new room is seen: 'isometric', or '' for top-down
     pickWalls: walls => { this.state.setup.walls = walls; },
-    pickView: view => { this.state.setup.view = view; if (view === 'maze' && this.state.setup.rows < 20) this.state.setup.rows = 35; },
+    pickView: view => { this.state.setup.view = view; if (view === 'maze' && this.state.setup.rows < 20) this.state.setup.rows = 35; this.state.setup.headroom = view === 'maze' ? 800 : HEADROOM; }, // the walls of a maze are high
 
     openRoom: async ({ id }) => {
       let opening = (this._opening = {}), saved = await this._read(id);
@@ -2142,10 +2142,11 @@ export default class RoomBuilder {
       await this.actions.openModel(id);
       return id;
     },
+    // Without an id, it's the list of all models
     openModel: async id => {
       await this._written;
       let port = new URLSearchParams(location.search).get('bridgePort'), folder = location.pathname.slice(0, location.pathname.lastIndexOf('/') + 1);
-      history.pushState(null, '', `${folder}model-editor.html?${new URLSearchParams({ model: id, ...(port && { bridgePort: port }) })}`);
+      history.pushState(null, '', `${folder}model-editor.html?${new URLSearchParams({ ...(id && { model: id }), ...(port && { bridgePort: port }) })}`);
     },
 
     // Makes ramps, toward one of RISES (helpers/view.js), or flat tops again with ''

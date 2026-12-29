@@ -58,5 +58,25 @@
  "forest/water": [
   "#215957",
   1.0
+ ],
+ "sheets/forest-arch": [
+  "#645520",
+  0.75
+ ],
+ "sheets/my-bush": [
+  "#567122",
+  0.75
+ ],
+ "sheets/old-trunk": [
+  "#7e6e28",
+  0.75
+ ],
+ "sheets/forest-greens": [
+  "#62731d",
+  0.75
+ ],
+ "sheets/temple-gate": [
+  "#3a4a42",
+  0.75
  ]
 }

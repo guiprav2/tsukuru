@@ -141,7 +141,7 @@ const float ORDER[16] = float[](0., 8., 2., 10., 12., 4., 14., 6., 3., 11., 1., 
 void main() {
   if (alpha <= ORDER[(int(gl_FragCoord.y) % 4) * 4 + int(gl_FragCoord.x) % 4] / 16.0) discard;
   vec4 c = texture(painting, uv / 64.0);
-  if (leaves && c.a < 0.45) discard;
+  if (leaves) { if (c.a < 0.45) discard; c.rgb /= c.a; } // colors come multiplied with how solid they are, so that nothing of what's cut away shows at the edges
   vec3 n = normalize(facing); float lit = max(0.0, dot(n, normalize(vec3(-0.05, 0.62, 0.78)))), light = (mix(0.52, 0.8, soft) + mix(0.72, 0.4, soft) * lit) * bright * own;
   result = vec4(c.rgb * light * (1.0 + max(0.0, 1.0 - light) * vec3(-0.12, 0.0, 0.08)), 1.0);
 }`];
@@ -384,7 +384,7 @@ export class Space {
     let { gl } = this;
     if (!this.paintings.has(img)) {
       let x = gl.createTexture(), sharp = gl.getExtension('EXT_texture_filter_anisotropic');
-      gl.activeTexture(gl.TEXTURE0), gl.bindTexture(gl.TEXTURE_2D, x), gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false), gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img), gl.generateMipmap(gl.TEXTURE_2D);
+      gl.activeTexture(gl.TEXTURE0), gl.bindTexture(gl.TEXTURE_2D, x), gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true), gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img), gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false), gl.generateMipmap(gl.TEXTURE_2D);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR), gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       if (sharp) gl.texParameteri(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 4);
       this.paintings.set(img, x);

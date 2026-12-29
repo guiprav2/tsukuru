@@ -140,13 +140,16 @@ export let sideOf = (d, yaw) => { let step = 360 / d.sides; return ((Math.round(
 let text = (x, or, long = 60) => (typeof x === 'string' && x.trim() ? x.trim().slice(0, long) : or), num = (x, a, b, or) => (Number.isFinite(Number(x)) && x !== null && x !== '' ? clamp(Number(x), a, b) : or), oneOf = (x, list, or) => (Object.hasOwn(list, x) ? x : or), round = n => Math.round(n * 100) / 100;
 let model = x => (typeof x === 'string' && /^[\w-]{1,60}$/.test(x) ? x : ''), painting = x => (typeof x === 'string' && /^[\w-]+\/[\w-]+$/.test(x) ? x : '');
 // frame: { sides, radius } of the room. content(type) gives what's checked of a subroom's layers and all, if they're to be
+// How a ground's painting is recolored: hue in degrees, color and light in percent. Not there if it's as painted
+export let TONES = { hue: [-180, 180, 0], color: [0, 200, 100], light: [20, 200, 100] };
+export let cleanTone = x => { let out = Object.fromEntries(Object.entries(TONES).map(([k, [a, b, or]]) => [k, Math.round(num(x?.[k], a, b, or))])); return Object.entries(TONES).some(([k, [, , or]]) => out[k] !== or) ? out : undefined; };
 export function cleanMaze(x, { sides: n, radius }, content = ({ layers, layer, images = [], sprites = [], effects = [] }) => ({ layers, layer, images, sprites, effects })) {
   if (!x || typeof x !== 'object' || !Array.isArray(x.types) || !Array.isArray(x.rooms) || !x.types.length) fail("its maze can't be right");
   let types = [];
   for (let [i, t] of x.types.slice(0, 60).entries()) {
     let id = typeof t?.id === 'string' && /^[\w-]{1,20}$/.test(t.id) ? t.id : `s${i + 1}`;
     if (types.some(o => o.id === id)) fail(`two of its subrooms are named "${id}"`);
-    types.push({ id, name: text(t.name, `Subroom ${i + 1}`), color: /^#[0-9a-f]{6}$/i.test(t.color) ? t.color : COLORS[i % COLORS.length], ground: painting(t.ground), walls: Array.from({ length: n }, (_, k) => ({ open: model(t.walls?.[k]?.open), closed: model(t.walls?.[k]?.closed) })), ...content(t) });
+    types.push({ id, name: text(t.name, `Subroom ${i + 1}`), color: /^#[0-9a-f]{6}$/i.test(t.color) ? t.color : COLORS[i % COLORS.length], ground: painting(t.ground), ...(cleanTone(t.tone) && { tone: cleanTone(t.tone) }), walls: Array.from({ length: n }, (_, k) => ({ open: model(t.walls?.[k]?.open), closed: model(t.walls?.[k]?.closed) })), ...content(t) });
   }
   let rooms = [], ids = new Set(), spots = new Set();
   for (let r of x.rooms.slice(0, 600)) {
@@ -156,7 +159,7 @@ export function cleanMaze(x, { sides: n, radius }, content = ({ layers, layer, i
     rooms.push({ id, type: r.type, q, r: y, turn: wrap(Math.round(num(r.turn, -1e4, 1e4, 0)), n), doors: Array.from({ length: n }, (_, i) => (r.doors?.[i] === CLOSED ? CLOSED : OPEN)), states: Object.fromEntries(Object.entries(r.states || {}).filter(([k, v]) => /^\d+$/.test(k) && typeof v === 'string').map(([k, v]) => [k, v.slice(0, 60)])) });
   }
   if (!rooms.length) fail('its maze has no rooms');
-  let start = { room: ids.has(x.start?.room) ? x.start.room : rooms[0].id, yaw: round(wrap(num(x.start?.yaw, -1e5, 1e5, 0), 360)) }, long = 2 * radius * Math.tan(Math.PI / n), out = { sides: n, radius, wide: Math.round(num(x.wide, 60, long - 60, long * 0.53)), look: oneOf(x.look, LOOKS, 'plain'), ground: painting(x.ground), types, rooms, start };
+  let start = { room: ids.has(x.start?.room) ? x.start.room : rooms[0].id, yaw: round(wrap(num(x.start?.yaw, -1e5, 1e5, 0), 360)) }, long = 2 * radius * Math.tan(Math.PI / n), out = { sides: n, radius, wide: Math.round(num(x.wide, 60, long - 60, long * 0.53)), look: oneOf(x.look, LOOKS, 'plain'), ...(cleanTone(x.tone) && { tone: cleanTone(x.tone) }), ground: painting(x.ground), types, rooms, start };
   for (let room of rooms) room.doors.forEach((s, i) => { if (s === CLOSED) setDoor(out, room.id, i, CLOSED); }); // both sides of a door
   return out;
 }

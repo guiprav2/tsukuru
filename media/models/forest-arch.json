@@ -1,0 +1,317 @@
+{
+ "name": "Forest arch",
+ "size": [
+  260,
+  110,
+  230
+ ],
+ "outline": 0,
+ "soft": 0.4,
+ "parts": [
+  {
+   "name": "Mossy bark",
+   "type": "tube",
+   "path": [
+    [
+     -88,
+     0,
+     0
+    ],
+    [
+     -84,
+     0,
+     110
+    ],
+    [
+     -20,
+     0,
+     206
+    ],
+    [
+     70,
+     0,
+     160
+    ],
+    [
+     94,
+     0,
+     0
+    ]
+   ],
+   "radius": 24,
+   "bend": 60,
+   "sides": 16,
+   "faces": {
+    "around": "sheets/forest-arch"
+   },
+   "on": {
+    "around": [
+     0.027,
+     0.036,
+     0.232,
+     0.929
+    ]
+   },
+   "uneven": 0.4,
+   "taper": 0.6,
+   "at": [
+    0,
+    12,
+    0
+   ],
+   "swatch": "bark"
+  },
+  {
+   "name": "Mossy bark",
+   "type": "tube",
+   "path": [
+    [
+     -88,
+     0,
+     0
+    ],
+    [
+     -84,
+     0,
+     110
+    ],
+    [
+     -20,
+     0,
+     206
+    ],
+    [
+     70,
+     0,
+     160
+    ],
+    [
+     94,
+     0,
+     0
+    ]
+   ],
+   "radius": 24,
+   "bend": 60,
+   "sides": 16,
+   "faces": {
+    "around": "sheets/forest-arch"
+   },
+   "on": {
+    "around": [
+     0.027,
+     0.036,
+     0.232,
+     0.929
+    ]
+   },
+   "uneven": 0.4,
+   "taper": 0.6,
+   "at": [
+    0,
+    -12,
+    0
+   ],
+   "rotate": [
+    0,
+    0,
+    180
+   ],
+   "swatch": "bark"
+  },
+  {
+   "name": "Mossy bark",
+   "type": "tube",
+   "path": [
+    [
+     -88,
+     10,
+     58
+    ],
+    [
+     -108,
+     26,
+     14
+    ],
+    [
+     -140,
+     50,
+     -3
+    ]
+   ],
+   "radius": 13,
+   "bend": 30,
+   "sides": 12,
+   "faces": {
+    "around": "sheets/forest-arch"
+   },
+   "on": {
+    "around": [
+     0.027,
+     0.036,
+     0.232,
+     0.929
+    ]
+   },
+   "uneven": 0.25,
+   "taper": 0.25,
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "swatch": "bark",
+   "repeat": [
+    {
+     "mirror": "x"
+    },
+    {
+     "mirror": "y"
+    }
+   ]
+  },
+  {
+   "name": "Leafy bough of an old tree",
+   "type": "card",
+   "faces": {
+    "cutout": "sheets/forest-arch"
+   },
+   "on": {
+    "cutout": [
+     0.367,
+     0.035,
+     0.136,
+     0.156
+    ]
+   },
+   "size": [
+    44,
+    38
+   ],
+   "count": 2,
+   "sway": 2,
+   "at": [
+    0,
+    0,
+    160
+   ],
+   "swatch": "leaves",
+   "repeat": [
+    {
+     "scatter": 18,
+     "size": [
+      180,
+      40,
+      54
+     ],
+     "scale": [
+      0.7,
+      1.1
+     ],
+     "turn": 360,
+     "tilt": 15,
+     "lean": 0.5,
+     "apart": 22,
+     "seed": 4,
+     "ball": 2
+    }
+   ]
+  },
+  {
+   "name": "Hanging vine with small leaves",
+   "type": "card",
+   "faces": {
+    "cutout": "sheets/forest-arch"
+   },
+   "on": {
+    "cutout": [
+     0.285,
+     0.035,
+     0.055,
+     0.255
+    ]
+   },
+   "size": [
+    18,
+    62
+   ],
+   "count": 2,
+   "sway": 4,
+   "hang": 1,
+   "at": [
+    0,
+    0,
+    186
+   ],
+   "swatch": "leaves",
+   "repeat": [
+    {
+     "scatter": 9,
+     "size": [
+      130,
+      36,
+      0
+     ],
+     "scale": [
+      0.6,
+      1.2
+     ],
+     "turn": 360,
+     "tilt": 0,
+     "lean": 0,
+     "apart": 16,
+     "seed": 2
+    }
+   ]
+  },
+  {
+   "name": "Fern",
+   "type": "card",
+   "faces": {
+    "cutout": "sheets/forest-arch"
+   },
+   "on": {
+    "cutout": [
+     0.528,
+     0.035,
+     0.111,
+     0.123
+    ]
+   },
+   "size": [
+    36,
+    30
+   ],
+   "count": 2,
+   "sway": 2,
+   "at": [
+    -100,
+    0,
+    0
+   ],
+   "swatch": "leaves",
+   "repeat": [
+    {
+     "scatter": 7,
+     "size": [
+      70,
+      90,
+      0
+     ],
+     "scale": [
+      0.6,
+      1.1
+     ],
+     "turn": 360,
+     "tilt": 12,
+     "lean": 0,
+     "apart": 20,
+     "seed": 3
+    },
+    {
+     "mirror": "x"
+    }
+   ]
+  }
+ ]
+}

@@ -240,6 +240,14 @@
               value="" /></label
           ><button
             type="button"
+            title="Things to put in rooms, mazes and flight zones, in 3D"
+            class="Rooms-models mt-3 flex h-10 w-full items-center justify-center gap-2 rounded bg-stone-200 text-base font-semibold hover:bg-stone-300 active:translate-y-px cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+            wf-onclick="post('roomBuilder.openModel')"
+            value=""
+          >
+            <i class="nf nf-fa-cube text-xs"></i>Models</button
+          ><button
+            type="button"
             title="Big maps to fly over, with islands and bases"
             class="Rooms-zones mt-3 flex h-10 w-full items-center justify-center gap-2 rounded bg-stone-200 text-base font-semibold hover:bg-stone-300 active:translate-y-px cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
             wf-onclick="post('roomBuilder.toZones')"
@@ -2003,6 +2011,48 @@
                 value=""
               ></select>
             </div>
+            <div
+              class="Maze-tone flex items-center gap-1.5 text-xs"
+              wf-if="state.roomBuilder.ground"
+            >
+              <label
+                class="flex min-w-0 flex-1 items-center gap-1"
+                title="Turns its colors around the color wheel, in degrees. 0 is as painted"
+                >Hue<input
+                  type="number"
+                  min="-180"
+                  max="180"
+                  step="5"
+                  class="h-7 min-w-0 flex-1 rounded bg-stone-100 px-1 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500"
+                  wf-value="state.roomBuilder.tone.hue"
+                  wf-onchange="post('roomBuilder.setTone', 'tone', { hue: event.target.value })"
+                  value="" /></label
+              ><label
+                class="flex min-w-0 flex-1 items-center gap-1"
+                title="How strong its colors are, in percent. 0 is gray, 100 as painted"
+                >Color<input
+                  type="number"
+                  min="0"
+                  max="200"
+                  step="5"
+                  class="h-7 min-w-0 flex-1 rounded bg-stone-100 px-1 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500"
+                  wf-value="state.roomBuilder.tone.color"
+                  wf-onchange="post('roomBuilder.setTone', 'tone', { color: event.target.value })"
+                  value="" /></label
+              ><label
+                class="flex min-w-0 flex-1 items-center gap-1"
+                title="How light it is, in percent. 100 is as painted"
+                >Light<input
+                  type="number"
+                  min="20"
+                  max="200"
+                  step="5"
+                  class="h-7 min-w-0 flex-1 rounded bg-stone-100 px-1 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500"
+                  wf-value="state.roomBuilder.tone.light"
+                  wf-onchange="post('roomBuilder.setTone', 'tone', { light: event.target.value })"
+                  value=""
+              /></label>
+            </div>
             <div class="px-1 pt-1 font-semibold">Walls</div>
             <div class="flex gap-1">
               <div
@@ -2109,6 +2159,48 @@
                 wf-onchange="post('roomBuilder.setMaze', { ground: event.target.value })"
                 value=""
               ></select>
+            </div>
+            <div
+              class="Maze-mazeTone flex items-center gap-1.5 text-xs"
+              wf-if="state.roomBuilder.maze?.ground"
+            >
+              <label
+                class="flex min-w-0 flex-1 items-center gap-1"
+                title="Turns its colors around the color wheel, in degrees. 0 is as painted"
+                >Hue<input
+                  type="number"
+                  min="-180"
+                  max="180"
+                  step="5"
+                  class="h-7 min-w-0 flex-1 rounded bg-stone-100 px-1 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500"
+                  wf-value="state.roomBuilder.mazeTone.hue"
+                  wf-onchange="post('roomBuilder.setTone', 'mazeTone', { hue: event.target.value })"
+                  value="" /></label
+              ><label
+                class="flex min-w-0 flex-1 items-center gap-1"
+                title="How strong its colors are, in percent. 0 is gray, 100 as painted"
+                >Color<input
+                  type="number"
+                  min="0"
+                  max="200"
+                  step="5"
+                  class="h-7 min-w-0 flex-1 rounded bg-stone-100 px-1 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500"
+                  wf-value="state.roomBuilder.mazeTone.color"
+                  wf-onchange="post('roomBuilder.setTone', 'mazeTone', { color: event.target.value })"
+                  value="" /></label
+              ><label
+                class="flex min-w-0 flex-1 items-center gap-1"
+                title="How light it is, in percent. 100 is as painted"
+                >Light<input
+                  type="number"
+                  min="20"
+                  max="200"
+                  step="5"
+                  class="h-7 min-w-0 flex-1 rounded bg-stone-100 px-1 tabular-nums focus-visible:outline-2 focus-visible:outline-amber-500"
+                  wf-value="state.roomBuilder.mazeTone.light"
+                  wf-onchange="post('roomBuilder.setTone', 'mazeTone', { light: event.target.value })"
+                  value=""
+              /></label>
             </div>
             <div class="flex items-center gap-1.5">
               <button

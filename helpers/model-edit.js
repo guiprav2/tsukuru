@@ -16,10 +16,11 @@ export let NEW = {
   cut: { type: 'cut', axis: 'z', thick: 6, at: [0, 0, 3], outline: [[-14, -10], [14, -10], [14, 10], [-14, 10]] },
   beam: { type: 'beam', from: [-20, 0, 4], to: [20, 0, 4], size: [6, 6], bevel: 0.8 },
   skin: { type: 'skin', sections: [[-24, 4], [-8, 10], [10, 10], [24, 3]].map(([y, r]) => Array.from({ length: 8 }, (_, i) => [round(Math.cos((i / 4) * Math.PI) * r), y, round(12 + Math.sin((i / 4) * Math.PI) * r)])) },
-  card: { type: 'card', size: [60, 60], count: 3, sway: 3, swatch: 'forest/bush' },
+  card: { type: 'card', size: [40, 40], count: 1, swatch: 'leaves' },
+  model: { type: 'model', size: 1 },
   glow: { type: 'glow', at: [0, 0, 20], radius: 20, color: '#ffd98a', strength: 0.6, flicker: 0 },
 };
-export let LABELS = { box: 'Box', turned: 'Turned shape', tube: 'Tube', cut: 'Cut shape', beam: 'Beam', skin: 'Skin', card: 'Leaves', glow: 'Glow', group: 'Group' };
+export let LABELS = { model: 'Model', box: 'Box', turned: 'Turned shape', tube: 'Tube', cut: 'Cut shape', beam: 'Beam', skin: 'Skin', card: 'Cutout', glow: 'Glow', group: 'Group' };
 
 export let partAt = (model, path) => path.reduce((at, i) => at?.parts?.[i], model);
 
@@ -76,12 +77,12 @@ export function onPicture([x, y, z], yaw) {
 // The path of the part that shows at a place on the picture, in a state of the model, or null
 export function pick(model, yaw, [px, py], state) {
   let best = -Infinity, hit = null;
-  for (let [i, top] of model.parts.entries()) for (let { triangles, part } of piecesOf(top)) for (let t of triangles) {
+  for (let [i, top] of model.parts.entries()) for (let { triangles, part, owner = part } of piecesOf(top)) for (let t of triangles) {
     let [[ax, ay, an], [bx, by, bn], [cx, cy, cn]] = t.map(v => onPicture(v.at, yaw)), size = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
     if (Math.abs(size) < 1e-9) continue;
     let v = ((px - ax) * (cy - ay) - (py - ay) * (cx - ax)) / size, w = ((bx - ax) * (py - ay) - (by - ay) * (px - ax)) / size, near = an + v * (bn - an) + w * (cn - an);
     if (v < 0 || w < 0 || v + w > 1 || near <= best) continue;
-    let path = pathOf(model, i, part);
+    let path = pathOf(model, i, owner);
     if (!path || !isIn(model, path, state)) continue;
     best = near;
     hit = { path, face: t.face };
@@ -128,6 +129,7 @@ export function sizers(part) {
       { at: at(along, to[along]), way: axis, pull: (by, snap) => { let k = least(snap(long + by)) / (long || 1); return { ...part, outline: part.outline.map(([r, t]) => [r, round(low + (t - low) * k)]) }; } },
     ];
   }
+  if (part.type === 'model') return to[2] > 0 ? [{ at: at(2, to[2]), way: AXIS.z, pull: (by, snap) => ({ ...part, size: Math.max(0.05, Math.round((part.size ?? 1) * ((to[2] + by) / to[2]) * 100) / 100) }) }] : [];
   if (part.type === 'glow') return [{ at: at(0, to[0]), way: AXIS.x, pull: (by, snap) => ({ ...part, radius: least(snap(part.radius + by)) }) }];
   if (part.type === 'card') return [0, 1].map(i => { let up = i && !part.lying, end = up && part.hang ? from[2] : up ? to[2] : to[i], axis = up ? 2 : i, way = [0, 0, 0]; way[axis] = up && part.hang ? -1 : 1; return { at: at(axis, end), way, pull: (by, snap) => ({ ...part, size: part.size.with(i, least(snap(part.size[i] + by * (up ? 1 : 2)))) }) }; });
   if (part.type === 'tube') return [{ at: at(2, to[2]), way: AXIS.z, pull: (by, snap) => ({ ...part, radius: least(snap(part.radius + by)) }) }];

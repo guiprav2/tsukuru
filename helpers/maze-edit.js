@@ -20,6 +20,8 @@ export let mazeState = {
   mazeRoom: 0, // the room that it's seen in, whose walls and states show
   walking: false, // whether one is seeing it from inside
   ground: '', // the painting on the subroom's floor
+  tone: { hue: 0, color: 100, light: 100 }, // its colors, and those of the ground around the rooms
+  mazeTone: { hue: 0, color: 100, light: 100 },
   mazeTool: 'select',
   mazeTools: [['select', 'Pick a room, and open or close its walls', 'nf-fa-mouse_pointer'], ['add', 'Place rooms of the subroom that shows: click or drag', 'nf-fa-plus'], ['door', 'Open and close walls: click or drag', 'nf-fa-unlock_alt'], ['erase', 'Remove rooms', 'nf-fa-eraser']],
   mazeWall: 0, // the wall whose models show, counted on the subroom, or 'all'
@@ -94,6 +96,7 @@ export let mazeParts = {
     into('subrooms', maze.types.map(t => ({ id: t.id, name: t.name, color: t.color, rooms: maze.rooms.filter(r => r.type === t.id).length })));
     Object.assign(state.mazeInfo, { rooms: maze.rooms.length, loose: maze.rooms.reduce((n, r) => n + r.doors.filter((_, i) => g.leadsNowhere(maze, r, i)).length, 0), unreached: maze.rooms.length - g.reach(maze).size, room: mazeRoom, turn: room?.turn || 0 });
     state.ground = type.ground;
+    for (let [now, tone] of [[state.tone, type.tone], [state.mazeTone, maze.tone]]) for (let [k, [, , or]] of Object.entries(g.TONES)) now[k] = tone?.[k] ?? or;
     if (state.mazeWall !== 'all' && state.mazeWall >= maze.sides) state.mazeWall = 0;
     this._mazePlanned = false;
     for (let el of this._mazePickers || []) this._showPicker(el);
@@ -113,7 +116,7 @@ export let mazeParts = {
   // --- For the 3D view of the subroom
   _mazeLook() {
     let { maze, subroom, mazeRoom, ground, hideTiles } = this.state, room = maze?.rooms.find(r => r.id === mazeRoom);
-    return maze ? [ground, hideTiles, JSON.stringify([g.typeOf(maze, subroom).walls, room?.doors, room?.turn])] : [];
+    return maze ? [ground, hideTiles, JSON.stringify([g.typeOf(maze, subroom).walls, g.typeOf(maze, subroom).tone, room?.doors, room?.turn])] : [];
   },
   // Its walls, as boxes that show a model. They turn with the room, so here they're as the subroom has them.
   async _wallBoxes() {
@@ -122,7 +125,7 @@ export let mazeParts = {
     let { width, height } = sizeOf(frame), room = maze.rooms.find(r => r.id === mazeRoom), long = g.longOf(maze), out = [];
     for (let [k, wall] of g.typeOf(maze, subroom).walls.entries()) {
       let id = wall[room?.doors[wrap(k + room.turn, maze.sides)] || OPEN], model = id && (await loadModel(id).catch(err => void (this.state.error = err.message)));
-      if (!model?.parts.length) continue;
+      if (!model?.parts?.length) continue;
       let spin = g.angleOf(maze, k), a = (spin * Math.PI) / 180, by = long / model.size[0], w = long, h = model.size[1] * by;
       out.push({ rect: { x: width / 2 + Math.sin(a) * maze.radius - w / 2, y: height / 2 - Math.cos(a) * maze.radius - h / 2, w, h, spin, tall: 1, bare: true }, rgb: [0, 0, 0], start: 0, model, picture: null });
     }
@@ -130,7 +133,7 @@ export let mazeParts = {
   },
   async _groundCanvas(flats, swatches) {
     let img = await swatches.painting(this.state.ground), out = Object.assign(document.createElement('canvas'), { width: flats.width, height: flats.height }), ctx = out.getContext('2d');
-    if (img) { let fill = ctx.createPattern(img, 'repeat'); fill.setTransform(new DOMMatrix([400 / img.naturalWidth, 0, 0, 400 / img.naturalWidth, 0, 0])), (ctx.fillStyle = fill), ctx.fillRect(0, 0, out.width, out.height); }
+    if (img) { let fill = ctx.createPattern(img, 'repeat'); fill.setTransform(new DOMMatrix([400 / img.naturalWidth, 0, 0, 400 / img.naturalWidth, 0, 0])), (ctx.fillStyle = fill); let { hue, color, light } = this.state.tone; ctx.filter = `hue-rotate(${hue}deg) saturate(${color}%) brightness(${light}%)`, ctx.fillRect(0, 0, out.width, out.height), (ctx.filter = 'none'); }
     if (!this.state.hideTiles) ctx.globalAlpha = 0.35, ctx.drawImage(flats, 0, 0), (ctx.globalAlpha = 1);
     ctx.globalCompositeOperation = 'destination-in', ctx.drawImage(this._floorShape(), 0, 0);
     return out;
@@ -203,7 +206,7 @@ export let mazeParts = {
   // What a camera sees, also while the page is in the background
   async _walkPicture({ camera, w = 1280, h = 720, t = 4 }) {
     let { swatches, models, maze, look } = await this._walkLook(), canvas = Object.assign(document.createElement('canvas'), { width: w, height: h }), out = Object.assign(document.createElement('canvas'), { width: w, height: h }), view = new MazeView(canvas, { swatches });
-    try { view.setModels(models), view.load(maze, look), view.draw({ camera, t }), out.getContext('2d').drawImage(canvas, 0, 0); return { canvas: out, ...view.last }; } finally { view.close(); }
+    try { view.setModels(models), view.load(maze, look), view.draw({ camera, t }), out.getContext('2d').drawImage(canvas, 0, 0); let from = performance.now(); for (let i = 0; i < 3; i++) view.draw({ camera, t }), out.getContext('2d').drawImage(canvas, 0, 0), out.getContext('2d').getImageData(0, 0, 1, 1); return { canvas: out, ...view.last, ms: Math.round((performance.now() - from) / 3) }; } finally { view.close(); }
   },
 
   // Gives whether the key was for the maze
@@ -311,6 +314,8 @@ export let mazeActions = app => {
     removeSubroom: id => { change(m => g.removeType(m, id)); },
     setSubroom: values => { let id = state.subroom; change(m => { Object.assign(g.typeOf(m, id), values); }); },
     nameSubroom: name => { if (String(name).trim()) app.actions.setSubroom({ name: String(name).trim().slice(0, 60) }); },
+    // which: tone, of the subroom's floor, or mazeTone
+    setTone: (which, values) => { let id = state.subroom; change(m => { let it = which === 'tone' ? g.typeOf(m, id) : m; it.tone = g.cleanTone({ ...it.tone, ...values }); }); },
     setMaze: values => { change(m => { Object.assign(m, values); }); },
     pickWall: wall => { state.mazeWall = wall; app._refreshMaze(); },
     // which: open or closed. The model that stands there then, or '' for none

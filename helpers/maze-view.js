@@ -27,14 +27,16 @@ layout(location = 4) in vec4 m0; layout(location = 5) in vec4 m1; layout(locatio
 out vec3 at, facing; out vec2 on; out float light, tint;
 void main() {
   vec4 p = vec4(place, 1.0); at = vec3(dot(m0, p), dot(m1, p), dot(m2, p));
-  at.xy += more.x * vec2(sin(t * 1.1 + at.x * 0.012 + own.x * 6.0), cos(t * 0.9 + at.y * 0.013)) * 0.6;
   facing = normalize(vec3(dot(m0.xyz, normal), dot(m1.xyz, normal), dot(m2.xyz, normal)));
+  // Along the plane of the leaves only, or else those right behind one another would take turns in front
+  vec2 wind = more.x * vec2(sin(t * 1.1 + at.x * 0.012 + own.x * 6.0), cos(t * 0.9 + at.y * 0.013)) * 0.85, across = facing.xy / max(length(facing.xy), 0.001);
+  at.xy += wind - across * dot(wind, across);
   on = uv;
   light = more.y; tint = own.x; gl_Position = clip * vec4(at, 1.0);
 }`, HEAD + `
 in vec3 at, facing; in vec2 on; in float light, tint; uniform sampler2D paint; uniform int mode; out vec4 result;
 void main() {
-  vec4 c = texture(paint, on);
+  vec4 c = texture(paint, on); c.rgb /= max(c.a, 0.004);
   if (mode == 1) { c.a = clamp((c.a - 0.5) / max(fwidth(c.a), 0.0001) + 0.5, 0.0, 1.0); if (c.a < 0.1) discard; }
   vec3 n = normalize(facing); float up = n.z * 0.5 + 0.5, lit = dapple(at.xy + at.z * vec2(0.5, 0.35)) * (0.35 + 0.65 * max(0.0, dot(n, normalize(vec3(-0.4, -0.3, 0.86)))));
   vec3 k = shade * (0.66 + 0.5 * up) + sun * lit * 0.62;
@@ -43,10 +45,17 @@ void main() {
   result = vec4(fogged(c.rgb, at), mode == 1 || mode == 2 ? c.a : 1.0);
 }`];
 // The ground: grass everywhere, and each room's own floor over it, running out at the edges. Also shadows under things (kind 1).
+// What recolors a ground, as the CSS filters hue-rotate, saturate and brightness do one after the other. Rows of a matrix
+export function toneOf({ hue = 0, color = 100, light = 100 } = {}) {
+  let c = Math.cos((hue * Math.PI) / 180), n = Math.sin((hue * Math.PI) / 180), s = color / 100, l = [0.213, 0.715, 0.072];
+  let turn = [[0.787, -0.213, -0.213], [-0.715, 0.285, -0.715], [-0.072, -0.072, 0.928]], lean = [[-0.213, 0.143, -0.787], [-0.715, 0.14, 0.715], [0.928, -0.283, 0.072]];
+  let H = [0, 1, 2].map(i => [0, 1, 2].map(j => l[j] + c * turn[j][i] + n * lean[j][i])), A = [0, 1, 2].map(i => [0, 1, 2].map(j => l[j] * (1 - s) + (i === j ? s : 0)));
+  return A.flatMap(row => [0, 1, 2].map(j => ((row[0] * H[0][j] + row[1] * H[1][j] + row[2] * H[2][j]) * light) / 100));
+}
 let FLOOR = [HEAD + `
 layout(location = 0) in vec2 place; layout(location = 1) in float thick; out vec3 at; out float edge; out vec2 spot;
 void main() { at = vec3(place, 0.0); edge = thick; spot = vec2(0.0); gl_Position = clip * vec4(at, 1.0); }`, HEAD + `
-in vec3 at; in float edge; uniform sampler2D paint; uniform bool shadow, flats; uniform vec4 lies, size; out vec4 result;
+in vec3 at; in float edge; uniform sampler2D paint; uniform bool shadow, flats; uniform mat3 tone; uniform vec4 lies, size; out vec4 result;
 void main() {
   if (shadow) { float a = clamp(edge, 0.0, 1.0); result = vec4(fogged(shade * vec3(0.02, 0.07, 0.05), at), a * a * 0.62); return; }
   float broad = texture(noise, at.xy / 1700.0).r, lit = dapple(at.xy), round = length(at.xy - eye.xy);
@@ -55,7 +64,7 @@ void main() {
     if (own.a < 0.5) discard;
     result = vec4(fogged(own.rgb * (shade * (0.8 + broad * 0.3) + sun * lit * 0.5), at), 1.0); return;
   }
-  vec3 c = texture(paint, at.xy / 400.0).rgb, wide = textureLod(paint, at.yx / 2300.0 + 0.37, 5.0).rgb, mean = textureLod(paint, vec2(0.5), 12.0).rgb; c *= mix(1.0, wide.g / max(mean.g, 0.05), 0.8); // its own soft patches, much larger, hide that it repeats
+  vec3 c = max(tone * texture(paint, at.xy / 400.0).rgb, 0.0), wide = textureLod(paint, at.yx / 2300.0 + 0.37, 5.0).rgb, mean = textureLod(paint, vec2(0.5), 12.0).rgb; c *= mix(1.0, wide.g / max(mean.g, 0.05), 0.8); // its own soft patches, much larger, hide that it repeats
   c *= (shade * (0.72 + broad * 0.5) + sun * lit * 0.72) * (0.42 + 0.72 * smoothstep(20.0, 560.0, round));
   result = vec4(fogged(c, at), smoothstep(0.0, 1.0, edge * 1.4 + broad * 0.8 - 0.45));
 }`];
@@ -120,7 +129,7 @@ export class MazeView {
     for (let [key, source] of Object.entries({ things: THINGS, floor: FLOOR, water: WATER, sky: SKY, lights: LIGHTS, motes: MOTES, model: MODELS })) this[key] = this._program(source);
     let texture = (kind, fill) => { let x = gl.createTexture(); gl.bindTexture(kind, x); for (let [k, v] of [[gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.REPEAT], [gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(kind, k, v); fill(); gl.generateMipmap(kind); return x; };
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    this._texture = source => texture(gl.TEXTURE_2D, () => { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source); let sharp = gl.getExtension('EXT_texture_filter_anisotropic'); if (sharp) gl.texParameteri(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 4); });
+    this._texture = source => texture(gl.TEXTURE_2D, () => { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true), gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source), gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); let sharp = gl.getExtension('EXT_texture_filter_anisotropic'); if (sharp) gl.texParameteri(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 4); });
     this.noise = texture(gl.TEXTURE_2D, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, noisePixels()));
     this.swatches = texture(gl.TEXTURE_2D_ARRAY, () => gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA, swatches.size, swatches.size, swatches.names.length, 0, gl.RGBA, gl.UNSIGNED_BYTE, swatches.pixels));
     this.instances = gl.createBuffer(), this.flats = gl.createBuffer(), this.flatArray = gl.createVertexArray(), this.lightBuffer = gl.createBuffer(), this.lightArray = gl.createVertexArray(), this.none = gl.createVertexArray();
@@ -234,7 +243,7 @@ export class MazeView {
     for (let i = 0; i < d.sides; i++) { let j = (i + 1) % d.sides, v = ([x, y], e) => [x, y, e]; floor.push(...v(c, 1), ...v(core[i], 1), ...v(core[j], 1), ...v(core[i], 1), ...v(rim[i], 0), ...v(rim[j], 0), ...v(core[i], 1), ...v(rim[j], 0), ...v(core[j], 1)), own.push(...v(c, 1), ...v(edge[i], 1), ...v(edge[j], 1)); }
     let people = type.sprites.map(s => { let [x, y] = toMaze(d, room, [s.x - this.look.size[0] / 2, s.y - this.look.size[1] / 2]); return { x, y, high: s.height, sheet: s.sheet, turn: whole + { down: 180, left: 270, up: 0, right: 90 }[s.dir] }; });
     for (let p of people) disc(shadows, p.x, p.y, p.high * 0.3, 0.8);
-    let out = { lists: [...lists].map(([shape, l]) => [shape, new Float32Array(l)]), shadows, water, glows, floor: type.ground ? floor : own, ground: type.ground, type: type.id, turn: whole, people, c };
+    let out = { lists: [...lists].map(([shape, l]) => [shape, new Float32Array(l)]), shadows, water, glows, floor: type.ground ? floor : own, ground: type.ground, tone: type.tone, type: type.id, turn: whole, people, c };
     this.rooms.set(room.id, out);
     return out;
   }
@@ -289,13 +298,13 @@ export class MazeView {
     for (let [shape, l] of lists) if (!shape.painting) put(shape, l);
 
     // The ground, with what lies on it
-    let grounds = new Map([d.ground || '#8b8f86', ...seen.map(s => s.ground).filter(Boolean)].map(n => [n, this._paint(n)]));
+    let keyOf = (ground, tone) => JSON.stringify([ground, tone]), around = keyOf(d.ground || '#8b8f86', d.tone), grounds = new Map([[d.ground || '#8b8f86', d.tone], ...seen.filter(s => s.ground).map(s => [s.ground, s.tone])].map(([n, tone]) => [keyOf(n, tone), { texture: this._paint(n), tone: toneOf(tone) }]));
     for (let { type, ground } of seen) if (!ground && !this.own.has(type) && this.look.floors.get(type)) this.own.set(type, this._texture(this.look.floors.get(type)));
     to = use(this.floor);
-    gl.uniform1i(to.shadow, 0), gl.uniform1i(to.flats, 0), gl.bindTexture(gl.TEXTURE_2D, grounds.get(d.ground || '#8b8f86'));
+    gl.uniform1i(to.shadow, 0), gl.uniform1i(to.flats, 0), gl.bindTexture(gl.TEXTURE_2D, grounds.get(around).texture), gl.uniformMatrix3fv(to.tone, true, grounds.get(around).tone);
     let e = end * 1.1; flats([[-e, -e], [e, -e], [e, e], [-e, -e], [e, e], [-e, e]].flatMap(([p, q]) => [x + p, y + q, 9]));
     gl.enable(gl.BLEND), gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE), gl.depthMask(false), gl.enable(gl.POLYGON_OFFSET_FILL), gl.polygonOffset(-1, -2);
-    for (let [name, texture] of grounds) if (name !== d.ground) { let all = seen.filter(s => s.ground === name).flatMap(s => s.floor); if (all.length) gl.bindTexture(gl.TEXTURE_2D, texture), flats(all); }
+    for (let [key, { texture, tone }] of grounds) if (key !== around) { let all = seen.filter(s => s.ground && keyOf(s.ground, s.tone) === key).flatMap(s => s.floor); if (all.length) gl.bindTexture(gl.TEXTURE_2D, texture), gl.uniformMatrix3fv(to.tone, true, tone), flats(all); }
     gl.uniform1i(to.flats, 1), gl.uniform4f(to.size, ...this.look.size, 0, 0);
     for (let s of seen) if (!s.ground && this.own.has(s.type)) { let a = (s.turn * Math.PI) / 180; gl.uniform4f(to.lies, ...s.c, Math.cos(a), Math.sin(a)), gl.bindTexture(gl.TEXTURE_2D, this.own.get(s.type)), flats(s.floor); }
     gl.uniform1i(to.flats, 0);

@@ -9,6 +9,7 @@ import { RISES, groundAt, heightsOf, viewOf } from './view.js';
 import { loadModel } from './models.js';
 import { ACTIONS, cleanExtras } from './room-extras.js';
 import * as tips from './tips.js';
+import { mazeOps } from './maze-harness.js';
 
 // Operations for an outside program, through the bridge: everything a user can do in the room builder (controllers/
 // RoomBuilder.js). Each is [help, function(args)]. When you add a feature for users, add its operation here too.
@@ -171,13 +172,14 @@ export function harness(app) {
     'message.dismiss': ['() closes the red message', () => { actions.dismissError(); return {}; }],
 
     'zones.open': ['() goes to the flight zones, whose page then answers the bridge', async () => { await actions.toZones(); return {}; }],
+    'models.open': ['{model?} goes to the model editor, with its list of models or that one open. Its page then answers the bridge', async a => { if (a.model !== undefined) await loadModel(text(a.model, 'model')).catch(err => fail(err.message)); await actions.openModel(a.model); return {}; }],
     'rooms.list': ['() the saved rooms', () => state.rooms.map(r => ({ id: r.id, name: r.name, ...frameOf(r) }))],
-    'room.create': [`{name?, cols = 20, rows = 15, tile = ${TILE}, view = "top-down" | "isometric", headroom = ${HEADROOM}, footroom = 0, radius = ${RADIUS}} makes a room and opens it. tile is the size of its tiles in px, from ${TILES[0]} to ${TILES[1]}. headroom is the px over the floor's far corner in an isometric one, for walls and tall things, footroom the same under its near corner, for the sides of a slab, and radius how round its corners are. Only the name and radius can be changed later`, async ({ name = '', cols = 20, rows = 15, tile = TILE, view = '', headroom = HEADROOM, footroom = 0, radius = RADIUS }) => {
+    'room.create': [`{name?, cols = 20, rows = 15, tile = ${TILE}, view = "top-down" | "isometric" | "maze", walls = 6, headroom = ${HEADROOM}, footroom = 0, radius = ${RADIUS}} makes a room and opens it. tile is the size of its tiles in px, from ${TILES[0]} to ${TILES[1]}. headroom is the px over the floor's far corner in an isometric one, for walls and tall things (800 for a maze if not given), footroom the same under its near corner, for the sides of a slab, and radius how round its corners are. A maze has rooms with 4, 6 or 8 walls that are rows tiles wide (35 if not given), and cols comes from that. Only the name and radius can be changed later`, async ({ name = '', cols = 20, view = '', rows = view === 'maze' ? 35 : 15, tile = TILE, walls = 6, headroom = view === 'maze' ? 800 : HEADROOM, footroom = 0, radius = RADIUS }) => {
       if (view === 'top-down') view = '';
-      let wrong = wrongFrame({ cols, rows, tile, view: view || undefined, headroom, footroom, radius });
+      let wrong = wrongFrame(frameOf({ cols, rows, tile, view: view || undefined, walls, headroom, footroom, radius }));
       if (wrong) fail(wrong);
       await leave();
-      Object.assign(state.setup, { name: String(name), cols, rows, tile, view, headroom, footroom, radius });
+      Object.assign(state.setup, { name: String(name), cols, rows, tile, view, walls, headroom, footroom, radius });
       actions.create();
       Object.assign(state.setup, { cols: 20, rows: 15, tile: TILE, view: '', headroom: HEADROOM, footroom: 0, radius: RADIUS });
       return aboutRoom();
@@ -531,6 +533,7 @@ export function harness(app) {
       return results;
     }],
   };
+  Object.assign(ops, mazeOps(app, { fail, pick, flag, text, file }));
 
   return async (op, args) => {
     if (op === 'ops') return Object.entries(ops).map(([name, [help]]) => `${name} ${help}`).join('\n');

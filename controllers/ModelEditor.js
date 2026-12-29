@@ -1,11 +1,12 @@
 // Makes 3D models (helpers/model.js) by hand. Everything the page does is an action here, and helpers/model-harness.js offers
 // the same to outside programs.
+import { slug } from '../helpers/tips.js';
 import { startBridge, stopBridge } from '../helpers/bridge.js';
 import { DIRS, loadCharacter } from '../helpers/characters.js';
-import { RISE, cleanModel, frameOf, inState, isPainting, jointsOf, posed, statesOf, sliderOf } from '../helpers/model.js';
+import { RISE, cleanModel, frameOf, inState, isPainting, jointsOf, posed, statesOf, sliderOf, bare, insideOf, looksOf } from '../helpers/model.js';
 import * as edit from '../helpers/model-edit.js';
 import { modelHarness } from '../helpers/model-harness.js';
-import { SWATCH, deleteModel, deleteSwatch, listModels, loadModel, newModelId, loadPictures, loadSwatches, savePainting, saveModel, savePictures, saveSwatch } from '../helpers/models.js';
+import { SWATCH, deleteModel, deleteSwatch, listModels, loadModel, newModelId, loadPictures, loadSwatches, savePainting, saveModel, savePictures, saveSwatch, hasInside, loadInside } from '../helpers/models.js';
 import * as sheets from '../helpers/model-sheet.js';
 import { BEAT } from '../helpers/ambience.js';
 import { hear } from '../helpers/db.js';
@@ -52,7 +53,8 @@ export default class ModelEditor {
     canRedo: 0,
     saving: false,
     error: '',
-    label: part => part.name || edit.LABELS[part.type],
+    label: part => part.name || (part.type === 'model' ? part.model + (part.parts?.length ? '' : ' (missing)') : edit.LABELS[part.type]),
+    choosing: null, // while a model to put in is being picked: { find, list }
     isSelected: path => this.state.selected.some(p => edit.same(p, path)),
     // The one selected part, or undefined
     part: () => (this.state.selected.length === 1 ? edit.partAt(this.state.model, this.state.selected[0]) : undefined),
@@ -149,6 +151,7 @@ export default class ModelEditor {
     // What stays keeps its object, and so its inputs on the page, or whoever is typing would lose their place.
     let keyOf = s => JSON.stringify([s.title.replace(/\d+/g, ''), s.repeat, s.fields.map(f => f.path)]), were = new Map(state.sections.map(s => [keyOf(s), s]));
     state.sections = this._sectionsOf(part, points).map(s => {
+      s.key = slug(s.title.replace(/\d+/g, '')), s.fields.forEach(f => (f.key = `${s.key}--${slug(f.label)}`)); // for the semantic classes
       let was = were.get(keyOf(s));
       if (!was) return s;
       s.fields.forEach((f, i) => Object.assign(was.fields[i], f));
@@ -173,15 +176,17 @@ export default class ModelEditor {
     if (part.type === 'beam') list.push({ title: 'Size', fields: [field('Wide', ['size', 0], part.size[0]), field('High', ['size', 1], part.size[1]), field('Edge', ['bevel'], part.bevel ?? 0, { step: 0.2 })] });
     if (part.type === 'tube') list.push({ title: 'Tube', closes: true, fields: [field('Radius', ['radius'], part.radius), field('Bend', ['bend'], part.bend ?? part.radius * 1.5), field('Sides', ['sides'], part.sides ?? 12, { step: 1 })] });
     if (part.type === 'tube') list.push({ title: 'Shape', fields: [field('End', ['taper'], part.taper ?? 1, { step: 0.1 }), field('Uneven', ['uneven'], part.uneven ?? 0, { step: 0.02 })] });
-    if (part.type === 'card') list.push({ title: 'Leaves', fields: [field('Wide', ['size', 0], part.size[0]), field('High', ['size', 1], part.size[1]), field('How many', ['count'], part.count ?? 3, { step: 1 }), field('Sways', ['sway'], part.sway ?? 0, { step: 1 }), field('Hangs', ['hang'], part.hang ?? 0, { step: 1 }), field('Lies flat', ['lying'], part.lying ?? 0, { step: 1 })] });
+    if (part.type === 'card') list.push({ title: 'Cutout', fields: [field('Wide', ['size', 0], part.size[0]), field('High', ['size', 1], part.size[1]), field('How many', ['count'], part.count ?? 3, { step: 1 }), field('Sways', ['sway'], part.sway ?? 0, { step: 1 }), field('Hangs', ['hang'], part.hang ?? 0, { step: 1 }), field('Lies flat', ['lying'], part.lying ?? 0, { step: 1 })] });
     if (part.type === 'turned') list.push({ title: 'Around', axis: true, fields: [field('Sides', ['sides'], part.sides ?? 20, { step: 1 }), field('Uneven', ['uneven'], part.uneven ?? 0, { step: 0.02 })] });
     if (part.type === 'cut') list.push({ title: 'Through', axis: true, fields: [field('Thick', ['thick'], part.thick)] });
     if (part.type === 'skin') list.push({ title: `Section ${points.section + 1} of ${part.sections.length}`, fields: [field('Which', ['section'], points.section + 1, { step: 1 }), field('How many', ['howMany'], part.sections.length, { step: 1 }), field('Crease', ['crease'], part.crease ?? 35, { step: 5 }), field('Open', ['open'], part.open ?? 0, { step: 1 })] });
+    if (part.type === 'model') { let looks = looksOf(part.model); list.push({ title: 'Model', inner: part.model, looks: looks.length > 1 ? looks.map(name => ({ name, on: name === (looks.includes(part.state) ? part.state : looks[0]) })) : null, fields: [field('Size', ['size'], part.size ?? 1, { step: 0.1 })] }); }
     if (part.type === 'glow') list.push({ title: 'Light', color: part.color || '#ffd98a', fields: [field('Radius', ['radius'], part.radius), field('Height', ['height'], part.height ?? part.radius), field('Strength', ['strength'], part.strength ?? 0.6, { step: 0.05 }), field('Flames', ['flames'], part.flames ?? 0, { step: 0.1 }), field('Smoke', ['smoke'], part.smoke ?? 0, { step: 0.1 }), field('Flicker', ['flicker'], part.flicker ?? 0, { step: 0.05 }), field('Lies flat', ['lying'], part.lying ?? 0, { step: 1 }), field('Falls', ['beam'], part.beam ?? 0, { step: 1 })] });
     if (points) list.push({ title: `Point ${point + 1} of ${points.places.length}`, drawn: true, fields: points.names.map((n, i) => field(n, ['point', i], points.places[point][i])) });
     (part.repeat || []).forEach((r, i) => {
       if (r.row) list.push({ title: 'Row', repeat: i, fields: [field('Copies', ['repeat', i, 'row', 0], r.row[0], { step: 1 }), ...AXES.map((n, j) => field(n, ['repeat', i, 'row', 1, j], r.row[1][j]))] });
       else if (r.ring) list.push({ title: 'Ring', repeat: i, fields: [field('Copies', ['repeat', i, 'ring'], r.ring, { step: 1 }), field('Radius', ['repeat', i, 'radius'], r.radius || 0)] });
+      else if (r.scatter) list.push({ title: 'Scattered', repeat: i, scatter: r.ball || 0, fields: [field('Copies', ['repeat', i, 'scatter'], r.scatter, { step: 1 }), ...['Width', 'Depth', 'Height'].map((n, j) => field(n, ['repeat', i, 'size', j], r.size[j])), field('Smallest', ['repeat', i, 'scale', 0], (r.scale || [0.8, 1.2])[0], { step: 0.1 }), field('Largest', ['repeat', i, 'scale', 1], (r.scale || [0.8, 1.2])[1], { step: 0.1 }), field('Turn, °', ['repeat', i, 'turn'], r.turn ?? 360, { step: 15 }), field('Tilt, °', ['repeat', i, 'tilt'], r.tilt ?? 0, { step: 5 }), field('Lean out', ['repeat', i, 'lean'], r.lean ?? 0, { step: 0.1 }), field('Apart', ['repeat', i, 'apart'], r.apart ?? 0)] });
       else list.push({ title: `Mirrored across ${r.mirror}`, repeat: i, fields: [] });
     });
     list.push({ title: 'Blinks: seconds, from, to', fields: [field('Every', ['blink', 0], part.blink?.[0] ?? 0, { step: 0.1 }), field('From', ['blink', 1], part.blink?.[1] ?? 0, { step: 0.1 }), field('To', ['blink', 2], part.blink?.[2] ?? 0.5, { step: 0.1 })] });
@@ -190,7 +195,7 @@ export default class ModelEditor {
       list.push({ title: 'Moves by itself', joint: true, name: j.name, fields: [field('Least', ['joint', 'range', 0], j.range?.[0] ?? '', { step: 5 }), field('Most', ['joint', 'range', 1], j.range?.[1] ?? '', { step: 5 }), field('Speed', ['joint', 'speed'], j.speed ?? 60, { step: 5 }), ...(j.idle === 'sweep' ? [field('Seconds', ['joint', 'every'], j.every ?? 12, { step: 1 })] : [])] });
     } else if (part.type === 'group' && !part.repeat?.length && !part.rotate?.some(Boolean) && selected[0].slice(0, -1).every((_, i) => edit.partAt(model, selected[0].slice(0, i + 1)).joint)) list.push({ title: 'Moves by itself', still: true, fields: [] });
     list.push({ title: 'Only in state', states: true, when: part.when || '', alone: !!part.alone, canBeAlone: !!part.when && selected[0].length === 1, fields: [] });
-    if (!['group', 'glow'].includes(part.type)) list.push({ title: 'Swatch', swatch: true, fields: [field('Scale', ['scale'], part.scale ?? 1, { step: 0.1 }), field('Right', ['shift', 0], part.shift?.[0] ?? 0), field('Down', ['shift', 1], part.shift?.[1] ?? 0), field('Bright', ['bright'], part.bright ?? 1, { step: 0.1 })] });
+    if (!['group', 'glow', 'model'].includes(part.type)) list.push({ title: 'Swatch', swatch: true, fields: [field('Scale', ['scale'], part.scale ?? 1, { step: 0.1 }), field('Right', ['shift', 0], part.shift?.[0] ?? 0), field('Down', ['shift', 1], part.shift?.[1] ?? 0), field('Bright', ['bright'], part.bright ?? 1, { step: 0.1 })] });
     return list;
   }
 
@@ -547,8 +552,23 @@ export default class ModelEditor {
     toggleOpen: row => { let name = row.part.name || ''; this._closed.has(name) ? this._closed.delete(name) : this._closed.add(name); this._refresh(); },
 
     // In the selected group, or beside the selected part
+    // Another model as a part of this one. It stays that model: changes to it show here too
+    chooseModel: () => { this.state.choosing = this.state.choosing ? null : { find: '', list: [] }; this.actions.findModels(); },
+    findModels: () => { let { choosing, models, id } = this.state; if (choosing) { let find = choosing.find.trim().toLowerCase().replace(/\s+/g, '-'); choosing.list = models.filter(m => m.id !== id && m.id.includes(find)); } },
+    addModel: async id => {
+      try {
+        await loadModel(id);
+        if (hasInside(id, this.state.id)) throw new Error(`"${id}" has this model in it, so it can't go in here`);
+        this.state.choosing = null;
+        let part = { ...edit.NEW.model, model: id };
+        cleanModel({ ...this.state.model, parts: [...this.state.model.parts, part] });
+        this.actions.addPart('model', part);
+      } catch (err) { this.state.error = `${err.message}.`; }
+    },
+    setLook: state => this._set(p => ({ ...p, state, parts: insideOf(p.model, state) })),
     addPart: (type, more = {}) => {
-      let { model, selected } = this.state, at = selected[0], into = at && edit.partAt(model, at).type === 'group' ? at : at?.slice(0, -1) || [], part = { ...edit.NEW[type], ...(type !== 'glow' && { swatch: type === 'card' && !isPainting(this.state.brush) ? edit.NEW.card.swatch : this.state.brush || this.state.swatches[0]?.name || '' }), ...(type !== 'card' && isPainting(this.state.brush) && { scale: 5 }), ...more };
+      let { model, selected } = this.state, at = selected[0], into = at && edit.partAt(model, at).type === 'group' ? at : at?.slice(0, -1) || [], part = { ...edit.NEW[type], ...(!['glow', 'model'].includes(type) && { swatch: type === 'card' && !isPainting(this.state.brush) ? edit.NEW.card.swatch : this.state.brush || this.state.swatches[0]?.name || '' }), ...(type !== 'card' && isPainting(this.state.brush) && type !== 'model' && { scale: 5 }), ...more };
+      if (type === 'model') part.parts = insideOf(part.model, part.state);
       let next = edit.addPart(model, into, part);
       this._change(next, { selected: [[...into, edit.partAt(next, into).parts.length - 1]] });
     },
@@ -579,7 +599,7 @@ export default class ModelEditor {
         let { section } = this.state, more = Math.round(n) - this.state.part().sections.length;
         return this._set(p => { for (let i = 0; i < Math.min(60, Math.abs(more)); i++) if (more > 0 && p.sections.length < 60) p = edit.addSection(p, section); else if (more < 0 && p.sections.length > 2) p = edit.removeSection(p, Math.min(section, p.sections.length - 1)); return p; });
       }
-      let next = p => { let whole = { at: [0, 0, 0], rotate: [0, 0, 0], shift: [0, 0], blink: [1, 0, 0.5] }[path[0]]; if (path[0] === 'blink' && path[1] === 0 && n <= 0) { let { blink, ...rest } = p; return rest; } return put(whole ? { ...p, [path[0]]: p[path[0]] || whole } : p, path, ['sides', 'ring'].includes(path.at(-1)) || (path[2] === 'row' && path[3] === 0) ? Math.round(n) : n); };
+      let next = p => { let whole = { at: [0, 0, 0], rotate: [0, 0, 0], shift: [0, 0], blink: [1, 0, 0.5] }[path[0]]; if (path[0] === 'blink' && path[1] === 0 && n <= 0) { let { blink, ...rest } = p; return rest; } return put(whole ? { ...p, [path[0]]: p[path[0]] || whole } : p, path, ['sides', 'ring', 'scatter'].includes(path.at(-1)) || (path[2] === 'row' && path[3] === 0) ? Math.round(n) : n); };
       try {
         let changed = selected.length ? edit.changePart(model, selected[0], next) : next(model);
         cleanModel(changed);
@@ -611,9 +631,12 @@ export default class ModelEditor {
     addRepeat: kind => {
       let part = this.state.part();
       if (!part) return;
-      let [from, to] = edit.boundsOf(part), wide = Math.ceil(to[0] - from[0]) + 2, repeat = { row: { row: [2, [wide, 0, 0]] }, ring: { ring: 6, radius: wide }, x: { mirror: 'x' }, y: { mirror: 'y' }, z: { mirror: 'z' } }[kind];
+      let [from, to] = edit.boundsOf(part), wide = Math.ceil(to[0] - from[0]) + 2, repeat = { row: { row: [2, [wide, 0, 0]] }, ring: { ring: 6, radius: wide }, scatter: { scatter: 8, size: [wide * 3, wide * 3, 0], scale: [0.8, 1.2], turn: 360, tilt: 10, lean: 0, apart: Math.round(wide / 2), seed: 1 }, x: { mirror: 'x' }, y: { mirror: 'y' }, z: { mirror: 'z' } }[kind];
       this._set(p => ({ ...p, repeat: [...(p.repeat || []), repeat] }));
     },
+    // What scattered copies cover, 0 for a flat area, 1 for a ball, or 2 for a dome, and another arrangement of them
+    setScatter: (i, change) => this._set(p => ({ ...p, repeat: p.repeat.with(i, { ...p.repeat[i], ...change }) })),
+    shuffle: i => this.actions.setScatter(i, { seed: 1 + Math.floor(Math.random() * 99999) }),
     removeRepeat: i => this._set(({ repeat, ...p }) => { let left = repeat.toSpliced(i, 1); return left.length ? { ...p, repeat: left } : p; }),
 
     setPlane: plane => { this.state.plane = plane; this._refresh(); },
@@ -638,7 +661,7 @@ export default class ModelEditor {
     toggleFace: () => { this.state.onlyFace = !this.state.onlyFace; },
     // path: of a part, or several. A group's parts all get it. face: of a box or beam, like 'z+', or a piece of a skin, like '2.5', for only that one
     paint: (paths, swatch, face) => {
-      let all = p => { if (p.type === 'glow') return p; if (p.type === 'group') return { ...p, parts: p.parts.map(all) }; if (face && ['box', 'beam', 'skin', 'cut'].includes(p.type)) { let { [face]: gone, ...on } = p.on || {}, { on: _, ...rest } = p; return { ...rest, faces: { ...p.faces, [face]: swatch }, ...(Object.keys(on).length && { on }) }; } let { faces, on, scale, ...rest } = p, big = isPainting(swatch), was = isPainting(p.swatch) || p.type === 'card'; return { ...rest, swatch, ...(big && !was ? p.type !== 'skin' || !p.open ? { scale: 5 } : {} : !big && isPainting(p.swatch) ? {} : scale !== undefined && { scale }) }; }; // paintings are much larger than swatches
+      let all = p => { if (['glow', 'model'].includes(p.type)) return p; if (p.type === 'group') return { ...p, parts: p.parts.map(all) }; if (face && ['box', 'beam', 'skin', 'cut'].includes(p.type)) { let { [face]: gone, ...on } = p.on || {}, { on: _, ...rest } = p; return { ...rest, faces: { ...p.faces, [face]: swatch }, ...(Object.keys(on).length && { on }) }; } let { faces, on, scale, ...rest } = p, big = isPainting(swatch), was = isPainting(p.swatch) || p.type === 'card'; return { ...rest, swatch, ...(big && !was ? p.type !== 'skin' || !p.open ? { scale: 5 } : {} : !big && isPainting(p.swatch) ? {} : scale !== undefined && { scale }) }; }; // paintings are much larger than swatches
       this._change((Array.isArray(paths[0]) ? paths : [paths]).reduce((m, path) => edit.changePart(m, path, all), this.state.model));
     },
     quarter: () => this._set(p => ({ ...p, quarter: ((p.quarter || 0) + 1) % 4 })),
@@ -708,7 +731,7 @@ export default class ModelEditor {
     openSheet: async colored => {
       let { model } = this.state, painting = colored ? '' : sheets.sheetsOf(model)[0] || '', canvas = Object.assign(document.createElement('canvas'), { width: sheets.SHEET.w, height: sheets.SHEET.h }), ctx = canvas.getContext('2d');
       let sides = (this._sides = sheets.layOut(sheets.sidesOf(model)));
-      if (!sides.length) return void (this.state.error = 'There are no sides to paint: only boxes, beams and cut shapes have them so far.');
+      if (!sides.length) return void (this.state.error = 'There are no sides to paint: only boxes, beams, cut shapes and cutouts have them so far.');
       sheets.drawSheet(ctx, sides);
       let blob = await new Promise(done => canvas.toBlob(done)), prompt = sheets.sheetPrompt(model, sides), count = sides.length;
       if (painting) await this._swatches.painting(painting);
@@ -731,7 +754,7 @@ export default class ModelEditor {
       let canvas = Object.assign(document.createElement('canvas'), { width: w, height: h }), ctx = canvas.getContext('2d', { willReadFrequently: true });
       ctx.imageSmoothingQuality = 'high', ctx.drawImage(img, 0, 0, w, h);
       let data = ctx.getImageData(0, 0, w, h), sides = sheets.layOut(sheets.sidesOf(model)), found = sheets.findAreas(data.data, sides), sum = [0, 0, 0];
-      sheets.bleed(data.data), ctx.putImageData(data, 0, 0);
+      sheets.bleed(data.data, undefined, undefined, sides.filter(s => s.cutout).map(s => s.at)), ctx.putImageData(data, 0, 0);
       for (let i = 0; i < data.data.length; i += 4) for (let k = 0; k < 3; k++) sum[k] += data.data[i + k];
       let color = '#' + sum.map(n => Math.round((n * 4) / data.data.length).toString(16).padStart(2, '0')).join(''), name = `sheets/${id}`.slice(0, 60);
       await savePainting(name, await new Promise(done => canvas.toBlob(done, 'image/webp', 0.95)), color, h / w);
@@ -783,12 +806,12 @@ export default class ModelEditor {
     },
     closePrompt: () => { this.state.prompt = ''; },
 
-    exportModel: () => this._give(new Blob([JSON.stringify(this.state.model, null, 1)], { type: 'application/json' }), `${this.state.id}.json`),
+    exportModel: () => this._give(new Blob([JSON.stringify(bare(this.state.model), null, 1)], { type: 'application/json' }), `${this.state.id}.json`),
     importModel: async file => {
       file ||= await this._pickFile('.json,application/json');
       if (!file) return;
       try {
-        let model = cleanModel(JSON.parse(await file.text()));
+        let model = cleanModel(await loadInside(JSON.parse(await file.text())));
         await this._make({ ...model, pictures: {}, model });
       } catch (err) {
         this.state.error = `That can't be imported: ${err instanceof SyntaxError ? "it isn't a model" : err.message}.`;

@@ -82,7 +82,7 @@
           type="text"
           placeholder="Name"
           maxlength="60"
-          class="mt-1 h-9 w-full rounded bg-stone-100 px-3 text-base focus-visible:outline-2 focus-visible:outline-amber-500"
+          class="mt-1 h-9 w-full rounded bg-stone-100 px-3 text-base focus-visible:outline-2 focus-visible:outline-amber-500 Model-new"
           wf-value="state.modelEditor.setup.name"
           wf-onkeydown="event.key === 'Enter' &amp;&amp; post('modelEditor.create')"
           value=""
@@ -150,7 +150,7 @@
             ><button
               type="button"
               title="All models"
-              class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 bg-white hover:bg-stone-100"
+              class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 bg-white hover:bg-stone-100 Model-all"
               wf-onclick="post('modelEditor.closeModel')"
               value=""
             >
@@ -217,6 +217,14 @@
               <i class="nf nf-fa-paper_plane text-xs"></i>Skin</button
             ><button
               type="button"
+              title="Add a flat picture that is cut out along its edges, such as leaves, a banner or a chain. Paint it on a sheet"
+              class="Add-part--card flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 px-2.5 bg-white hover:bg-stone-100"
+              wf-onclick="post('modelEditor.addPart', 'card')"
+              value=""
+            >
+              <i class="nf nf-fa-leaf text-xs"></i>Cutout</button
+            ><button
+              type="button"
               title="Add light in the air, such as a lamp's"
               class="Add-part--glow flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 px-2.5 bg-white hover:bg-stone-100"
               wf-onclick="post('modelEditor.addPart', 'glow')"
@@ -224,6 +232,49 @@
             >
               <i class="nf nf-fa-sun_o text-xs"></i>Glow
             </button>
+            <div class="relative">
+              <button
+                type="button"
+                title="Put another model in this one, such as a bush in a hedge. Changes to it show here too"
+                class="Add-part--model flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 px-2.5 bg-white hover:bg-stone-100"
+                wf-onclick="post('modelEditor.chooseModel')"
+                value=""
+              >
+                <i class="nf nf-fa-cubes text-xs"></i>Model
+              </button>
+              <div
+                wf-if="state.modelEditor.choosing"
+                class="Model-choices absolute right-0 top-10 z-40 w-64 rounded-xl bg-white p-3 shadow-2xl"
+              >
+                <input
+                  type="text"
+                  placeholder="Find a model"
+                  class="Model-find h-8 w-full rounded bg-stone-100 px-2 focus-visible:outline-2 focus-visible:outline-amber-500"
+                  wf-value="state.modelEditor.choosing.find"
+                  wf-onattach="_1.focus()"
+                  wf-oninput="post('modelEditor.findModels')"
+                  wf-onkeydown="event.key === 'Escape' &amp;&amp; post('modelEditor.chooseModel')"
+                  value=""
+                />
+                <div class="mt-2 max-h-80 overflow-y-auto">
+                  <button
+                    type="button"
+                    wf-map="m of state.modelEditor.choosing?.list || []"
+                    class="block h-8 w-full truncate rounded px-2 text-left hover:bg-stone-100 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                    wf-onclick="post('modelEditor.addModel', m.id)"
+                    value=""
+                  >
+                    {{m.id}}
+                  </button>
+                </div>
+                <div
+                  wf-if="!state.modelEditor.choosing?.list.length"
+                  class="text-stone-600"
+                >
+                  No model is called that.
+                </div>
+              </div>
+            </div>
           </div>
           <div class="flex items-center gap-1.5">
             <button
@@ -416,7 +467,7 @@
               <button
                 type="button"
                 title="Copy (Ctrl+D)"
-                class="size-7 shrink-0 rounded hover:bg-black/10 disabled:opacity-30 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                class="size-7 shrink-0 rounded hover:bg-black/10 disabled:opacity-30 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 Part-copy"
                 wf-disabled="state.modelEditor.selected.length !== 1"
                 wf-onclick="post('modelEditor.duplicate')"
                 value=""
@@ -656,6 +707,7 @@
             <div wf-map="s of state.modelEditor.sections" class="Section mt-3">
               <div class="flex items-center justify-between">
                 <span
+                  wf-class="{{'Section-title--' + s.key}}"
                   class="text-xs font-semibold uppercase tracking-wide text-stone-500"
                   >{{s.title}}</span
                 >
@@ -672,7 +724,10 @@
                 </div>
               </div>
               <div class="mt-1 grid grid-cols-3 gap-1.5">
-                <label wf-map="f of s.fields" class="block min-w-0"
+                <label
+                  wf-map="f of s.fields"
+                  class="block min-w-0 rounded"
+                  wf-class="{{'Section-field--' + f.key}}"
                   ><span class="block truncate text-xs text-stone-600"
                     >{{f.label}}</span
                   ><input
@@ -683,6 +738,74 @@
                     wf-onchange="post('modelEditor.setField', f)"
                     value=""
                 /></label>
+              </div>
+              <div
+                wf-if="s.inner"
+                class="Inner-model mt-1.5 flex flex-col gap-1.5"
+              >
+                <div wf-if="s.looks" class="flex flex-wrap gap-1">
+                  <button
+                    type="button"
+                    wf-map="l of s.looks"
+                    title="Shows it in this state"
+                    class="h-7 rounded px-2 font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                    wf-class="{{l.on ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
+                    wf-onclick="post('modelEditor.setLook', l.name)"
+                    value=""
+                  >
+                    {{l.name}}
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  title="Opens that model. What you change there shows everywhere it is used"
+                  class="flex h-7 items-center justify-center gap-1.5 rounded bg-white px-2 font-semibold shadow-[0_2px_0_#78716c] hover:bg-stone-100 active:translate-y-px cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                  wf-onclick="post('modelEditor.openModel', s.inner)"
+                  value=""
+                >
+                  <i class="nf nf-fa-pencil text-xs"></i>Edit {{s.inner}}
+                </button>
+              </div>
+              <div
+                wf-if="s.scatter !== undefined"
+                class="Scatter mt-1.5 flex items-center gap-1"
+              >
+                <button
+                  type="button"
+                  title="Spread over a flat area, and up to its height"
+                  class="h-7 min-w-0 flex-1 rounded px-1 font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                  wf-class="{{s.scatter === 0 ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
+                  wf-onclick="post('modelEditor.setScatter', s.repeat, { ball: 0 })"
+                  value=""
+                >
+                  Area</button
+                ><button
+                  type="button"
+                  title="Around the outside of a ball"
+                  class="h-7 min-w-0 flex-1 rounded px-1 font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+                  wf-class="{{s.scatter === 1 ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
+                  wf-onclick="post('modelEditor.setScatter', s.repeat, { ball: 1 })"
+                  value=""
+                >
+                  Ball</button
+                ><button
+                  type="button"
+                  title="Over the upper half of a ball"
+                  class="h-7 min-w-0 flex-1 rounded px-1 font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 Scatter-dome"
+                  wf-class="{{s.scatter === 2 ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200'}}"
+                  wf-onclick="post('modelEditor.setScatter', s.repeat, { ball: 2 })"
+                  value=""
+                >
+                  Dome</button
+                ><button
+                  type="button"
+                  title="Another arrangement of them"
+                  class="flex h-7 items-center gap-1.5 rounded bg-white px-2 font-semibold shadow-[0_2px_0_#78716c] hover:bg-stone-100 active:translate-y-px cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 Scatter-shuffle"
+                  wf-onclick="post('modelEditor.shuffle', s.repeat)"
+                  value=""
+                >
+                  <i class="nf nf-fa-random text-xs"></i>Shuffle
+                </button>
               </div>
               <div wf-if="s.turns" class="mt-1.5 flex items-center gap-1.5">
                 <button
@@ -1012,6 +1135,14 @@
                   Ring</button
                 ><button
                   type="button"
+                  title="Copies spread unevenly over an area, a ball or a dome, such as leaves, grass, rocks or coins"
+                  class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 h-7 px-2 bg-white hover:bg-stone-100 Part-scatter"
+                  wf-onclick="post('modelEditor.addRepeat', 'scatter')"
+                  value=""
+                >
+                  <i class="nf nf-fa-braille text-xs"></i>Scatter</button
+                ><button
+                  type="button"
                   title="A mirror image across x, from the middle of what it is in"
                   class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 h-7 px-2 bg-white hover:bg-stone-100"
                   wf-onclick="post('modelEditor.addRepeat', 'x')"
@@ -1123,7 +1254,7 @@
                 ><button
                   type="button"
                   title="All sides of the model flat on one picture, each in a color of its own, to be painted and put back"
-                  class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 bg-white hover:bg-stone-100 h-7 px-2"
+                  class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 bg-white hover:bg-stone-100 h-7 px-2 Sheet-open"
                   wf-onclick="post('modelEditor.openSheet')"
                   value=""
                 >
@@ -1338,7 +1469,8 @@
       </div>
       <div
         wf-if="state.modelEditor.sheet"
-        class="Sheet fixed bottom-4 left-64 top-4 z-30 flex w-[min(60rem,calc(100vw-36rem))] flex-col gap-2 overflow-y-auto rounded-xl bg-white p-4 shadow-2xl"
+        class="Sheet fixed bottom-4 left-64 top-4 z-30 flex w-[min(60rem,calc(100vw-36rem))] flex-col gap-2 overflow-y-auto rounded-xl bg-white p-4 shadow-2xl Sheet-panel"
+        hidden=""
       >
         <div class="flex items-center gap-2">
           <div class="text-lg font-semibold">Paint on a sheet</div>
@@ -1347,7 +1479,7 @@
           ><button
             type="button"
             title="Close"
-            class="size-8 rounded hover:bg-black/10 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500"
+            class="size-8 rounded hover:bg-black/10 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 Sheet-close"
             wf-onclick="post('modelEditor.closeSheet')"
             value=""
           >
@@ -1427,7 +1559,7 @@
           <button
             type="button"
             title="Save the colored sheet"
-            class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 bg-white hover:bg-stone-100 h-7 px-2"
+            class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 bg-white hover:bg-stone-100 h-7 px-2 Sheet-save"
             wf-onclick="post('modelEditor.downloadSheet')"
             value=""
           >
@@ -1443,7 +1575,7 @@
           ><button
             type="button"
             title="Copy the text for an image generator"
-            class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 bg-white hover:bg-stone-100 h-7 px-2"
+            class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 bg-white hover:bg-stone-100 h-7 px-2 Sheet-prompt"
             wf-onclick="post('modelEditor.copySheetPrompt')"
             value=""
           >
@@ -1462,7 +1594,7 @@
           <button
             type="button"
             title="Put a painted sheet on the model"
-            class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 bg-stone-900 text-white hover:bg-stone-700"
+            class="flex h-8 items-center justify-center gap-2 rounded px-3 font-semibold shadow-[0_2px_0_#78716c] active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-500 bg-stone-900 text-white hover:bg-stone-700 Sheet-add"
             wf-onclick="post('modelEditor.addSheet')"
             value=""
           >

@@ -1,12 +1,12 @@
 // 3D models (helpers/model.js) and the swatches that they're painted with. The project's are files in media/models/, listed in
 // models.json and swatches.json. Those made or changed on this computer are in IndexedDB, and count before the project's.
-import { cleanModel, isModelName, isPainting } from './model.js';
+import { bare, cleanModel, isModelName, isPainting, know, modelsIn } from './model.js';
 import { get, hear, keys, remove, set, tell } from './db.js';
 
 let kept = new Map(), url = file => `${(globalThis.rootPrefix || '/').replace(/\/$/, '')}/media/models/${file}`;
 let once = (key, load) => { if (!kept.has(key)) kept.set(key, load().catch(err => { kept.delete(key); throw err; })); return kept.get(key); };
 let json = async file => { let res = await fetch(url(file), { cache: 'no-cache' }); if (!res.ok) throw new Error(`media/models/${file} isn't there`); return res.json(); };
-let changed = key => { for (let k of kept.keys()) if (k === key || (key.startsWith('swatch') && k.startsWith('swatch'))) kept.delete(k); };
+let changed = key => { if (key.startsWith('model.')) forget(key.slice(6)); for (let k of kept.keys()) if (k === key || (key.startsWith('swatch') && k.startsWith('swatch'))) kept.delete(k); };
 hear(what => what.model && changed(what.model));
 let say = key => (changed(key), tell({ model: key }));
 
@@ -23,8 +23,24 @@ export async function newModelId(name) {
   for (let n = 2; taken.includes(id); n++) id = `${base}-${n}`;
   return id;
 }
-export let loadModel = id => once(`model.${id}`, async () => cleanModel((await get(`model.${id}`)) || (isModelName(id) ? await json(`${id}.json`) : null)));
-export async function saveModel(id, model) { await set(`model.${id}`, model); say(`model.${id}`); }
+// Models can have others in them, which load along: first those farthest in. made: those ready so far, within: the ids of all that are in each
+let made = new Map(), within = new Map(), rawOf = id => once(`raw.${id}`, async () => (await get(`model.${id}`)) || (isModelName(id) ? await json(`${id}.json`) : null));
+let forget = id => { for (let x of [id, ...[...within].filter(([, all]) => all.has(id)).map(([x]) => x)]) made.delete(x), kept.delete(`model.${x}`); kept.delete(`raw.${id}`); };
+export let loadModel = id => once(`model.${id}`, async () => {
+  let visit = async (x, chain) => {
+    if (made.has(x)) return void know(x, made.get(x));
+    let raw = await rawOf(x), all = new Set();
+    for (let y of modelsIn(raw)) if (y !== x && !chain.includes(y)) await visit(y, [...chain, x]).then(() => { all.add(y), within.get(y)?.forEach(z => all.add(z)); }, () => all.add(y)); // one that isn't there leaves a gap, not an error
+    let model = cleanModel(raw);
+    made.set(x, model), within.set(x, all), know(x, model);
+  };
+  await visit(id, []);
+  return made.get(id);
+});
+// Before cleaning something that isn't kept yet: loads the models in it
+export let loadInside = async model => { await Promise.all(modelsIn(model).map(id => loadModel(id).catch(() => null))); return model; };
+export let hasInside = (id, other) => id === other || !!within.get(id)?.has(other);
+export async function saveModel(id, model) { await set(`model.${id}`, bare(model)); say(`model.${id}`); }
 // Back to the project's, if there's a file for it
 export async function deleteModel(id) { await remove(`model.${id}`); await remove(`model-pictures.${id}`); say(`model.${id}`); }
 

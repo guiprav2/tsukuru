@@ -80,3 +80,15 @@ test('drawing always shows the tiles, and hiding them goes on to selecting', () 
   app._open(state.room, { layers: state.layers, layer: state.layer, look: { tilesHidden: true } });
   assert.deepEqual([state.hideTiles, state.tool], [true, 'select']);
 });
+
+test("a ground's colors are kept within bounds, left out when they're as painted, and recolored as CSS filters do", async () => {
+  let { cleanTone } = await import('../helpers/maze.js'), { toneOf } = await import('../helpers/maze-view.js');
+  assert.equal(cleanTone(undefined), undefined);
+  assert.equal(cleanTone({ hue: 0, color: 100, light: 100 }), undefined);
+  assert.deepEqual(cleanTone({ hue: -999, color: '60', light: 'x' }), { hue: -180, color: 60, light: 100 });
+  let near = (a, b) => a.forEach((n, i) => assert.ok(Math.abs(n - b[i]) < 0.002, `${a} is not ${b}`));
+  near(toneOf(), [1, 0, 0, 0, 1, 0, 0, 0, 1]);
+  near(toneOf({ light: 50 }), [0.5, 0, 0, 0, 0.5, 0, 0, 0, 0.5]);
+  near(toneOf({ color: 0 }), [0.213, 0.715, 0.072, 0.213, 0.715, 0.072, 0.213, 0.715, 0.072]);
+  for (let hue of [-120, 30, 180]) { let m = toneOf({ hue }); near([0, 1, 2].map(i => m[i * 3] + m[i * 3 + 1] + m[i * 3 + 2]), [1, 1, 1]); } // gray stays gray
+});

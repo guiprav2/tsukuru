@@ -1,6 +1,7 @@
 // Operations for an outside program, through the bridge: everything a user can do in the model editor (controllers/
 // ModelEditor.js). Each is [help, function(args)]. When you add a feature for users, add its operation here too.
-import { cleanModel, jointsOf } from './model.js';
+import { bare, cleanModel, jointsOf } from './model.js';
+import { hasInside, loadModel } from './models.js';
 import * as edit from './model-edit.js';
 import * as tips from './tips.js';
 
@@ -37,7 +38,7 @@ export function modelHarness(app) {
   let travel = (way, { steps = 1 }) => { let by = []; while (by.length < steps) { let who = actions[way](); if (!who) break; by.push(who); } return { [way === 'undo' ? 'undone' : 'redone']: by, canUndo: state.canUndo, canRedo: state.canRedo }; };
 
   let ops = {
-    'state.get': ['() the open model, its parts, what is selected, and how it is seen', () => ({ page: 'model editor', ...(state.model ? { model: whole(), selected: chosen(), turn: state.turn, zoom: state.zoom, snap: state.snap, pictures: Object.keys(state.pictures).map(Number), missingSwatches: state.missing(), saving: state.saving } : { model: null, models: state.models }), touched: tips.lastTouched() || undefined })],
+    'state.get': ['() the open model, its parts, what is selected, and how it is seen', () => ({ page: 'model editor', ...(state.model ? { model: whole(), selected: chosen(), turn: state.turn, zoom: state.zoom, snap: state.snap, plane: state.plane, point: state.point, pictures: Object.keys(state.pictures).map(Number), missingSwatches: state.missing(), saving: state.saving } : { model: null, models: state.models }), touched: tips.lastTouched() || undefined })],
     'models.list': ['() own: whether it was made or changed on this computer. project: whether it has a file in media/models/', () => state.models],
     'model.new': ['{name, size: [w, d, h]} makes an empty model and opens it. size is the box that it should fit in, in px', async a => {
       Object.assign(state.setup, { name: text(a.name, 'name') }, Object.fromEntries(['w', 'd', 'h'].map((k, i) => [k, a.size?.[i] ?? 48])));
@@ -61,14 +62,15 @@ export function modelHarness(app) {
       await actions.removeModel(a.model, true);
       return state.models;
     }],
-    'model.export': ['() its file (use --out x.json). In media/models/, with its name in models.json there, it belongs to the project', async () => ({ name: `${state.id}.json`, mime: 'application/json', base64: await toBase64(new Blob([JSON.stringify(model(), null, 1)])) })],
+    'model.export': ['() its file (use --out x.json). In media/models/, with its name in models.json there, it belongs to the project', async () => ({ name: `${state.id}.json`, mime: 'application/json', base64: await toBase64(new Blob([JSON.stringify(bare(model()), null, 1)])) })],
     'model.import': ['(with --file x.json) adds a model and opens it', async a => { await actions.importModel(file(a, 'application/json')); ok(); return whole(); }],
     'room.back': ['() back to the room builder, which then answers the bridge', () => { actions.toRoom(); return {}; }],
 
     'select.set': ['{parts: [...]} by name or path. [] selects nothing', a => { model(); actions.select((a.parts || []).map(path)); return chosen(); }],
     'part.get': ['{part?} all about it, or about what is selected', a => paths(a).map(about)],
-    'part.add': [`{type: ${edit.TYPES.join(' | ')}, into?: a group, ...} adds a part. Without more, it's a plain one to start from. helpers/model.js describes what each type has: size, outline, path, at, rotate, repeat, swatch, ... when: "On" makes any part only be there in that state, and glow is for light`, ({ type, into, ...more }) => {
+    'part.add': [`{type: ${edit.TYPES.join(' | ')}, into?: a group, ...} adds a part. Without more, it's a plain one to start from. helpers/model.js describes what each type has: size, outline, path, at, rotate, repeat, swatch, ... when: "On" makes any part only be there in that state, and glow is for light. {type: "model", model: its id, state?, size?: 1 as large as it is} puts in another model, which stays that one: changes to it show here too`, async ({ type, into, ...more }) => {
       model();
+      if (type === 'model') { one(more.model, state.models.map(m => m.id), 'model'); await loadModel(more.model); if (hasInside(more.model, state.id)) fail(`"${more.model}" has this model in it`); }
       one(type, edit.TYPES, 'type');
       actions.select(into === undefined ? [] : [path(into)]);
       if (into !== undefined && edit.partAt(state.model, path(into)).type !== 'group') fail(`"${into}" isn't a group`);
@@ -76,7 +78,8 @@ export function modelHarness(app) {
       actions.addPart(type, more);
       return chosen();
     }],
-    'part.set': ['{part?, set: {...}} changes some of what it has, such as at, size, rotate, outline, path, sections, crease, repeat, scale, shift, quarter, faces, when, alone, blink, color, radius, strength, flicker, flames, smoke. null takes one away', a => {
+    'part.set': ['{part?, set: {...}} changes some of what it has, such as at, size, rotate, outline, path, sections, crease, repeat, scale, shift, quarter, faces, when, alone, blink, color, radius, strength, flicker, flames, smoke. null takes one away. For a model in this one, also model and state', async a => {
+      if (a.set?.model) { await loadModel(one(a.set.model, state.models.map(m => m.id), 'model')); if (hasInside(a.set.model, state.id)) fail(`"${a.set.model}" has this model in it`); }
       let next = paths(a).reduce((m, p) => edit.changePart(m, p, was => Object.fromEntries(Object.entries({ ...was, ...a.set, type: was.type }).filter(([, v]) => v !== null))), model());
       app._change(cleanModel(next), { selected: paths(a) });
       return chosen();
@@ -93,7 +96,7 @@ export function modelHarness(app) {
     'part.ungroup': ["{part?} not for one that's turned or repeated", a => { choose(a); if (!state.canUngroup()) fail("That can't be ungrouped: only groups that aren't turned or repeated"); actions.ungroup(); return chosen(); }],
     'part.joint': ['{part?, name?, axis?: x | y | z, slide?: 1, stretch?: 1, range?: [least, most], speed?, idle?: spin | sweep, every?, aim?: turn | tilt, fires?: 1} has a group move by itself, around its own at. helpers/model.js says what each is. null takes one away, and joint: null all of it', a => { let { part, joint, ...values } = a; choose({ ...(part !== undefined && { part }) }); if (state.selected.length !== 1 || edit.partAt(state.model, state.selected[0]).type !== 'group') fail('Choose one group'); if (joint === null) actions.removeJoint(); else actions.setJoint(values); ok(); return chosen(); }],
     'view.pose': ['{[joint]: degrees or px} tries how it moves, without changing the model. {} puts it back', a => { model(); let names = jointsOf(state.model).map(j => j.joint.name); actions.resetPose(); for (let [name, n] of Object.entries(a)) actions.setPose(one(name, names, 'joint'), n); return state.pose; }],
-    'part.repeat': ['{part?, kind: row | ring | x | y | z} adds a row, a ring, or a mirror image across an axis. part.set {repeat} has the numbers', a => { choose(a); if (state.selected.length !== 1) fail('One at a time'); actions.addRepeat(one(a.kind, ['row', 'ring', 'x', 'y', 'z'], 'kind')); return chosen(); }],
+    'part.repeat': ['{part?, kind: row | ring | scatter | x | y | z, ...} adds a row, a ring, copies scattered unevenly, or a mirror image across an axis. part.set {repeat} has the numbers. For scatter, they can come along here: scatter (how many), size [w, d, h], ball: 1 or 2 for a dome, scale [from, to], turn, tilt, lean, apart, seed. See helpers/model.js', a => { choose(a); if (state.selected.length !== 1) fail('One at a time'); actions.addRepeat(one(a.kind, ['row', 'ring', 'scatter', 'x', 'y', 'z'], 'kind')); let { part, parts, kind, ...more } = a; if (kind === 'scatter' && Object.keys(more).length) actions.setScatter(state.part().repeat.length - 1, more), cleanModel(state.model); return chosen(); }],
 
     'swatches.list': ['() own: whether it was added on this computer', () => ({ swatches: state.swatches.map(({ name, own }) => ({ name, own })), missing: state.missing() })],
     'swatch.paint': ["{part? | parts?, swatch, face?: x+ | x- | y+ | y- | z+ | z- | 2.5 | start | end} a group's parts all get it. face is for one side of a box or beam, or one piece of a skin: its section and point, both from 0", a => { let list = paths(a); if (a.face && !/^(\d{1,2}\.\d{1,2}|start|end)$/.test(a.face)) one(a.face, ['x+', 'x-', 'y+', 'y-', 'z+', 'z-'], 'face'); actions.paint(list, swatch(a.swatch), a.face); return list.map(about); }],
