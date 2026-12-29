@@ -1,4 +1,4 @@
-// What core modules extend. A core module is a class whose instances the engine (controllers/Engine.js) stacks:
+// What core modules extend. A core module is a class whose instances the engine (controllers/engine.js) stacks:
 //   enter()   starts it, and gives the page root to show: the whole div that goes right under body
 //   exit()    ends it for good. Its result, if any, was given to engine.pop(result)
 //   pause()   another module was pushed on top. resume() that one is gone, and this one's page root is back

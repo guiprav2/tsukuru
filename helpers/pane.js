@@ -17,7 +17,7 @@ export function goTo(page, { file = '', back = false } = {}) {
   if (file) now.set('file', file);
   history.pushState(null, '', addressOf(`${page}.html`, now));
 }
-export let PAGES = { rooms: 'room-builder', models: 'model-editor', zones: 'zone-editor' };
+export let PAGES = { rooms: 'room_builder', models: 'model_editor', zones: 'zone_editor' };
 // Any file, or project. Alone, a page can only go to what the other editors open
 export function openFile(path, as) {
   if (isPane()) return void setTimeout(() => post({ go: '', file: path, as }), 60);

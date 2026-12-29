@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { install } from '../../tests/fake-idb.mjs';
+import { install } from '../../tests/fake_idb.mjs';
 import { d1, sqlite } from '../lib/db.mjs';
 import { deviceName, makeHandlers } from '../lib/handlers.mjs';
 import { DAY, addLicense, cleanKey, devicesOf, licenseOf, newKey, rekey, release } from '../lib/licenses.mjs';

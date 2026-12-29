@@ -1,0 +1,71 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>tsu_loading.html</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1"
+    />
+    <script>
+      // rootPrefix is the project's base URL, so the runtime loads from pages at any depth.
+      window.rootPrefix = /^\/(files|preview)\//.test(location.pathname)
+        ? location.pathname.split('/').slice(0, 4).join('/')
+        : '/';
+      for (let [src, module] of [
+        ['webfoundry/ifdesigner.js', true],
+        ['webfoundry/head.js', false],
+      ]) {
+        let s = document.createElement('script');
+        s.src = rootPrefix.replace(/\/$/, '') + '/' + src;
+        module ? (s.type = 'module') : (s.async = false);
+        document.head.append(s);
+      }
+    </script>
+  </head>
+  <body
+    class="flex flex-col [&amp;&gt;div:first-child]:flex-1 min-h-screen"
+    style="display: none"
+  >
+    <div>
+      <div
+        id="TsuLoading"
+        class="Loading-screen relative overflow-hidden bg-black text-stone-100 select-none"
+      >
+        <div
+          class="absolute inset-0 flex flex-col items-center justify-center gap-6 px-8"
+          wf-class="{{this.props.module.fontClass}}"
+        >
+          <div class="relative w-full max-w-xl pt-28">
+            <div
+              data-place=""
+              class="Loading-walker absolute bottom-3 left-0 transition-[left] duration-300 ease-linear"
+            >
+              <div data-walker="" class="absolute"></div>
+            </div>
+            <div
+              class="Loading-bar h-1.5 w-full overflow-hidden rounded-full bg-stone-800"
+            >
+              <div
+                data-bar=""
+                class="h-full w-0 rounded-full bg-amber-300 transition-[width] duration-300 ease-linear"
+              ></div>
+            </div>
+          </div>
+          <div
+            class="flex w-full max-w-xl items-baseline justify-between gap-6"
+          >
+            <p class="Loading-line max-w-md truncate text-xl text-stone-300">
+              {{this.props.module.line}}
+            </p>
+            <p
+              class="Loading-percent max-w-20 shrink-0 truncate text-xl text-amber-200"
+            >
+              {{this.props.module.percent}}%
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

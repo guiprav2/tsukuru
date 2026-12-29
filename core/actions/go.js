@@ -1,7 +1,7 @@
 // Leads to another room: params { to, at: [x, y], dir, sfx, door, walk }. `to` is a room, or a list of [condition, room],
 // of which the first that holds counts. `door` is the name of a thing that's put in its state "Open" first, and `walk`
 // how many px the hero walks into it.
-import { holds } from '../../helpers/room-extras.js';
+import { holds } from '../../helpers/room_extras.js';
 
 export default async s => {
   let { to, at, dir, sfx, door, walk = 26, locked } = s.params;

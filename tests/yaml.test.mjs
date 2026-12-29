@@ -15,5 +15,5 @@ test('the top of a file is enough for its name', () => assert.deepEqual(headOf('
 test('only .yaml goes in the fixed folders', () => {
   assert.equal(problemWith('rooms/a.yaml'), ''), assert.equal(problemWith('rooms/town/a.yaml'), ''), assert.equal(problemWith('art/a.png'), ''), assert.equal(problemWith('models/.keep'), '');
   for (let bad of ['rooms/a.png', 'rooms/a.json', 'rooms', '', '/a', 'a//b', '../a', 'a/../b', 'a:b', ' a']) assert.notEqual(problemWith(bad), '', bad);
-  assert.equal(withEnding('rooms/a'), 'rooms/a.yaml'), assert.equal(withEnding('zones/a.json'), 'zones/a.yaml'), assert.equal(withEnding('art/a'), 'art/a'), assert.equal(slug("Elder's Cottage & Shrine"), 'elders-cottage-shrine');
+  assert.equal(withEnding('rooms/a'), 'rooms/a.yaml'), assert.equal(withEnding('zones/a.json'), 'zones/a.yaml'), assert.equal(withEnding('art/a'), 'art/a'), assert.equal(slug("Elder's Cottage & Shrine"), 'elders_cottage_shrine');
 });

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { KINDS, LIVING, Pace, cleanEffect } from '../helpers/ambience.js';
 import { rgbOf, shakeAt, shakes, shownOn, sourceOf, weightOf } from '../helpers/living.js';
-import { packRoom, unpackRoom } from '../helpers/room-file.js';
+import { packRoom, unpackRoom } from '../helpers/room_file.js';
 import { outline, settle, viewOf } from '../helpers/view.js';
 
 let room = { cols: 10, rows: 10, tile: 48, view: 'isometric', headroom: 96, footroom: 0, radius: 0 };

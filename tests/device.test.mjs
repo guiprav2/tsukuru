@@ -10,8 +10,8 @@ test('phones and tablets are mobile, computers are not', () => {
 });
 test('the editors and the title screen go to the landing page on a phone', async () => {
   let went = [], as = userAgent => Object.defineProperty(globalThis, 'navigator', { value: { userAgent, maxTouchPoints: 0 }, configurable: true });
-  Object.assign(globalThis, { window: globalThis, location: { pathname: '/zone-editor.html', search: '?file=zones/a.yaml' }, history: { replaceState: (a, b, url) => went.push(url) }, PopStateEvent: class { constructor(type) { this.type = type; } }, dispatchEvent: e => went.push(e.type) });
-  let { guard } = await import('../helpers/license.js'), { default: Title } = await import('../controllers/Title.js');
+  Object.assign(globalThis, { window: globalThis, location: { pathname: '/zone_editor.html', search: '?file=zones/a.yaml' }, history: { replaceState: (a, b, url) => went.push(url) }, PopStateEvent: class { constructor(type) { this.type = type; } }, dispatchEvent: e => went.push(e.type) });
+  let { guard } = await import('../helpers/license.js'), { default: Title } = await import('../controllers/title.js');
   as('Mozilla/5.0 (X11; Linux x86_64)'); assert.equal(await turnAway(), false); assert.deepEqual(went, []);
   as(phone); assert.equal(await guard(), false); assert.deepEqual(went.splice(0), ['/', 'popstate']);
   let t = new Title(); await t.actions.init(); assert.deepEqual(went.splice(0), ['/', 'popstate']); assert.equal(t._bridge, undefined);

@@ -1,4 +1,4 @@
-// Tokens are JWTs signed with ES256. Only this project has the private key. The editor has the public one (helpers/license-config.js), so it can check them offline.
+// Tokens are JWTs signed with ES256. Only this project has the private key. The editor has the public one (helpers/license_config.js), so it can check them offline.
 let ALG = { name: 'ECDSA', namedCurve: 'P-256' }, SIGN = { name: 'ECDSA', hash: 'SHA-256' };
 let encode = x => Buffer.from(typeof x === 'string' ? x : JSON.stringify(x)).toString('base64url'), decode = s => JSON.parse(Buffer.from(s, 'base64url').toString());
 export let ISSUER = 'tsukuru', AUDIENCE = 'tsukuru-editor';

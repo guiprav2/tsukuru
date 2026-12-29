@@ -7,7 +7,7 @@
 //          same spot of the picture, so moving it moves the camera, whatever that follows
 // Everything on the page goes by the same px of the room's picture as before, whatever the camera does. Only the canvas gets
 // bigger than the picture when it has to: see window.
-import { MAX, sizeOf } from './room-format.js';
+import { MAX, sizeOf } from './room_format.js';
 import { viewOf } from './view.js';
 
 export let USUAL = { yaw: 0, pitch: 30, fov: 0, scale: 1 };

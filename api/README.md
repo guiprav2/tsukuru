@@ -24,9 +24,9 @@ Refusals have `error` and a `message` for the user: `400 request`, `401 token` o
    CLOUDFLARE_API_TOKEN=...
    ```
 
-2. `node api/bin/licenses.mjs setup` makes the signing key and the database, and writes the public key to `helpers/license-config.js`. **Back up `~/.tsukuru/.env`**: with another signing key, every device has to enter its license key again, in an editor with the new public key.
+2. `node api/bin/licenses.mjs setup` makes the signing key and the database, and writes the public key to `helpers/license_config.js`. **Back up `~/.tsukuru/.env`**: with another signing key, every device has to enter its license key again, in an editor with the new public key.
 3. Make a second Netlify project with `api` as its base directory, and give it these environment variables from that file: `LICENSE_SIGNING_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` and `D1_DATABASE_ID`. Deploy it.
-4. Put its address in `API` in `helpers/license-config.js`, make yourself a key, and deploy the editor. From then on, keys are checked. Until then, any text works.
+4. Put its address in `API` in `helpers/license_config.js`, make yourself a key, and deploy the editor. From then on, keys are checked. Until then, any text works.
 
 ## Sell and support
 
@@ -43,7 +43,7 @@ A revoked or released device is refused at its next check. One that stays offlin
 
 ## Try it here
 
-`node api/bin/dev.mjs` runs the service with SQLite in memory, and prints what to put in `helpers/license-config.js` and a key. `node --test api/tests/*.mjs` tests it all.
+`node api/bin/dev.mjs` runs the service with SQLite in memory, and prints what to put in `helpers/license_config.js` and a key. `node --test api/tests/*.mjs` tests it all.
 
 ## Why Cloudflare D1
 

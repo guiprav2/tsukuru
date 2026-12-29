@@ -1,6 +1,6 @@
 // This device's license. The license key is exchanged for a token that's good for 30 days (api/README.md). The token is checked here, which works offline,
 // and then by the service, which also notes when the device was last used. Only a clear no from the service counts: if it can't be reached, the token is enough.
-import * as config from './license-config.js';
+import * as config from './license_config.js';
 import { get, remove, set } from './db.js';
 import { turnAway } from './device.js';
 import { isPane } from './pane.js';

@@ -1,16 +1,19 @@
 // Makes a project of what was made before there were projects, which stays where it was (helpers/db.js), so nothing can get lost here.
 // Each room is written alone, and the project only gets on the list at the end: if it stops in the middle, it starts over.
-import { get, keys, transact } from './db.js';
+import { get, keys, set, transact } from './db.js';
 import { swatchFiles } from './models.js';
 import { addProject, slug, writeFile, writeFiles, writeYaml, yamlBlob } from './projects.js';
-import { roomPath, roomYaml } from './room-store.js';
+import { roomPath, roomYaml } from './room_store.js';
 import { packZone } from './zone.js';
 import { zonePath } from './zones.js';
 
 let ID = 'first', at = { project: ID }, ENDS = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/svg+xml': 'svg', 'image/avif': 'avif', 'image/bmp': 'bmp' };
-let free = (taken, base, end = '') => { let out = base + end; for (let n = 2; taken.has(out.toLowerCase()); n++) out = `${base}-${n}${end}`; taken.add(out.toLowerCase()); return out; };
+let free = (taken, base, end = '') => { let out = base + end; for (let n = 2; taken.has(out.toLowerCase()); n++) out = `${base}_${n}${end}`; taken.add(out.toLowerCase()); return out; };
 
 export async function migrate() {
+  if (await get('migrated')) return null; // only once, or it would come back after the user deletes it
+  let old = await Promise.all([get('rooms'), get('paintings'), ...['model.', 'model-pictures.', 'swatch.', 'zone.'].map(keys)]);
+  if (!old.some(x => x && Object.keys(x).length)) return null;
   let missing = [], ids = new Set();
   for (let entry of (await get('rooms')) || []) {
     let saved = await get(`room.${entry.id}`);
@@ -35,7 +38,7 @@ export async function migrate() {
   for (let key of await keys('model.')) await writeYaml(`models/${key.slice(6)}.yaml`, await get(key), at);
   for (let key of await keys('model-pictures.')) {
     let id = key.slice(15), about = {}, files = {};
-    for (let [side, { blob, ...p }] of Object.entries((await get(key)) || {})) { let file = `media/models/guides/${id}-${side}.${ENDS[blob.type] || 'png'}`; files[file] = blob, about[side] = { ...p, file }; }
+    for (let [side, { blob, ...p }] of Object.entries((await get(key)) || {})) { let file = `media/models/guides/${id}_${side}.${ENDS[blob.type] || 'png'}`; files[file] = blob, about[side] = { ...p, file }; }
     if (Object.keys(about).length) await writeFiles({ ...files, [`media/models/guides/${id}.yaml`]: yamlBlob(about) }, at);
   }
   let swatches = await Promise.all((await keys('swatch.')).map(async k => [k.slice(7), (await get(k)).pixels]));
@@ -48,6 +51,6 @@ export async function migrate() {
   for (let key of await keys('zone.')) { let { version, name, ...rest } = await packZone(await get(key)); await writeYaml(zonePath(key.slice(5)), { version, name, ...rest }, at); }
 
   let now = Date.now(), entry = { id: ID, name: 'My game', made: now, opened: now, ...(missing.length && { missing }) };
-  await addProject(entry);
+  await addProject(entry), await set('migrated', true);
   return entry;
 }

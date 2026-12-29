@@ -41,13 +41,13 @@
         >
           <a
             href="index.html"
-            class="Icons-home w-14 h-14 flex items-center justify-center border-b border-black/50 hover:bg-black/90 shrink-0"
+            class="Icons-home flex items-center justify-center border-b border-black/50 hover:bg-black/90 shrink-0 w-16 h-16"
             title="Tsukuru"
-            ><img src="../media/logo-icon.png" class="w-8 h-8" alt="Tsukuru"
+            ><img src="../media/logo_icon.png" class="w-8 h-8" alt="Tsukuru"
           /></a>
           <button
             type="button"
-            class="outline-none nf border-b border-black/50 transition-all w-14 h-14 text-xl hover:bg-black/90 shrink-0 Icons-projects nf-fa-sitemap"
+            class="outline-none nf border-b border-black/50 transition-all text-xl hover:bg-black/90 shrink-0 Icons-projects nf-fa-sitemap w-16 h-16"
             title="Projects"
             aria-label="Projects"
             wf-onclick="post('editor.pickPanel', 'projects')"
@@ -56,43 +56,18 @@
           ></button>
           <button
             type="button"
-            class="outline-none nf border-b border-black/50 transition-all w-14 h-14 text-xl hover:bg-black/90 shrink-0 Icons-files nf-fa-folder"
+            class="outline-none nf border-b border-black/50 transition-all text-xl hover:bg-black/90 shrink-0 Icons-files nf-fa-folder w-16 h-16"
             title="Files"
             aria-label="Files"
             wf-onclick="post('editor.pickPanel', 'files')"
             wf-class="{{state.editor.panel === 'files' &amp;&amp; 'bg-black/90'}}"
             value=""
+            wf-if="state.editor.project"
           ></button>
+
           <button
             type="button"
-            class="outline-none nf border-b border-black/50 transition-all w-14 h-14 text-xl hover:bg-black/90 shrink-0 Icons-rooms nf-md-floor_plan"
-            title="New room"
-            aria-label="New room"
-            wf-onclick="post('editor.openList', 'rooms')"
-            wf-class="{{state.editor.page === 'room-builder' &amp;&amp; 'bg-black/90'}}"
-            value=""
-          ></button>
-          <button
-            type="button"
-            class="outline-none nf border-b border-black/50 transition-all w-14 h-14 text-xl hover:bg-black/90 shrink-0 Icons-models nf-md-cube_outline"
-            title="New 3D model"
-            aria-label="New 3D model"
-            wf-onclick="post('editor.openList', 'models')"
-            wf-class="{{state.editor.page === 'model-editor' &amp;&amp; 'bg-black/90'}}"
-            value=""
-          ></button>
-          <button
-            type="button"
-            class="outline-none nf border-b border-black/50 transition-all w-14 h-14 text-xl hover:bg-black/90 shrink-0 Icons-zones nf-md-airplane"
-            title="New flight zone"
-            aria-label="New flight zone"
-            wf-onclick="post('editor.openList', 'zones')"
-            wf-class="{{state.editor.page === 'zone-editor' &amp;&amp; 'bg-black/90'}}"
-            value=""
-          ></button>
-          <button
-            type="button"
-            class="outline-none nf border-b border-black/50 transition-all w-14 h-14 text-xl hover:bg-black/90 shrink-0 Icons-settings nf-md-dots_vertical_circle"
+            class="outline-none nf border-b border-black/50 transition-all text-xl hover:bg-black/90 shrink-0 Icons-settings nf-md-dots_vertical_circle w-16 h-16"
             title="Settings"
             aria-label="Settings"
             wf-onclick="post('editor.pickPanel', 'settings')"
@@ -104,6 +79,7 @@
         <aside
           class="Projects flex flex-col w-full md:w-80 shrink-0 border-r border-black/50 bg-[#091017] select-none"
           wf-if="state.editor.panel === 'projects'"
+          hidden=""
         >
           <div class="flex shrink-0">
             <button
@@ -182,14 +158,7 @@
             >
               Create
             </button>
-            <button
-              type="button"
-              class="Files-folder h-12 px-4 border-l border-black/30 bg-[#0071b2] hover:bg-[#008ad9] transition-colors outline-none nf nf-md-folder_plus"
-              title="New folder"
-              aria-label="New folder"
-              wf-onclick="post('editor.newFolder')"
-              value=""
-            ></button>
+
             <button
               type="button"
               class="Files-upload h-12 px-4 border-l border-black/30 bg-[#0071b2] hover:bg-[#008ad9] transition-colors outline-none nf nf-fa-upload"
@@ -206,7 +175,7 @@
             {{state.editor.project.name}}
           </div>
           <div
-            class="Files-list flex flex-col gap-0.5 px-2 pb-6 overflow-auto min-h-0 flex-1"
+            class="Files-list flex flex-col overflow-auto min-h-0 flex-1 gap-1 px-3 pb-10"
             wf-class="{{state.editor.drop === '/' &amp;&amp; 'bg-black/50'}}"
             wf-ondragover="post('editor.dragOver', event)"
             wf-ondragleave="state.editor.drop === '/' &amp;&amp; post('editor.dragEnd')"
@@ -214,7 +183,7 @@
           >
             <div class="Files-file" wf-map="x of state.editor.rows">
               <div
-                class="flex items-center rounded cursor-pointer hover:bg-[#0d1722] pl-1 pr-1 h-9 outline-none focus-visible:ring-1 ring-[#0071b2]"
+                class="flex items-center rounded cursor-pointer hover:bg-[#0d1722] outline-none focus-visible:ring-1 ring-[#0071b2] pl-2 pr-2 h-11"
                 role="button"
                 tabindex="0"
                 wf-class="{{x.pad}} {{(state.editor.file === x.path || state.editor.drop === x.path) &amp;&amp; 'bg-black/60 text-white'}}"
@@ -270,6 +239,7 @@
         <aside
           class="Settings flex flex-col gap-6 w-full md:w-80 shrink-0 border-r border-black/50 bg-[#091017] p-5 overflow-auto"
           wf-if="state.editor.panel === 'settings'"
+          hidden=""
         >
           <section class="flex flex-col gap-2">
             <h2 class="font-semibold">License</h2>
@@ -319,9 +289,9 @@
           </section>
         </aside>
 
-        <main class="Main flex-1 min-w-0 flex flex-col relative">
+        <main class="Main flex-1 flex flex-col relative min-w-0">
           <header
-            class="Bar flex items-center gap-1 h-12 px-3 border-b border-black/50 bg-[#091017] shrink-0 overflow-x-auto"
+            class="Bar flex items-center border-b border-black/50 bg-[#091017] shrink-0 overflow-x-auto gap-2 h-16 px-5"
           >
             <button
               type="button"
@@ -422,6 +392,7 @@
             class="Error flex items-center gap-3 px-4 py-2 bg-[#5c1a12] text-sm"
             role="alert"
             wf-if="state.editor.error"
+            hidden=""
           >
             <span class="flex-1">{{state.editor.error}}</span
             ><button
@@ -436,6 +407,7 @@
           <div
             class="Note px-4 py-1.5 bg-[#4a3208] text-sm"
             wf-if="state.editor.view === 'text' &amp;&amp; state.editor.note"
+            hidden=""
           >
             {{state.editor.note}}
           </div>
@@ -443,6 +415,7 @@
           <div
             class="Hex-bar flex flex-wrap items-center gap-2 px-3 py-2 border-b border-black/50 bg-[#091017]"
             wf-if="state.editor.view === 'hex' || state.editor.view === 'format'"
+            hidden=""
           >
             <div
               class="flex items-center gap-2"
@@ -581,6 +554,7 @@
             class="Error flex items-center gap-3 px-4 py-1.5 bg-[#5c1a12] text-sm"
             role="alert"
             wf-if="(state.editor.view === 'hex' || state.editor.view === 'format') &amp;&amp; state.hexEditor.error"
+            hidden=""
           >
             <span class="flex-1">{{state.hexEditor.error}}</span
             ><button
@@ -601,57 +575,45 @@
             ></div>
 
             <div
-              class="Welcome absolute inset-0 flex flex-col items-center justify-center gap-8 p-6 overflow-auto"
+              class="Welcome absolute inset-0 flex flex-col items-center justify-center gap-10 p-10 overflow-auto"
               wf-if="state.editor.ready &amp;&amp; !state.editor.view &amp;&amp; !state.editor.loading"
             >
               <img
-                src="../media/logo-light.png"
-                class="w-72 max-w-full"
+                src="../media/logo_light.png"
+                class="w-80 max-w-full"
                 alt="Tsukuru"
               />
               <div
-                class="grid sm:grid-cols-3 gap-4 max-w-3xl w-full"
+                class="flex flex-col items-center gap-6"
+                wf-if="!state.editor.project"
+              >
+                <p class="text-neutral-400 text-center">
+                  Create a project, or open one from the list on the left.
+                </p>
+                <div class="flex flex-wrap justify-center gap-4">
+                  <button
+                    type="button"
+                    class="Welcome-new h-12 px-8 rounded bg-[#0071b2] hover:bg-[#008ad9] outline-none focus-visible:ring-2 ring-white"
+                    wf-onclick="post('editor.newProject')"
+                    value=""
+                  >
+                    New project</button
+                  ><button
+                    type="button"
+                    class="Welcome-import h-12 px-8 rounded bg-white/10 hover:bg-white/20 outline-none focus-visible:ring-2 ring-white"
+                    wf-onclick="post('editor.loadProject')"
+                    value=""
+                  >
+                    Open a ZIP file
+                  </button>
+                </div>
+              </div>
+              <p
+                class="text-neutral-400 text-center max-w-md"
                 wf-if="state.editor.project"
               >
-                <button
-                  type="button"
-                  class="Welcome-rooms text-left rounded-lg border border-white/10 bg-[#091017] hover:border-[#008ad9] p-5 outline-none"
-                  wf-onclick="post('editor.openList', 'rooms')"
-                  value=""
-                >
-                  <span class="nf nf-md-floor_plan text-2xl"></span
-                  ><span class="block font-semibold mt-3">Rooms and mazes</span
-                  ><span class="block text-sm text-neutral-400 mt-1"
-                    >Seen from above, isometric or from inside</span
-                  >
-                </button>
-                <button
-                  type="button"
-                  class="Welcome-models text-left rounded-lg border border-white/10 bg-[#091017] hover:border-[#008ad9] p-5 outline-none"
-                  wf-onclick="post('editor.openList', 'models')"
-                  value=""
-                >
-                  <span class="nf nf-md-cube_outline text-2xl"></span
-                  ><span class="block font-semibold mt-3">3D models</span
-                  ><span class="block text-sm text-neutral-400 mt-1"
-                    >Furniture, machines, plants and buildings</span
-                  >
-                </button>
-                <button
-                  type="button"
-                  class="Welcome-zones text-left rounded-lg border border-white/10 bg-[#091017] hover:border-[#008ad9] p-5 outline-none"
-                  wf-onclick="post('editor.openList', 'zones')"
-                  value=""
-                >
-                  <span class="nf nf-md-airplane text-2xl"></span
-                  ><span class="block font-semibold mt-3">Flight zones</span
-                  ><span class="block text-sm text-neutral-400 mt-1"
-                    >Islands and coasts to fly over</span
-                  >
-                </button>
-              </div>
-              <p class="text-sm text-neutral-500" wf-if="state.editor.project">
-                Or pick a file on the left. Drop files there to add them.
+                Pick a file on the left, or press Create to make one. Files
+                dropped on the list are added to the project.
               </p>
             </div>
 
@@ -659,6 +621,7 @@
               class="Hex-side flex flex-col min-h-0 bg-[#091017] border-l border-black/50 h-1/2 lg:h-auto"
               wf-if="state.editor.view === 'hex' || state.editor.view === 'format'"
               wf-class="{{state.editor.view === 'format' ? 'flex-1' : 'w-full lg:w-[29rem] shrink-0'}}"
+              hidden=""
             >
               <div
                 class="flex shrink-0 border-b border-black/50"
@@ -835,6 +798,7 @@
               <div
                 class="Format flex-1 min-h-0 overflow-auto p-4 flex flex-col gap-5"
                 wf-if="state.hexEditor.side === 'format' &amp;&amp; state.hexEditor.format"
+                hidden=""
               >
                 <div class="flex flex-wrap items-end gap-3">
                   <label
@@ -1188,6 +1152,7 @@
           <div
             class="Loading absolute inset-x-0 bottom-0 flex justify-center p-4 pointer-events-none"
             wf-if="state.editor.loading"
+            hidden=""
           >
             <span
               class="px-4 py-2 rounded-full bg-[#0071b2] text-sm shadow-lg"
@@ -1198,9 +1163,245 @@
         </main>
 
         <div
+          class="Create fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-6"
+          wf-if="state.editor.making"
+          wf-onclick="post('editor.dismissCreate', event)"
+          hidden=""
+        >
+          <form
+            class="Create-box w-full max-w-lg max-h-full overflow-auto rounded-xl border border-white/10 bg-[#0b131c] shadow-2xl p-8 flex flex-col gap-6"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Create"
+            wf-onsubmit="event.preventDefault(), post('editor.make')"
+          >
+            <div class="flex items-center gap-4">
+              <h2 class="text-xl font-semibold">New</h2>
+              <select
+                class="Create-type h-10 px-3 rounded bg-black/50 border border-white/10 outline-none focus:border-[#0071b2]"
+                aria-label="What to create"
+                wf-value="state.editor.making.type"
+                value="file"
+              >
+                <option value="file" selected="">File</option>
+                <option value="folder">Folder</option></select
+              ><span
+                class="flex-1 min-w-0 truncate text-right text-neutral-400"
+                wf-if="state.editor.making.folder"
+                >in {{state.editor.making.folder}}/</span
+              >
+            </div>
+            <label class="flex flex-col gap-2"
+              ><span class="text-sm text-neutral-400">Name</span
+              ><span
+                class="flex items-center h-11 rounded bg-black/50 border border-white/10 focus-within:border-[#0071b2]"
+                ><input
+                  class="Create-name flex-1 min-w-0 h-full px-3 bg-transparent outline-none text-base"
+                  autocapitalize="off"
+                  autocomplete="off"
+                  spellcheck="false"
+                  wf-value="state.editor.making.name"
+                  wf-onattach="requestAnimationFrame(() =&gt; _1.focus())"
+                  value=""
+                /><span
+                  class="Create-ending pr-3 max-w-24 truncate text-neutral-400 select-none"
+                  wf-if="state.editor.making.ending()"
+                  >{{state.editor.making.ending()}}</span
+                ></span
+              ></label
+            >
+            <div
+              class="Create-room flex flex-col gap-4"
+              wf-if="state.editor.making.top() === 'rooms'"
+            >
+              <div class="flex gap-2">
+                <button
+                  type="button"
+                  class="flex-1 min-w-0 h-20 rounded-lg flex flex-col items-center justify-center gap-2 outline-none focus-visible:ring-2 ring-white"
+                  wf-map="v of state.editor.viewKinds"
+                  wf-class="{{state.editor.making.set.room.view === v.id ? 'bg-[#0071b2]' : 'bg-white/5 hover:bg-white/10'}}"
+                  wf-onclick="post('editor.pickKind', v.id)"
+                  value=""
+                >
+                  <i class="nf text-xl" wf-class="{{v.icon}}"></i
+                  ><span class="max-w-28 truncate text-sm">{{v.name}}</span>
+                </button>
+              </div>
+              <div class="flex gap-4">
+                <label
+                  class="flex-1 min-w-0 flex flex-col gap-2"
+                  wf-if="state.editor.making.set.room.view !== 'maze'"
+                  ><span class="text-sm text-neutral-400">Width</span
+                  ><input
+                    type="number"
+                    min="1"
+                    max="400"
+                    class="h-11 w-full px-3 rounded bg-black/50 border border-white/10 outline-none focus:border-[#0071b2] tabular-nums"
+                    wf-value="state.editor.making.set.room.cols"
+                    value="" /></label
+                ><label
+                  class="flex-1 min-w-0 flex flex-col gap-2"
+                  wf-if="state.editor.making.set.room.view === 'maze'"
+                  ><span class="text-sm text-neutral-400">Walls</span
+                  ><select
+                    class="h-11 w-full px-3 rounded bg-black/50 border border-white/10 outline-none focus:border-[#0071b2]"
+                    wf-value="state.editor.making.set.room.walls"
+                    value="6"
+                  >
+                    <option value="4">4</option>
+                    <option value="6" selected="">6</option>
+                    <option value="8">8</option>
+                  </select></label
+                ><label class="flex-1 min-w-0 flex flex-col gap-2"
+                  ><span class="text-sm text-neutral-400">Height</span
+                  ><input
+                    type="number"
+                    min="1"
+                    max="400"
+                    class="h-11 w-full px-3 rounded bg-black/50 border border-white/10 outline-none focus:border-[#0071b2] tabular-nums"
+                    wf-value="state.editor.making.set.room.rows"
+                    value="" /></label
+                ><label class="flex-1 min-w-0 flex flex-col gap-2"
+                  ><span class="text-sm text-neutral-400">Tile, px</span
+                  ><input
+                    type="number"
+                    min="8"
+                    max="128"
+                    class="h-11 w-full px-3 rounded bg-black/50 border border-white/10 outline-none focus:border-[#0071b2] tabular-nums"
+                    wf-value="state.editor.making.set.room.tile"
+                    value=""
+                /></label>
+              </div>
+              <div class="flex gap-4" wf-if="state.editor.making.set.room.view">
+                <label class="flex-1 min-w-0 flex flex-col gap-2"
+                  ><span class="text-sm text-neutral-400"
+                    >Space above the floor, px</span
+                  ><input
+                    type="number"
+                    min="0"
+                    max="800"
+                    class="h-11 w-full px-3 rounded bg-black/50 border border-white/10 outline-none focus:border-[#0071b2] tabular-nums"
+                    wf-value="state.editor.making.set.room.headroom"
+                    value="" /></label
+                ><label
+                  class="flex-1 min-w-0 flex flex-col gap-2"
+                  wf-if="state.editor.making.set.room.view === 'isometric'"
+                  ><span class="text-sm text-neutral-400"
+                    >Corner radius, px</span
+                  ><input
+                    type="number"
+                    min="0"
+                    max="3200"
+                    class="h-11 w-full px-3 rounded bg-black/50 border border-white/10 outline-none focus:border-[#0071b2] tabular-nums"
+                    wf-value="state.editor.making.set.room.radius"
+                    value=""
+                /></label>
+              </div>
+              <p class="text-sm text-neutral-500">
+                None of this can be changed later.
+              </p>
+            </div>
+            <div
+              class="Create-model flex flex-col gap-3"
+              wf-if="state.editor.making.top() === 'models'"
+            >
+              <p class="text-sm text-neutral-400">
+                The box it should fit in, in px
+              </p>
+              <div class="flex gap-4">
+                <label class="flex-1 min-w-0 flex flex-col gap-2"
+                  ><span class="text-sm text-neutral-400">Width</span
+                  ><input
+                    type="number"
+                    min="1"
+                    max="800"
+                    class="h-11 w-full px-3 rounded bg-black/50 border border-white/10 outline-none focus:border-[#0071b2] tabular-nums"
+                    wf-value="state.editor.making.set.model.w"
+                    value="" /></label
+                ><label class="flex-1 min-w-0 flex flex-col gap-2"
+                  ><span class="text-sm text-neutral-400">Depth</span
+                  ><input
+                    type="number"
+                    min="1"
+                    max="800"
+                    class="h-11 w-full px-3 rounded bg-black/50 border border-white/10 outline-none focus:border-[#0071b2] tabular-nums"
+                    wf-value="state.editor.making.set.model.d"
+                    value="" /></label
+                ><label class="flex-1 min-w-0 flex flex-col gap-2"
+                  ><span class="text-sm text-neutral-400">Height</span
+                  ><input
+                    type="number"
+                    min="1"
+                    max="800"
+                    class="h-11 w-full px-3 rounded bg-black/50 border border-white/10 outline-none focus:border-[#0071b2] tabular-nums"
+                    wf-value="state.editor.making.set.model.h"
+                    value=""
+                /></label>
+              </div>
+            </div>
+            <div
+              class="Create-zone flex flex-col gap-4"
+              wf-if="state.editor.making.top() === 'zones'"
+            >
+              <label class="flex flex-col gap-2"
+                ><span class="text-sm text-neutral-400">Tiles a side</span
+                ><input
+                  type="number"
+                  min="32"
+                  max="1024"
+                  class="h-11 w-full px-3 rounded bg-black/50 border border-white/10 outline-none focus:border-[#0071b2] tabular-nums"
+                  wf-value="state.editor.making.set.zone.size"
+                  value="" /></label
+              ><button
+                type="button"
+                class="flex items-center gap-4 rounded-lg bg-white/5 hover:bg-white/10 px-4 py-3 text-left outline-none focus-visible:ring-2 ring-white"
+                wf-onclick="post('editor.toggleCells')"
+                value=""
+              >
+                <i
+                  class="nf text-xl"
+                  wf-class="{{state.editor.making.set.zone.cells ? 'nf-fa-toggle_on' : 'nf-fa-toggle_off'}}"
+                ></i
+                ><span
+                  ><b class="block font-semibold">Made of cells</b
+                  ><span class="text-sm text-neutral-400"
+                    >Land in squares of 16 tiles. Without them, you shape it
+                    freely</span
+                  ></span
+                >
+              </button>
+            </div>
+            <p
+              class="Create-wrong text-sm text-[#ff9d7a]"
+              role="alert"
+              wf-if="state.editor.making.wrong"
+            >
+              {{state.editor.making.wrong}}
+            </p>
+            <div class="flex justify-end gap-3">
+              <button
+                type="button"
+                class="h-11 px-6 rounded bg-white/10 hover:bg-white/20 outline-none focus-visible:ring-2 ring-white"
+                wf-onclick="post('editor.dismissCreate')"
+                value=""
+              >
+                Cancel</button
+              ><button
+                type="submit"
+                class="Create-ok h-11 px-8 rounded bg-[#0071b2] hover:bg-[#008ad9] disabled:opacity-50 outline-none focus-visible:ring-2 ring-white"
+                wf-disabled="!state.editor.making.name.trim() || state.editor.making.busy"
+                value=""
+              >
+                Create
+              </button>
+            </div>
+          </form>
+        </div>
+        <div
           class="Ask fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
           wf-if="state.editor.dialog"
           wf-onclick="post('editor.dismissDialog', event)"
+          hidden=""
         >
           <form
             class="Ask-box w-full max-w-md rounded-lg border border-white/10 bg-[#0b131c] shadow-2xl p-6 flex flex-col gap-4"

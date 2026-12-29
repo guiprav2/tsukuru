@@ -1,0 +1,94 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>tsu_dialog.html</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1"
+    />
+    <script>
+      // rootPrefix is the project's base URL, so the runtime loads from pages at any depth.
+      window.rootPrefix = /^\/(files|preview)\//.test(location.pathname)
+        ? location.pathname.split('/').slice(0, 4).join('/')
+        : '/';
+      for (let [src, module] of [
+        ['webfoundry/ifdesigner.js', true],
+        ['webfoundry/head.js', false],
+      ]) {
+        let s = document.createElement('script');
+        s.src = rootPrefix.replace(/\/$/, '') + '/' + src;
+        module ? (s.type = 'module') : (s.async = false);
+        document.head.append(s);
+      }
+    </script>
+  </head>
+  <body
+    class="flex flex-col [&amp;&gt;div:first-child]:flex-1 min-h-screen"
+    style="display: none"
+  >
+    <div>
+      <div
+        id="TsuDialog"
+        class="Dialog-screen absolute inset-0 z-10 flex cursor-pointer flex-col items-center justify-end gap-2 px-4 pb-[3vh] text-white select-none"
+        wf-class="{{this.props.module.fontClass}}"
+        wf-onclick="post('engine.call', this.props.module, 'go')"
+      >
+        <div
+          wf-if="this.props.module.choosing"
+          class="flex w-full max-w-5xl justify-end"
+        >
+          <div
+            class="Dialog-choices flex max-h-[50vh] min-w-56 flex-col overflow-y-auto border-solid border-[16px] [border-image-source:url('../media/window/classic.png')] [border-image-slice:16_fill] [border-image-repeat:stretch] [text-shadow:0_2px_2px_rgba(0,0,0,0.7)]"
+          >
+            <button
+              wf-map="c of this.props.module.choices"
+              type="button"
+              class="Dialog-choice max-w-xl cursor-pointer truncate rounded px-3 py-1 text-left text-[clamp(17px,2.9vh,32px)] leading-tight outline-none"
+              wf-class="{{c === this.props.module.menu.item ? 'bg-white/15 text-amber-200' : ''}}"
+              wf-onclick="(event.stopPropagation(), post('engine.call', this.props.module, 'pick', this.props.module.choices.indexOf(c)))"
+              wf-onmouseenter="post('engine.call', this.props.module, 'point', this.props.module.choices.indexOf(c))"
+              value=""
+            >
+              {{c.label}}
+            </button>
+          </div>
+        </div>
+        <div
+          class="Dialog-box flex h-[clamp(150px,27vh,300px)] w-full max-w-5xl gap-5 border-solid border-[16px] [border-image-source:url('../media/window/classic.png')] [border-image-slice:16_fill] [border-image-repeat:stretch] [text-shadow:0_2px_2px_rgba(0,0,0,0.7)]"
+          wf-class="{{this.props.module.engine.fontClass(this.props.module.line.font)}}"
+        >
+          <img
+            wf-if="this.props.module.line.portrait"
+            wf-src="this.props.module.line.portrait"
+            alt=""
+            class="Dialog-portrait aspect-square h-full shrink-0 rounded object-cover"
+          />
+          <div class="relative flex min-w-0 flex-1 flex-col gap-1 px-1">
+            <div
+              wf-if="this.props.module.line.name"
+              class="Dialog-name max-w-md shrink-0 truncate text-[clamp(17px,2.9vh,32px)] text-amber-300"
+            >
+              {{this.props.module.line.name}}
+            </div>
+            <p
+              class="Dialog-text max-h-full overflow-hidden text-[clamp(17px,3vh,34px)] leading-snug"
+            >
+              <span class="whitespace-pre-line"
+                >{{this.props.module.shown}}</span
+              ><span class="invisible whitespace-pre-line"
+                >{{this.props.module.rest}}</span
+              >
+            </p>
+            <div
+              wf-if="this.props.module.done &amp;&amp; !this.props.module.choosing"
+              class="Dialog-more absolute right-1 bottom-0 animate-bounce text-amber-300"
+            >
+              ▼
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

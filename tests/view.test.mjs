@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { areaOfPerson, areaOfThing, arrange, baseOf, bounds, compare, cutOf, floorCut, groundAt, groundOf, heightAt, heightsOf, outline, pictureOf, pieceOf, placeOf, placesOf, settle, sides, storeysOf, swell, tileTops, viewOf, within } from '../helpers/view.js';
-import { packRoom, unpackRoom } from '../helpers/room-file.js';
-import { wrongFrame } from '../helpers/room-format.js';
+import { packRoom, unpackRoom } from '../helpers/room_file.js';
+import { wrongFrame } from '../helpers/room_format.js';
 import { overlap, slide } from '../helpers/collision.js';
 
 let room = { cols: 10, rows: 6, tile: 32, view: 'isometric', headroom: 96 }, iso = viewOf(room), flat = viewOf({ cols: 10, rows: 6 });

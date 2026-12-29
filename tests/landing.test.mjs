@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 let seers = []; globalThis.window = globalThis; globalThis.wfProjectUrl = p => '/preview/tab/game/' + p;
 globalThis.IntersectionObserver = class { constructor(f) { this.f = f; seers.push(this); } observe() {} unobserve() {} };
-let { default: Landing } = await import('../controllers/Landing.js');
+let { default: Landing } = await import('../controllers/landing.js');
 let video = () => { let on = {}, last = { addEventListener: (k, f) => { on.last = f; } }; return { on, last, paused: true, loads: 0, poster: '../media/a.jpg', getAttribute() { return this.poster; }, setAttribute(k, v) { this.poster = v; }, querySelector: () => last, addEventListener() {}, load() { this.loads++; }, play() { this.paused = false; return Promise.resolve(); }, pause() { this.paused = true; } }; };
 test('videos load near the viewport, play in it and pause outside', () => {
   let c = new Landing(), el = video(); c.actions.watch(el); let [near, seen] = seers, tell = (o, isIntersecting) => o.f([{ target: el, isIntersecting }]);

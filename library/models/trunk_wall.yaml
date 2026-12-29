@@ -1,0 +1,71 @@
+name: Trunk wall
+size: [647, 170, 790]
+outline: 0
+soft: 0.5
+cutaway: 1
+parts:
+  - {name: Trunk left, type: model, at: [-215, 84, 0], model: old_trunk, size: 1.05}
+  - {name: Trunk middle, type: model, at: [-20, 74, 0], rotate: [0, 0, 160], model: old_trunk, size: 1}
+  - {name: Trunk right, type: model, at: [195, 88, 0], rotate: [0, 0, 200], model: old_trunk, size: 1.12}
+  - name: Trunks behind
+    type: model
+    at: [-118, 48, 0]
+    rotate: [0, 0, 60]
+    model: old_trunk
+    size: 0.8
+    repeat: [{row: [3, [118, -6, 0]]}]
+  - name: Bushes
+    type: model
+    at: [0, 112, 0]
+    model: my_bush
+    size: 1
+    repeat: [{scatter: 9, size: [600, 50, 0], scale: [0.6, 1.25], turn: 360, tilt: 0, apart: 62, seed: 5}]
+  - name: "Thicket, back"
+    type: model
+    at: [0, 30, -8]
+    model: forest_greens
+    size: 1
+    state: Thicket
+    repeat: [{scatter: 18, size: [500, 8, 560], scale: [0.9, 1.25], turn: 16, tilt: 10, apart: 115, seed: 4}]
+  - name: "Thicket, foot"
+    type: model
+    at: [0, 44, -10]
+    model: forest_greens
+    size: 1
+    state: Thicket
+    repeat: [{scatter: 7, size: [600, 40, 0], scale: [0.5, 0.85], turn: 50, tilt: 10, apart: 90, seed: 7}]
+  - name: Hanging branches
+    type: model
+    at: [0, 66, 800]
+    model: forest_greens
+    size: 1
+    state: Branch
+    repeat: [{scatter: 11, size: [560, 110, 60], scale: [0.9, 1.3], turn: 70, tilt: 10, apart: 110, seed: 3}]
+  - name: Young trees
+    type: model
+    at: [0, 88, 0]
+    model: forest_greens
+    size: 1
+    state: Young tree
+    repeat: [{scatter: 3, size: [560, 40, 0], scale: [0.9, 1.3], turn: 90, tilt: 5, apart: 150, seed: 2}]
+  - name: Ferns
+    type: model
+    at: [0, 124, 0]
+    model: forest_greens
+    size: 1
+    state: Fern
+    repeat: [{scatter: 7, size: [600, 50, 0], scale: [0.7, 1.2], turn: 360, tilt: 6, apart: 75, seed: 8}]
+  - name: Grass
+    type: model
+    at: [0, 138, 0]
+    model: forest_greens
+    size: 1
+    state: Grass
+    repeat: [{scatter: 12, size: [620, 60, 0], scale: [0.6, 1.2], turn: 360, tilt: 6, apart: 42, seed: 9}]
+  - name: Solid thicket
+    type: model
+    at: [-216, 28, -6]
+    model: forest_greens
+    size: 1
+    state: Thicket
+    repeat: [{row: [4, [144, 1.2, 0]]}, {row: [5, [0, -6, 140]]}]

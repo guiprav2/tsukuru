@@ -1,13 +1,15 @@
 // Game projects and their files, in this browser's IndexedDB: a list of { id, name, made, opened }, and the files, each a Blob by its project
 // and path, such as rooms/village.yaml. Folders are only there through what's in them; an empty one has a file .keep.
 //   rooms/, zones/, models/   always there, with only .yaml files in them, in any folders: what the editors make
+//   media/                    always there too, with files of any kind: textures, pictures, sounds, music. Rooms' images are in media/rooms/<room>/,
+//                             and models' paintings in media/models/ (helpers/models.js)
 //   anything else             up to whoever makes the game
-// Files that go with those are in media/: rooms' images in media/rooms/<room>/, models' paintings in media/models/ (helpers/models.js)
 import { dump, load } from './yaml.js';
 
 let NAME = 'tsukuru-projects', VERSION = 1, opening = null;
 
-export let FIXED = ['rooms', 'zones', 'models'];
+export let FIXED = ['rooms', 'zones', 'models', 'media'], YAML = ['rooms', 'zones', 'models']; // folders that are always there, and those of them with only .yaml files
+export let isYaml = path => path.includes('/') && YAML.includes(path.split('/')[0]);
 export let isFixed = path => FIXED.includes(path.replace(/\/$/, ''));
 export let topOf = path => path.split('/')[0];
 export let nameOf = path => path.replace(/\/$/, '').split('/').at(-1);
@@ -21,14 +23,14 @@ export function problemWith(path) {
   if (/[\\:*?"<>|\x00-\x1f]/.test(path)) return 'Names can\'t have \\ : * ? " < > | in them.';
   if (path.split('/').some(p => !p.trim() || p !== p.trim() || p === '.' || p === '..')) return "That isn't a path in the project.";
   if (FIXED.includes(path)) return `${path} is a folder.`;
-  if (FIXED.includes(topOf(path)) && !/\.yaml$/.test(path) && nameOf(path) !== '.keep') return `Only .yaml files go in ${topOf(path)}/. Put other files in another folder, such as media/.`;
+  if (YAML.includes(topOf(path)) && !/\.yaml$/.test(path) && nameOf(path) !== '.keep') return `Only .yaml files go in ${topOf(path)}/. Put other files in another folder, such as media/.`;
   return '';
 }
 let fine = path => { let wrong = problemWith(path); if (wrong) throw new Error(wrong); return path; };
 // With the ending that files there must have
-export let withEnding = path => (FIXED.includes(topOf(path)) && path.includes('/') && !/\.yaml$/i.test(path) && nameOf(path) !== '.keep' ? path.replace(/\.(json|yml)$/i, '') + '.yaml' : path.replace(/\.yaml$/i, '.yaml'));
+export let withEnding = path => (isYaml(path) && !/\.yaml$/i.test(path) && nameOf(path) !== '.keep' ? path.replace(/\.(json|yml)$/i, '') + '.yaml' : path.replace(/\.yaml$/i, '.yaml'));
 // A name for a file, from what something is called
-export let slug = (name, or = 'untitled') => name.toLowerCase().normalize('NFKD').replace(/['’\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}_]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 60) || or;
+export let slug = (name, or = 'untitled') => name.toLowerCase().normalize('NFKD').replace(/['’\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '').slice(0, 60) || or;
 
 let open = () => (opening ||= new Promise((resolve, reject) => {
   let req = indexedDB.open(NAME, VERSION);
@@ -74,22 +76,25 @@ export async function createProject(name, files = {}) {
 }
 export async function renameProject(id, name) { let entry = (await listProjects()).find(p => p.id === id); if (entry && name?.trim()) await putProject({ ...entry, name: name.trim().slice(0, 80) }); }
 export async function deleteProject(id) {
+  if (id === 'first') await (await import('./db.js')).set('migrated', true); // made from what was there before projects, by helpers/migrate.js
   await transact(['projects', 'files'], 'readwrite', s => { s('files').delete(within(id)); s('projects').delete(id); });
   if (chosen === id) chosen = null;
   tell({ projects: true });
 }
 
-// The project that this page works on: the one in its address, or else the one that was opened last
-let chosen = null, ready = null;
+// The project that this page works on: the one in its address, or else the one that was opened last. The page of the editor calls onlyAsked, and has
+// none open until the user picks one
+let chosen = null, ready = null, strict = false;
+export let onlyAsked = () => { strict = true; };
 export async function currentProject() {
   if (chosen) return chosen;
   await firstProject();
   let list = await listProjects(), asked = globalThis.location && new URLSearchParams(location.search).get('project');
-  chosen = (list.find(p => p.id === asked) || list.toSorted((a, b) => b.opened - a.opened)[0])?.id || null;
+  chosen = (list.find(p => p.id === asked) || (!strict && list.toSorted((a, b) => b.opened - a.opened)[0]))?.id || null;
   if (!chosen) throw new Error('No project is open. Open one in the editor.');
   return chosen;
 }
-// The first time, makes a project of what was made before there were any, or an empty one
+// The first time, makes a project of what was made before there were any, if there's something
 export let firstProject = () => (ready ||= (async () => {
   let make = async () => { if (!(await listProjects()).length) await (await import('./migrate.js')).migrate(); };
   await (navigator.locks ? navigator.locks.request(`${NAME}.first`, make) : make());
@@ -126,7 +131,7 @@ export let writeFile = (path, data, opts) => writeFiles({ [path]: data }, opts);
 // A path that isn't taken: village.yaml, village-2.yaml, ... taken: more that are
 export async function freePath(path, { taken = [], ...opts } = {}) {
   let all = new Set([...(await listFiles(folderOf(path), opts)), ...taken]), [, base, end] = /^(.*?)(\.[^./]+)?$/.exec(path), out = path;
-  for (let n = 2; all.has(out); n++) out = `${base}-${n}${end || ''}`;
+  for (let n = 2; all.has(out); n++) out = `${base}_${n}${end || ''}`;
   return out;
 }
 

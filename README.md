@@ -4,7 +4,7 @@ A game editor and engine for the browser, for 2D, isometric and 3D games, that p
 
 Tsukuru is proprietary software by Vessel Software. See [`LICENSE`](LICENSE) for what each edition allows. Games made with it belong to whoever makes them.
 
-[![Siona standing on the red carpet of a small isometric chapel, among pews, pillars and candles](media/screenshots/chapel-demo.jpg)](https://codepen.io/editor/guiprav2/pen/01a2b5e9-d689-7318-9e5f-e03dd7c19011?orientation=left&panel=false&show=preview)
+[![Siona standing on the red carpet of a small isometric chapel, among pews, pillars and candles](media/screenshots/chapel_demo.jpg)](https://codepen.io/editor/guiprav2/pen/01a2b5e9-d689-7318-9e5f-e03dd7c19011?orientation=left&panel=false&show=preview)
 
 **[Walk around the chapel on CodePen](https://codepen.io/editor/guiprav2/pen/01a2b5e9-d689-7318-9e5f-e03dd7c19011?orientation=left&panel=false&show=preview)**: click the map, then use the arrow keys or WASD. M turns the music off and on. The demo is plain HTML, CSS and JavaScript, separate from the engine, and its source is in [`codepen/`](codepen).
 

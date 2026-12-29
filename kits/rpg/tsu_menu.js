@@ -3,7 +3,7 @@
 import Module from '../../core/module.js';
 import Menu from '../../core/menu.js';
 import { items, stats } from './index.js';
-import { holds } from '../../helpers/room-extras.js';
+import { holds } from '../../helpers/room_extras.js';
 
 export default class RpgMenu extends Module {
   at = 'main'; // or 'items'

@@ -1,4 +1,4 @@
-// Mazes: rooms with view 'maze' (helpers/room-format.js), whose content repeats. No page or graphics here, so a game can use the same.
+// Mazes: rooms with view 'maze' (helpers/room_format.js), whose content repeats. No page or graphics here, so a game can use the same.
 //   { sides: 4, 6 or 8 walls, radius: px from a room's middle to its walls, wide: px of an opening on the plan, look: one of LOOKS,
 //     ground: the painting around it all, types: [...], rooms: [...], start: { room, yaw } }
 // A type is a subroom, and whatever it has is in every room of it. It has all that other rooms of the builder have:

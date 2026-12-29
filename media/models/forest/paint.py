@@ -1,4 +1,4 @@
-"""Paints the forest's textures for helpers/maze-view.js, leaf by leaf: python3 paint.py [name ...]
+"""Paints the forest's textures for helpers/maze_view.js, leaf by leaf: python3 paint.py [name ...]
 They go in media/mazes/forest/. Any of them can be replaced by a better painting of the same name and layout."""
 import sys, math, numpy as np
 from pathlib import Path

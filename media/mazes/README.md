@@ -19,5 +19,5 @@ The stairs and chests don't do anything in a game yet.
 
 * `forest/paint.py` paints the textures beside it, leaf by leaf: `python3 paint.py [name...]`. Paintings with the same names and sizes can replace them.
 * `helpers/maze.js`: the data, geometry, changes and walking. `helpers/mazes.js`: where mazes are kept.
-* `helpers/maze-kit.js`: the shapes. `helpers/maze-view.js`: the drawing (WebGL 2). `helpers/maze-plan.js`: the plans.
-* `controllers/MazeEditor.js`: the page. `helpers/maze-harness.js`: the same through the bridge.
+* `helpers/maze-kit.js`: the shapes. `helpers/maze_view.js`: the drawing (WebGL 2). `helpers/maze_plan.js`: the plans.
+* `controllers/MazeEditor.js`: the page. `helpers/maze_harness.js`: the same through the bridge.

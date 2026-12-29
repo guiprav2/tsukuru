@@ -80,7 +80,7 @@ test('wreckage takes the place of all else in a model, and is not how it usually
 
 test("everything in the project's zone can be blown up, and each has its own fire", async () => {
   let fs = await import('node:fs'), { cleanModel, glowsOf, inState, statesOf } = await import('../helpers/model.js'), { unpackZone } = await import('../helpers/zone.js'), read = file => load(fs.readFileSync(new URL(`../library/${file}`, import.meta.url), 'utf8'));
-  let zone = await unpackZone(read('zones/twin-forts.yaml'));
+  let zone = await unpackZone(read('zones/twin_forts.yaml'));
   for (let id of new Set(zone.objects.map(o => o.model))) {
     let model = cleanModel(read(`models/${id}.yaml`));
     assert.ok(statesOf(model).includes('Destroyed'), id);
@@ -134,7 +134,7 @@ test('every way that two kinds of ground can meet has its painting', async () =>
 });
 
 test('the view loads, and its shaders have no words that are reserved', async () => {
-  await import('../helpers/zone-view.js');
-  let { readFile } = await import('node:fs/promises'), code = await readFile(new URL('../helpers/zone-view.js', import.meta.url), 'utf8');
+  await import('../helpers/zone_view.js');
+  let { readFile } = await import('node:fs/promises'), code = await readFile(new URL('../helpers/zone_view.js', import.meta.url), 'utf8');
   assert.equal(code.match(/\b(?:float|int|uint|bool|[iu]?vec[234])\s+(?:long|short|double|half|fixed|input|output|filter|sample|patch|active|common)\b/), null);
 });

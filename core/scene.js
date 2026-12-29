@@ -7,8 +7,8 @@ import { footOf, passes, slide, solidMap, standAt } from '../helpers/collision.j
 import { load, urlOf } from '../helpers/data.js';
 import { Living, mountLiving, mountRising, shakeAt, shakes, shownOn, sourceOf, trace } from '../helpers/living.js';
 import { keepPicture } from '../helpers/pictures.js';
-import { holds } from '../helpers/room-extras.js';
-import { upgradeRoom } from '../helpers/room-format.js';
+import { holds } from '../helpers/room_extras.js';
+import { upgradeRoom } from '../helpers/room_format.js';
 import { areaOfPerson, areaOfThing, arrange, baseOf, bounds, cutOf, FADE, floorCut, groundOf, outline, pictureOf, placeOf, placesOf, settle, startOf, swell, viewOf } from '../helpers/view.js';
 import { slug } from '../helpers/tips.js';
 

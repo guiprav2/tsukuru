@@ -2,10 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { install } from './fake-idb.mjs';
+import { install } from './fake_idb.mjs';
 install();
-globalThis.location = { search: '', pathname: '/room-builder.html' };
-let db = await import('../helpers/db.js'), files = await import('../helpers/projects.js'), rooms = await import('../helpers/room-store.js'), { load } = await import('../helpers/yaml.js');
+globalThis.location = { search: '', pathname: '/room_builder.html' };
+let db = await import('../helpers/db.js'), files = await import('../helpers/projects.js'), rooms = await import('../helpers/room_store.js'), { load } = await import('../helpers/yaml.js');
 let png = new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' });
 
 test('what was made before there were projects goes into one', async () => {
@@ -13,23 +13,23 @@ test('what was made before there were projects goes into one', async () => {
   await db.set('rooms', [{ id: 'r1', name: 'Town Square', cols: 20, rows: 15, tile: 32 }, { id: 'r2', name: 'town square', cols: 20, rows: 15, tile: 32 }]);
   await db.set('room.r1', saved), await db.set('room.r2', { ...saved, images: [] });
   for (let k of ['tsukuru.room.r1.image', 'tsukuru.room.r1.image.k2']) await db.transact(['images'], 'readwrite', s => s('images').put(png, k));
-  await db.set('model.my-bush', { name: 'My bush', size: [10, 10, 10], parts: [] });
-  await db.set('paintings', { 'sheets/my-bush': ['#112233', 1.5] }), await db.set('painting.sheets/my-bush', new Blob(['x'], { type: 'image/webp' }));
+  await db.set('model.my_bush', { name: 'My bush', size: [10, 10, 10], parts: [] });
+  await db.set('paintings', { 'sheets/my_bush': ['#112233', 1.5] }), await db.set('painting.sheets/my_bush', new Blob(['x'], { type: 'image/webp' }));
 
   await files.currentProject();
   let [project] = await files.listProjects();
   assert.deepEqual([project.name, project.missing], ['My game', undefined]);
-  assert.deepEqual(await files.listFiles(), ['media/models/paintings.yaml', 'media/models/sheets/my-bush.webp', 'media/rooms/town-square/A b.png', 'media/rooms/town-square/Old.png', 'models/my-bush.yaml', 'rooms/town-square-2.yaml', 'rooms/town-square.yaml']);
-  assert.deepEqual((await rooms.listRooms())[1], { id: 'town-square', name: 'Town Square', cols: 20, rows: 15, tile: 32 });
-  let json = await rooms.readRoom('town-square');
-  assert.deepEqual(json.layers, saved.layers), assert.deepEqual(json.look, saved.look), assert.equal(json.images[1].file, 'media/rooms/town-square/A b.png');
+  assert.deepEqual(await files.listFiles(), ['media/models/paintings.yaml', 'media/models/sheets/my_bush.webp', 'media/rooms/town_square/A b.png', 'media/rooms/town_square/Old.png', 'models/my_bush.yaml', 'rooms/town_square.yaml', 'rooms/town_square_2.yaml']);
+  assert.deepEqual((await rooms.listRooms())[0], { id: 'town_square', name: 'Town Square', cols: 20, rows: 15, tile: 32 });
+  let json = await rooms.readRoom('town_square');
+  assert.deepEqual(json.layers, saved.layers), assert.deepEqual(json.look, saved.look), assert.equal(json.images[1].file, 'media/rooms/town_square/A b.png');
   assert.equal((await db.get('rooms')).length, 2, 'the old ones are still there');
 });
 
 test("rooms' files open checked, and save the same again", async () => {
-  let { cleanRoom } = await import('../helpers/room-file.js'), json = await rooms.readRoom('town-square'), room = await cleanRoom(json, ['green-500', 'red-500'], files.readFile);
-  assert.equal(room.images.length, 2), assert.equal(room.images[0].path, 'media/rooms/town-square/Old.png'), assert.deepEqual(room.solid, ['red-500']);
-  await rooms.deleteRoom('town-square');
+  let { cleanRoom } = await import('../helpers/room_file.js'), json = await rooms.readRoom('town_square'), room = await cleanRoom(json, ['green-500', 'red-500'], files.readFile);
+  assert.equal(room.images.length, 2), assert.equal(room.images[0].path, 'media/rooms/town_square/Old.png'), assert.deepEqual(room.solid, ['red-500']);
+  await rooms.deleteRoom('town_square');
   assert.equal((await files.listFiles('media/rooms')).length, 0);
   await assert.rejects(cleanRoom({ ...json, layers: [{ id: 1, rects: [{ x: -5, y: 0, w: 1, h: 1, color: 'green-500' }] }] }, ['green-500'], () => null), /tiles can't be right/);
 });
@@ -41,9 +41,9 @@ test('files move, folders stay when they get empty, and fixed ones always', asyn
   await files.removeFile('pics/a.png'), await files.removeFile('pics/deep/');
   assert.deepEqual(await files.listFiles('pics'), ['pics/.keep']);
   await assert.rejects(files.removeFile('rooms/'), /always there/), await assert.rejects(files.moveFile('models/', 'x/'), /always there/);
-  await assert.rejects(files.writeFile('rooms/a.png', png), /Only .yaml/), await assert.rejects(files.moveFile('models/my-bush.yaml', 'rooms/town-square-2.yaml'), /already/);
+  await assert.rejects(files.writeFile('rooms/a.png', png), /Only .yaml/), await assert.rejects(files.moveFile('models/my_bush.yaml', 'rooms/town_square_2.yaml'), /already/);
   await files.writeFile('x', '1'); await assert.rejects(files.moveFile('nope', 'y'), /no nope/);
-  assert.equal(await files.freePath('models/my-bush.yaml'), 'models/my-bush-2.yaml');
+  assert.equal(await files.freePath('models/my_bush.yaml'), 'models/my_bush_2.yaml');
 });
 
 test('projects are apart from each other', async () => {
@@ -51,6 +51,11 @@ test('projects are apart from each other', async () => {
   assert.deepEqual(await files.listFiles('', { project: b.id }), ['notes.txt']);
   await files.useProject(b.id), assert.deepEqual(await files.listFiles(), ['notes.txt']);
   await files.deleteProject(b.id), assert.equal(await files.currentProject(), a);
+});
+
+test('what was there before projects comes back only once', async () => {
+  let { migrate } = await import('../helpers/migrate.js');
+  assert.equal(await migrate(), null), await files.deleteProject('first'), assert.equal(await migrate(), null), assert.deepEqual(await files.listProjects(), []);
 });
 
 test('every model and zone that comes with Tsukuru is there', async () => {

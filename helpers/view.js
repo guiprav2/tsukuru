@@ -2,7 +2,7 @@
 // rectangles, characters, what's solid and what's touched are all on it. Seen top-down, the picture is the same thing.
 // In an isometric room the floor is turned by 45° and pressed to half its height, so a tile is a diamond twice as wide
 // as it's high, with x going down to the right and y down to the left. Images, effects and the camera go by the picture.
-import { sizeOf, isIso } from './room-format.js';
+import { sizeOf, isIso } from './room_format.js';
 
 let HALF = Math.SQRT1_2;
 let FLAT = { down: [0, 1], right: [1, 0], up: [0, -1], left: [-1, 0] };

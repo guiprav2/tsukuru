@@ -1,5 +1,5 @@
 // The fonts of games' text. A family is a name as in Google Fonts, such as "Pirata One", or Sonetto Regular, the
-// project's own (controllers/Fonts.js), which is what there is without one. The config's `font` is a game's default.
+// project's own (controllers/fonts.js), which is what there is without one. The config's `font` is a game's default.
 let OWN = /^sonetto([ _-]?regular)?$/i, NAME = /^[\p{L}\p{N}][\p{L}\p{N} _-]*$/u;
 let byDefault = null; // the running game's
 

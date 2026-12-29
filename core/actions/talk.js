@@ -1,6 +1,6 @@
 // Someone talks. params.pages is a list of { when?, who?, text (or a list of texts), set?, sfx?, font? }, and the first whose
 // condition holds is the one said. set turns a flag on after it.
-import { holds } from '../../helpers/room-extras.js';
+import { holds } from '../../helpers/room_extras.js';
 
 export default async s => {
   let page = [].concat(s.params.pages || s.params).find(p => holds(p.when, s.flags));

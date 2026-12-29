@@ -46,9 +46,9 @@ let now = Math.floor(Date.now() / 1000), day = t => new Date(t * 1000).toISOStri
 async function setup() {
   for (let name of ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN']) if (!env[name]) fail(`Put ${name}=... in ~/.tsukuru/.env first. See api/README.md`);
   if (!env.LICENSE_SIGNING_KEY) keep('LICENSE_SIGNING_KEY', (await newKeys()).secret), console.log('Made the signing key, in ~/.tsukuru/.env. Keep a copy of that file somewhere safe');
-  let { publicKey } = await tokensWith(env.LICENSE_SIGNING_KEY), config = path.join(root, 'helpers/license-config.js'), was = fs.readFileSync(config, 'utf8');
+  let { publicKey } = await tokensWith(env.LICENSE_SIGNING_KEY), config = path.join(root, 'helpers/license_config.js'), was = fs.readFileSync(config, 'utf8');
   fs.writeFileSync(config, was.replace(/export let PUBLIC_KEY = .*;/, `export let PUBLIC_KEY = ${JSON.stringify(publicKey)};`));
-  console.log('Wrote its public half to helpers/license-config.js');
+  console.log('Wrote its public half to helpers/license_config.js');
   if (!env.D1_DATABASE_ID) {
     let res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/d1/database`, { method: 'POST', headers: { Authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'tsukuru-licenses' }) });
     let body = await res.json();

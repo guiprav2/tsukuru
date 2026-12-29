@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // node api/bin/dev.mjs [file.db] [--port 8832]
 //   The license service on this computer, for trying things out: with SQLite in a file or, without one, in memory and with a key to use.
-//   Its signing key is a new one each time. For the editor to use it, put the API and PUBLIC_KEY that it prints in helpers/license-config.js.
+//   Its signing key is a new one each time. For the editor to use it, put the API and PUBLIC_KEY that it prints in helpers/license_config.js.
 import fs from 'node:fs';
 import http from 'node:http';
 import { sqlite } from '../lib/db.mjs';

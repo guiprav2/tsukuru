@@ -35,7 +35,7 @@
 // turned and tube can be uneven: 0 to 1, how far they are from round, and a tube can have a taper: how thick its end is, as a share of its start.
 // Swatches with a slash in their name are paintings, such as 'forest/bark': pictures of any size, instead of squares of 64 px. At scale 1, one is 64 px wide too. '.../water' moves in mazes.
 // on: { 'y+': [x, y, w, h], ... } has sides of a box, beam, cut or skin show exactly that area of the painting that `faces` gives them, in shares of its
-//     width and height. scale, shift and quarter don't count there. See helpers/model-sheet.js, which paints all sides of a model on one sheet.
+//     width and height. scale, shift and quarter don't count there. See helpers/model_sheet.js, which paints all sides of a model on one sheet.
 // bright: 0 to 2, for a part that's darker or lighter than its light makes it, such as deep inside a cave.
 //     open: 1 leaves it open, as a sheet: the points go from one edge to the other, which a painting covers once, and it repeats along the sections.
 //   card: a cutout, which is a painting that's cut out along its edges, such as leaves, a banner or a chain: size [w, h]. count: how many stand across each other (3), hang: 1 if

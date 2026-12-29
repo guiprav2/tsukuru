@@ -20,6 +20,15 @@ hearFiles(what => what.files && changed(what.files));
 // Whether some of these files change models or how they're painted
 export let touchModels = files => files.some(p => modelIdOf(p) || (p.startsWith(ART) && !p.startsWith(`${ART}guides/`)));
 
+// Its files had hyphens in their names once, and projects from then still say those
+let nowCalled = name => name.replaceAll('-', '_'), fromLibrary = id => libraryYaml(`models/${nowCalled(id)}.yaml`);
+// The same for the paintings of a project's own models, unless it has one of that name
+let repaint = async model => {
+  let mine, now = async name => { if (!isPainting(name) || !name.includes('-')) return name; mine ||= (await readYaml(PAINTINGS)) || {}; return mine[name] ? name : nowCalled(name); };
+  let all = async list => { for (let p of list || []) { if (p.swatch) p.swatch = await now(p.swatch); for (let k in p.faces) p.faces[k] = await now(p.faces[k]); await all(p.parts); } };
+  await all(model?.parts);
+  return model;
+};
 let ofLibrary = () => once('list', () => libraryYaml('models.yaml').catch(() => []));
 
 // { id, own: whether it's a file of this project, project: whether it comes with Tsukuru }
@@ -30,7 +39,7 @@ export async function listModels() {
 // An id that isn't taken, from a name
 export async function newModelId(name, folder = '') { return modelIdOf(await freePath(modelPath((folder && folder + '/') + slug(name, 'model')), { taken: (await ofLibrary()).map(modelPath) })); }
 // Models can have others in them, which load along: first those farthest in. made: those ready so far, within: the ids of all that are in each
-let made = new Map(), within = new Map(), rawOf = id => once(`raw.${id}`, async () => isModelName(id) ? (await readYaml(modelPath(id))) || (await libraryYaml(`models/${id}.yaml`)) : null);
+let made = new Map(), within = new Map(), rawOf = id => once(`raw.${id}`, async () => isModelName(id) ? (await repaint(await readYaml(modelPath(id)))) || fromLibrary(id) : null);
 let forget = id => { for (let x of [id, ...[...within].filter(([, all]) => all.has(id)).map(([x]) => x)]) made.delete(x), kept.delete(`model.${x}`); kept.delete(`raw.${id}`); };
 export let loadModel = id => once(`model.${id}`, async () => {
   let visit = async (x, chain) => {
@@ -67,7 +76,7 @@ export async function loadPictures(id) {
 }
 export async function savePictures(id, pictures) {
   let was = (await readYaml(guides(id) + END)) || {}, out = Object.fromEntries(Object.values(was).map(p => [p.file, null])), about = {};
-  for (let [side, { blob, ...p }] of Object.entries(pictures)) { let file = `${guides(id)}-${side}.${{ 'image/jpeg': 'jpg', 'image/webp': 'webp' }[blob.type] || 'png'}`; out[file] = blob, about[side] = { ...p, file }; }
+  for (let [side, { blob, ...p }] of Object.entries(pictures)) { let file = `${guides(id)}_${side}.${{ 'image/jpeg': 'jpg', 'image/webp': 'webp' }[blob.type] || 'png'}`; out[file] = blob, about[side] = { ...p, file }; }
   if (Object.keys(was).length || Object.keys(about).length) await writeFiles({ ...out, [guides(id) + END]: Object.keys(about).length ? yamlBlob(about) : null });
 }
 

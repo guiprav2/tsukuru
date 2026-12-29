@@ -16,7 +16,7 @@ export async function listZones() {
   return [...new Set([...Object.keys(listed), ...own])].sort().map(id => ({ id, name: String((own.includes(id) && names[id]) || listed[id] || id), own: own.includes(id), project: id in listed }));
 }
 export async function newZoneId(name, folder = '') { return zoneIdOf(await freePath(zonePath((folder && folder + '/') + slug(name, 'zone')), { taken: Object.keys(await libraryYaml('zones.yaml').catch(() => ({}))).map(zonePath) })); }
-export async function loadZone(id) { return unpackZone((await readYaml(zonePath(id))) || (await libraryYaml(`zones/${id}.yaml`))); }
+export async function loadZone(id) { return unpackZone((await readYaml(zonePath(id))) || (await libraryYaml(`zones/${id.replaceAll('-', '_')}.yaml`))); }
 export async function saveZone(id, zone) { let { version, name, ...rest } = await packZone(zone); await writeYaml(zonePath(id), { version, name, ...rest }); }
 // Back to the one that comes with Tsukuru, if there is one
 export let deleteZone = id => removeFile(zonePath(id));

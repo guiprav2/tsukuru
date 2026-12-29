@@ -1,4 +1,4 @@
-// Flight zones: maps far too big for a room, seen from the air (controllers/ZoneEditor.js, helpers/zone-view.js). Mostly a flat sea,
+// Flight zones: maps far too big for a room, seen from the air (controllers/zone_editor.js, helpers/zone_view.js). Mostly a flat sea,
 // with land as a height map, flat pieces such as runways laid on it, and 3D models (helpers/model.js) standing on it.
 //
 // A zone is { name, size: tiles a side, repeat, sky, view, camera, heights, ground, pieces, objects, plants }.
@@ -251,7 +251,7 @@ export function cleanZone(z) {
   return { name: text(z.name || 'Zone', 'The name'), size: z.size, repeat: z.repeat !== false, sky: SKIES.includes(z.sky) ? z.sky : 'day', ...(typeof z.jet === 'string' && z.jet !== JET && isModelName(z.jet) && { jet: z.jet }), view: clamp(Math.round(Number(z.view) || 260), 40, 380), ...(z.cells && { cells: cleanCells(z.cells, z.size) }), camera: cleanCamera(z.camera, z.size), heights: z.heights, ground: z.ground, pieces: z.pieces, objects, plants };
 }
 export let CEILING = 14000;
-export let JET = 'mig-31'; // the model that flies in zones that don't name another one, as `jet`
+export let JET = 'mig_31'; // the model that flies in zones that don't name another one, as `jet`
 export function cleanCamera(c = {}, size = 500) {
   let all = size * TILE, n = (key, a, b, or) => { let v = Number(c?.[key]); return Math.round((Number.isFinite(v) ? clamp(v, a, b) : or) * 100) / 100; }, angle = key => { let v = Number(c?.[key]); return Number.isFinite(v) ? Math.round((wrap(v + 180, 360) - 180) * 100) / 100 : 0; };
   return { x: n('x', -1e7, 1e7, all / 2), y: n('y', -1e7, 1e7, all / 2), z: n('z', -DEEP * -1, CEILING, 2000), yaw: angle('yaw'), pitch: angle('pitch'), roll: angle('roll'), fov: n('fov', 20, 110, 60) };

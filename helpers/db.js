@@ -1,11 +1,11 @@
 // Everything the browser keeps for a project is here, in IndexedDB: 'images' has rooms' image files, and 'kv' any other
 // values, by key. Nothing goes in localStorage.
-import { TILE, upgradeRoom } from './room-format.js';
+import { TILE, upgradeRoom } from './room_format.js';
 
 let NAME = 'tsukuru', VERSION = 3, STORES = ['images', 'kv'];
 let opening = null;
 
-// Version 3 has all rooms in pixels (helpers/room-format.js). It's one transaction with the new version itself, so either
+// Version 3 has all rooms in pixels (helpers/room_format.js). It's one transaction with the new version itself, so either
 // every room is converted or nothing changes, and pages from before it can't open the storage any more. A room that
 // doesn't come out in whole pixels stays as it was.
 function toPixels(kv) {

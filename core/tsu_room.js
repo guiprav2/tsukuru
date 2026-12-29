@@ -1,6 +1,6 @@
 // Plays the rooms that the room builder makes, from game/rooms/<id>/room.yaml. Props: { room, at: [x, y, up], dir }.
 // up is only needed under a bridge, and is how high the hero is there (0 is the floor).
-// What rectangles and characters do is in their onaction, ontouch and onlook (helpers/room-extras.js): paths of modules
+// What rectangles and characters do is in their onaction, ontouch and onlook (helpers/room_extras.js): paths of modules
 // that export a function, called with a script (core/script.js). A room's `game` can have:
 //   title     shown when the hero comes in
 //   font      the title's, if not the game's
@@ -11,7 +11,7 @@
 import Module from './module.js';
 import Scene from './scene.js';
 import { makeScript } from './script.js';
-import { holds } from '../helpers/room-extras.js';
+import { holds } from '../helpers/room_extras.js';
 
 let WALK = 128, RUN = 215; // px a second
 let REACH = 22, NEAR = 34; // px from the hero's feet to where they reach, and how close to that someone has to be
