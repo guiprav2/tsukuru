@@ -578,7 +578,10 @@ other/issues.js edit <id>
 * **Data is YAML**, never JSON (`helpers/yaml.js`: `load`, `dump`). `wf.uiconfig.json` and `webfoundry/*.json` belong to Webfoundry and stay.
 * The editors have no lists of what there is: with nothing open, they only show how to make something new. The file tree is the list. Its last folder, "Library", has what comes with Tsukuru, and changing any of that puts a copy in the project.
 * A room's images are in `media/rooms/<room>/`, models' paintings in `media/models/`. What comes with Tsukuru, whatever project is open, is in the folder `library/` (`helpers/library.js`).
-* **The three editors are pages of their own, in a frame** (`helpers/pane.js`). They still work alone. `goTo` and `openFile` go from one to another, with or without the frame. Never set `location` for that.
+* **There's one page, `pages/editor.html`**, and all but its windows is in it: a title bar, the open file's toolbar, a row of panels, and a status bar. Rooms, zones and models have controllers of their own, whose toolbar, canvas and side panels show while one is open. Windows (Create, questions) are components, shown with `_window` in `controllers/editor.js`.
+  * Panels have a fixed width (`w-96 shrink-0`), and so have the toolbars' items. If they don't fit, as in edit mode, the row or the toolbar scrolls sideways. Never squeeze or wrap them. Menus in a toolbar are `fixed` with `[position-anchor:...]`, or it would cut them off.
+  * `helpers/pane.js` is between the page and those controllers: `listenToShell` says that one is there, `goTo` and `openFile` go to another file, `sayOpen` says what's open, and `isFront` whether keys are for it. Never set `location` for that. They all stay loaded, so whatever they keep has to follow a change of project (`forgetModels`), and listeners for models need `own: true` in `hearFiles`.
+  * On the bridge, the newest that's open answers (`startBridge`): a room's operations are only there while it's open, not while one of its models is. `room.back` goes back to it. Its undo steps end when it's left.
 * On the bridge, the page that shows answers: `projects.list`, `project.create`, `files.list`, `file.open`, `file.read`, `file.write`, `file.move`, ... are there in every editor (`helpers/files_harness.js`), beside its own operations. Use `file.move` to rename, so that what uses a model follows.
 * Browsers don't redraw pages in background tabs or hidden frames, so `helpers/bridge.js` does it while an operation runs. Operations there are slower.
 * **Phones and tablets** only get the landing page: `turnAway` in `helpers/device.js` sends them there from the title screen, and from every page that calls `guard` (`helpers/license.js`). New editors' pages have to call it too.
@@ -590,7 +593,7 @@ other/issues.js edit <id>
 
 ## 🧱 Tsukuru: room builder bridge
 
-An outside program can do everything a user can in the open room builder (`pages/room_builder.html`). Operations live in `helpers/room_harness.js`: when you add a user feature, add its operation there too, and the other way around: whatever an operation does, the user must be able to do by hand on the page.
+An outside program can do everything a user can in the editor while a room is open. Operations live in `helpers/room_harness.js`: when you add a user feature, add its operation there too, and the other way around: whatever an operation does, the user must be able to do by hand on the page.
 
 * `node bin/bridge.mjs` starts the bridge (`127.0.0.1:8830`, local only, no dependencies). The page looks for it every few seconds from `localhost` and Webfoundry's preview, never from a deployed site, and the newest page answers. Never let the bridge accept the Origin `null` or websites: see `trusted` in `bin/bridge.mjs`.
 * `node bin/tsukuru.mjs ops` lists the operations. `node bin/tsukuru.mjs tiles.fill '{"x":0,"y":224,"w":416,"h":32,"color":"yellow-500"}'` runs one; `-` reads the args from stdin. Images go in with `image.add --file house.png`, and files come out with `--out`, e.g. `export.cutout --out house.png`.
@@ -635,7 +638,7 @@ An outside program can do everything a user can in the open room builder (`pages
   * Paint the bare floor first, and its machines separately, to be scaled into their boxes. With both in one picture, the number of tiles and the objects' places come out wrong. Boxes can't move to fit a painting here, because all sides share them.
   * A bare floor is easiest to have painted as a square, from straight above. `mapkit.py floor` lays that down as the room's floor picture, exactly in place.
   * Things that aren't boxes need a shape of their own, not only a painting, or they look like painted cardboard while the view turns: a **3D model** (`select.model {"model": "pump", "facing": 1}`), which shows in 3D in place of the box. The box still blocks characters.
-  * **The model editor** (`pages/model_editor.html`) makes them by hand: "Make model" on a selected box in the room builder opens it, with the box as a guide and the paintings around it to trace. `controllers/model_editor.js` has the page's actions, `helpers/model_edit.js` what they do to models, without a page, and `helpers/model_harness.js` the same operations for the bridge. While that page is open, `ops` lists those: `part.add`, `part.set`, `part.repeat`, `swatch.paint`, `swatch.add`, `view.picture {"painting": true}`, ... `select.editModel` in the room builder goes there, and `room.back` comes back.
+  * **The model editor** (in `pages/editor.html`, for files in `models/`) makes them by hand: "Make model" on a selected box in the room builder opens it, with the box as a guide and the paintings around it to trace. `controllers/model_editor.js` has the page's actions, `helpers/model_edit.js` what they do to models, without a page, and `helpers/model_harness.js` the same operations for the bridge. While that page is open, `ops` lists those: `part.add`, `part.set`, `part.repeat`, `swatch.paint`, `swatch.add`, `view.picture {"painting": true}`, ... `select.editModel` in the room builder goes there, and `room.back` comes back.
     * What's made there is in the open project, as `models/<name>.yaml`, and counts before the models that come with Tsukuru, in `library/`. To add one to those, `model.export --out library/models/<name>.yaml`, and add its name to `library/models.yaml`. Room ZIPs don't have their models yet, but projects' ZIPs do.
     * Where a model replaces something painted, the painting needs it painted out, or it shows on the floor behind the model. On a tiled floor, clean spots of the same painting, moved by whole tiles, fill it.
     * Clear paintings of light streaks and soot too, since they turn with the floor, and of whatever hangs over from other boxes.
@@ -677,14 +680,14 @@ An outside program can do everything a user can in the open room builder (`pages
 * `room.export --out x.zip` and `room.import --file x.zip` move whole rooms (`helpers/room_file.js`). Importing always adds a new room. When rooms get a new kind of data, add it there too, and to its checks. Export a room before any big change to it.
 * `view.zoom` and `view.scroll` change what the user sees, not the room (`helpers/camera.js`). At 2x, `[data-room]` has a CSS scale, so divide mouse positions by `state.zoom`.
 * `curl 'localhost:8830/events?since=<ms>'` says what's been happening on the page.
-* Test with `TSUKURU_BRIDGE_PORT=8831` and `room_builder.html?bridgePort=8831`, so that a test page doesn't take over from the user's. Browsers driven by automation don't connect without `bridgePort`.
+* Test with `TSUKURU_BRIDGE_PORT=8831` and `editor.html?bridgePort=8831`, so that a test page doesn't take over from the user's. Browsers driven by automation don't connect without `bridgePort`.
 * Every change to a room goes through `_save()` in `controllers/room_builder.js`, which makes the undo steps. Rectangles never change in place: replace them, and the list they're in.
 
 ---
 
 ## 🛩️ Tsukuru: flight zones
 
-`pages/zone_editor.html` makes big maps to fly over: a height map of sea and islands, with models on it, seen from anywhere. It opens for files in `zones/`, or with `zones.open` from the room builder. `media/zones/README.md` says what was decided and why, and which file has what: read it first.
+Files in `zones/` open as big maps to fly over: a height map of sea and islands, with models on it, seen from anywhere. `media/zones/README.md` says what was decided and why, and which file has what: read it first.
 
 * A page's operations are only there while it's open. `ops` lists those of zones: `land.island`, `land.level`, `runway.lay`, `road.lay`, `plants.sow`, `object.add`, `view.picture`, ... As in the room builder, whatever an operation does can be done by hand on the page, and the other way around.
 * Things, plants, brushes and the camera are in px, pieces and level areas in tiles of 128 px. `turn` is in degrees, clockwise from above. A model's front (y+) faces south at 0, and the camera looks north at `yaw` 0.

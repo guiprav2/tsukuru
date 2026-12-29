@@ -1,15 +1,15 @@
-// The editor of whole games: projects and their files on the left, and on the right, what opens each file. Rooms, models and zones have editors with pages
-// of their own, shown in a frame (helpers/pane.js). Everything else opens here: text, pictures and sounds, and bytes (controllers/hex_editor.js).
+// The editor of whole games: projects and their files on the left, and on the right, what opens each file. Rooms,
+// zones and models have controllers of their own, whose parts of the page show while one is open (helpers/pane.js). Everything else opens here: text, pictures and sounds, and bytes (controllers/hex_editor.js).
 import { startBridge, stopBridge } from '../helpers/bridge.js';
 import { get, remove, set } from '../helpers/db.js';
-import { fileOps } from '../helpers/files_harness.js';
+import { CREATE, fileOps } from '../helpers/files_harness.js';
 import { hexOps } from '../helpers/hex_harness.js';
 import { forget, guard } from '../helpers/license.js';
-import { PAGES } from '../helpers/pane.js';
+import { PAGES, partGone, partOf, setShell } from '../helpers/pane.js';
 import { newFile, settings } from '../helpers/new_file.js';
 import { FIXED, YAML, createProject, currentProject, deleteProject, extOf, folderOf, freePath, hearFiles, firstProject, isFixed, isText, isYaml, listFiles, listProjects, makeFolder, moveFile, nameOf, onlyAsked, problemWith, readFile, removeFile, renameProject, topOf, typeOf, useProject, withEnding, writeFile, writeFiles, yamlBlob } from '../helpers/projects.js';
 import { libraryBlob } from '../helpers/library.js';
-import { followModels, listModels } from '../helpers/models.js';
+import { followModels, forgetModels, listModels } from '../helpers/models.js';
 import { textEditor } from '../helpers/text_editor.js';
 import * as tips from '../helpers/tips.js';
 import { load } from '../helpers/yaml.js';
@@ -22,21 +22,22 @@ let kindOf = path => ({ rooms: 'room', models: 'model', zones: 'zone' })[path.in
 let LIBRARY = '~library', readAny = async path => (await readFile(path)) || (PAGES[topOf(path)] ? libraryBlob(path).catch(() => null) : null); // what comes with Tsukuru, unless the project has its own
 let wait = ms => new Promise(done => setTimeout(done, ms)), sizeText = n => (n < 1000 ? `${n} bytes` : n < 1e6 ? `${(n / 1e3).toFixed(1)} KB` : `${(n / 1e6).toFixed(1)} MB`);
 let VIEWS = [['', 'Top-down', 'nf-fa-square_o'], ['isometric', 'Isometric', 'nf-fa-cube'], ['maze', 'Maze', 'nf-fa-sitemap']].map(([id, name, icon]) => ({ id, name, icon }));
+// Whether a ZIP has a room in it, as the room builder saves them
+let isRoom = async file => { try { return [...(await unzip(file)).keys()].some(name => /^room\.(yaml|json)$/.test(name)); } catch { return false; } };
 let tell = message => { throw new Error(message); };
 
 export default class Editor {
   state = {
     ready: false, projects: [], project: null, panel: 'projects', making: null, viewKinds: VIEWS, rows: [], file: '', view: '', views: [], page: '', loading: '', error: '', note: '', dialog: null, drop: '',
     saving: false, about: '', license: '', storage: '', zoom: 1, media: '', connected: false,
-    pageName: () => ({ 'room_builder': 'New room', 'model_editor': 'New model', 'zone_editor': 'New flight zone' })[this.state.page] || '',
+    savingNow: () => ['editor', 'roomBuilder', 'zoneEditor', 'modelEditor', 'hexEditor'].some(k => rawctrls[k]?.state.saving),
     isOpen: path => this._open.has(path),
   };
 
   _open = new Set(YAML); // folders
   _row = new Map(); // the same row for a path each time, or the list would be made again
   _back = [];
-  _asked = new Map(); // what the frame was asked, by number
-  _asks = 0;
+  _folder = ''; // where new files go
   _queue = Promise.resolve(); // files open one after the other
 
   // --- Projects and files
@@ -71,50 +72,46 @@ export default class Editor {
   async _try(fn) { try { this.state.error = ''; return await fn(); } catch (err) { this._failed(err); } }
   async _usage() { let { usage = 0 } = (await navigator.storage?.estimate?.()) || {}; this.state.storage = sizeText(usage); }
 
-  // --- The frame with one of the big editors
-  _message = ev => {
-    let { data } = ev;
-    if (!this._frame || ev.source !== this._frame.contentWindow || ev.origin !== location.origin || !data?.tsukuru) return;
-    if (data.ready) { this._ready?.(); return; }
-    if (data.did !== undefined) { let ask = this._asked.get(data.did); this._asked.delete(data.did); return void (data.error ? ask?.reject(new Error(data.error)) : ask?.resolve()); }
-    if (data.open !== undefined) { if (!this._going && this.state.view === 'editor') this._now(data.open); return; }
-    if (data.project) return void this.actions.pickProject(data.project);
-    if (data.back && this._back.length) return void this.actions.goBack();
-    if ('go' in data) { let file = data.file; file ? this.actions.open(file, data.as) : this.actions.openList(Object.keys(PAGES).find(k => PAGES[k] === data.go) || 'rooms'); }
+  // --- The parts for rooms, zones and models
+  _shell = {
+    front: () => (this.state.making || this.state.dialog ? '' : this.state.view === 'editor' ? this.state.page : ''),
+    folder: () => this._folder,
+    go: ({ page, file, back, as }) => { if (back && this._back.length) return this.actions.goBack(); return file ? this.actions.open(file, as) : this.actions.openList(Object.keys(PAGES).find(k => PAGES[k] === page) || 'rooms'); },
+    project: id => this.actions.pickProject(id),
+    create: a => this._create(a),
+    opened: (page, file) => { if (this._going) return; if (page === this.state.page && this.state.view === 'editor') this._now(file); },
   };
-  _askFrame(ask, more = {}) {
-    if (!this._frame) return Promise.resolve();
-    let id = ++this._asks;
-    return new Promise((resolve, reject) => {
-      let late = setTimeout(() => { this._asked.delete(id); reject(new Error("The editor in the frame doesn't answer. Reload the page if this stays.")); }, 30000), end = fn => x => { clearTimeout(late); fn(x); };
-      this._asked.set(id, { resolve: end(resolve), reject: end(reject) });
-      this._frame.contentWindow.postMessage({ tsukuru: true, ask, id, ...more }, location.origin);
-    });
-  }
-  _dropFrame() { this._frame?.remove(); this._frame = null; this.state.page = ''; for (let { reject } of this._asked.values()) reject(new Error('It was closed')); this._asked.clear(); }
-  async _showPage(page, file, folder = '') {
-    if (this._frame && this.state.page === page) { this._frame.contentWindow.focus(); return this._askFrame('open', { file, folder }); }
-    this._dropFrame();
-    let q = new URLSearchParams(location.search), now = new URLSearchParams({ project: this.state.project.id, embed: 1, ...(file && { file }), ...(folder && { folder }), ...(q.get('bridgePort') && { bridgePort: q.get('bridgePort') }) });
-    let host = await this._host(), frame = (this._frame = Object.assign(document.createElement('iframe'), { className: 'Editor-frame absolute inset-0 w-full h-full border-0', src: `${location.pathname.replace(/[^/]*$/, '')}${page}.html?${now}`, allow: 'clipboard-read; clipboard-write; fullscreen' }));
+  async _askPart(fn) { if (this.state.view === 'editor' && this.state.page) await fn(await partOf(this.state.page)); }
+  async _showPart(page, file) {
+    let was = this.state.page;
     this.state.page = page;
-    let ready = new Promise(done => (this._ready = done));
-    host.append(frame);
-    await Promise.race([ready, wait(30000).then(() => this._frame === frame && tell("The editor didn't load. Reload the page to try again."))]);
-    if (this._frame === frame) frame.contentWindow.focus();
+    d.update();
+    let part = await partOf(page);
+    if (file || was) await part.open(file);
+  }
+  // Closes what the part has open, and takes it off the page
+  async _dropPart() {
+    let { page } = this.state;
+    if (!page) return;
+    await (await partOf(page)).open('');
+    this.state.page = '', d.update();
+    await partGone(page);
   }
   async _host() { d.update(); for (let i = 0; i < 40 && !this._paneHost?.isConnected; i++) await wait(25); return this._paneHost || tell("The page isn't ready"); }
 
   // --- What's open
   _now(file) {
     this.state.file = file;
+    this._address(file);
+    for (let f = folderOf(file); f; f = folderOf(f)) this._open.add(f);
+    this._look();
+    d.update();
+  }
+  _address(file) {
     let q = new URLSearchParams(location.search);
     file ? q.set('file', file) : q.delete('file');
     this.state.project ? q.set('project', this.state.project.id) : q.delete('project');
     history.replaceState(null, '', `${location.pathname}?${q}`);
-    for (let f = folderOf(file); f; f = folderOf(f)) this._open.add(f);
-    this._look();
-    d.update();
   }
   // Saves whatever is open and lets go of it, before something else opens or the file moves
   async _leave({ page = '' } = {}) {
@@ -122,7 +119,7 @@ export default class Editor {
     if (this.state.view === 'text' && this._text) { await this._saveText(); this._text.close(); this._text = null; }
     if (['hex', 'format'].includes(this.state.view)) await this._hex.leave();
     if (this._mediaUrl) URL.revokeObjectURL(this._mediaUrl), (this._mediaUrl = '');
-    if (this._frame) { await this._askFrame('flush'); if (page !== this.state.page) this._dropFrame(); }
+    if (this.state.page) { await (await partOf(this.state.page)).flush(); if (page !== this.state.page) await this._dropPart(); }
     Object.assign(this.state, { view: '', media: '', about: '' });
   }
   get _hex() { return rawctrls.hexEditor; }
@@ -146,7 +143,7 @@ export default class Editor {
         await this._leave({ page });
         Object.assign(this.state, { view, views, about: sizeText(blob.size) });
         this._now(path);
-        if (view === 'editor') await this._showPage(page, path);
+        if (view === 'editor') await this._showPart(page, path);
         else if (view === 'text') {
           let whole = await (await readAny(path)).text(), host = await this._host();
           this._written = whole;
@@ -193,34 +190,37 @@ export default class Editor {
   }
 
   // --- Questions: { title, text, value?, ok, danger } gives the text, true, or null
-  _ask(about) { this.state.dialog?.done(null); return new Promise(done => { this.state.dialog = { value: null, ok: 'OK', danger: false, wrong: '', text: '', check: null, ...about, done: x => { this.state.dialog = null; done(x); d.update(); } }; d.update(); }); }
+  // Shows a window from components/. shut() runs once it's gone, also with Escape or a click beside it
+  _window(name, shut) { let gone = showModal(name, {}), el = [...document.querySelectorAll('dialog')].at(-1); el.classList.add('m-auto', 'backdrop:bg-black/70'); gone.then(() => { shut(), d.update(); }); return el; }
+  _shutMaking() { this.state.making = null, this._makingEl?.close(), (this._makingEl = null); }
+  _ask(about) { this.state.dialog?.done(null); return new Promise(done => { this.state.dialog = { value: null, ok: 'OK', danger: false, wrong: '', text: '', check: null, ...about, done: x => { this.state.dialog = null; el?.close(); done(x); d.update(); } }; let mine = this.state.dialog, el = this._window('AskDialog', () => this.state.dialog === mine && mine.done(null)); d.update(); }); }
   _inside = (path, target) => target === path || (path.endsWith('/') && target.startsWith(path));
 
   _keys = ev => {
-    if (this.state.making && ev.key === 'Escape') return ev.preventDefault(), (this.state.making = null), d.update();
-    if (this.state.dialog && ev.key === 'Escape') return ev.preventDefault(), this.actions.answer(false), d.update();
     if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's') ev.preventDefault(), this._try(() => this._flush());
     else if (['hex', 'format'].includes(this.state.view) && !this.state.dialog) this._hex.key(ev);
   };
-  _flush = async () => { if (this.state.view === 'text') await this._saveText(); else if (['hex', 'format'].includes(this.state.view)) await this._hex.flush(); else await this._askFrame('flush'); };
+  _flush = async () => { if (this.state.view === 'text') await this._saveText(); else if (['hex', 'format'].includes(this.state.view)) await this._hex.flush();
+    if (this.state.view === 'editor') await this._askPart(part => part.flush()); };
 
+  async _create(a) {
+      if (!this.state.project) tell('No project is open');
+      let path = String(a.path || '').trim(), folder = path.endsWith('/');
+      this.actions.create(folderOf(path));
+      let m = this.state.making;
+      Object.assign(m, { type: folder ? 'folder' : 'file', name: nameOf(path) });
+      if (a.room?.view) this.actions.pickKind(a.room.view);
+      for (let k of ['room', 'model', 'zone']) for (let [key, v] of Object.entries(a[k] || {})) if (key in m.set[k]) m.set[k][key] = v; else tell(`${k} has no ${key}`);
+      await this.actions.make();
+      if (m.wrong) { this._shutMaking(); tell(m.wrong); }
+      if (this.state.error) tell(this.state.error);
+      return { path: m.path() };
+  }
   _harness() {
     let ops = {
       ...fileOps({ open: async (path, as) => { await this._show(path, as); }, openProject: id => this.actions.pickProject(id), leave: async path => { if (this.state.file && (path === '' || this._inside(path, this.state.file))) await this._serial(() => this._leave()), this._now(''); } }),
       'state.get': ['() the project, the open file, and how it shows', () => ({ project: this.state.project && { id: this.state.project.id, name: this.state.project.name }, file: this.state.file, view: this.state.view, views: this.state.views, error: this.state.error || undefined })],
-      'file.create': ['{path, room?: {view: "" | "isometric" | "maze", walls, cols, rows, tile, headroom, radius}, model?: {w, d, h}, zone?: {size, cells}} makes a new file as the Create dialog does, and opens it. In rooms/, models/ and zones/, it starts with what the last ones say. A path with / at the end is a folder', async a => {
-        if (!this.state.project) tell('No project is open');
-        let path = String(a.path || '').trim(), folder = path.endsWith('/');
-        this.actions.create(folderOf(path));
-        let m = this.state.making;
-        Object.assign(m, { type: folder ? 'folder' : 'file', name: nameOf(path) });
-        if (a.room?.view) this.actions.pickKind(a.room.view);
-        for (let k of ['room', 'model', 'zone']) for (let [key, v] of Object.entries(a[k] || {})) if (key in m.set[k]) m.set[k][key] = v; else tell(`${k} has no ${key}`);
-        await this.actions.make();
-        if (m.wrong) { this.state.making = null; tell(m.wrong); }
-        if (this.state.error) tell(this.state.error);
-        return { path: m.path() };
-      }],
+      'file.create': [CREATE, a => this._create(a)],
       'view.set': ['{as: "editor" | "text" | "hex" | "media" | "format"} shows the open file another way', async a => { if (!this.state.file) tell('No file is open'); if (!this.state.views.includes(a.as)) tell(`This file shows as ${this.state.views.join(', ')}`); await this._show(this.state.file, a.as); return {}; }],
       'rooms.open': ['() goes to the room builder with its list of rooms, which then answers the bridge', async () => { await this.actions.openList('rooms'); return {}; }],
       'models.open': ['() goes to the model editor, which then answers the bridge', async () => { await this.actions.openList('models'); return {}; }],
@@ -242,7 +242,7 @@ export default class Editor {
       onlyAsked();
       if (!(await guard())) return;
       this.state.license = (await get('license').catch(() => '')) || '';
-      window.addEventListener('message', this._message), window.addEventListener('keydown', this._keys);
+      setShell(this._shell), window.addEventListener('keydown', this._keys);
       this._deaf ||= hearFiles(what => { if (what.projects) this._projects().then(() => d.update()); else if (what.project === this.state.project?.id) this._look(); }, { own: true });
       startBridge((this._bridge = this._harness()));
       await this._try(async () => {
@@ -257,9 +257,9 @@ export default class Editor {
       this.state.loading = '';
     },
     destroy: () => {
-      window.removeEventListener('message', this._message), window.removeEventListener('keydown', this._keys);
+      window.removeEventListener('keydown', this._keys);
       stopBridge(this._bridge), this._deaf?.(), (this._deaf = null);
-      this._flush().catch(console.error), this._dropFrame(), Object.assign(this.state, { file: '', view: '' });
+      this._flush().catch(console.error), setShell(null), Object.assign(this.state, { file: '', view: '', page: '' });
     },
     mountPane: el => { this._paneHost = el; },
 
@@ -268,8 +268,8 @@ export default class Editor {
 
     pickProject: id => this._try(async () => {
       if (id === this.state.project?.id) return void (this.state.panel = 'files');
-      await this._serial(() => this._leave()), this._dropFrame();
-      await useProject(id);
+      await this._serial(() => this._leave());
+      await useProject(id), forgetModels();
       this._back = [], this._row.clear(), this._open = new Set(YAML);
       await this._projects(), this._now(''), await this._files();
       this.state.panel = 'files';
@@ -280,7 +280,7 @@ export default class Editor {
       if (!(await this._ask({ title: `Delete "${p.name}"?`, text: "All its rooms, models, zones and other files will be gone. This can't be undone.", ok: 'Delete for good', danger: true }))) return;
       await this._try(async () => {
         let open = p.id === this.state.project?.id;
-        if (open) { await this._serial(() => this._leave()); this._dropFrame(); }
+        if (open) { await this._serial(() => this._leave()); }
         await deleteProject(p.id), await this._projects();
         if (open) { this._back = [], this._row.clear(), this.state.file = ''; history.replaceState(null, '', location.pathname); await this._files(); }
       });
@@ -307,14 +307,14 @@ export default class Editor {
     goBack: async () => { let path; while ((path = this._back.pop()) && !this._paths.includes(path) && !this._library?.[topOf(path)]?.some(([id]) => path === `${topOf(path)}/${id}.yaml`)); if (!path) return; this._backing = true; try { await this.actions.open(path); } finally { this._backing = false; } },
     canGoBack: () => this._back.length > 0,
     // The big editors with nothing open, where new ones are made. folder: where those go
-    openList: (top, folder = top) => this._try(() => this._serial(async () => { this._going = true; this.state.loading = 'Opening…', d.update(); try { await this._leave({ page: PAGES[top] }); Object.assign(this.state, { view: 'editor', views: [] }); this._now(''); await this._showPage(PAGES[top], '', folder); } finally { this._going = false, this.state.loading = ''; } })),
+    openList: (top, folder = top) => this._try(() => this._serial(async () => { this._going = true; this.state.loading = 'Opening…', this._folder = folder, d.update(); try { await this._leave({ page: PAGES[top] }); Object.assign(this.state, { view: 'editor', views: [] }); this._now(''); await this._showPart(PAGES[top], ''); } finally { this._going = false, this.state.loading = ''; } })),
 
     // One dialog for whatever is new. In rooms/, models/ and zones/, files always end in .yaml, and it asks for what they start with
-    create: (folder = '') => { folder = folder.replace(/\/$/, ''); if (!this.state.project) return; let form = (this.state.making = { type: 'file', folder, name: '', set: settings(), wrong: '', busy: false, ...this._making(() => form) }); },
+    create: (folder = '') => { folder = folder.replace(/\/$/, ''); if (!this.state.project) return; let form = (this.state.making = { type: 'file', folder, name: '', set: settings(), wrong: '', busy: false, ...this._making(() => form) }); this._makingEl?.close(), (this._makingEl = this._window('CreateDialog', () => this.state.making === form && (this.state.making = null))); },
     pickKind: view => { let r = this.state.making.set.room; if (view === 'maze' && r.rows < 20) r.rows = 35; else if (view !== 'maze' && r.view === 'maze') r.rows = 15; r.headroom = view === 'maze' ? 800 : settings().room.headroom, r.view = view; }, // a maze's walls are high
     pickWalls: walls => { this.state.making.set.room.walls = walls; },
     toggleCells: () => { let z = this.state.making.set.zone; z.cells = !z.cells; },
-    dismissCreate: ev => { if (!ev || ev.target === ev.currentTarget) this.state.making = null; },
+    dismissCreate: ev => { if (!ev || ev.target === ev.currentTarget) this._shutMaking(); },
     make: async () => {
       let m = this.state.making, path = m?.path();
       if (!m || m.busy || !m.name.trim()) return;
@@ -325,7 +325,7 @@ export default class Editor {
         if (m.type === 'folder') await makeFolder(path);
         else await writeFile(path, await newFile(path, m.set));
       } catch (err) { return void (m.wrong = err.message); } finally { m.busy = false; }
-      this.state.making = null;
+      this._shutMaking();
       for (let f = m.type === 'folder' ? path : folderOf(path); f; f = folderOf(f)) this._open.add(f);
       await this._try(async () => { await this._files(); if (m.type === 'file') await this._show(path); });
     },
@@ -343,13 +343,19 @@ export default class Editor {
     upload: async (folder = '') => this.actions.addFiles(await this._pick('', true), folder),
     // Files from the computer. In rooms/, models/ and zones/, JSON files from before become YAML
     addFiles: (list, folder = '') => this._try(async () => {
-      let files = {}, taken = [];
+      let files = {}, taken = [], rooms = [];
       folder = folder.replace(/\/?$/, folder ? '/' : '');
       for (let file of list) {
         let path = folder + (file.webkitRelativePath || file.name), data = file;
-        if (isYaml(path)) { if (/\.zip$/i.test(path)) tell(`Open ${topOf(path)}/ and use its Import for ZIP files.`); if (/\.(json|yml)$/i.test(path)) data = yamlBlob(load(await file.text())), (path = withEnding(path)); }
+        if (/\.zip$/i.test(path) && (await isRoom(file))) { rooms.push(file); continue; }
+        if (isYaml(path)) { if (/\.zip$/i.test(path)) tell(`${file.name} isn't a room that was saved here.`); if (/\.(json|yml)$/i.test(path)) data = yamlBlob(load(await file.text())), (path = withEnding(path)); }
         if (problemWith(path)) tell(`${file.name}: ${problemWith(path)}`);
         path = await freePath(path, { taken }), taken.push(path), (files[path] = data);
+      }
+      for (let file of rooms) { // each opens, as if it was made here
+        await this.actions.openList('rooms', topOf(folder) === 'rooms' ? folder.slice(0, -1) : 'rooms');
+        await rawctrls.roomBuilder.actions.importRoom(file);
+        if (!rawctrls.roomBuilder.state.room) tell(rawctrls.roomBuilder.state.error || `${file.name} couldn't be opened`);
       }
       if (!taken.length) return;
       await writeFiles(files), folder && this._open.add(folder.slice(0, -1)), await this._files();

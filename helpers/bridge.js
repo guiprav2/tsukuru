@@ -1,7 +1,7 @@
 // The page's end of bin/bridge.mjs, which lets a program on this computer work on the page. Only local pages look for
 // it, so a deployed site never touches its visitors' computers.
 let since = 0; // when the page started, not when it last connected
-let source = null, timer = null, run = null, queue = Promise.resolve();
+let source = null, timer = null, run = null, runs = [], queue = Promise.resolve();
 
 let chosen = () => new URLSearchParams(location.search).get('bridgePort');
 let url = path => `http://127.0.0.1:${chosen() || 8830}${path}`;
@@ -22,18 +22,20 @@ async function shown(fn) {
   try { return await fn(); } finally { clearInterval(every), draw(); }
 }
 
-// handler(op, args) runs an operation. They run one at a time.
+// handler(op, args) runs an operation. They run one at a time. With several, as a model's window over a room, the newest answers.
 export function startBridge(handler) {
-  stopBridge();
+  runs = [...runs.filter(x => x !== handler), handler];
   run = handler;
+  if (runs.length > 1) return; // connected already, or trying to
   since = Date.now();
   if (wanted()) connect();
 }
 
-// handler: only if that's still the one. While one page replaces another, the new one may start before the old one stops.
+// handler: only that one, so that the one before it answers again
 export function stopBridge(handler) {
-  if (handler && handler !== run) return;
-  run = null;
+  runs = handler ? runs.filter(x => x !== handler) : [];
+  run = runs.at(-1) || null;
+  if (run) return;
   clearTimeout(timer);
   timer = null;
   source?.close();
@@ -54,9 +56,9 @@ function retry(wait = 4000) {
 // The addresses are new each time, so that no copy a service worker kept can answer (see bin/bridge.mjs).
 async function connect() {
   timer = null;
-  let handler = run, there = false;
+  let there = false;
   try { there = (await fetch(url('/health?' + Date.now()))).ok; } catch { /* not running */ }
-  if (run !== handler || source) return; // stopped or restarted meanwhile
+  if (!run || source) return; // stopped or connected meanwhile
   if (!there) return retry();
   source = new EventSource(url(`/page?since=${since}&${Date.now()}`));
   source.onerror = () => retry(200); // often only a pause (see GAP in bin/bridge.mjs)

@@ -1,0 +1,86 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>ask_dialog.html</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1"
+    />
+    <script>
+      // rootPrefix is the project's base URL, so the runtime loads from pages at any depth.
+      window.rootPrefix = /^\/(files|preview)\//.test(location.pathname)
+        ? location.pathname.split('/').slice(0, 4).join('/')
+        : '/';
+      for (let [src, module] of [
+        ['webfoundry/ifdesigner.js', true],
+        ['webfoundry/head.js', false],
+      ]) {
+        let s = document.createElement('script');
+        s.src = rootPrefix.replace(/\/$/, '') + '/' + src;
+        module ? (s.type = 'module') : (s.async = false);
+        document.head.append(s);
+      }
+    </script>
+  </head>
+  <body
+    class="flex flex-col [&amp;&gt;div:first-child]:flex-1 min-h-screen"
+    style="display: none"
+  >
+    <div>
+      <div
+        id="AskDialog"
+        class="text-neutral-100 gfont-[Inter] scheme-dark w-[min(36rem,calc(100vw-4rem))]"
+      >
+        <form
+          wf-if="state.editor.dialog"
+          class="Ask-box w-full max-w-md rounded-lg border border-white/10 bg-[#0b131c] shadow-2xl p-6 flex flex-col gap-4"
+          role="dialog"
+          aria-modal="true"
+          wf-onsubmit="event.preventDefault(), post('editor.answer', true)"
+        >
+          <h2 class="text-lg font-semibold break-words">
+            {{state.editor.dialog.title}}
+          </h2>
+          <p class="text-sm text-neutral-400" wf-if="state.editor.dialog.text">
+            {{state.editor.dialog.text}}
+          </p>
+          <input
+            class="bg-black/50 border border-white/10 rounded px-2 h-8 text-sm outline-none focus:border-[#0071b2] min-w-0 h-10 text-base"
+            wf-if="state.editor.dialog.value !== null"
+            autocapitalize="off"
+            spellcheck="false"
+            wf-placeholder="state.editor.dialog.hint || ''"
+            wf-value="state.editor.dialog.value"
+            wf-onattach="requestAnimationFrame(() =&gt; (_1.focus(), _1.select()))"
+            value=""
+          />
+          <p
+            class="text-sm text-[#ff9d7a]"
+            role="alert"
+            wf-if="state.editor.dialog.wrong"
+          >
+            {{state.editor.dialog.wrong}}
+          </p>
+          <div class="flex justify-end gap-2">
+            <button
+              type="button"
+              class="h-10 px-4 rounded bg-white/10 hover:bg-white/20 outline-none"
+              wf-onclick="post('editor.answer', false)"
+              value=""
+            >
+              Cancel</button
+            ><button
+              type="submit"
+              class="Ask-ok h-10 px-5 rounded outline-none"
+              wf-class="{{state.editor.dialog.danger ? 'bg-[#b3331c] hover:bg-[#d13f24]' : 'bg-[#0071b2] hover:bg-[#008ad9]'}}"
+              value=""
+            >
+              {{state.editor.dialog.ok}}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </body>
+</html>

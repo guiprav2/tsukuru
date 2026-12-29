@@ -1,6 +1,6 @@
 // The room builder's camera: scrolls the stage, which has room around the map to pan it nearly out of view.
 let MARGIN = 64; // px of the map that always stay in view
-let GAP = 16; // px between the map's edges and the menus, when it follows someone there
+let GAP = 16; // px between the map's edges and the stage's, when it follows someone there
 let EASE = 90; // ms, for catching up with someone
 let AXES = ['x', 'y'];
 
@@ -15,12 +15,11 @@ export default class Camera {
 
   // Everything by axis, in screen px. `before` is the scroll position at which the map's start is at the stage's.
   _view() {
-    let stage = this._stage, { x: width, y: height } = this._room, menus = stage.parentElement;
-    let bar = menus.querySelector('[data-toolbar]').getBoundingClientRect(), panel = menus.querySelector('aside').getBoundingClientRect();
+    let stage = this._stage, { x: width, y: height } = this._room;
     let axis = (size, room, from, to) => ({ size, room: room * this.scale, before: size - MARGIN, from, to });
     return {
-      x: axis(stage.clientWidth, width, GAP, panel.left - GAP),
-      y: axis(stage.clientHeight, height, bar.bottom + GAP, stage.clientHeight - GAP),
+      x: axis(stage.clientWidth, width, GAP, stage.clientWidth - GAP),
+      y: axis(stage.clientHeight, height, GAP, stage.clientHeight - GAP),
     };
   }
 
@@ -74,7 +73,7 @@ export default class Camera {
     return room <= to - from;
   }
 
-  // The scroll position with the whole map in the middle of the stage, or between the menus if they'd cover it there
+  // The scroll position with the whole map in the middle of the stage
   _middleOf(axis) {
     let { size, room, before, from, to } = axis, scroll = before + room / 2 - size / 2;
     return this._shows(axis, scroll) ? scroll : before + room / 2 - (from + to) / 2;

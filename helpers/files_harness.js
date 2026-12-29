@@ -1,6 +1,6 @@
 // Operations for projects and their files, which every editor's page has for the bridge (bin/bridge.mjs). The page of the editor has them all by hand.
 import { followModels } from './models.js';
-import { openFile, openProject as goProject, paneFile } from './pane.js';
+import { createFile, openFile, openProject as goProject, paneFile } from './pane.js';
 import { createProject, currentProject, deleteProject, listFiles, listProjects, makeFolder, moveFile, readFile, removeFile, renameProject, typeOf, withEnding, writeFile } from './projects.js';
 
 export let toBase64 = async blob => { let bytes = new Uint8Array(await blob.arrayBuffer()), out = ''; for (let i = 0; i < bytes.length; i += 32768) out += String.fromCharCode(...bytes.subarray(i, i + 32768)); return btoa(out); };
@@ -37,5 +37,6 @@ export function fileOps({ open, openProject, leave = async () => {} }) {
     'folder.create': ['{path}', async a => { await makeFolder(text(a.path, 'path')); return {}; }],
   };
 }
+export let CREATE = '{path, room?: {view: "" | "isometric" | "maze", walls, cols, rows, tile, headroom, radius}, model?: {w, d, h}, zone?: {size, cells}} makes a new file as the Create dialog does, and opens it. In rooms/, models/ and zones/, it starts with what the last ones say. A path with / at the end is a folder';
 // For the editors that open one kind of file: close() saves theirs and goes to their list
-export let editorFileOps = close => fileOps({ open: async (path, as) => openFile(path, as), openProject: async id => { await close(); goProject(id); }, leave: async path => { let now = paneFile(); if (now && (path === '' || now === path || (path.endsWith('/') && now.startsWith(path)))) await close(); } });
+export let editorFileOps = close => ({ 'file.create': [CREATE, createFile], ...fileOps({ open: async (path, as) => openFile(path, as), openProject: async id => { await close(); await goProject(id); }, leave: async path => { let now = paneFile(); if (now && (path === '' || now === path || (path.endsWith('/') && now.startsWith(path)))) await close(); } }) });

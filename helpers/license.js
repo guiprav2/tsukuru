@@ -3,7 +3,7 @@
 import * as config from './license_config.js';
 import { get, remove, set } from './db.js';
 import { turnAway } from './device.js';
-import { isPane } from './pane.js';
+import { hasShell } from './pane.js';
 
 let { API, PUBLIC_KEY } = config;
 export let configure = c => ({ API, PUBLIC_KEY } = c); // for tests
@@ -45,7 +45,6 @@ export async function isLicensed() {
   let token = await get('licenseToken').catch(() => ''), no = async note => { await set('licenseNote', note).catch(() => {}); return false; };
   if (!token) return false;
   if (!(await readToken(token))) return no('Your license has to be renewed on this device, which happens every 30 days. Press Start.');
-  if (isPane()) return true; // the editor around it has asked
   try {
     let res = await ask('/v1/check', { headers: { Authorization: `Bearer ${token}` }, wait: 5000 });
     if (![401, 403].includes(res.status)) return true;
@@ -60,10 +59,10 @@ export let forget = async () => { await remove('license'), await remove('license
 
 // For the editors' pages, before anything else: gives false if it went to the title screen instead, or to the landing page on a phone. Programs that test the pages on this computer pass
 export async function guard() {
+  if (hasShell()) return true; // a part of the editor's page, which has asked
   if (await turnAway()) return false;
   if (navigator.webdriver && (!isEnforced() || ['localhost', '127.0.0.1'].includes(location.hostname))) return true;
   if (await isLicensed()) return true;
-  if (isPane()) return void window.parent.location.reload(), false; // its token expired since, so the editor around it goes there
   history.replaceState(null, '', location.pathname.replace(/[^/]*$/, 'title.html') + location.search); // so that Back doesn't lead here again
   dispatchEvent(new PopStateEvent('popstate'));
   return false;

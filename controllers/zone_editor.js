@@ -3,7 +3,7 @@
 import { startBridge, stopBridge } from '../helpers/bridge.js';
 import { hearFiles } from '../helpers/projects.js';
 import { guard } from '../helpers/license.js';
-import { goTo, listenToShell, paneFile, paneFolder, sayOpen } from '../helpers/pane.js';
+import { goTo, isFront, listenToShell, paneFile, paneFolder, sayOpen } from '../helpers/pane.js';
 import { dump, load } from '../helpers/yaml.js';
 import { CELL, CELLS, cellAt, foldLand, layCells, newCells, raiseCorner } from '../helpers/cells.js';
 import { cameraOf, fly, jetOf, takeOff } from '../helpers/flight.js';
@@ -170,7 +170,7 @@ export default class ZoneEditor {
       await this._need();
       this._drawMap();
       this._refresh();
-      sayOpen(zonePath(id));
+      sayOpen('zone_editor', zonePath(id));
     } catch (err) { state.error = err.message; if (!state.zone) state.id = ''; }
     state.loading = '';
   }
@@ -451,7 +451,7 @@ export default class ZoneEditor {
 
   _key = ev => {
     let { state } = this, { actions } = this;
-    if (!state.zone || isTyping(ev)) return;
+    if (!state.zone || isTyping(ev) || !isFront('zone_editor')) return;
     this._fast = ev.shiftKey;
     let go = () => { ev.preventDefault(); d.update(); };
     if (ev.ctrlKey || ev.metaKey) {
@@ -502,15 +502,13 @@ export default class ZoneEditor {
       this._stops = [hearFiles(async ({ files = [] }) => {
         if (files.some(p => p.startsWith('zones/'))) this.state.zones = await listZones();
         if (this.state.zone && files.includes(zonePath(this.state.id)) && !this.state.saving) await this._open(this.state.id);
-        if (touchModels(files)) { for (let p of files) this._models.delete(modelIdOf(p)); if (this.state.zone) this._swatches = await loadSwatches(), await this._need(); }
         d.update();
-      }), listenToShell({ open: file => this._goToFile(file), flush: async () => { await this._saveNow(); if (this.state.saving) throw new Error(this.state.error); } })];
+      }), hearFiles(async ({ files = [] }) => { if (!touchModels(files)) return; for (let p of files) this._models.delete(modelIdOf(p)); if (this.state.zone) this._swatches = await loadSwatches(), await this._need(); d.update(); }, { own: true }), listenToShell('zone_editor', { open: file => this._goToFile(file), flush: async () => { await this._saveNow(); if (this.state.saving) throw new Error(this.state.error); } })];
       for (let [on, fn, more] of [['pointermove', this._moveOn], ['pointerup', this._up], ['pointercancel', this._up], ['keydown', this._key], ['keyup', this._keyUp], ['blur', this._blur], ['wheel', this._wheel, { passive: false }]]) window.addEventListener(on, fn, more), this._stops.push(() => window.removeEventListener(on, fn, more));
       this._harness = zoneHarness(this);
       startBridge(this._harness);
       this._loop = requestAnimationFrame(this._frame);
       this.state.zones = await listZones().catch(err => ((this.state.error = err.message), []));
-      if (paneFile() && !this.state.zone) await this._goToFile(paneFile()).catch(console.error);
     },
     destroy: () => {
       this._here = null;
@@ -538,7 +536,7 @@ export default class ZoneEditor {
       this._save();
     },
     open: id => this._open(id),
-    close: async () => { await this._saveNow(); this._unmount(); this._flight = null; Object.assign(this.state, { zone: null, id: '', selected: 0, menu: '', flying: false }); this.state.zones = await listZones(); sayOpen(''); },
+    close: async () => { await this._saveNow(); this._unmount(); this._flight = null; Object.assign(this.state, { zone: null, id: '', selected: 0, menu: '', flying: false }); this.state.zones = await listZones(); sayOpen('zone_editor', ''); },
     toRooms: async () => { await this._saveNow(); goTo('room_builder', { back: true }); },
     editModel: async id => { await this._saveNow(); goTo('model_editor', { file: modelPath(id) }); },
     // Gone for good, or back to how the project's file is

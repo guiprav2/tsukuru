@@ -11,7 +11,7 @@ import * as sheets from '../helpers/model_sheet.js';
 import { BEAT } from '../helpers/ambience.js';
 import { hearFiles } from '../helpers/projects.js';
 import { guard } from '../helpers/license.js';
-import { goTo, listenToShell, paneFile, paneFolder, sayOpen } from '../helpers/pane.js';
+import { goTo, isFront, listenToShell, paneFile, paneFolder, sayOpen } from '../helpers/pane.js';
 import { dump, load } from '../helpers/yaml.js';
 import { Space, spaceIn } from '../helpers/space.js';
 import { viewOf } from '../helpers/view.js';
@@ -424,7 +424,7 @@ export default class ModelEditor {
     this.state.zoom = fits < 0.85 ? (fits < 0.4 ? 0.25 : 0.5) : clamp(Math.round(fits), 1, 5);
     await this._showPictures(await loadPictures(id));
     this._refresh();
-    sayOpen(modelPath(id));
+    sayOpen('model_editor', modelPath(id));
   }
 
   _placing() { let { x = 0, y = 0, w = 0, h = 0 } = this.state.picture() || {}; this.state.placing = { x, y, w, h }; }
@@ -490,13 +490,12 @@ export default class ModelEditor {
       this._deaf ||= hearFiles(what => what.files && this._elsewhere(what.files).catch(console.error));
       startBridge((this._bridge = modelHarness(this)));
       this._shell?.();
-      this._shell = listenToShell({ open: file => this._goTo(file), flush: async () => { await this._saveNow(); if (this.state.model && this.state.saving) throw new Error(this.state.error); } });
+      this._begun = null;
+      this._shell = listenToShell('model_editor', { open: async file => { await this._begun; await this._goTo(file); }, flush: async () => { await this._saveNow(); if (this.state.model && this.state.saving) throw new Error(this.state.error); } });
       let step = now => { this._loop = requestAnimationFrame(step); this._draw(now); };
       this._loop = requestAnimationFrame(step);
       try {
-        [this.state.models] = await Promise.all([listModels(), this._readSwatches(), loadCharacter('siona_iso').then(x => (this._person = x)).catch(console.error)]);
-        let id = modelIdOf(paneFile());
-        if (id && id !== this.state.id) await this._open(id);
+        [this.state.models] = await (this._begun = Promise.all([listModels(), this._readSwatches(), loadCharacter('siona_iso').then(x => (this._person = x)).catch(console.error)]));
       } catch (err) {
         console.error(err);
         this.state.error = err.message;
@@ -539,7 +538,7 @@ export default class ModelEditor {
     closeModel: async () => {
       await this._saveNow();
       Object.assign(this.state, { model: null, id: '', selected: [], models: await listModels() });
-      sayOpen('');
+      sayOpen('model_editor', '');
     },
     // For one of the project's that was changed, this brings the project's back.
     removeModel: async (id, sure) => {
@@ -548,7 +547,7 @@ export default class ModelEditor {
       await deleteModel(id);
       this.state.models = await listModels();
     },
-    // The room builder still has its room open, if it was left for this.
+    // Back to the file that was open before, such as the room that this was opened from
     toRoom: async () => { await this._saveNow(); goTo('room_builder', { back: true }); },
     renameModel: name => name.trim() && this._change({ ...this.state.model, name: name.trim().slice(0, 60) }),
 

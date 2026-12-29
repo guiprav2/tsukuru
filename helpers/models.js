@@ -29,6 +29,8 @@ let repaint = async model => {
   await all(model?.parts);
   return model;
 };
+// Another project has others
+export let forgetModels = () => { for (let x of [kept, made, within]) x.clear(); };
 let ofLibrary = () => once('list', () => libraryYaml('models.yaml').catch(() => []));
 
 // { id, own: whether it's a file of this project, project: whether it comes with Tsukuru }

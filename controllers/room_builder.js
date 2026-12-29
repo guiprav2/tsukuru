@@ -6,7 +6,7 @@ import { emit, startBridge, stopBridge } from '../helpers/bridge.js';
 import { DIRS, HEIGHT, SHEETS, frameOf as spriteFrame, loadCharacter, showCharacter, stepOf } from '../helpers/characters.js';
 import { hearFiles } from '../helpers/projects.js';
 import { guard } from '../helpers/license.js';
-import { goTo, listenToShell, paneFile, paneFolder, sayOpen } from '../helpers/pane.js';
+import { goTo, isFront, listenToShell, paneFile, paneFolder, sayOpen } from '../helpers/pane.js';
 import { deleteImage, getImage, putImage } from '../helpers/image_store.js';
 import { Living, isScreen, mountLiving, mountRising, shakeAt, shakes, shownOn, sourceOf, trace } from '../helpers/living.js';
 import { cleanRoom, fileName, packRoom, unpackRoom } from '../helpers/room_file.js';
@@ -1079,7 +1079,7 @@ export default class RoomBuilder {
     this._mazeSynced = null;
     Object.assign(this.state, { maze: maze || null, subroom: subroom || '', mazeRoom: mazeRoom || 0 });
     layers = layers.map(x => ({ ...x, autotile: !!x.autotile })); // rooms from before it don't say
-    sayOpen(roomPath(room.id));
+    sayOpen('room_builder', roomPath(room.id));
     Object.assign(this.state, { room, layers, layer, images, sprites, solid, effects, sprite: 0, placing: '', fitting: 0, lighting: null, hideTiles: !!look.tilesHidden, menu: '', error: '', zoom: look.zoom === 2 ? 2 : 1, space: isIso(room.view) && !!look.space, homeCamera: cleanCamera(look.camera, room) });
     this._eye = this._eyeTo = null;
     this._outlined.clear();
@@ -1693,6 +1693,7 @@ export default class RoomBuilder {
   };
 
   _onKeyDown = ev => {
+    if (!isFront('room_builder')) return;
     if (this.state.maze && this._mazeKey(ev)) return;
     if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && this.state.room && !ev.target.closest?.('input')) {
       let key = ev.key.toLowerCase(), undo = key === 'z' && !ev.shiftKey;
@@ -1764,6 +1765,7 @@ export default class RoomBuilder {
   };
 
   _onKeyUp = ev => {
+    if (!isFront('room_builder')) return void this._keys.clear();
     this._keys.delete(ARROWS[ev.key]);
   };
 
@@ -1824,12 +1826,11 @@ export default class RoomBuilder {
       this._deaf ||= hearFiles(what => {
         if (what.files?.some(p => p.startsWith('rooms/'))) this._list().catch(console.error);
         if (this.state.room && what.files?.includes(roomPath(this.state.room.id))) this._again().catch(console.error);
-        if (what.files && touchModels(what.files)) this._spaceFrom = null, this._listModels(); // a 3D model changed in another tab
       });
+      this._deafToModels ||= hearFiles(what => { if (what.files && touchModels(what.files)) this._spaceFrom = null, this._listModels(); }, { own: true }); // a 3D model changed, here or in another tab
       startBridge((this._bridge = harness(this)));
       this._shell?.();
-      this._shell = listenToShell({ open: file => this._goTo(file), flush: async () => { this._stopWalk(); this._save(); await this._written; if (this._unsaved) throw new Error(this.state.error); } });
-      if (paneFile() && !this.state.room) this._goTo(paneFile()).catch(console.error);
+      this._shell = listenToShell('room_builder', { open: file => this._goTo(file), flush: async () => { this._stopWalk(); this._save(); await this._written; if (this._unsaved) throw new Error(this.state.error); } });
       this._spaceFrom = null; // models may have changed in their editor
       this._listModels();
     },
@@ -1840,10 +1841,13 @@ export default class RoomBuilder {
       stopBridge(this._bridge);
       this._deaf?.();
       this._deaf = null;
+      this._deafToModels?.(), (this._deafToModels = null);
       this._shell?.(), (this._shell = null);
       this._drag = this._carry = null;
       this._stopWalk();
       this._save();
+      this._ready = null; // the next time may be in another project
+      this._sizes?.disconnect();
     },
 
     create: async () => {
@@ -1927,7 +1931,7 @@ export default class RoomBuilder {
       if (this._unsaved && !sure && !confirm("Your last changes aren't saved, and will be lost. Leave this room?")) return;
       this._showCursor(null);
       this._select([]);
-      sayOpen('');
+      sayOpen('room_builder', '');
       Object.assign(this.state, { room: null, images: [], sprites: [], sprite: 0, menu: '', error: '', maze: null, walking: false });
     },
 
@@ -1979,6 +1983,7 @@ export default class RoomBuilder {
     },
 
     mountPicture: (el, image) => {
+      if (!this.state.room) return;
       this._pictures.set(image, el);
       this._fit(el, image);
     },
@@ -2026,6 +2031,7 @@ export default class RoomBuilder {
 
     // A flat rectangle of the floor
     mountTiles: (el, { x, y, w, h }) => {
+      if (!this.state.room) return; // closed meanwhile, as in the others
       let { tile } = this.state.room;
       el.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;background-image:var(--tile-lines, none);background-size:${tile}px ${tile}px;background-position:${-x % tile}px ${-y % tile}px`;
     },
@@ -2063,6 +2069,7 @@ export default class RoomBuilder {
 
     // Shows the part of an image that a state does, in place on an element with a canvas.
     mountPart: (el, part) => {
+      if (!this.state.room) return;
       let { rect, frames } = part, view = this._view, canvas = el.querySelector('canvas');
       let shape = this._shapeOf(part), { x, y, w, h } = bounds(shape);
       Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', zIndex: this._depth(part) });
@@ -2100,6 +2107,7 @@ export default class RoomBuilder {
 
     // Lays an element flat on the floor, so that what's in it can go by the floor's pixels.
     mountFloor: el => {
+      if (!this.state.room) return;
       let { iso, floor, matrix, css } = el.querySelector('[data-cursor]') ? this._seen : this._view;
       if (iso) Object.assign(el.style, { inset: 'auto', left: 0, top: 0, width: floor.width + 'px', height: floor.height + 'px', transformOrigin: '0 0', transform: css || `matrix(${matrix})` });
       if (iso && !el.querySelector('[data-cursor]')) Object.assign(el.style, { overflow: 'hidden', borderRadius: this._view.radius + 'px', clipPath: this._view.corners ? `polygon(${this._view.corners.map(p => p.map(n => n + 'px').join(' ')).join()})` : '' }), el.setAttribute('data-floor', ''); // autotiled shapes go on past the room's edges
@@ -2109,6 +2117,7 @@ export default class RoomBuilder {
 
     // Draws a tall rectangle as a box, or what's around a selected one.
     mountBox: (el, rect) => {
+      if (!this.state.room) return;
       let shape = outline(this._view, rect), { x, y, w, h } = bounds(shape), at = points => points.map(p => `${p[0] - x},${p[1] - y}`).join(' ');
       Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
       el.innerHTML = `<svg class="absolute inset-0 size-full overflow-visible">${sides(this._view, rect).map(s => `<polygon points="${at(s.points)}" class="fill-${rect.color}"/><polygon points="${at(s.points)}" fill="black" opacity="${s.dark}"/>`).join('')}<path d="${this._linesOf(rect).map(points => `M${at(points)}Z`).join('')}" fill="none" stroke-width="1.2" stroke-linejoin="round" style="stroke:var(--tile-line, transparent)"/></svg>`;
@@ -2117,6 +2126,7 @@ export default class RoomBuilder {
     },
 
     mountSelected: (el, rect) => {
+      if (!this.state.room) return;
       this._outlined.set(el, rect);
       let shape = outline(this._seen, rect), { x, y, w, h } = bounds(shape);
       Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
@@ -2205,6 +2215,7 @@ export default class RoomBuilder {
     },
 
     mountAmbience: el => {
+      if (!this.state.room) return;
       let { width, height } = this._view;
       Object.assign(el, { width: width * SCALE, height: height * SCALE });
       this._ambience = el;
@@ -2213,6 +2224,7 @@ export default class RoomBuilder {
 
     // An effect on an image, or on a part of one
     mountLight: (el, effect, part) => {
+      if (!this.state.room) return;
       let box = part && bounds(this._shapeOf(part)), was, show;
       this._moving.add({ el, fresh: true, show: t => {
         let living = this._livingOf(effect);
@@ -2223,6 +2235,7 @@ export default class RoomBuilder {
     },
 
     mountRising: (el, effect) => {
+      if (!this.state.room) return;
       let show = mountRising(el, effect);
       this._rising.set(effect, el);
       this._placeRising();
@@ -2441,6 +2454,7 @@ export default class RoomBuilder {
     },
 
     mountRoom: async () => {
+      if (!this.state.room) return;
       this._showFloor();
       let { room, zoom } = this.state, { width, height } = this._view;
       this._camera.layout({ x: width, y: height }, zoom);
@@ -2450,6 +2464,8 @@ export default class RoomBuilder {
       if (this.state.room !== room) return;
       this._camera.center();
       if (this._followed) this._camera.follow(this._followed, true);
+      this._sizes?.disconnect(); // panels beside it open and close
+      (this._sizes = new ResizeObserver(() => this.state.room && document.querySelector('[data-stage]') && this._camera.resized())).observe(document.querySelector('[data-stage]'));
     },
 
     toggleMenu: name => {

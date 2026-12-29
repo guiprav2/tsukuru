@@ -31,7 +31,7 @@ await new Promise(done => server.on('listening', done));
 children.push(spawn('node', [path.join(root, 'bin/bridge.mjs')], { env, stdio: 'ignore' }));
 let chrome = ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'].find(name => !spawnSync('which', [name]).status);
 if (!chrome) { console.error('ERROR There is no Chrome or Chromium'); stop(1); }
-else children.push(spawn(chrome, ['--headless=new', '--no-first-run', '--disable-component-update', '--disable-background-networking', '--disable-features=OptimizationGuideModelDownloading,OptimizationHints', '--disk-cache-size=10000000', `--user-data-dir=${profile}`, '--window-size=1400,900', `http://localhost:${server.address().port}/room_builder.html?bridgePort=${port}`], { stdio: 'ignore' }));
+else children.push(spawn(chrome, ['--headless=new', '--no-first-run', '--disable-component-update', '--disable-background-networking', '--disable-features=OptimizationGuideModelDownloading,OptimizationHints', '--disk-cache-size=10000000', `--user-data-dir=${profile}`, '--window-size=1400,900', `http://localhost:${server.address().port}/editor.html?bridgePort=${port}`], { stdio: 'ignore' }));
 
 let run = (...args) => spawnSync('node', [path.join(root, 'bin/tsukuru.mjs'), ...args], { env, encoding: 'utf8' });
 let ready = false;
@@ -42,6 +42,8 @@ for (let i = 0; i < 40 && !ready && chrome; i++) {
 }
 if (!ready) { console.error("ERROR The page didn't connect"); stop(1); }
 else {
+  run('project.create', '{"name":"Test"}'), run('rooms.open', '{}');
+  for (let i = 0; i < 40 && !run('ops').stdout.includes('room.import'); i++) await new Promise(done => setTimeout(done, 250));
   if (room > 0) console.log((({ stdout, stderr }) => stdout || stderr)(run('room.import', '{}', '--file', process.argv[room + 1])).trim().slice(0, 200));
   console.log(`Ready: TSUKURU_BRIDGE_PORT=${port} node bin/tsukuru.mjs <op>`);
 }

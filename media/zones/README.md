@@ -2,7 +2,7 @@
 
 Each of these can be changed later. Where it says "one number", it is one.
 
-**A page of its own.** A zone isn't a room. A room is a canvas as big as its picture, and 500 x 500 tiles of 128 px would be 64,000 px a side. Zones have their own editor (`pages/zone_editor.html`), and share the models, their editor, the swatches and the bridge with rooms.
+**A page of its own.** A zone isn't a room. A room is a canvas as big as its picture, and 500 x 500 tiles of 128 px would be 64,000 px a side. Zones have their own editor (`controllers/zone_editor.js`, in `pages/editor.html`), and share the models, their editor, the swatches and the bridge with rooms.
 
 **Scale.** A tile is 128 px, which stands for about 10 m, so 500 tiles are 5 km. Heights are whole px at the corners of tiles, with the sea at 0 and the seabed at -700 (`DEEP`). x is east, y south, z up. Buildings are a bit too big for that scale, so that they can be recognized from the air.
 
