@@ -1,88 +1,51 @@
-// The room builder's rooms, in IndexedDB: a list of { id, name, cols, rows, tile }, and for each room what's in it, with the
-// keys of its images' files (helpers/image-store.js).
-import { get, set, tell, transact, within } from './db.js';
-import { getImage, imageKeys, putImage } from './image-store.js';
+// The project's rooms (helpers/projects.js): rooms/<id>.yaml each, where the id can have folders in it, as town/inn. Their images are files in
+// media/rooms/<id>/, and a room says which ones in `file`. In the builder, an image's `key` is that path.
+import { freePath, listFiles, readFile, readYaml, slug, writeFiles, yamlBlob } from './projects.js';
+import { headOf } from './yaml.js';
 
-let LIST = 'rooms';
-let roomKey = id => `room.${id}`;
-export let imagePrefix = id => `tsukuru.room.${id}.image`;
-// The key of images from before they said theirs. Image 0 is from when rooms had a single one.
-export let oldKey = (id, imageId) => imagePrefix(id) + (imageId ? `.${imageId}` : '');
+let PRE = 'rooms/', END = '.yaml';
+export let roomPath = id => PRE + id + END;
+export let roomIdOf = path => (path.startsWith(PRE) && path.endsWith(END) ? path.slice(PRE.length, -END.length) : null);
+export let imageFolder = id => `media/${PRE}${id}`;
 
-export let listRooms = async () => (await get(LIST)) || [];
-export let readRoom = id => get(roomKey(id)); // or undefined
+let FRAME = ['cols', 'rows', 'tile', 'view', 'walls', 'headroom', 'footroom', 'radius'];
+let entryOf = (id, about) => ({ id, name: String(about?.name || id), ...Object.fromEntries(FRAME.filter(k => about?.[k] !== undefined).map(k => [k, about[k]])) });
 
-// Runs change(list) on the newest list, as another tab may have changed it, in the same transaction as the rest.
-function changeList(s, change) {
-  let req = s('kv').get(LIST);
-  req.onsuccess = () => s('kv').put(change(req.result || []), LIST);
+// { id, name, cols, rows, tile, ... } of each. Only reads the top of the files, where those are.
+export async function listRooms() {
+  let ids = (await listFiles('rooms')).map(roomIdOf).filter(Boolean);
+  let list = await Promise.all(ids.map(async id => { let blob = await readFile(roomPath(id)); return blob && entryOf(id, headOf(await blob.slice(0, 2000).text() + '\n')); }));
+  return list.filter(Boolean);
 }
 
-// Saves a room, its place on the list, and image files that it needs again, all or nothing.
-export async function saveRoom(entry, saved, blobs = []) {
-  await transact(['kv', 'images'], 'readwrite', s => {
-    for (let { key, blob } of blobs) s('images').put(blob, key);
-    s('kv').put(saved, roomKey(entry.id));
-    changeList(s, list => (list.some(x => x.id === entry.id) ? list.map(x => (x.id === entry.id ? entry : x)) : [...list, entry]));
-  });
-  tell({ rooms: true });
+// The images of a room, or of all the subrooms of a maze
+let withImages = (json, change) => ({ ...json, ...(json.images && { images: json.images.map(change) }), ...(json.maze?.types && { maze: { ...json.maze, types: json.maze.types.map(t => ({ ...t, ...(t.images && { images: t.images.map(change) }) })) } }) });
+
+// What its file has, or null
+export let readRoom = id => readYaml(roomPath(id));
+export async function newRoomId(name, folder = '') { return roomIdOf(await freePath(roomPath((folder && folder + '/') + slug(name, 'room')))); }
+
+export function roomYaml({ id, name, ...frame }, { version, look, solid, maze, entry, ...saved }) {
+  let plain = ({ key, ...i }) => ({ ...i, file: key });
+  let inside = maze ? withImages({ solid, look, subroom: saved.subroom, mazeRoom: saved.mazeRoom, maze }, plain) : withImages({ solid, look, ...saved }, plain);
+  return { format: 'tsukuru-room', version, name, ...Object.fromEntries(FRAME.filter(k => frame[k] !== undefined).map(k => [k, frame[k]])), ...inside };
 }
 
+// Saves a room, and image files that it needs again, all or nothing.
+export let saveRoom = (entry, saved, blobs = []) => writeFiles({ ...Object.fromEntries(blobs.map(({ key, blob }) => [key, blob])), [roomPath(entry.id)]: yamlBlob(roomYaml(entry, saved)) });
+
+// With its images, except for those that another room shows too
 export async function deleteRoom(id) {
-  await transact(['kv', 'images'], 'readwrite', s => {
-    s('kv').delete(roomKey(id));
-    s('images').delete(within(imagePrefix(id)));
-    changeList(s, list => list.filter(x => x.id !== id));
-  });
-  tell({ rooms: true });
+  let own = await listFiles(imageFolder(id)), others = own.length ? await Promise.all((await listFiles('rooms')).filter(p => roomIdOf(p) && p !== roomPath(id)).map(async p => (await readFile(p)).text())) : [];
+  await writeFiles({ ...Object.fromEntries(own.filter(p => !others.some(text => text.includes(p))).map(p => [p, null])), [roomPath(id)]: null });
 }
 
-// Deletes the files of images that a room doesn't have any more. Deleting an image leaves its file until then, for undo.
-export async function sweep(id) {
-  await transact(['kv', 'images'], 'readwrite', s => {
-    let req = s('kv').get(roomKey(id));
-    req.onsuccess = () => {
-      if (!req.result?.images) return;
-      let used = req.result.images.map(x => x.key ?? oldKey(id, x.id)), all = s('images').getAllKeys(within(imagePrefix(id)));
-      all.onsuccess = () => { for (let key of all.result) if (!used.includes(key)) s('images').delete(key); };
-    };
-  });
-}
-
-// Rooms used to be in localStorage, and before that their images too. Moves them, and takes each thing out of there only
-// once it has been read back whole. What can't be moved stays, for next time, and is listed in what this gives.
-export async function moveOldRooms() {
-  let OLD = 'tsukuru.rooms', ROOM = /^tsukuru\.room\.([a-z\d]+)$/, IMAGE = /^tsukuru\.room\.[a-z\d]+\.image(\.\d+)?$/, stuck = [];
-  let trying = async (key, fn) => {
-    try {
-      if (await fn(localStorage.getItem(key))) return localStorage.removeItem(key);
-    } catch (err) {
-      console.error(`${key} is still in localStorage:`, err);
-    }
-    stuck.push(key);
-  };
-  for (let key of Object.keys(localStorage).filter(k => IMAGE.test(k))) {
-    await trying(key, async uri => {
-      let blob = await (await fetch(uri)).blob();
-      await putImage(key, blob);
-      let [a, b] = await Promise.all([blob, await getImage(key)].map(async x => new Uint8Array(await x.arrayBuffer())));
-      return a.length && a.length === b.length && a.every((x, i) => x === b[i]);
-    });
-  }
-  if (localStorage.getItem(OLD) === null) return stuck;
-  let old = JSON.parse(localStorage.getItem(OLD)) || [], there = await listRooms();
-  for (let key of Object.keys(localStorage).filter(k => old.some(x => x.id === ROOM.exec(k)?.[1]))) {
-    await trying(key, async text => {
-      let id = ROOM.exec(key)[1], entry = old.find(x => x.id === id);
-      if (there.some(x => x.id === id)) return true; // moved before, and maybe changed since
-      await saveRoom(entry, JSON.parse(text));
-      return JSON.stringify(await readRoom(id)) === text && (await listRooms()).some(x => x.id === id);
-    });
-  }
-  if (!stuck.some(k => ROOM.test(k))) {
-    let now = await listRooms(), order = id => (old.findIndex(x => x.id === id) + 1 || Infinity);
-    await set(LIST, now.toSorted((a, b) => order(a.id) - order(b.id) || 0));
-    localStorage.removeItem(OLD);
-  }
-  return stuck;
+// The path for a new image of a room. type: its file's
+let ENDS = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/svg+xml': 'svg', 'image/avif': 'avif', 'image/bmp': 'bmp' };
+let promised = []; // those that were given but aren't written yet
+export async function imagePath(id, name, type) {
+  let base = name.replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').trim().slice(0, 80).replace(/^\.+/, '').trim() || 'image';
+  let path = await freePath(`${imageFolder(id)}/${base}.${ENDS[type] || 'png'}`, { taken: promised });
+  promised = [...promised.slice(-50), path];
+  return path;
 }

@@ -2,7 +2,7 @@
 <html>
   <head>
     <meta charset="utf-8" />
-    <title></title>
+    <title>Tsukuru: make your whole game in your browser</title>
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1, maximum-scale=1"
@@ -28,8 +28,842 @@
     style="display: none"
   >
     <div>
-      <div class="bu box tw m-8">
-        <div class="tw p-16 text-center font-sm italic">Start building!</div>
+      <div
+        class="Landing bg-[#060a0f] text-neutral-100 gfont-[Inter] text-base leading-relaxed"
+      >
+        <header
+          class="sticky top-0 z-20 bg-[#060a0f]/90 backdrop-blur border-b border-white/10"
+        >
+          <nav class="max-w-6xl mx-auto px-5 h-16 flex items-center gap-6">
+            <a href="#top" class="mr-auto"
+              ><img
+                src="../media/logo-light.png"
+                class="h-9 w-auto"
+                alt="Tsukuru"
+            /></a>
+            <a
+              href="#games"
+              class="hidden md:block text-neutral-300 hover:text-white"
+              >Games</a
+            ><a
+              href="#how"
+              class="hidden md:block text-neutral-300 hover:text-white"
+              >How it works</a
+            ><a
+              href="#ai"
+              class="hidden md:block text-neutral-300 hover:text-white"
+              >AI</a
+            ><a
+              href="#pricing"
+              class="hidden sm:block text-neutral-300 hover:text-white"
+              >Pricing</a
+            >
+            <a
+              href="title.html"
+              class="Landing-open inline-flex items-center h-10 px-4 rounded bg-[#0071b2] hover:bg-[#008ad9] font-semibold"
+              >Open Tsukuru</a
+            >
+          </nav>
+        </header>
+
+        <section id="top" class="relative overflow-hidden">
+          <div class="absolute inset-0">
+            <video
+              wf-onattach="post('landing.watch', _1)"
+              wf-ondetach="post('landing.forget', _1)"
+              class="w-full h-full object-cover opacity-60"
+              muted=""
+              loop=""
+              playsinline=""
+              preload="none"
+              poster="../media/landing/flight-zone.jpg"
+              aria-label="A jet circling over islands"
+            >
+              <source
+                src="../media/landing/flight-zone.webm"
+                type="video/webm"
+              />
+              <source src="../media/landing/flight-zone.mp4" type="video/mp4" />
+            </video>
+          </div>
+          <div
+            class="absolute inset-0 bg-linear-to-t from-[#060a0f] via-[#060a0f]/50 to-[#060a0f]/30"
+          ></div>
+          <div
+            class="relative max-w-6xl mx-auto px-5 pt-32 pb-24 md:pt-52 md:pb-32"
+          >
+            <h1
+              class="text-4xl md:text-6xl font-bold tracking-tight max-w-3xl text-balance"
+            >
+              Make your whole game in your browser
+            </h1>
+            <p class="mt-6 text-lg md:text-xl text-neutral-200 max-w-2xl">
+              Tsukuru is a game editor and engine for 2D, isometric and 3D
+              games. Draw rooms, build models, write the story, then play it and
+              export it as a finished game, by hand or together with an AI
+              agent.
+            </p>
+            <div class="mt-9 flex flex-wrap gap-3">
+              <a
+                href="#pricing"
+                class="inline-flex items-center justify-center gap-3 h-12 px-6 rounded font-semibold whitespace-nowrap outline-none focus-visible:ring-2 ring-white transition-colors bg-[#0071b2] hover:bg-[#008ad9]"
+                >Get Tsukuru</a
+              ><a
+                href="#games"
+                class="inline-flex items-center justify-center gap-3 h-12 px-6 rounded font-semibold whitespace-nowrap outline-none focus-visible:ring-2 ring-white transition-colors bg-white/10 hover:bg-white/20"
+                >See what it makes</a
+              >
+            </div>
+          </div>
+        </section>
+
+        <section id="games" class="max-w-6xl mx-auto px-5 py-20 scroll-mt-16">
+          <h2
+            class="text-3xl md:text-4xl font-bold tracking-tight text-balance"
+          >
+            One editor, many kinds of games
+          </h2>
+          <p class="mt-3 text-neutral-400 max-w-2xl">
+            Everything below was made in Tsukuru and recorded straight from its
+            editors.
+          </p>
+          <div class="grid md:grid-cols-2 gap-5 mt-10">
+            <figure
+              class="Shot rounded-xl overflow-hidden border border-white/10 bg-[#091017] flex flex-col"
+            >
+              <div class="aspect-video bg-black overflow-hidden">
+                <video
+                  wf-onattach="post('landing.watch', _1)"
+                  wf-ondetach="post('landing.forget', _1)"
+                  class="w-full h-full object-cover"
+                  muted=""
+                  loop=""
+                  playsinline=""
+                  preload="none"
+                  poster="../media/landing/top-down.jpg"
+                  aria-label="A festival at night, a bandit camp, a clock tower, a moonlit meadow and a monster den, seen from above"
+                >
+                  <source
+                    src="../media/landing/top-down.webm"
+                    type="video/webm"
+                  />
+                  <source
+                    src="../media/landing/top-down.mp4"
+                    type="video/mp4"
+                  />
+                </video>
+              </div>
+              <figcaption class="p-5">
+                <h3 class="font-semibold text-lg">Top-down</h3>
+                <p class="text-neutral-400 mt-1">
+                  Layers, characters, and lights that flicker and drift over the
+                  painting.
+                </p>
+              </figcaption>
+            </figure>
+            <figure
+              class="Shot rounded-xl overflow-hidden border border-white/10 bg-[#091017] flex flex-col"
+            >
+              <div class="aspect-video bg-black overflow-hidden">
+                <video
+                  wf-onattach="post('landing.watch', _1)"
+                  wf-ondetach="post('landing.forget', _1)"
+                  class="w-full h-full object-cover"
+                  muted=""
+                  loop=""
+                  playsinline=""
+                  preload="none"
+                  poster="../media/landing/isometric.jpg"
+                  aria-label="An isometric marsh with a stone frog, where bubbles rise from purple water"
+                >
+                  <source
+                    src="../media/landing/isometric.webm"
+                    type="video/webm"
+                  />
+                  <source
+                    src="../media/landing/isometric.mp4"
+                    type="video/mp4"
+                  />
+                </video>
+              </div>
+              <figcaption class="p-5">
+                <h3 class="font-semibold text-lg">Classic isometric</h3>
+                <p class="text-neutral-400 mt-1">
+                  Painted maps seen from a corner, with rippling water and
+                  scenery that moves.
+                </p>
+              </figcaption>
+            </figure>
+            <figure
+              class="Shot rounded-xl overflow-hidden border border-white/10 bg-[#091017] flex flex-col"
+            >
+              <div class="aspect-video bg-black overflow-hidden">
+                <video
+                  wf-onattach="post('landing.watch', _1)"
+                  wf-ondetach="post('landing.forget', _1)"
+                  class="w-full h-full object-cover"
+                  muted=""
+                  loop=""
+                  playsinline=""
+                  preload="none"
+                  poster="../media/landing/tower.jpg"
+                  aria-label="Walking through the upper floors of an industrial tower while the camera turns"
+                >
+                  <source src="../media/landing/tower.webm" type="video/webm" />
+                  <source src="../media/landing/tower.mp4" type="video/mp4" />
+                </video>
+              </div>
+              <figcaption class="p-5">
+                <h3 class="font-semibold text-lg">
+                  Isometric with a 3D camera
+                </h3>
+                <p class="text-neutral-400 mt-1">
+                  Climb ramps, cross catwalks and explore floor after floor,
+                  while the camera turns to follow.
+                </p>
+              </figcaption>
+            </figure>
+            <figure
+              class="Shot rounded-xl overflow-hidden border border-white/10 bg-[#091017] flex flex-col"
+            >
+              <div class="aspect-video bg-black overflow-hidden">
+                <video
+                  wf-onattach="post('landing.watch', _1)"
+                  wf-ondetach="post('landing.forget', _1)"
+                  class="w-full h-full object-cover"
+                  muted=""
+                  loop=""
+                  playsinline=""
+                  preload="none"
+                  poster="../media/landing/boudoir.jpg"
+                  aria-label="Walking around a pink bedroom made of 3D models while the camera turns"
+                >
+                  <source
+                    src="../media/landing/boudoir.webm"
+                    type="video/webm"
+                  />
+                  <source src="../media/landing/boudoir.mp4" type="video/mp4" />
+                </video>
+              </div>
+              <figcaption class="p-5">
+                <h3 class="font-semibold text-lg">Furnished 3D rooms</h3>
+                <p class="text-neutral-400 mt-1">
+                  Fill a room with 3D furniture, toys and lamps from the
+                  built-in model editor, then walk around in it.
+                </p>
+              </figcaption>
+            </figure>
+            <figure
+              class="Shot rounded-xl overflow-hidden border border-white/10 bg-[#091017] flex flex-col"
+            >
+              <div class="aspect-video bg-black overflow-hidden">
+                <video
+                  wf-onattach="post('landing.watch', _1)"
+                  wf-ondetach="post('landing.forget', _1)"
+                  class="w-full h-full object-cover"
+                  muted=""
+                  loop=""
+                  playsinline=""
+                  preload="none"
+                  poster="../media/landing/maze.jpg"
+                  aria-label="Walking through a forest maze, up to a stone gate"
+                >
+                  <source src="../media/landing/maze.webm" type="video/webm" />
+                  <source src="../media/landing/maze.mp4" type="video/mp4" />
+                </video>
+              </div>
+              <figcaption class="p-5">
+                <h3 class="font-semibold text-lg">First-person mazes</h3>
+                <p class="text-neutral-400 mt-1">
+                  Build a few rooms and repeat them as a maze that is explored
+                  from inside.
+                </p>
+              </figcaption>
+            </figure>
+            <figure
+              class="Shot rounded-xl overflow-hidden border border-white/10 bg-[#091017] flex flex-col"
+            >
+              <div class="aspect-video bg-black overflow-hidden">
+                <video
+                  wf-onattach="post('landing.watch', _1)"
+                  wf-ondetach="post('landing.forget', _1)"
+                  class="w-full h-full object-cover"
+                  muted=""
+                  loop=""
+                  playsinline=""
+                  preload="none"
+                  poster="../media/landing/flight-zone.jpg"
+                  aria-label="A jet circling over islands"
+                >
+                  <source
+                    src="../media/landing/flight-zone.webm"
+                    type="video/webm"
+                  />
+                  <source
+                    src="../media/landing/flight-zone.mp4"
+                    type="video/mp4"
+                  />
+                </video>
+              </div>
+              <figcaption class="p-5">
+                <h3 class="font-semibold text-lg">3D flight zones</h3>
+                <p class="text-neutral-400 mt-1">
+                  Raise islands, lay runways and roads, then take off and fly
+                  over them.
+                </p>
+              </figcaption>
+            </figure>
+          </div>
+        </section>
+
+        <section
+          id="how"
+          class="border-y border-white/10 bg-[#091017] scroll-mt-16"
+        >
+          <div class="max-w-6xl mx-auto px-5 py-20">
+            <h2
+              class="text-3xl md:text-4xl font-bold tracking-tight text-balance"
+            >
+              How it works
+            </h2>
+            <ol class="grid sm:grid-cols-2 lg:grid-cols-5 gap-8 mt-10">
+              <li class="flex flex-col gap-2">
+                <span
+                  class="nf nf-fa-sitemap text-3xl text-white"
+                  aria-hidden="true"
+                ></span>
+                <h3 class="font-semibold text-lg mt-1">Start a project</h3>
+                <p class="text-neutral-400">
+                  Each game is a project with files that you organize as you
+                  like. They stay in your browser, and a project can be saved as
+                  a ZIP file.
+                </p>
+              </li>
+              <li class="flex flex-col gap-2">
+                <span
+                  class="nf nf-md-floor_plan text-3xl text-white"
+                  aria-hidden="true"
+                ></span>
+                <h3 class="font-semibold text-lg mt-1">Build the world</h3>
+                <p class="text-neutral-400">
+                  Files in rooms/, models/ and zones/ open in editors of their
+                  own, where you draw, place and shape things with the mouse.
+                </p>
+              </li>
+              <li class="flex flex-col gap-2">
+                <span
+                  class="nf nf-md-lightbulb_on text-3xl text-white"
+                  aria-hidden="true"
+                ></span>
+                <h3 class="font-semibold text-lg mt-1">Bring it to life</h3>
+                <p class="text-neutral-400">
+                  Give objects states, let fires flicker and water shine, choose
+                  what blocks the way, and walk through it right in the editor.
+                </p>
+              </li>
+              <li class="flex flex-col gap-2">
+                <span
+                  class="nf nf-fa-code text-3xl text-white"
+                  aria-hidden="true"
+                ></span>
+                <h3 class="font-semibold text-lg mt-1">Write the rules</h3>
+                <p class="text-neutral-400">
+                  Items, characters and dialogs are readable YAML. Scripts are
+                  plain JavaScript, in a text editor that comes with it.
+                </p>
+              </li>
+              <li class="flex flex-col gap-2">
+                <span
+                  class="nf nf-fa-rocket text-3xl text-white"
+                  aria-hidden="true"
+                ></span>
+                <h3 class="font-semibold text-lg mt-1">Play and publish</h3>
+                <p class="text-neutral-400">
+                  Try your game with one click at any time. When it is ready,
+                  export it for the web, desktop or Android, and sell it
+                  wherever you like.
+                </p>
+              </li>
+            </ol>
+            <div class="mt-14 grid md:grid-cols-2 gap-8 items-start">
+              <div>
+                <h3 class="text-xl font-semibold">
+                  Even your own file formats
+                </h3>
+                <p class="mt-2 text-neutral-400">
+                  The hex editor lets you describe what the bytes of a file
+                  mean, then edit them as named values. Sizes, offsets and
+                  checksums follow by themselves. Use it to look into existing
+                  files, or to design a format for your game.
+                </p>
+              </div>
+              <pre
+                class="rounded-lg bg-black/50 border border-white/10 p-5 text-sm overflow-x-auto font-mono text-neutral-200"
+              >
+seq:
+  - {id: magic, contents: SAVE}
+  - {id: count, type: u2, is: len(items)}
+  - {id: items, type: item, repeat: expr,
+     repeat-expr: count}</pre
+              >
+            </div>
+          </div>
+        </section>
+
+        <section
+          id="ai"
+          class="max-w-6xl mx-auto px-5 py-20 scroll-mt-16 grid lg:grid-cols-2 gap-12 items-center"
+        >
+          <div>
+            <h2
+              class="text-3xl md:text-4xl font-bold tracking-tight text-balance"
+            >
+              Build it with an AI agent
+            </h2>
+            <p class="mt-4 text-neutral-300">
+              A small program on your computer, the bridge, connects the open
+              editor to agents such as Claude Code. The agent works in the same
+              editor as you, while you watch.
+            </p>
+            <ul class="mt-6 flex flex-col gap-3 text-neutral-200">
+              <li class="flex gap-3">
+                <span
+                  class="nf nf-fa-check text-white mt-1 text-sm"
+                  aria-hidden="true"
+                ></span
+                ><span
+                  >It draws rooms, builds models, places characters and looks at
+                  the result, with the same tools that you have.</span
+                >
+              </li>
+              <li class="flex gap-3">
+                <span
+                  class="nf nf-fa-check text-white mt-1 text-sm"
+                  aria-hidden="true"
+                ></span
+                ><span
+                  >Each of its steps is one undo away, and undo tells its steps
+                  from yours.</span
+                >
+              </li>
+              <li class="flex gap-3">
+                <span
+                  class="nf nf-fa-check text-white mt-1 text-sm"
+                  aria-hidden="true"
+                ></span
+                ><span>Everything it makes stays editable by hand.</span>
+              </li>
+              <li class="flex gap-3">
+                <span
+                  class="nf nf-fa-check text-white mt-1 text-sm"
+                  aria-hidden="true"
+                ></span
+                ><span
+                  >Export a color map or a model as a flat sheet, have an image
+                  AI paint it, and Tsukuru puts the painting in its place.</span
+                >
+              </li>
+              <li class="flex gap-3">
+                <span
+                  class="nf nf-fa-check text-white mt-1 text-sm"
+                  aria-hidden="true"
+                ></span
+                ><span
+                  >The bridge only listens to your own computer. Everything can
+                  be done without AI too.</span
+                >
+              </li>
+            </ul>
+          </div>
+          <pre
+            class="rounded-xl bg-[#091017] border border-white/10 p-6 text-sm overflow-x-auto font-mono leading-7 text-neutral-300"
+          ><span class="text-neutral-500"># start the bridge, then ask your agent, or type it yourself</span>
+<span class="text-white">node bin/bridge.mjs</span>
+
+<span class="text-neutral-500"># a stone floor, 13 tiles wide</span>
+<span class="text-white">node bin/tsukuru.mjs tiles.fill</span> '{"x": 0, "y": 224,
+  "w": 416, "h": 32, "color": "stone-500"}'
+
+<span class="text-neutral-500"># see what it looks like now</span>
+<span class="text-white">node bin/tsukuru.mjs view.picture</span> --out room.png</pre>
+        </section>
+        <section id="agents" class="max-w-6xl mx-auto px-5 py-20 scroll-mt-16">
+          <h2
+            class="text-3xl md:text-4xl font-bold tracking-tight text-balance"
+          >
+            Two keys, a whole studio
+          </h2>
+          <p class="mt-4 max-w-3xl text-neutral-300">
+            Bring your own Claude subscription and OpenAI key, describe what you
+            want, and an agent takes it from an empty project to a playable
+            place. You watch, comment and approve along the way.
+          </p>
+          <div class="mt-8 grid md:grid-cols-2 gap-5">
+            <div class="rounded-xl border border-white/10 p-6">
+              <h3 class="text-lg font-semibold">
+                Claude subscription: the designer
+              </h3>
+              <p class="mt-2 text-neutral-300">
+                Claude Code plans the work and runs the editors: it lays out
+                rooms, builds models, writes scripts, looks at the result and
+                corrects it.
+              </p>
+            </div>
+            <div class="rounded-xl border border-white/10 p-6">
+              <h3 class="text-lg font-semibold">OpenAI key: the painter</h3>
+              <p class="mt-2 text-neutral-300">
+                The image model paints the color maps and model sheets that
+                Claude prepares. OpenAI bills you for each picture, on your own
+                account.
+              </p>
+            </div>
+          </div>
+          <div class="mt-5 grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <div class="rounded-xl bg-[#091017] border border-white/10 p-6">
+              <span
+                class="nf nf-fa-map text-white text-2xl"
+                aria-hidden="true"
+              ></span>
+              <h3 class="mt-4 text-lg font-semibold">Level design</h3>
+              <p class="mt-2 text-neutral-300">
+                Rooms, corridors, mazes and islands, with collisions, doors and
+                levers. The agent checks that every place can be reached.
+              </p>
+            </div>
+            <div class="rounded-xl bg-[#091017] border border-white/10 p-6">
+              <span
+                class="nf nf-fa-cube text-white text-2xl"
+                aria-hidden="true"
+              ></span>
+              <h3 class="mt-4 text-lg font-semibold">3D modeling</h3>
+              <p class="mt-2 text-neutral-300">
+                Furniture, plants, machines and aircraft, built from parts that
+                you can move, repaint and reuse.
+              </p>
+            </div>
+            <div class="rounded-xl bg-[#091017] border border-white/10 p-6">
+              <span
+                class="nf nf-fa-paint_brush text-white text-2xl"
+                aria-hidden="true"
+              ></span>
+              <h3 class="mt-4 text-lg font-semibold">Painting</h3>
+              <p class="mt-2 text-neutral-300">
+                Pixel art over your floor plan. Then the agent measures the
+                painting and moves walls, doors and objects to fit it.
+              </p>
+            </div>
+            <div class="rounded-xl bg-[#091017] border border-white/10 p-6">
+              <span
+                class="nf nf-fa-music text-white text-2xl"
+                aria-hidden="true"
+              ></span>
+              <h3 class="mt-4 text-lg font-semibold">Music</h3>
+              <p class="mt-2 text-neutral-300">
+                Themes, loops and variations, composed in Sin, the built-in
+                sequencer, and matched to each place in your game.
+              </p>
+            </div>
+          </div>
+        </section>
+        <section id="tours" class="max-w-6xl mx-auto px-5 pb-20 scroll-mt-16">
+          <h2
+            class="text-3xl md:text-4xl font-bold tracking-tight text-balance"
+          >
+            Watch an agent at work
+          </h2>
+          <figure
+            class="mt-8 rounded-xl bg-[#091017] border border-white/10 overflow-hidden"
+          >
+            <video
+              wf-onattach="post('landing.watch', _1)"
+              wf-ondetach="post('landing.forget', _1)"
+              muted=""
+              loop=""
+              playsinline=""
+              preload="none"
+              poster="../media/landing/tour-dungeon.jpg"
+              aria-label="An agent draws the floor plan of a prison, has it painted, fits the rectangles to the painting, and a character solves the puzzle inside"
+              class="block w-full aspect-video"
+            >
+              <source
+                src="../media/landing/tour-dungeon.webm"
+                type="video/webm"
+              />
+              <source
+                src="../media/landing/tour-dungeon.mp4"
+                type="video/mp4"
+              />
+            </video>
+            <figcaption class="p-6">
+              <h3 class="text-lg font-semibold">
+                From one sentence to a playable dungeon
+              </h3>
+              <p class="mt-2 max-w-3xl text-neutral-300">
+                Claude draws the floor plan and OpenAI paints it. Then every
+                wall, door and chest moves to where the painting has it, and the
+                lever, basin, chests and cells get states that switch.
+              </p>
+            </figcaption>
+          </figure>
+          <figure
+            class="mt-8 rounded-xl bg-[#091017] border border-white/10 overflow-hidden"
+          >
+            <video
+              wf-onattach="post('landing.watch', _1)"
+              wf-ondetach="post('landing.forget', _1)"
+              muted=""
+              loop=""
+              playsinline=""
+              preload="none"
+              poster="../media/landing/tour-prison-3d.jpg"
+              aria-label="An agent builds a cell door, a bed, a basin and a lever from parts, fills an isometric prison with them, and a character solves the puzzle inside while the camera turns"
+              class="block w-full aspect-video"
+            >
+              <source
+                src="../media/landing/tour-prison-3d.webm"
+                type="video/webm"
+              />
+              <source
+                src="../media/landing/tour-prison-3d.mp4"
+                type="video/mp4"
+              />
+            </video>
+            <figcaption class="p-6">
+              <h3 class="text-lg font-semibold">The same dungeon, in 3D</h3>
+              <p class="mt-2 max-w-3xl text-neutral-300">
+                Claude builds the door, bed, basin and lever as 3D models, out
+                of parts that you can move and change. Then it lays out the same
+                prison with them, with the same puzzle, and the camera turns as
+                the hero walks through it.
+              </p>
+            </figcaption>
+          </figure>
+          <figure
+            class="mt-8 rounded-xl bg-[#091017] border border-white/10 overflow-hidden"
+          >
+            <video
+              wf-onattach="post('landing.watch', _1)"
+              wf-ondetach="post('landing.forget', _1)"
+              muted=""
+              loop=""
+              playsinline=""
+              preload="none"
+              poster="../media/landing/tour-jet.jpg"
+              aria-label="An agent builds a stealth fighter from parts, paints it in navy camouflage, and flies it over islands and warships"
+              class="block w-full aspect-video"
+            >
+              <source src="../media/landing/tour-jet.webm" type="video/webm" />
+              <source src="../media/landing/tour-jet.mp4" type="video/mp4" />
+            </video>
+            <figcaption class="p-6">
+              <h3 class="text-lg font-semibold">
+                A jet of your own, ready to fly
+              </h3>
+              <p class="mt-2 max-w-3xl text-neutral-300">
+                Claude shapes the Nightjar part by part, paints it in navy
+                camouflage, and gives it landing gear, engine flames and a
+                wreck. Then one setting puts it in a flight zone, and you take
+                the stick.
+              </p>
+            </figcaption>
+          </figure>
+        </section>
+
+        <section
+          id="pricing"
+          class="border-t border-white/10 bg-[#091017] scroll-mt-16"
+        >
+          <div class="max-w-6xl mx-auto px-5 py-20">
+            <h2
+              class="text-3xl md:text-4xl font-bold tracking-tight text-balance text-center"
+            >
+              Pay once, keep your games
+            </h2>
+            <p class="mt-3 text-neutral-400 text-center">
+              Whatever you make is yours to sell, with no royalties in either
+              edition.
+            </p>
+            <div class="grid md:grid-cols-2 gap-6 mt-12 max-w-4xl mx-auto">
+              <article
+                class="Price-online rounded-xl border border-white/10 bg-[#060a0f] p-8 flex flex-col"
+              >
+                <h3 class="text-xl font-semibold">Tsukuru Online</h3>
+                <p class="mt-1 text-neutral-400">
+                  The complete editor, in your browser
+                </p>
+                <p class="mt-6 text-5xl font-bold">$29</p>
+                <ul class="mt-7 mb-8 flex flex-col gap-3">
+                  <li class="flex gap-3">
+                    <span
+                      class="nf nf-fa-check text-white mt-1 text-sm"
+                      aria-hidden="true"
+                    ></span
+                    ><span
+                      >Every editor: rooms, mazes, models, flight zones, text
+                      and hex</span
+                    >
+                  </li>
+                  <li class="flex gap-3">
+                    <span
+                      class="nf nf-fa-check text-white mt-1 text-sm"
+                      aria-hidden="true"
+                    ></span
+                    ><span>Build with AI agents, or without</span>
+                  </li>
+                  <li class="flex gap-3">
+                    <span
+                      class="nf nf-fa-check text-white mt-1 text-sm"
+                      aria-hidden="true"
+                    ></span
+                    ><span
+                      >Play your game in the editor, and export it for the web,
+                      desktop and Android</span
+                    >
+                  </li>
+                  <li class="flex gap-3">
+                    <span
+                      class="nf nf-fa-check text-white mt-1 text-sm"
+                      aria-hidden="true"
+                    ></span
+                    ><span
+                      >Projects stay in your browser, and save as ZIP
+                      files</span
+                    >
+                  </li>
+                  <li class="flex gap-3">
+                    <span
+                      class="nf nf-fa-check text-white mt-1 text-sm"
+                      aria-hidden="true"
+                    ></span
+                    ><span>Commercial games allowed, without royalties</span>
+                  </li>
+                  <li class="flex gap-3">
+                    <span
+                      class="nf nf-fa-check text-white mt-1 text-sm"
+                      aria-hidden="true"
+                    ></span
+                    ><span
+                      >Each key covers a set number of devices, which different
+                      people can use</span
+                    >
+                  </li>
+                  <li class="flex gap-3 text-neutral-400">
+                    <span
+                      class="nf nf-fa-minus text-white mt-1 text-sm"
+                      aria-hidden="true"
+                    ></span
+                    ><span>No source code of the editor</span>
+                  </li>
+                </ul>
+                <a
+                  class="inline-flex items-center justify-center gap-3 h-12 px-6 rounded font-semibold whitespace-nowrap outline-none focus-visible:ring-2 ring-white transition-colors bg-white/10 hover:bg-white/20 mt-auto"
+                  href="#buy"
+                  >Get Online</a
+                >
+              </article>
+              <article
+                class="Price-studio rounded-xl border-2 border-[#0071b2] bg-[#060a0f] p-8 flex flex-col"
+              >
+                <h3 class="text-xl font-semibold">Tsukuru Studio</h3>
+                <p class="mt-1 text-neutral-400">
+                  The editor and engine, as a Webfoundry project
+                </p>
+                <p class="mt-6 text-5xl font-bold">$99</p>
+                <ul class="mt-7 mb-8 flex flex-col gap-3">
+                  <li class="flex gap-3">
+                    <span
+                      class="nf nf-fa-check text-white mt-1 text-sm"
+                      aria-hidden="true"
+                    ></span
+                    ><span>Everything in Online</span>
+                  </li>
+                  <li class="flex gap-3">
+                    <span
+                      class="nf nf-fa-check text-white mt-1 text-sm"
+                      aria-hidden="true"
+                    ></span
+                    ><span>Full source code, to change however you like</span>
+                  </li>
+                  <li class="flex gap-3">
+                    <span
+                      class="nf nf-fa-check text-white mt-1 text-sm"
+                      aria-hidden="true"
+                    ></span
+                    ><span
+                      >One license for your whole team, on any number of
+                      devices</span
+                    >
+                  </li>
+                  <li class="flex gap-3">
+                    <span
+                      class="nf nf-fa-check text-white mt-1 text-sm"
+                      aria-hidden="true"
+                    ></span
+                    ><span>Put your engine changes in the games you sell</span>
+                  </li>
+                  <li class="flex gap-3 text-neutral-400">
+                    <span
+                      class="nf nf-fa-minus text-white mt-1 text-sm"
+                      aria-hidden="true"
+                    ></span
+                    ><span
+                      >The editor itself, changed or not, can't be shared
+                      outside your team or sold as a competing product</span
+                    >
+                  </li>
+                </ul>
+                <a
+                  class="inline-flex items-center justify-center gap-3 h-12 px-6 rounded font-semibold whitespace-nowrap outline-none focus-visible:ring-2 ring-white transition-colors bg-[#0071b2] hover:bg-[#008ad9] mt-auto"
+                  href="#buy"
+                  >Get Studio</a
+                >
+              </article>
+            </div>
+            <div
+              id="buy"
+              class="mt-10 flex flex-wrap justify-center gap-3 scroll-mt-40"
+            >
+              <a
+                class="Buy-steam inline-flex items-center justify-center gap-3 h-12 px-6 rounded font-semibold whitespace-nowrap outline-none focus-visible:ring-2 ring-white transition-colors bg-white/10 hover:bg-white/20"
+                href="https://store.steampowered.com/"
+                target="_blank"
+                rel="noopener"
+                ><span class="nf nf-fa-steam text-xl" aria-hidden="true"></span
+                >Buy on Steam</a
+              ><a
+                class="Buy-itch inline-flex items-center justify-center gap-3 h-12 px-6 rounded font-semibold whitespace-nowrap outline-none focus-visible:ring-2 ring-white transition-colors bg-white/10 hover:bg-white/20"
+                href="https://itch.io/"
+                target="_blank"
+                rel="noopener"
+                ><span
+                  class="nf nf-fa-gamepad text-xl"
+                  aria-hidden="true"
+                ></span
+                >Buy on itch.io</a
+              >
+            </div>
+            <p class="mt-6 text-center text-neutral-400">
+              Already have a key?
+              <a
+                class="text-white underline underline-offset-4"
+                href="title.html"
+                >Open Tsukuru</a
+              >
+            </p>
+          </div>
+        </section>
+        <footer class="border-t border-white/10">
+          <div
+            class="max-w-6xl mx-auto px-5 py-8 flex flex-wrap items-center gap-4 text-sm text-neutral-500"
+          >
+            <img
+              src="../media/logo-light.png"
+              class="h-7 w-auto opacity-70"
+              alt=""
+            />
+            <p>© 2025-2026 Vessel Software. All rights reserved.</p>
+          </div>
+        </footer>
       </div>
     </div>
   </body>

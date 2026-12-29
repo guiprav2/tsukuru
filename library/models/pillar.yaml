@@ -1,0 +1,36 @@
+name: Pillar
+size: [24, 24, 95]
+parts:
+  - {name: Column, type: box, size: [20.4, 20.4, 89], bevel: 0.4, at: [0, 0, 0], swatch: slate steel}
+  - name: Edges
+    type: box
+    size: [4, 4, 89]
+    bevel: 0.7
+    at: [9.6, 9.6, 0]
+    swatch: slate steel
+    repeat: [{mirror: x}, {mirror: y}]
+  - {name: Cap, type: box, size: [24, 24, 7], bevel: 1, at: [0, 0, 88], swatch: pale steel}
+  - name: Bolts
+    type: turned
+    outline: [[1.1, -0.4], [0.99, 0.5], [0, 1.1]]
+    sides: 5
+    axis: y
+    at: [6.6, 10.2, 9]
+    swatch: steel
+    repeat: [{row: [6, [0, 0, 14.6]]}, {mirror: x}, {mirror: y}]
+  - name: Bolts
+    type: turned
+    outline: [[1.1, -0.4], [0.99, 0.5], [0, 1.1]]
+    sides: 5
+    axis: x
+    at: [10.2, 6.6, 9]
+    swatch: steel
+    repeat: [{row: [6, [0, 0, 14.6]]}, {mirror: x}, {mirror: y}]
+  - name: Bolts
+    type: turned
+    outline: [[1.2, -0.4], [1.08, 0.5], [0, 1.1]]
+    sides: 6
+    axis: z
+    at: [8.4, 8.4, 95]
+    swatch: steel
+    repeat: [{mirror: x}, {mirror: y}]

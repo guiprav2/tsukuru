@@ -1,3 +1,4 @@
+import { load } from '../helpers/yaml.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as z from '../helpers/zone.js';
@@ -57,7 +58,7 @@ test('joints turn what is in them, and bones do the same', () => {
 
 test('guns turn to their target at their own speed, then fire', async () => {
   let { stepJoints, framesOf, placeOf, through } = await import('../helpers/turrets.js'), fs = await import('node:fs');
-  let bones = bonesOf(cleanModel(JSON.parse(fs.readFileSync(new URL('../media/models/sentry.json', import.meta.url))))), target = [3000, -1500, 2200], gun = { act: 'fire', turn: 30 }, now;
+  let bones = bonesOf(cleanModel(load(fs.readFileSync(new URL('../library/models/sentry.yaml', import.meta.url), 'utf8')))), target = [3000, -1500, 2200], gun = { act: 'fire', turn: 30 }, now;
   now = stepJoints(gun, bones, now, { dt: 0.1, target });
   assert.ok(Math.abs(now.pose.Turn) <= 9.01 && !now.firing);
   for (let i = 0; i < 60; i++) now = stepJoints(gun, bones, now, { t: i / 10, dt: 0.1, target });
@@ -78,10 +79,10 @@ test('wreckage takes the place of all else in a model, and is not how it usually
 });
 
 test("everything in the project's zone can be blown up, and each has its own fire", async () => {
-  let fs = await import('node:fs'), { cleanModel, glowsOf, inState, statesOf } = await import('../helpers/model.js'), { unpackZone } = await import('../helpers/zone.js'), read = file => JSON.parse(fs.readFileSync(new URL(`../media/${file}`, import.meta.url)));
-  let zone = await unpackZone(read('zones/twin-forts.json'));
+  let fs = await import('node:fs'), { cleanModel, glowsOf, inState, statesOf } = await import('../helpers/model.js'), { unpackZone } = await import('../helpers/zone.js'), read = file => load(fs.readFileSync(new URL(`../library/${file}`, import.meta.url), 'utf8'));
+  let zone = await unpackZone(read('zones/twin-forts.yaml'));
   for (let id of new Set(zone.objects.map(o => o.model))) {
-    let model = cleanModel(read(`models/${id}.json`));
+    let model = cleanModel(read(`models/${id}.yaml`));
     assert.ok(statesOf(model).includes('Destroyed'), id);
     assert.ok(glowsOf(inState(model, 'Destroyed')).some(g => g.part.flames && g.part.smoke), id);
   }

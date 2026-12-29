@@ -108,10 +108,6 @@ export let mazeParts = {
     let { sides, radius, ...maze } = this._syncMaze(), all = new Map(maze.types.flatMap(t => t.images.map(i => [i.key, bare(i)]))), { subroom, mazeRoom } = this.state;
     return { maze: { ...maze, types: maze.types.map(t => ({ ...t, images: t.images.map(bare) })) }, subroom, mazeRoom, layers: [], layer: 0, sprites: [], effects: [], images: [...all.values()] };
   },
-  _mazeOf({ maze }, images, room) {
-    let blobs = new Map(images.map(i => [i.key, i.blob]));
-    return { maze: g.cleanMaze({ ...maze, types: maze.types.map(t => ({ ...t, images: (t.images || []).filter(i => blobs.has(i.key)).map(i => ({ ...i, blob: blobs.get(i.key) })) })) }, { sides: room.walls, radius: sizeOf(room).height / 2 }), layers: [], layer: 0, images: [], sprites: [], effects: [] };
-  },
 
   // --- For the 3D view of the subroom
   _mazeLook() {

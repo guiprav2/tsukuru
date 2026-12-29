@@ -1,0 +1,143 @@
+name: Vase with pampas grass
+size: [28, 28, 72]
+soft: 0.75
+parts:
+  - name: Vase
+    type: turned
+    outline: [[5, 0], [8, 3], [9, 9], [6, 17], [4, 21], [5, 23], [3.6, 23], [3, 20], [0, 20]]
+    sides: 18
+    axis: z
+    at: [0, 0, 0]
+    swatch: gold
+  - name: Plume
+    type: group
+    at: [0, 0, 18]
+    rotate: [0, 17, 0]
+    parts:
+      - {name: Stem, type: tube, path: [[0, 0, 0], [0, 0, 26]], radius: 0.6, sides: 5, at: [0, 0, 0], swatch: lemon}
+      - name: Feather
+        type: turned
+        outline:
+          - [0, -13.8]
+          - [1.76, -12.75]
+          - [3.25, -9.76]
+          - [4.25, -5.28]
+          - [4.6, 0]
+          - [4.25, 5.28]
+          - [3.25, 9.76]
+          - [1.76, 12.75]
+          - [0, 13.8]
+        sides: 10
+        axis: z
+        at: [0, 0, 38]
+        swatch: fluff
+  - name: Plume
+    type: group
+    at: [0, 0, 18]
+    rotate: [-19.021, 6.18, 0]
+    parts:
+      - {name: Stem, type: tube, path: [[0, 0, 0], [0, 0, 26]], radius: 0.6, sides: 5, at: [0, 0, 0], swatch: lemon}
+      - name: Feather
+        type: turned
+        outline:
+          - [0, -13.8]
+          - [1.76, -12.75]
+          - [3.25, -9.76]
+          - [4.25, -5.28]
+          - [4.6, 0]
+          - [4.25, 5.28]
+          - [3.25, 9.76]
+          - [1.76, 12.75]
+          - [0, 13.8]
+        sides: 10
+        axis: z
+        at: [0, 0, 38]
+        swatch: white fluff
+  - name: Plume
+    type: group
+    at: [0, 0, 18]
+    rotate: [-8.817, -12.135, 0]
+    parts:
+      - {name: Stem, type: tube, path: [[0, 0, 0], [0, 0, 26]], radius: 0.6, sides: 5, at: [0, 0, 0], swatch: lemon}
+      - name: Feather
+        type: turned
+        outline:
+          - [0, -13.8]
+          - [1.76, -12.75]
+          - [3.25, -9.76]
+          - [4.25, -5.28]
+          - [4.6, 0]
+          - [4.25, 5.28]
+          - [3.25, 9.76]
+          - [1.76, 12.75]
+          - [0, 13.8]
+        sides: 10
+        axis: z
+        at: [0, 0, 38]
+        swatch: satin
+  - name: Plume
+    type: group
+    at: [0, 0, 18]
+    rotate: [11.168, -15.371, 0]
+    parts:
+      - {name: Stem, type: tube, path: [[0, 0, 0], [0, 0, 26]], radius: 0.6, sides: 5, at: [0, 0, 0], swatch: lemon}
+      - name: Feather
+        type: turned
+        outline:
+          - [0, -13.8]
+          - [1.76, -12.75]
+          - [3.25, -9.76]
+          - [4.25, -5.28]
+          - [4.6, 0]
+          - [4.25, 5.28]
+          - [3.25, 9.76]
+          - [1.76, 12.75]
+          - [0, 13.8]
+        sides: 10
+        axis: z
+        at: [0, 0, 38]
+        swatch: fluff
+  - name: Plume
+    type: group
+    at: [0, 0, 18]
+    rotate: [15.217, 4.944, 0]
+    parts:
+      - {name: Stem, type: tube, path: [[0, 0, 0], [0, 0, 26]], radius: 0.6, sides: 5, at: [0, 0, 0], swatch: lemon}
+      - name: Feather
+        type: turned
+        outline:
+          - [0, -13.8]
+          - [1.76, -12.75]
+          - [3.25, -9.76]
+          - [4.25, -5.28]
+          - [4.6, 0]
+          - [4.25, 5.28]
+          - [3.25, 9.76]
+          - [1.76, 12.75]
+          - [0, 13.8]
+        sides: 10
+        axis: z
+        at: [0, 0, 38]
+        swatch: white fluff
+  - name: Plume
+    type: group
+    at: [0, 0, 18]
+    rotate: [-2.5, 4.33, 0]
+    parts:
+      - {name: Stem, type: tube, path: [[0, 0, 0], [0, 0, 26]], radius: 0.6, sides: 5, at: [0, 0, 0], swatch: lemon}
+      - name: Feather
+        type: turned
+        outline:
+          - [0, -13.8]
+          - [1.76, -12.75]
+          - [3.25, -9.76]
+          - [4.25, -5.28]
+          - [4.6, 0]
+          - [4.25, 5.28]
+          - [3.25, 9.76]
+          - [1.76, 12.75]
+          - [0, 13.8]
+        sides: 10
+        axis: z
+        at: [0, 0, 38]
+        swatch: satin

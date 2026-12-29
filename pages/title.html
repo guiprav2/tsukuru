@@ -1,0 +1,101 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Tsukuru</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1"
+    />
+    <script>
+      // rootPrefix is the project's base URL, so the runtime loads from pages at any depth.
+      window.rootPrefix = /^\/(files|preview)\//.test(location.pathname)
+        ? location.pathname.split('/').slice(0, 4).join('/')
+        : '/';
+      for (let [src, module] of [
+        ['webfoundry/ifdesigner.js', true],
+        ['webfoundry/head.js', false],
+      ]) {
+        let s = document.createElement('script');
+        s.src = rootPrefix.replace(/\/$/, '') + '/' + src;
+        module ? (s.type = 'module') : (s.async = false);
+        document.head.append(s);
+      }
+    </script>
+  </head>
+  <body
+    class="flex flex-col [&amp;&gt;div:first-child]:flex-1 min-h-screen"
+    style="display: none"
+  >
+    <div
+      wf-onattach="post('title.init')"
+      class="relative"
+      wf-ondetach="post('title.destroy')"
+    >
+      <div
+        class="Title absolute inset-0 overflow-hidden bg-[#060a0f] text-neutral-100 flex flex-col items-center justify-center gap-10 p-6 gfont-[Inter]"
+      >
+        <video
+          class="absolute inset-0 w-full h-full object-cover opacity-25"
+          autoplay=""
+          muted=""
+          loop=""
+          playsinline=""
+          aria-hidden="true"
+        >
+          <source src="../media/landing/flight-zone.webm" type="video/webm" />
+          <source src="../media/landing/flight-zone.mp4" type="video/mp4" />
+        </video>
+        <div
+          class="absolute inset-0 bg-radial from-[#060a0f]/40 to-[#060a0f]"
+        ></div>
+        <img
+          src="../media/logo-light.png"
+          class="Title-logo relative w-[min(80vw,34rem)]"
+          alt="Tsukuru"
+        />
+        <form
+          class="Title-form relative w-full max-w-sm flex flex-col gap-3"
+          wf-onsubmit="event.preventDefault(), post('title.enter')"
+        >
+          <label class="text-sm text-neutral-300" for="license"
+            >License key</label
+          >
+          <input
+            id="license"
+            class="Title-key h-12 rounded bg-black/60 border border-white/20 px-4 text-center tracking-widest outline-none focus:border-[#008ad9]"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="XXXX-XXXX-XXXX-XXXX"
+            wf-value="state.title.key"
+            wf-onattach="_1.focus()"
+            value=""
+          />
+          <p
+            class="text-sm text-[#ff9d7a] text-center"
+            role="alert"
+            wf-if="state.title.error"
+          >
+            {{state.title.error}}
+          </p>
+          <button
+            type="submit"
+            class="Title-enter h-12 rounded bg-[#0071b2] hover:bg-[#008ad9] text-lg font-semibold outline-none focus-visible:ring-2 ring-white disabled:opacity-60 truncate shrink-0"
+            value=""
+            wf-disabled="state.title.busy"
+          >
+            {{state.title.busy ? 'Checking…' : 'Start'}}
+          </button>
+          <a
+            class="text-sm text-center text-neutral-400 hover:text-white mt-2"
+            href="index.html#pricing"
+            >I don't have a key yet</a
+          >
+        </form>
+        <p class="absolute bottom-4 text-xs text-neutral-500">
+          © 2025-2026 Vessel Software
+        </p>
+      </div>
+    </div>
+  </body>
+</html>

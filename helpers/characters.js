@@ -2,7 +2,7 @@
 import { loadSheet } from './spritesheet.js';
 
 // Pages can't list a folder, so new sheets go here.
-export let SHEETS = ['hero', 'grandpa', 'grandma', 'elder', 'innkeeper', 'smith', 'armorer', 'villager_man', 'villager_woman', 'brenvel', 'tessa', 'roderic', 'acrobat', 'bandit', 'siona', 'siona_iso', 'tock'];
+export let SHEETS = ['hero', 'hero_iso', 'grandpa', 'grandma', 'elder', 'innkeeper', 'smith', 'armorer', 'villager_man', 'villager_woman', 'brenvel', 'tessa', 'roderic', 'acrobat', 'bandit', 'siona', 'siona_iso', 'tock'];
 export let DIRS = ['down', 'right', 'up', 'left'];
 
 // Sheets for isometric rooms have names that end in _iso. Their rows face the corners instead: down-left, down-right, up-right

@@ -6,10 +6,13 @@ import { DIRS, loadCharacter } from '../helpers/characters.js';
 import { RISE, cleanModel, frameOf, inState, isPainting, jointsOf, posed, statesOf, sliderOf, bare, insideOf, looksOf } from '../helpers/model.js';
 import * as edit from '../helpers/model-edit.js';
 import { modelHarness } from '../helpers/model-harness.js';
-import { SWATCH, deleteModel, deleteSwatch, listModels, loadModel, newModelId, loadPictures, loadSwatches, savePainting, saveModel, savePictures, saveSwatch, hasInside, loadInside } from '../helpers/models.js';
+import { SWATCH, deleteModel, deleteSwatch, listModels, loadModel, newModelId, loadPictures, loadSwatches, savePainting, saveModel, savePictures, saveSwatch, hasInside, loadInside, modelIdOf, modelPath, touchModels } from '../helpers/models.js';
 import * as sheets from '../helpers/model-sheet.js';
 import { BEAT } from '../helpers/ambience.js';
-import { hear } from '../helpers/db.js';
+import { hearFiles } from '../helpers/projects.js';
+import { guard } from '../helpers/license.js';
+import { goTo, listenToShell, paneFile, paneFolder, sayOpen } from '../helpers/pane.js';
+import { dump, load } from '../helpers/yaml.js';
 import { Space, spaceIn } from '../helpers/space.js';
 import { viewOf } from '../helpers/view.js';
 
@@ -114,11 +117,12 @@ export default class ModelEditor {
   }
 
   // Something changed in another tab. If it's the open model, this one takes it over, or it would undo that when it saves.
-  async _elsewhere(key) {
-    if (key === 'swatches') await this._readSwatches();
-    else this.state.models = await listModels();
+  async _elsewhere(files) {
+    if (!touchModels(files)) return;
+    if (files.some(p => !modelIdOf(p))) await this._readSwatches();
+    this.state.models = await listModels();
     let { id, saving } = this.state;
-    if (id && key === `model.${id}` && !saving) {
+    if (id && files.includes(modelPath(id)) && !saving) {
       let model = await loadModel(id).catch(() => null);
       if (this.state.id !== id || this.state.saving) return;
       if (!model) return void this.actions.closeModel();
@@ -420,7 +424,7 @@ export default class ModelEditor {
     this.state.zoom = fits < 0.85 ? (fits < 0.4 ? 0.25 : 0.5) : clamp(Math.round(fits), 1, 5);
     await this._showPictures(await loadPictures(id));
     this._refresh();
-    history.replaceState(null, '', `${location.pathname}?${new URLSearchParams({ ...Object.fromEntries(new URLSearchParams(location.search)), model: id })}`);
+    sayOpen(modelPath(id));
   }
 
   _placing() { let { x = 0, y = 0, w = 0, h = 0 } = this.state.picture() || {}; this.state.placing = { x, y, w, h }; }
@@ -480,14 +484,18 @@ export default class ModelEditor {
 
   actions = {
     init: async () => {
+      let here = (this._here = {});
+      if (!(await guard()) || this._here !== here) return; // or it was left meanwhile
       window.addEventListener('keydown', this._keys);
-      this._deaf ||= hear(what => what.model && this._elsewhere(what.model).catch(console.error));
+      this._deaf ||= hearFiles(what => what.files && this._elsewhere(what.files).catch(console.error));
       startBridge((this._bridge = modelHarness(this)));
+      this._shell?.();
+      this._shell = listenToShell({ open: file => this._goTo(file), flush: async () => { await this._saveNow(); if (this.state.model && this.state.saving) throw new Error(this.state.error); } });
       let step = now => { this._loop = requestAnimationFrame(step); this._draw(now); };
       this._loop = requestAnimationFrame(step);
       try {
         [this.state.models] = await Promise.all([listModels(), this._readSwatches(), loadCharacter('siona_iso').then(x => (this._person = x)).catch(console.error)]);
-        let id = new URLSearchParams(location.search).get('model');
+        let id = modelIdOf(paneFile());
         if (id && id !== this.state.id) await this._open(id);
       } catch (err) {
         console.error(err);
@@ -496,11 +504,13 @@ export default class ModelEditor {
     },
 
     destroy: () => {
+      this._here = null;
       window.removeEventListener('keydown', this._keys);
       cancelAnimationFrame(this._loop);
       stopBridge(this._bridge);
       this._deaf?.();
       this._deaf = null;
+      this._shell?.(), (this._shell = null);
       this._saveNow();
     },
 
@@ -529,7 +539,7 @@ export default class ModelEditor {
     closeModel: async () => {
       await this._saveNow();
       Object.assign(this.state, { model: null, id: '', selected: [], models: await listModels() });
-      history.replaceState(null, '', location.pathname);
+      sayOpen('');
     },
     // For one of the project's that was changed, this brings the project's back.
     removeModel: async (id, sure) => {
@@ -539,11 +549,7 @@ export default class ModelEditor {
       this.state.models = await listModels();
     },
     // The room builder still has its room open, if it was left for this.
-    toRoom: () => {
-      let port = new URLSearchParams(location.search).get('bridgePort'), folder = location.pathname.slice(0, location.pathname.lastIndexOf('/') + 1);
-      let zone = new URLSearchParams(location.search).get('zone'), q = new URLSearchParams({ ...(zone && { zone }), ...(port && { bridgePort: port }) });
-      history.pushState(null, '', `${folder}${zone ? 'zone-editor' : 'room-builder'}.html${`${q}` && `?${q}`}`);
-    },
+    toRoom: async () => { await this._saveNow(); goTo('room-builder', { back: true }); },
     renameModel: name => name.trim() && this._change({ ...this.state.model, name: name.trim().slice(0, 60) }),
 
     // Also shows the state that the part is only there in
@@ -806,22 +812,30 @@ export default class ModelEditor {
     },
     closePrompt: () => { this.state.prompt = ''; },
 
-    exportModel: () => this._give(new Blob([JSON.stringify(bare(this.state.model), null, 1)], { type: 'application/json' }), `${this.state.id}.json`),
+    exportModel: () => this._give(new Blob([dump(bare(this.state.model))], { type: 'text/yaml' }), `${this.state.id.split('/').at(-1)}.yaml`),
     importModel: async file => {
-      file ||= await this._pickFile('.json,application/json');
+      file ||= await this._pickFile('.yaml,.yml,.json');
       if (!file) return;
       try {
-        let model = cleanModel(await loadInside(JSON.parse(await file.text())));
+        let model = cleanModel(await loadInside(load(await file.text())));
         await this._make({ ...model, pictures: {}, model });
       } catch (err) {
-        this.state.error = `That can't be imported: ${err instanceof SyntaxError ? "it isn't a model" : err.message}.`;
+        this.state.error = `That can't be imported: ${err.message}.`;
       }
     },
   };
 
+  // To the model in a file, or the list with ''
+  async _goTo(file) {
+    let id = modelIdOf(file);
+    if (id && id !== this.state.id) await this._open(id);
+    else if (!id && this.state.model) await this.actions.closeModel();
+    d.update();
+  }
+
   // A new model: { name, size, pictures, model: what's in it already }
   async _make({ name, size, pictures = {}, model }) {
-    let id = await newModelId(name);
+    let id = await newModelId(name, paneFolder('models'));
     model = cleanModel(model || { name, size, parts: [] });
     await saveModel(id, model);
     await savePictures(id, pictures);

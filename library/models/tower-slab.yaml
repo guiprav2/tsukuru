@@ -1,0 +1,188 @@
+name: Tall tower
+size: [210, 210, 1180]
+outline: 0
+parts:
+  - name: Tower
+    type: box
+    size: [204, 204, 1130]
+    bevel: 0
+    at: [0, 0, 0]
+    swatch: offices
+    scale: 1.2
+    faces: {"z+": concrete}
+  - {name: Dark floors, type: box, size: [207, 207, 22], bevel: 0, at: [0, 0, 560], swatch: dark navy}
+  - {name: Rim, type: box, size: [210, 210, 14], bevel: 0, at: [0, 0, 1126], swatch: concrete}
+  - {name: Machine room, type: box, size: [110, 120, 40], bevel: 0, at: [10, 0, 1140], swatch: navy grey}
+  - name: Wreckage
+    type: group
+    when: Destroyed
+    alone: 1
+    at: [0, 0, 0]
+    parts:
+      - name: Ground floor
+        type: box
+        size: [197.39999999999998, 197.39999999999998, 6]
+        bevel: 0
+        at: [0, 0, 0]
+        swatch: charred
+      - name: Broken front
+        type: cut
+        outline:
+          - [0, -95.69999999999999]
+          - [0, 95.69999999999999]
+          - [109.6, 95.7]
+          - [208.3, 63.8]
+          - [258.2, 31.9]
+          - [252.2, 0]
+          - [332.3, -31.9]
+          - [375.2, -63.8]
+          - [462.9, -95.7]
+        thick: 10
+        axis: y
+        at: [0, 93.69999999999999, 0]
+        rotate: [0, 0, 0]
+        swatch: burnt concrete
+      - name: Broken back
+        type: cut
+        outline:
+          - [0, -95.69999999999999]
+          - [0, 95.69999999999999]
+          - [342.1, 95.7]
+          - [283.1, 63.8]
+          - [304.9, 31.9]
+          - [485.2, 0]
+          - [449.6, -31.9]
+          - [560.4, -63.8]
+          - [425.3, -95.7]
+        thick: 10
+        axis: y
+        at: [0, -93.69999999999999, 0]
+        rotate: [0, 0, 0]
+        swatch: burnt concrete
+      - name: Corner of the core
+        type: box
+        size: [59.21999999999999, 59.21999999999999, 519]
+        bevel: 0
+        at: [-39.48, -23.687999999999995, 0]
+        swatch: charred
+      - name: Hanging floor
+        type: box
+        size: [118, 158, 7]
+        bevel: 0
+        at: [-24, -9.9, 118]
+        swatch: burnt concrete
+        rotate: [8, 10, 0]
+      - name: Hanging floor
+        type: box
+        size: [99, 99, 7]
+        bevel: 0
+        at: [-19, -9.9, 236]
+        swatch: burnt concrete
+        rotate: [7.9, -0.4, 0]
+      - name: Hanging floor
+        type: box
+        size: [99, 118, 7]
+        bevel: 0
+        at: [-27.2, -9.9, 354]
+        swatch: burnt concrete
+        rotate: [-5, 0.8, 0]
+      - name: Fallen top
+        type: box
+        size: [122, 138, 236]
+        bevel: 0
+        at: [83, 71, 4]
+        swatch: burnt grey
+        rotate: [14, 20.3, 19.6]
+      - name: Rubble
+        type: box
+        size: [23.7, 21.3, 11.8]
+        bevel: 0
+        at: [-141.7, 100, 0]
+        swatch: rubble
+        rotate: [1.7, 4.3, 16.7]
+      - name: Rubble
+        type: box
+        size: [43.8, 48.2, 17.5]
+        bevel: 0
+        at: [-49.5, 65.6, 0]
+        swatch: rubble
+        rotate: [6.3, 13.1, 38]
+      - name: Rubble
+        type: box
+        size: [39.6, 39.6, 19.8]
+        bevel: 0
+        at: [25.9, 113.3, 0]
+        swatch: rubble
+        rotate: [10.4, 0.2, 53]
+      - name: Rubble
+        type: box
+        size: [18.9, 13.2, 13.2]
+        bevel: 0
+        at: [-25.4, -96.8, 0]
+        swatch: rubble
+        rotate: [1.5, 6.1, 60.7]
+      - name: Rubble
+        type: box
+        size: [27.7, 24.9, 16.6]
+        bevel: 0
+        at: [82.4, 6.2, 0]
+        swatch: rubble
+        rotate: [-3.2, -0.3, 2.7]
+      - name: Rubble
+        type: box
+        size: [19.1, 19.1, 15.3]
+        bevel: 0
+        at: [27.6, -31.5, 0]
+        swatch: rubble
+        rotate: [-9.9, 0.1, 88.4]
+      - name: Rubble
+        type: box
+        size: [38, 34.2, 26.6]
+        bevel: 0
+        at: [-79.3, 4.1, 0]
+        swatch: rubble
+        rotate: [13.6, 2.3, 41.3]
+      - name: Rubble
+        type: box
+        size: [25, 22.5, 20]
+        bevel: 0
+        at: [-146.4, 84, 0]
+        swatch: rubble
+        rotate: [9.6, 11.6, 66.6]
+      - name: Rubble
+        type: box
+        size: [39, 35.1, 23.4]
+        bevel: 0
+        at: [-21.9, -131.4, 0]
+        swatch: rubble
+        rotate: [11.1, 2.1, 18]
+      - name: Fire
+        type: glow
+        at: [-30, 0, 354]
+        radius: 45
+        height: 45
+        color: "#ff8a3c"
+        strength: 0.7
+        flicker: 0.6
+        flames: 1
+        smoke: 1
+      - name: Fire
+        type: glow
+        at: [79, 79, 30]
+        radius: 38
+        height: 38
+        color: "#ff8a3c"
+        strength: 0.7
+        flicker: 0.6
+        flames: 1
+        smoke: 0.8
+      - name: Fire
+        type: glow
+        at: [20, -59, 20]
+        radius: 30
+        height: 30
+        color: "#ff8a3c"
+        strength: 0.7
+        flicker: 0.6
+        flames: 0.8
+        smoke: 0.5

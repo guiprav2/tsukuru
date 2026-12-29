@@ -7,6 +7,7 @@
 //
 // Places are in the room's px: x and y on the floor, z up. On paintings, turned by an angle around the floor's middle,
 // they're at (u - v, (u + v) / 2 - z). How near they are is as in helpers/lens.js: 1 px toward the viewer on each of them adds 3.
+import { again, wave } from './ambience.js';
 import { STRIDE, blinksOf, coatsOf, glowsOf, isThere, meshOf, stand } from './model.js';
 import { DEEP, lensOf } from './lens.js';
 import { heightAt } from './view.js';
@@ -164,8 +165,8 @@ void main() {
 // two of them don't go together
 export function flickerAt(t, much, seed = 0) {
   if (!t || !much) return 1;
-  let x = Math.sin(Math.floor(t * 24) * 12.9898 + seed * 78.233) * 43758.5453;
-  return 1 - much * (0.7 * (x - Math.floor(x)) + 0.3 * (0.5 + 0.5 * Math.sin(t * 2.3 + seed)));
+  let x = Math.sin(again(Math.floor(t * 24), 24) * 12.9898 + seed * 78.233) * 43758.5453;
+  return 1 - much * (0.7 * (x - Math.floor(x)) + 0.3 * (0.5 + 0.5 * Math.sin(t * wave(2.3) + seed)));
 }
 let FIGURES = [HEAD + `
 layout(location = 0) in vec3 place; layout(location = 1) in vec3 off; layout(location = 2) in vec2 corner;

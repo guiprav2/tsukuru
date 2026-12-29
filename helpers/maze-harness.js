@@ -1,3 +1,4 @@
+import { setLoop } from './ambience.js';
 import * as g from './maze.js';
 import { isPainting } from './model.js';
 import { loadModel, loadSwatches } from './models.js';
@@ -92,11 +93,18 @@ export function mazeOps(app, { fail, pick, flag, text, file }) {
       for (let key of go) app._mazeGo(key), await settle();
       return { room: g.roomAt(state.maze, ...g.spotAt(state.maze, app._mazeEye.x, app._mazeEye.y))?.id, toward: names()[g.sideOf(state.maze, app._mazeEye.yaw)] };
     }],
-    'view.walkPicture': ['{at = 4, w = 1280, h = 720} a PNG of what is seen from inside while walking (use --out), and how long it took to draw. at is a time in seconds, for what moves', async ({ at = 4, w = 1280, h = 720 }) => {
+    'view.walkPicture': ['{at = 4, loop?, turn = 0, spot?: {room, toward?: a side, forward = 0}, w = 1280, h = 720} a PNG of what is seen from inside while walking (use --out), and how long it took to draw. at is a time in seconds, for what moves, and loop has that repeat every so many seconds, as in view.picture. turn: looks that many degrees further to the right. spot: from there, for this picture only: forward px from the middle of a room toward a side', async ({ at = 4, loop = 0, turn = 0, spot, w = 1280, h = 720 }) => {
       maze();
       if (!state.walking) fail('Use view.walk first');
-      if (![w, h].every(n => Number.isInteger(n) && n >= 64 && n <= 4000) || !(at >= 0)) fail('w and h are from 64 to 4000 px, and at 0 or more');
-      let { canvas, triangles, things, rooms, ms } = await app._walkPicture({ camera: { ...app._mazeEye }, w, h, t: at });
+      if (![w, h].every(n => Number.isInteger(n) && n >= 64 && n <= 4000) || !(at >= 0) || !(loop >= 0 && loop <= 60) || !Number.isFinite(turn)) fail('w and h are from 64 to 4000 px, at 0 or more, loop from 0 to 60, and turn a number');
+      let eye = { ...app._mazeEye };
+      if (spot) {
+        if (spot.forward !== undefined && !Number.isFinite(spot.forward)) fail('forward is in px');
+        let [x, y] = g.centerOf(state.maze, g.roomOf(state.maze, spot.room)), yaw = spot.toward === undefined ? eye.yaw : g.angleOf(state.maze, sideOf(spot.toward, 'toward')), a = (yaw * Math.PI) / 180, by = spot.forward || 0;
+        Object.assign(eye, { x: x + Math.sin(a) * by, y: y - Math.cos(a) * by, yaw });
+      }
+      setLoop(loop);
+      let { canvas, triangles, things, rooms, ms } = await app._walkPicture({ camera: { ...eye, yaw: eye.yaw + turn }, w, h, t: at }).finally(() => setLoop(0));
       return { ...(await file(canvas, `${state.room.name} inside`)), triangles, things, rooms, ms };
     }],
   };

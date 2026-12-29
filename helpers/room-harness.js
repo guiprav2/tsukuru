@@ -1,10 +1,11 @@
+import { editorFileOps } from './files-harness.js';
 import { KINDS, LIVING, cleanEffect } from './ambience.js';
 import { DIRS, HEIGHT } from './characters.js';
 import { keys, remove } from './db.js';
-import { imageKeys } from './image-store.js';
-import { imagePrefix, listRooms, readRoom } from './room-store.js';
+import { setLoop } from './ambience.js';
+import { listRooms, readRoom } from './room-store.js';
 import { HEADROOM, MAX, RADIUS, TILE, TILES, VERSION, frameOf, sizeOf, wrongFrame } from './room-format.js';
-import { LIMITS } from './lens.js';
+import { LIMITS, cleanCamera } from './lens.js';
 import { RISES, groundAt, heightsOf, viewOf } from './view.js';
 import { loadModel } from './models.js';
 import { ACTIONS, cleanExtras } from './room-extras.js';
@@ -98,6 +99,16 @@ export function harness(app) {
     while (list().indexOf(item) !== end) step(item, Math.sign(end - list().indexOf(item)));
     return list().map(x => x.name);
   };
+  // What a picture has that the room doesn't, checked, or undefined
+  let shotOf = ({ camera, poses, w, h }) => {
+    if (!camera && !poses && !w && !h) return;
+    if (state.room?.view !== 'isometric') fail('camera, poses, w and h are only for isometric rooms');
+    let px = (n, key) => (n === undefined || (Number.isInteger(n) && n >= 16 && n <= 2000) ? n : fail(`${key} should be whole px, from 16 to 2000`));
+    if ((w === undefined) !== (h === undefined)) fail('Give both w and h');
+    let to = cleanCamera(camera || state.camera, state.room);
+    if (poses && !Array.isArray(poses)) fail('poses should be a list');
+    return { camera: to, w: px(w, 'w'), h: px(h, 'h'), poses: (poses || []).map(p => ({ ...looks(p), sprite: sprite(p.sprite).id, ...(p.step !== undefined && { step: [0, 1, 2, 3].includes(p.step) ? p.step : fail('step is from 0 to 3') }) })) };
+  };
   let leave = async sure => {
     if (!state.room) return;
     app._save();
@@ -105,7 +116,7 @@ export function harness(app) {
     if (app._unsaved && !sure) fail(`${state.error} Leaving the room would lose them. Pass sure: true to do it anyway`);
     await actions.closeRoom(true);
     // The next room needs a stage of its own, with its size, so this one has to be off the page before that opens.
-    for (let n = 0; n < 100 && document.querySelector('[data-stage]'); n++) {
+    for (let start = Date.now(); Date.now() - start < 8000 && document.querySelector('[data-stage]'); ) { // busy computers take a while
       d.update();
       await new Promise(resolve => setTimeout(resolve, 10));
     }
@@ -155,9 +166,8 @@ export function harness(app) {
       for (let { id, name } of await listRooms()) if ((await readRoom(id))?.version !== VERSION) roomsInTiles.push(name);
       return { usedMB: Math.round(usage / 1e5) / 10, limitMB: Math.round(quota / 1e6), roomsInTiles };
     }],
-    'storage.keys': ['() what is kept besides rooms: the keys of saved games (save.<game>.<slot>) and settings (settings.<game>), and strayImages, the files of images whose room is gone', async () => {
-      let rooms = await listRooms(), images = await imageKeys('');
-      return { keys: (await keys()).filter(k => k !== 'rooms' && !k.startsWith('room.')), strayImages: images.filter(k => !rooms.some(r => k.startsWith(imagePrefix(r.id)))) };
+    'storage.keys': ['() what is kept besides rooms: the keys of saved games (save.<game>.<slot>) and settings (settings.<game>), and whatever is left there from before there were projects', async () => {
+      return { keys: await keys() };
     }],
     'storage.delete': ['{keys: [...], sure: true} deletes saved games or settings for good, by their keys. Rooms have room.delete', async a => {
       let there = (await ops['storage.keys'][1]()).keys, list = Array.isArray(a.keys) && a.keys.length ? a.keys : fail('keys should be a list');
@@ -180,7 +190,7 @@ export function harness(app) {
       if (wrong) fail(wrong);
       await leave();
       Object.assign(state.setup, { name: String(name), cols, rows, tile, view, walls, headroom, footroom, radius });
-      actions.create();
+      await actions.create();
       Object.assign(state.setup, { cols: 20, rows: 15, tile: TILE, view: '', headroom: HEADROOM, footroom: 0, radius: RADIUS });
       return aboutRoom();
     }],
@@ -480,7 +490,12 @@ export function harness(app) {
       let { ground } = app._heights(), [x, y, up] = given ? [a.x, a.y, a.up === undefined ? undefined : height(a.up, 'up')] : groundAt(view, ground, a.pictureX, a.pictureY), [pictureX, pictureY] = app._standsAt({ x, y, up });
       return { x, y, height: app._groundAt(x, y, up), pictureX, pictureY, ...(ground?.bridges && { surfaces: ground.surfaces(x, y).map(s => s.up) }) };
     }],
-    'view.picture': ['{at = 0} a PNG of the room as it looks now, images and tiles, without the selection (use --out). at is a time in seconds, for what moves', async ({ at = 0 }) => file(await app._pictureCanvas(at >= 0 ? at : fail('at should be 0 or more')), room().name + ' view')],
+    'view.picture': ['{at = 0, loop?, camera?: {yaw, pitch, fov, scale, at}, poses?: [{sprite, x?, y?, up?, dir?, step?: 0-3}], w?, h?} a PNG of the room as it looks now, images and tiles, without the selection (use --out). at is a time in seconds, for what moves. loop: has all of that repeat every so many seconds, for recordings without a seam. The others are for isometric rooms in 3D, and only for this picture: camera as in view.camera, poses to have characters elsewhere and in the middle of a step, and w and h for that much around the place that the camera looks at', async ({ at = 0, loop = 0, ...a }) => {
+      let shot = shotOf(a);
+      if (!(at >= 0) || !(loop >= 0 && loop <= 60)) fail('at should be 0 or more, and loop from 0 to 60');
+      setLoop(loop);
+      try { return await file(await app._pictureCanvas(at, shot), room().name + ' view'); } finally { setLoop(0); }
+    }],
     'view.lines': ['{visible} shows lines around every tile and box, on the page and in the PNGs that Export PNG saves there', a => { if (state.lines !== flag(a.visible, 'visible')) actions.toggleLines(); return { lines: state.lines }; }],
     'view.camera': ['{yaw?, pitch?, fov?, scale?, at?: [x, y, up] | null, now?: true, go?: "default" | "usual", save?: true} moves the camera of the 3D view, anywhere. yaw: degrees around the room, 90 for each turn. pitch: over the floor, 30 usually, 90 straight down, less than 0 from below. fov: 0 to 120 degrees, 0 is without perspective. scale: 0.25 to 4. at: the place that it looks at, null for the middle of the floor. now: without moving there smoothly. go is done first. save has the room open like this from then on', a => {
       if (!room().view) fail('Only isometric rooms can be shown in 3D');
@@ -533,7 +548,7 @@ export function harness(app) {
       return results;
     }],
   };
-  Object.assign(ops, mazeOps(app, { fail, pick, flag, text, file }));
+  Object.assign(ops, editorFileOps(async () => { if (state.room) await actions.closeRoom(); }), mazeOps(app, { fail, pick, flag, text, file }));
 
   return async (op, args) => {
     if (op === 'ops') return Object.entries(ops).map(([name, [help]]) => `${name} ${help}`).join('\n');

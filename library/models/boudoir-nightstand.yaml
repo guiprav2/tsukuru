@@ -1,0 +1,148 @@
+name: Nightstand
+size: [36, 32, 88]
+soft: 0.75
+parts:
+  - {name: Body, type: box, size: [32, 27, 27], bevel: 1, at: [0, 0, 9], swatch: lacquer}
+  - {name: Top, type: box, size: [36, 31, 3], bevel: 1.2, at: [0, 0, 36], swatch: marble}
+  - {name: Top line, type: box, size: [34, 29, 1.4], bevel: 0.4, at: [0, 0, 35], swatch: gold}
+  - name: Drawers
+    type: box
+    size: [27, 1.6, 10.5]
+    bevel: 0.6
+    at: [0, 13.6, 11]
+    swatch: satin
+    repeat: [{row: [2, [0, 0, 12.4]]}]
+  - name: Knobs
+    type: turned
+    outline: [[0, -1], [1.1, -1], [1.1, 0.6], [1.9, 1.2], [1.9, 2.2], [0, 3]]
+    sides: 8
+    axis: y
+    at: [0, 14.4, 16.4]
+    swatch: gold
+    repeat: [{row: [2, [0, 0, 12.4]]}]
+  - name: Legs
+    type: turned
+    outline: [[1.2, 0], [2.2, 9]]
+    sides: 8
+    axis: z
+    at: [13, 10.5, 0]
+    swatch: gold
+    repeat: [{mirror: x}, {mirror: y}]
+  - name: Lamp
+    type: group
+    at: [-4, -3, 39]
+    parts:
+      - name: Foot
+        type: turned
+        outline:
+          - [7, 0]
+          - [7, 1.2]
+          - [2.4, 2.6]
+          - [1.6, 6]
+          - [4, 10]
+          - [1.6, 14]
+          - [1.2, 18]
+          - [2.4, 19]
+          - [2.4, 23.6]
+          - [0, 23.6]
+        sides: 16
+        axis: z
+        at: [0, 0, 0]
+        swatch: gold
+      - name: Shade
+        type: turned
+        outline: [[13, 17.6], [13.8, 17.6], [9.6, 35.6], [8.8, 35.6], [13, 17.6]]
+        sides: 20
+        axis: z
+        when: "Off"
+        at: [0, 0, 0]
+        swatch: satin
+      - name: Shade
+        type: turned
+        outline: [[13, 17.6], [13.8, 17.6], [9.6, 35.6], [8.8, 35.6], [13, 17.6]]
+        sides: 20
+        axis: z
+        when: "On"
+        at: [0, 0, 0]
+        swatch: neon
+      - name: Bulb
+        type: turned
+        outline: [[1.9, 23], [2.2, 25], [4.3, 28.4], [4.5, 30.4], [3.6, 33], [1.8, 34.6], [0, 35]]
+        sides: 14
+        axis: z
+        when: "Off"
+        at: [0, 0, 0]
+        swatch: lacquer
+      - name: Bulb
+        type: turned
+        outline: [[1.9, 23], [2.2, 25], [4.3, 28.4], [4.5, 30.4], [3.6, 33], [1.8, 34.6], [0, 35]]
+        sides: 14
+        axis: z
+        when: "On"
+        at: [0, 0, 0]
+        swatch: warm bulb
+      - name: Spokes
+        type: tube
+        path: [[1.6, 0, 20.6], [12.6, 0, 20.6]]
+        radius: 0.45
+        sides: 5
+        at: [0, 0, 0]
+        swatch: gold
+        repeat: [{ring: 3}]
+      - name: Trim
+        type: turned
+        outline: [[13, 0], [14.6, 0], [14.6, 2], [13, 2], [13, 0]]
+        sides: 20
+        axis: z
+        at: [0, 0, 16.6]
+        swatch: gold
+      - name: Beads
+        type: turned
+        outline: [[0, -1.2], [0.85, -0.85], [1.2, 0], [0.85, 0.85], [0, 1.2]]
+        sides: 6
+        axis: z
+        at: [0, 0, 15.6]
+        swatch: lacquer
+        repeat: [{ring: 14, radius: 13.6}]
+      - name: Upper trim
+        type: turned
+        outline: [[8.4, 0], [10, 0], [10, 1.5], [8.4, 1.5], [8.4, 0]]
+        sides: 20
+        axis: z
+        at: [0, 0, 35]
+        swatch: gold
+      - name: Light
+        type: group
+        when: "On"
+        parts:
+          - name: Above
+            type: glow
+            radius: 14
+            color: "#ffd070"
+            height: 17
+            strength: 0.95
+            flicker: 0.22
+            at: [0, 0, 37]
+          - name: Below
+            type: glow
+            radius: 17
+            color: "#ffb838"
+            height: 13
+            strength: 1
+            flicker: 0.22
+            at: [0, 0, 13.5]
+          - name: On the table
+            type: glow
+            radius: 17
+            color: "#ffb030"
+            strength: 1
+            flicker: 0.22
+            lying: 1
+            at: [0, 0, 0.6]
+  - name: Candle
+    type: turned
+    outline: [[4, 0], [4.4, 1], [4.4, 6], [3.6, 6], [3.6, 5], [0, 5]]
+    sides: 12
+    axis: z
+    at: [11, 6, 39]
+    swatch: blush

@@ -54,7 +54,7 @@ def zipped():
     return room_file
 
 def room():
-    r = json.loads(zipped().read('room.json')); by = 32 if r.get('version', 1) < 2 else 1  # they were in tiles before
+    import yaml; z = zipped(); r = yaml.load(z.read('room.yaml' if 'room.yaml' in z.namelist() else 'room.json'), getattr(yaml, 'CSafeLoader', yaml.SafeLoader)); by = 32 if r.get('version', 1) < 2 else 1  # they were in tiles before
     for l in r['layers']:
         for t in l['rects']: t.update({n: t[n] * by for n in 'xywh'})
     return r

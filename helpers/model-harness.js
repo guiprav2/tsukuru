@@ -1,5 +1,7 @@
 // Operations for an outside program, through the bridge: everything a user can do in the model editor (controllers/
 // ModelEditor.js). Each is [help, function(args)]. When you add a feature for users, add its operation here too.
+import { editorFileOps } from './files-harness.js';
+import { dump } from './yaml.js';
 import { bare, cleanModel, jointsOf } from './model.js';
 import { hasInside, loadModel } from './models.js';
 import * as edit from './model-edit.js';
@@ -62,9 +64,9 @@ export function modelHarness(app) {
       await actions.removeModel(a.model, true);
       return state.models;
     }],
-    'model.export': ['() its file (use --out x.json). In media/models/, with its name in models.json there, it belongs to the project', async () => ({ name: `${state.id}.json`, mime: 'application/json', base64: await toBase64(new Blob([JSON.stringify(bare(model()), null, 1)])) })],
-    'model.import': ['(with --file x.json) adds a model and opens it', async a => { await actions.importModel(file(a, 'application/json')); ok(); return whole(); }],
-    'room.back': ['() back to the room builder, which then answers the bridge', () => { actions.toRoom(); return {}; }],
+    'model.export': ['() its file (use --out x.yaml). In library/models/, with its name in library/models.yaml, it comes with Tsukuru, for all projects', async () => ({ name: `${state.id.split('/').at(-1)}.yaml`, mime: 'text/yaml', base64: await toBase64(new Blob([dump(bare(model()))])) })],
+    'model.import': ['(with --file x.yaml) adds a model and opens it', async a => { await actions.importModel(file(a, 'text/yaml')); ok(); return whole(); }],
+    'room.back': ['() back to the page that this was opened from, or the room builder, which then answers the bridge', async () => { await actions.toRoom(); return {}; }],
 
     'select.set': ['{parts: [...]} by name or path. [] selects nothing', a => { model(); actions.select((a.parts || []).map(path)); return chosen(); }],
     'part.get': ['{part?} all about it, or about what is selected', a => paths(a).map(about)],
@@ -162,6 +164,7 @@ export function modelHarness(app) {
     }],
   };
 
+  Object.assign(ops, editorFileOps(async () => { if (state.model) await actions.closeModel(); }));
   return async (op, args) => {
     if (op === 'ops') return Object.entries(ops).map(([name, [help]]) => `${name} ${help}`).join('\n');
     if (!Object.hasOwn(ops, op)) fail(`There's no operation "${op}" in the model editor. "ops" lists them`);

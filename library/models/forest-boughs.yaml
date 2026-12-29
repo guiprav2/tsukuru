@@ -1,0 +1,6 @@
+name: Hanging boughs
+size: [520, 520, 260]
+outline: 0
+soft: 0.5
+parts:
+  - {name: Boughs, type: card, size: [520, 260], count: 3, sway: 9, hang: 1, at: [0, 0, 260], swatch: forest/bough}

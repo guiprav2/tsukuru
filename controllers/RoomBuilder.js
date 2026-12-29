@@ -1,24 +1,26 @@
-import { KINDS, LIVING, Pace, SCALE, cleanEffect, drawAmbience } from '../helpers/ambience.js';
+import { KINDS, LIVING, Pace, SCALE, cleanEffect, drawAmbience, rounds } from '../helpers/ambience.js';
 import { autotile } from '../helpers/autotile.js';
 import Camera from '../helpers/camera.js';
 import { slide, solidMap, standAt } from '../helpers/collision.js';
 import { emit, startBridge, stopBridge } from '../helpers/bridge.js';
 import { DIRS, HEIGHT, SHEETS, frameOf as spriteFrame, loadCharacter, showCharacter, stepOf } from '../helpers/characters.js';
-import { hear } from '../helpers/db.js';
+import { hearFiles } from '../helpers/projects.js';
+import { guard } from '../helpers/license.js';
+import { goTo, listenToShell, paneFile, paneFolder, sayOpen } from '../helpers/pane.js';
 import { deleteImage, getImage, putImage } from '../helpers/image-store.js';
 import { Living, isScreen, mountLiving, mountRising, shakeAt, shakes, shownOn, sourceOf, trace } from '../helpers/living.js';
-import { fileName, packRoom, unpackRoom } from '../helpers/room-file.js';
-import { HEADROOM, MAX, RADIUS, TILE, VERSION, WALLS, frameOf, isIso, isTile, mostTiles, sizeOf, upgradeRoom, wrongFrame } from '../helpers/room-format.js';
+import { cleanRoom, fileName, packRoom, unpackRoom } from '../helpers/room-file.js';
+import { HEADROOM, MAX, RADIUS, TILE, VERSION, WALLS, frameOf, isIso, isTile, mostTiles, sizeOf, wrongFrame } from '../helpers/room-format.js';
 import { newMaze, roomOf } from '../helpers/maze.js';
 import { mazeActions, mazeParts, mazeState } from '../helpers/maze-edit.js';
 import { harness } from '../helpers/room-harness.js';
 import { RISE, inState, statesOf } from '../helpers/model.js';
 import { stateFor, statesFor } from '../helpers/room-extras.js';
-import { listModels, loadModel, loadSwatches, newModelId, saveModel, savePictures } from '../helpers/models.js';
-import { LIMITS, USUAL, cleanCamera, hitOf, middleOf, sameCamera, viewThrough } from '../helpers/lens.js';
+import { listModels, loadModel, loadSwatches, modelPath, newModelId, saveModel, savePictures, touchModels } from '../helpers/models.js';
+import { LIMITS, USUAL, cleanCamera, hitOf, lensOf, middleOf, sameCamera, viewThrough } from '../helpers/lens.js';
 import { Space, spaceIn } from '../helpers/space.js';
 import { areaOfPerson, areaOfThing, arrange, bottomOf, bounds, cutOf, FADE, floorCut, groundAt, groundOf, heightsOf, isPlace, outline, pictureOf, pieceOf, placeOf, placesOf, settle, sides, startOf, swell, tileTops, traceFloor, viewOf, within } from '../helpers/view.js';
-import { deleteRoom, imagePrefix, listRooms, moveOldRooms, oldKey, readRoom, saveRoom, sweep } from '../helpers/room-store.js';
+import { deleteRoom, imagePath, listRooms, newRoomId, readRoom, roomIdOf, roomPath, saveRoom } from '../helpers/room-store.js';
 
 let STEPS = 200; // to undo
 let SPEED = 128; // px a second, for walking
@@ -126,9 +128,6 @@ function hexColor(color) {
   return '#' + [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)].map(n => n.toString(16).padStart(2, '0')).join('');
 }
 
-let newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-let newKey = id => `${imagePrefix(id)}.${newId()}`;
-
 let SMALL_SIDE = 1600; // px
 
 async function loadImage(uri) {
@@ -163,12 +162,13 @@ async function* imageVersions(file) {
   }
 }
 
-// Stores the best version of an image file that fits, and gives it, or null if none does.
-async function storeBest(key, file) {
+// Stores the best version of an image file that fits as one of a room's, and gives it with its path as `key`, or null if none does.
+async function storeBest(room, file) {
   for await (let version of imageVersions(file)) {
     try {
+      let key = await imagePath(room, file.name.split('/').at(-1), version.blob.type);
       await putImage(key, version.blob);
-      return version;
+      return { ...version, key };
     } catch (err) {
       console.error(err);
     }
@@ -518,7 +518,7 @@ export default class RoomBuilder {
     let figures = sprites.flatMap(s => {
       let sheet = this._sheets.get(s.sheet);
       if (!sheet) return void this._loadSheet(s.sheet).catch(console.error) || [];
-      let walking = this._walk?.sprite === s && this._walk.moving, column = walking ? (Math.floor((now - this._walk.from) / 120) + 1) % 4 : 2;
+      let walking = this._walk?.sprite === s && this._walk.moving, column = s.step ?? (walking ? (Math.floor((now - this._walk.from) / 120) + 1) % 4 : 2);
       return { x: s.x, y: s.y, up: this._groundAt(s.x, s.y, s.up), height: s.height, sheet: sheet.img, column, row: DIRS.indexOf(this._dirOf(s.dir, -1)), chosen: !done && tool === 'sprite' && chosen === s.id };
     });
     let side = done ? this.state.turn : this._side, painted = (side && this._paintingsOf(side).length > 0) || pictured();
@@ -554,14 +554,29 @@ export default class RoomBuilder {
   }
 
   // The same as a picture, also while the page is in the background. In a canvas of its own, so that the page's isn't disturbed
-  async _spaceCanvas(t = 0) {
+  // shot: another camera, and characters in other places, for this picture alone: { camera, poses: [{ sprite, step, x, y, up, dir }], w, h }.
+  // The first of the poses is who the floors above open up for. With w and h, only that much around the place that the camera looks at.
+  async _spaceCanvas(t = 0, { camera, poses = [], w, h } = {}) {
     for (let x of this.state.sprites) await this._loadSheet(x.sheet);
-    let what = await this._inSpace(this.state.turn), space = new Space(document.createElement('canvas')), out = document.createElement('canvas');
+    let { state } = this, eye = camera && { at: middleOf(state.room), ...camera }, turn = eye ? Math.round(eye.yaw / 90) % 4 : state.turn;
+    let what = await this._inSpace(turn), space = new Space(document.createElement('canvas')), out = document.createElement('canvas');
+    let posed = fn => { // nothing waits in here, so the page never shows any of it
+      let { sprites, sprite, tool, camera: was } = state, to = this._eyeTo, wasTurn = state.turn;
+      try {
+        if (eye) this._eyeTo = eye, state.camera = this._cameraOf(eye), state.turn = turn;
+        if (poses.length) state.sprites = sprites.map(s => { let pose = poses.find(p => p.sprite === s.id); return pose ? { ...s, ...pose, id: s.id } : s; }), state.sprite = poses[0].sprite, state.tool = 'sprite';
+        return fn();
+      } finally { Object.assign(state, { sprites, sprite, tool, camera: was, turn: wasTurn }), this._eyeTo = to; }
+    };
     try {
       space.load(what);
-      space.draw({ ...this._spaceLook(0, true, t), now: Infinity });
-      Object.assign(out, { width: space.canvas.width, height: space.canvas.height });
-      out.getContext('2d').drawImage(space.canvas, 0, 0); // right away, before the browser clears it
+      let look = posed(() => this._spaceLook(0, true, t));
+      space.draw({ ...look, now: Infinity });
+      let { canvas } = space;
+      if (w && h) {
+        let { mid, window } = lensOf(viewOf(state.room), look.camera);
+        Object.assign(out, { width: w, height: h }).getContext('2d').drawImage(canvas, Math.round(window.x - mid[0] + w / 2), Math.round(window.y - mid[1] + h / 2));
+      } else Object.assign(out, { width: canvas.width, height: canvas.height }).getContext('2d').drawImage(canvas, 0, 0); // right away, before the browser clears it
     } finally {
       space.close();
     }
@@ -807,8 +822,6 @@ export default class RoomBuilder {
 
   async _begin() {
     try {
-      let stuck = await moveOldRooms();
-      if (stuck.length) this.state.error = "Some rooms from before couldn't be moved to the browser's new storage. They're still in the old one. Reload the page to try again.";
       await this._list();
     } catch (err) {
       console.error(err);
@@ -858,26 +871,44 @@ export default class RoomBuilder {
   async _read(id) {
     await this._ready;
     await this._written; // what's still being saved
-    let room = (await listRooms()).find(x => x.id === id), saved = await readRoom(id);
-    if (!room || !saved) {
-      this.state.error = "That room isn't in this browser's storage any more.";
+    let blobs = new Map(), stuck, saved;
+    try {
+      let json = await readRoom(id);
+      if (!json) { this.state.error = "That room isn't in the project any more."; return null; }
+      // It can have been changed by hand, so it's checked like any other file
+      saved = await cleanRoom(json, this.state.palette.flatMap(hue => hue.colors), async path => {
+        if (!blobs.has(path)) blobs.set(path, await getImage(path).catch(err => { stuck = err; throw err; }));
+        return blobs.get(path);
+      });
+    } catch (err) {
+      console.error(err);
+      // Opening it without the image would save it that way.
+      this.state.error = stuck ? `"${id}" can't be opened now, because its images couldn't be read. Reload the page to try again.` : `"${id}" can't be opened: ${err.message}.`;
       return null;
     }
-    let images = [];
-    for (let x of saved.images || [{ id: 0, name: 'Image', visible: true }]) {
-      let key = x.key ?? oldKey(id, x.id), blob;
-      try {
-        blob = await getImage(key);
-      } catch (err) {
-        // Opening it without the image would save it that way.
-        console.error(err);
-        this.state.error = `"${room.name}" can't be opened now, because its images couldn't be read. Reload the page to try again.`;
-        return null;
-      }
-      if (blob) images.push({ ...x, key, blob });
-    }
-    if (saved.maze) return { ...saved, ...this._mazeOf(saved, images, room), room: { ...room, ...frameOf(room) } };
-    return { ...upgradeRoom(saved), room: { ...room, ...frameOf(room) }, images };
+    let keyed = ({ file, path, ...image }) => ({ ...image, key: path, blob: file }), room = { id, name: saved.name, ...frameOf(saved) };
+    if (saved.maze) for (let t of saved.maze.types) t.images = t.images.map(keyed);
+    return { ...saved, images: saved.images.map(keyed), room };
+  }
+
+  // To the room in a file, or the list with ''
+  async _goTo(file) {
+    await this._ready;
+    let id = roomIdOf(file);
+    if (this.state.room && this.state.room.id !== id) await this.actions.closeRoom();
+    if (id && !this.state.room) await this.actions.openRoom({ id });
+    d.update();
+    if (id && this.state.room?.id !== id) throw new Error(this.state.error || `${file} couldn't be opened`);
+  }
+
+  // The open room's file was changed elsewhere, so this shows what's in it now
+  async _again() {
+    let { room, saving } = this.state;
+    if (saving || this._drag || this._carry) return;
+    let saved = await this._read(room.id);
+    if (this.state.room !== room || this.state.saving) return;
+    if (saved) this._open(saved.room, saved);
+    d.update();
   }
 
   async _pack({ id }) {
@@ -1048,6 +1079,7 @@ export default class RoomBuilder {
     this._mazeSynced = null;
     Object.assign(this.state, { maze: maze || null, subroom: subroom || '', mazeRoom: mazeRoom || 0 });
     layers = layers.map(x => ({ ...x, autotile: !!x.autotile })); // rooms from before it don't say
+    sayOpen(roomPath(room.id));
     Object.assign(this.state, { room, layers, layer, images, sprites, solid, effects, sprite: 0, placing: '', fitting: 0, lighting: null, hideTiles: !!look.tilesHidden, menu: '', error: '', zoom: look.zoom === 2 ? 2 : 1, space: isIso(room.view) && !!look.space, homeCamera: cleanCamera(look.camera, room) });
     this._eye = this._eyeTo = null;
     this._outlined.clear();
@@ -1292,7 +1324,7 @@ export default class RoomBuilder {
   _depth = ({ rect, front }) => (front ? rect.y + rect.h : 0);
 
   // Which picture a part shows at a time in seconds
-  _frameAt = ({ frames, fps }, t) => Math.floor(t * fps) % frames.length;
+  _frameAt = ({ frames, fps }, t) => Math.floor(t * rounds(fps / frames.length) * frames.length + 1e-6) % frames.length;
 
   // What the selected rectangles cover on the picture, and the id of the image that shows there. null if none are.
   _selectedPlace() {
@@ -1392,8 +1424,8 @@ export default class RoomBuilder {
   }
 
   // The room as it looks on the page, at a time in seconds for what moves.
-  async _pictureCanvas(t = 0) {
-    if (this.state.space) return this._spaceCanvas(t);
+  async _pictureCanvas(t = 0, shot) {
+    if (this.state.space || shot) return this._spaceCanvas(t, shot);
     let { images, sprites, hideTiles, partsOn, spritesOn, shows, pictured, iso, boxes } = this.state, among = !pictured(), cut = this._cut();
     let loaded = new Map();
     for (let x of images) loaded.set(x, await loadImage(x.uri));
@@ -1784,34 +1816,43 @@ export default class RoomBuilder {
   };
 
   actions = {
-    init: () => {
-      for (let [type, fn] of Object.entries(this._listeners)) window.addEventListener(type, fn);
+    init: async () => {
+      let here = (this._here = {});
       this._ready ||= this._begin();
-      this._deaf ||= hear(what => {
-        if (what.rooms) this._list().catch(console.error);
-        if (what.model) this._spaceFrom = null, this._listModels(); // a 3D model changed in another tab
+      if (!(await guard()) || this._here !== here) return; // or it was left meanwhile
+      for (let [type, fn] of Object.entries(this._listeners)) window.addEventListener(type, fn);
+      this._deaf ||= hearFiles(what => {
+        if (what.files?.some(p => p.startsWith('rooms/'))) this._list().catch(console.error);
+        if (this.state.room && what.files?.includes(roomPath(this.state.room.id))) this._again().catch(console.error);
+        if (what.files && touchModels(what.files)) this._spaceFrom = null, this._listModels(); // a 3D model changed in another tab
       });
       startBridge((this._bridge = harness(this)));
+      this._shell?.();
+      this._shell = listenToShell({ open: file => this._goTo(file), flush: async () => { this._stopWalk(); this._save(); await this._written; if (this._unsaved) throw new Error(this.state.error); } });
+      if (paneFile() && !this.state.room) this._goTo(paneFile()).catch(console.error);
       this._spaceFrom = null; // models may have changed in their editor
       this._listModels();
     },
 
     destroy: () => {
+      this._here = null;
       for (let [type, fn] of Object.entries(this._listeners)) window.removeEventListener(type, fn);
       stopBridge(this._bridge);
       this._deaf?.();
       this._deaf = null;
+      this._shell?.(), (this._shell = null);
       this._drag = this._carry = null;
       this._stopWalk();
       this._save();
     },
 
-    create: () => {
+    create: async () => {
       let { setup } = this.state, [cols, rows, tile, headroom, footroom, radius] = ['cols', 'rows', 'tile', 'headroom', 'footroom', 'radius'].map(k => Math.round(Number(setup[k])));
       let frame = frameOf({ cols, rows, tile, view: setup.view || undefined, walls: Number(setup.walls), headroom, footroom, radius }), wrong = wrongFrame(frame);
       if (wrong) return void (this.state.error = wrong + '.');
-      let id = newId();
-      let name = this.state.setup.name.trim() || `Room ${this.state.rooms.length + 1}`;
+      await this._ready;
+      let name = this.state.setup.name.trim() || `Room ${this.state.rooms.length + 1}`, id = await newRoomId(name, paneFolder('rooms'));
+      if (this.state.room) return;
       let { width: w, height: h } = sizeOf(frame), ground = { id: 1, name: 'Ground', visible: true, autotile: false, rects: [{ x: 0, y: 0, w, h, color: 'green-500' }] }, content = { layers: [ground], layer: ground.id };
       this._open({ id, name, ...frame }, frame.view === 'maze' ? { maze: newMaze({ sides: frame.walls, radius: h / 2, content }), look: { space: true } } : content);
       this.state.setup.name = '';
@@ -1826,7 +1867,7 @@ export default class RoomBuilder {
       let opening = (this._opening = {}), saved = await this._read(id);
       if (!saved || opening !== this._opening || this.state.room) return; // another was picked meanwhile
       this._open(saved.room, saved);
-      sweep(id).catch(console.error);
+      this.state.error = saved.notes.join(' ');
     },
 
     exportRoom: async room => {
@@ -1839,17 +1880,18 @@ export default class RoomBuilder {
       if (!file || this.state.importing) return;
       this.state.importing = true;
       this.state.error = '';
-      let id = newId(), notes, images = [];
+      let id, notes, images = [];
       try {
         let { name, cols, rows, tile, view, walls, headroom, footroom, radius, images: files, ...saved } = await unpackRoom(file, this.state.palette.flatMap(hue => hue.colors));
         notes = saved.notes;
+        id = await newRoomId(name, paneFolder('rooms'));
         let kept = new Map(), keep = async files => { // several subrooms of a maze can have the same file
           let out = [];
-          for (let { file, ...image } of files) {
-            let key = newKey(id), known = kept.get(file), stored = known?.stored ?? (await storeBest(key, file).catch(() => notes.push(`"${image.name}" couldn't be read as an image.`) && 0));
-            if (!known) kept.set(file, { stored, key });
+          for (let { file, path, ...image } of files) {
+            let known = kept.get(file), stored = known?.stored ?? (await storeBest(id, file).catch(() => notes.push(`"${image.name}" couldn't be read as an image.`) && 0));
+            if (!known) kept.set(file, { stored });
             if (stored === 0) continue;
-            if (stored) out.push({ ...image, key: known?.key ?? key, blob: stored.blob });
+            if (stored) out.push({ ...image, key: stored.key, blob: stored.blob });
             else if (!known) notes.push(noRoomFor(image.name));
             if (stored && !stored.exact && !known) notes.push(onlyACopyOf(image.name));
           }
@@ -1869,7 +1911,7 @@ export default class RoomBuilder {
         }
         this.state.error = notes.join(' ');
       } catch (err) {
-        deleteRoom(id).catch(console.error);
+        if (id) deleteRoom(id).catch(console.error);
         this.state.error = `"${file.name}" couldn't be imported: ${err.message}.`;
       } finally {
         this.state.importing = false;
@@ -1885,7 +1927,7 @@ export default class RoomBuilder {
       if (this._unsaved && !sure && !confirm("Your last changes aren't saved, and will be lost. Leave this room?")) return;
       this._showCursor(null);
       this._select([]);
-      sweep(this.state.room.id).catch(console.error);
+      sayOpen('');
       Object.assign(this.state, { room: null, images: [], sprites: [], sprite: 0, menu: '', error: '', maze: null, walking: false });
     },
 
@@ -1904,14 +1946,14 @@ export default class RoomBuilder {
     addImages: async files => {
       let { room } = this.state, errors = [], group = {};
       for (let file of files) {
-        let id = ++this._lastImageId, key = newKey(room.id), stored = null;
+        let id = ++this._lastImageId, stored = null;
         let slow = setTimeout(() => {
           this.state.error = `"${file.name}" still isn't stored. The browser's storage may be stuck: if this stays, reload the page and add it again.`;
           emit('error', { message: 'storing an image takes too long', size: file.size });
           d.update();
         }, 8000);
         try {
-          stored = await storeBest(key, file);
+          stored = await storeBest(room.id, file);
         } catch (err) {
           console.error(err);
           errors.push(`"${file.name}" couldn't be read as an image.`);
@@ -1920,7 +1962,7 @@ export default class RoomBuilder {
           clearTimeout(slow);
         }
         if (this.state.room !== room) { // left meanwhile
-          deleteImage(key).catch(console.error);
+          if (stored) deleteImage(stored.key).catch(console.error);
           return;
         }
         if (!stored) {
@@ -1929,7 +1971,7 @@ export default class RoomBuilder {
         }
         if (!stored.exact) errors.push(onlyACopyOf(file.name));
         let name = file.name.replace(/\.[^.]+$/, '');
-        this.state.images = [...this.state.images, this._withUri({ id, name, visible: true, ...(this.state.turn && { side: this.state.turn }), key, blob: stored.blob })];
+        this.state.images = [...this.state.images, this._withUri({ id, name, visible: true, ...(this.state.turn && { side: this.state.turn }), key: stored.key, blob: stored.blob })];
         this._save(group);
       }
       if (errors.length) this.state.error = errors.join(' ');
@@ -2125,8 +2167,7 @@ export default class RoomBuilder {
     // Opens the selected box's model in the model editor, or a new one of its size, with the paintings around it to work from
     toZones: async () => {
       await this._written;
-      let port = new URLSearchParams(location.search).get('bridgePort'), folder = location.pathname.slice(0, location.pathname.lastIndexOf('/') + 1);
-      history.pushState(null, '', `${folder}zone-editor.html${port ? `?bridgePort=${port}` : ''}`);
+      goTo('zone-editor');
     },
     editModel: async () => {
       let rect = this.state.stateful, id = rect?.model;
@@ -2145,8 +2186,7 @@ export default class RoomBuilder {
     // Without an id, it's the list of all models
     openModel: async id => {
       await this._written;
-      let port = new URLSearchParams(location.search).get('bridgePort'), folder = location.pathname.slice(0, location.pathname.lastIndexOf('/') + 1);
-      history.pushState(null, '', `${folder}model-editor.html?${new URLSearchParams({ ...(id && { model: id }), ...(port && { bridgePort: port }) })}`);
+      goTo('model-editor', { file: id ? modelPath(id) : '' });
     },
 
     // Makes ramps, toward one of RISES (helpers/view.js), or flat tops again with ''

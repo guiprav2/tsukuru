@@ -1,0 +1,292 @@
+name: Reactor core
+size: [96, 88, 82]
+parts:
+  - name: Base
+    type: group
+    parts:
+      - {name: Slab, type: box, size: [92, 84, 7], bevel: 0.8, at: [0, 0, 0], swatch: iron}
+      - {name: Body, type: box, size: [82, 74, 36], bevel: 0.5, at: [0, 0, 7], swatch: dark steel}
+      - {name: Shoulder, type: box, size: [88, 80, 5], bevel: 0.8, at: [0, 0, 42], swatch: iron}
+      - name: Posts
+        type: box
+        size: [15, 15, 43]
+        bevel: 0.8
+        at: [39, 35, 4]
+        swatch: dark steel
+        repeat: [{mirror: x}, {mirror: y}]
+      - name: Post feet
+        type: box
+        size: [18, 18, 10]
+        bevel: 0.9
+        at: [39, 35, 0]
+        swatch: iron
+        repeat: [{mirror: x}, {mirror: y}]
+      - name: Post caps
+        type: box
+        size: [18, 18, 11]
+        bevel: 1
+        at: [39, 35, 44]
+        swatch: pale steel
+        repeat: [{mirror: x}, {mirror: y}]
+      - name: Bolts
+        type: turned
+        outline: [[1.7, -0.4], [1.53, 0.5], [0, 1.1]]
+        sides: 6
+        axis: z
+        at: [39, 35, 55]
+        swatch: steel
+        repeat: [{mirror: x}, {mirror: y}]
+      - name: Bolts
+        type: turned
+        outline: [[1.2, -0.4], [1.08, 0.5], [0, 1.1]]
+        sides: 6
+        axis: y
+        at: [33.5, 44, 49]
+        swatch: steel
+        repeat: [{row: [2, [11, 0, 0]]}, {mirror: x}, {mirror: y}]
+      - name: Bolts
+        type: turned
+        outline: [[1.2, -0.4], [1.08, 0.5], [0, 1.1]]
+        sides: 6
+        axis: x
+        at: [48, 29.5, 49]
+        swatch: steel
+        repeat: [{row: [2, [0, 11, 0]]}, {mirror: x}, {mirror: y}]
+      - name: Bolts
+        type: turned
+        outline: [[1.1, -0.4], [0.99, 0.5], [0, 1.1]]
+        sides: 6
+        axis: y
+        at: [39, 42.5, 14]
+        swatch: steel
+        repeat: [{row: [4, [0, 0, 9]]}, {mirror: x}, {mirror: y}]
+      - name: Bolts
+        type: turned
+        outline: [[1.1, -0.4], [0.99, 0.5], [0, 1.1]]
+        sides: 6
+        axis: x
+        at: [46.5, 35, 14]
+        swatch: steel
+        repeat: [{row: [4, [0, 0, 9]]}, {mirror: x}, {mirror: y}]
+  - name: Porthole
+    type: group
+    at: [-8, 38, 24]
+    rotate: [-90, 0, 0]
+    parts:
+      - name: Ring
+        type: turned
+        outline: [[22, -3], [22, 4.6], [20.4, 6.5], [16, 6.5], [15, 4], [15, -2]]
+        sides: 28
+        axis: z
+        at: [0, 0, 0]
+        swatch: iron
+      - name: Glass
+        type: turned
+        outline: [[15.4, 1.2], [15.4, 1.7], [0, 2.6]]
+        sides: 24
+        axis: z
+        at: [0, 0, 0]
+        swatch: green glow
+      - name: Inner ring
+        type: turned
+        outline: [[12.4, 1.8], [12.4, 2.8], [11.4, 2.8], [11.4, 1.8]]
+        sides: 24
+        axis: z
+        at: [0, 0, 0]
+        swatch: screen radar
+      - name: Bolts
+        type: turned
+        outline: [[1.4, -0.4], [1.26, 0.5], [0, 1.1]]
+        sides: 6
+        axis: z
+        at: [0, 0, 6.4]
+        swatch: steel
+        repeat: [{ring: 10, radius: 18.2}]
+  - name: Side fittings
+    type: box
+    size: [8, 4, 9]
+    bevel: 0.8
+    at: [20, 38, 11]
+    swatch: iron
+    repeat: [{row: [2, [0, 0, 20]]}]
+  - {name: Side fitting, type: box, size: [8, 4, 8], bevel: 0.8, at: [-29, 38, 33], swatch: iron}
+  - name: Panel
+    type: group
+    parts:
+      - {name: Plate, type: box, size: [1.4, 42, 34], bevel: 0.5, at: [41.4, -3, 9], swatch: dark steel}
+      - {name: Light frame, type: box, size: [1.2, 21, 9], bevel: 0.3, at: [42.2, -9.5, 30], swatch: dark}
+      - name: Lights
+        type: box
+        size: [1.2, 6, 5.6]
+        bevel: 0.4
+        at: [42.8, -14.4, 31.6]
+        swatch: gauge
+        repeat: [{row: [2, [0, 9.4, 0]]}]
+      - name: Louvers
+        type: box
+        size: [1, 22, 1.8]
+        bevel: 0.3
+        at: [42.4, -9, 8]
+        rotate: [0, 30, 0]
+        swatch: iron
+        repeat: [{row: [5, [0, 0, 3.4]]}]
+  - name: Back panels
+    type: group
+    parts:
+      - {name: Plate, type: box, size: [46, 1.4, 32], bevel: 0.5, at: [0, -37.6, 10], swatch: dark steel}
+      - {name: Plate, type: box, size: [1.4, 42, 32], bevel: 0.5, at: [-41.6, 0, 10], swatch: dark steel}
+      - name: Louvers
+        type: box
+        size: [36, 1, 1.8]
+        bevel: 0.3
+        at: [0, -38.6, 14]
+        rotate: [-30, 0, 0]
+        swatch: iron
+        repeat: [{row: [6, [0, 0, 3.6]]}]
+  - name: Dome
+    type: group
+    parts:
+      - name: Seat
+        type: turned
+        outline: [[38, 0], [38, 4], [36, 6], [30, 6]]
+        sides: 32
+        axis: z
+        at: [0, 0, 46]
+        swatch: iron
+      - name: Glow
+        type: turned
+        outline: [[25.6, 0], [25.6, 15]]
+        sides: 28
+        axis: z
+        at: [0, 0, 51]
+        swatch: green glow
+      - name: Columns
+        type: turned
+        outline: [[3, 0], [3, 15]]
+        sides: 8
+        axis: z
+        at: [0, 0, 51]
+        swatch: iron
+        repeat: [{ring: 10, radius: 26.4}]
+      - name: Upper ring
+        type: turned
+        outline: [[24, 0], [31.6, 0], [33, 1.4], [33, 6.4], [31.6, 7.6], [23, 8.4]]
+        sides: 32
+        axis: z
+        at: [0, 0, 65]
+        swatch: pale steel
+      - name: Ring seams
+        type: box
+        size: [1, 1.6, 8]
+        bevel: 0
+        at: [0, 0, 64.8]
+        swatch: dark
+        repeat: [{ring: 8, radius: 32.6}]
+      - name: Bolts
+        type: turned
+        outline: [[1.4, -0.4], [1.26, 0.5], [0, 1.1]]
+        sides: 6
+        axis: z
+        at: [0, 0, 72.8]
+        swatch: steel
+        repeat: [{ring: 8, radius: 28}]
+      - name: Cap
+        type: turned
+        outline: [[22, 0], [22, 3], [23.6, 3.8], [23.6, 7], [22, 8.4], [15.4, 8.4]]
+        sides: 12
+        axis: z
+        at: [0, 0, 72]
+        swatch: iron
+      - {name: Vent, type: turned, outline: [[15.6, 0], [0, 0]], sides: 24, axis: z, at: [0, 0, 79.6], swatch: dark}
+      - name: Vent bars
+        type: box
+        size: [1.8, 26, 1.6]
+        bevel: 0.4
+        at: [-9, 0, 79.6]
+        swatch: pale steel
+        repeat: [{row: [5, [4.5, 0, 0]]}]
+      - name: Clamps
+        type: box
+        size: [8, 6, 8]
+        bevel: 0.8
+        at: [0, 0, 46]
+        swatch: pale steel
+        repeat: [{ring: 8, radius: 37}]
+  - name: Left pipe
+    type: group
+    parts:
+      - name: Pipe
+        type: tube
+        path: [[-33, 33, 54], [-33, 33, 74], [-33, -31, 74], [-33, -31, 54]]
+        radius: 6.6
+        bend: 11
+        sides: 14
+        at: [0, 0, 0]
+        swatch: iron
+      - name: Collar
+        type: turned
+        outline: [[6.6, -1.6], [7.9, -1.4], [7.9, 1.4], [6.6, 1.6]]
+        sides: 16
+        axis: z
+        at: [-33, 33, 57]
+        swatch: pale steel
+      - name: Collar
+        type: turned
+        outline: [[6.6, -1.6], [7.9, -1.4], [7.9, 1.4], [6.6, 1.6]]
+        sides: 16
+        axis: z
+        at: [-33, 33, 63]
+        swatch: pale steel
+      - name: Collar
+        type: turned
+        outline: [[6.6, -1.6], [7.9, -1.4], [7.9, 1.4], [6.6, 1.6]]
+        sides: 16
+        axis: y
+        at: [-33, 14, 74]
+        swatch: pale steel
+      - name: Collar
+        type: turned
+        outline: [[6.6, -1.6], [7.9, -1.4], [7.9, 1.4], [6.6, 1.6]]
+        sides: 16
+        axis: y
+        at: [-33, -8, 74]
+        swatch: pale steel
+      - name: Collar
+        type: turned
+        outline: [[6.6, -1.6], [7.9, -1.4], [7.9, 1.4], [6.6, 1.6]]
+        sides: 16
+        axis: z
+        at: [-33, -31, 57]
+        swatch: pale steel
+  - name: Right pipe
+    type: group
+    parts:
+      - name: Pipe
+        type: tube
+        path: [[39, -33, 54], [39, -33, 73], [8, -33, 73], [8, -20, 73]]
+        radius: 6.6
+        bend: 11
+        sides: 14
+        at: [0, 0, 0]
+        swatch: iron
+      - name: Collar
+        type: turned
+        outline: [[6.6, -1.6], [7.9, -1.4], [7.9, 1.4], [6.6, 1.6]]
+        sides: 16
+        axis: z
+        at: [39, -33, 57]
+        swatch: pale steel
+      - name: Collar
+        type: turned
+        outline: [[6.6, -1.6], [7.9, -1.4], [7.9, 1.4], [6.6, 1.6]]
+        sides: 16
+        axis: z
+        at: [39, -33, 62]
+        swatch: pale steel
+      - name: Collar
+        type: turned
+        outline: [[6.6, -1.6], [7.9, -1.4], [7.9, 1.4], [6.6, 1.6]]
+        sides: 16
+        axis: x
+        at: [26, -33, 73]
+        swatch: pale steel

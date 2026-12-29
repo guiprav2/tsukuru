@@ -1,5 +1,9 @@
 // Operations for an outside program, through the bridge: everything a user can do in the zone editor (controllers/ZoneEditor.js).
 // Each is [help, function(args)]. When you add a feature for users, add its operation here too.
+import { setLoop } from './ambience.js';
+import { editorFileOps } from './files-harness.js';
+import { dump } from './yaml.js';
+import { jetOf } from './flight.js';
 import { CELL, CELLS, cellAt } from './cells.js';
 import { jointsOf } from './model.js';
 import * as tips from './tips.js';
@@ -19,7 +23,7 @@ export function zoneHarness(app) {
   let find = x => { let list = zone().objects.filter(o => o.id === x || (typeof x === 'string' && o.name === x)); return list.length === 1 ? list[0] : fail(list.length ? `Several are named "${x}": ${list.map(o => o.id).join(', ')}` : `There's no object ${JSON.stringify(x)}. See object.list`); };
   let spot = a => ({ x: num(a.x, 'x'), y: num(a.y, 'y') }), wide = a => num(a.radius, 'radius', 0, 100 * z.TILE);
   let tiles = a => ({ x: Math.floor(num(a.x, 'x')), y: Math.floor(num(a.y, 'y')), w: num(a.w ?? 1, 'w', 1, 1024), h: num(a.h ?? 1, 'h', 1, 1024) });
-  let about = () => ({ id: state.id, name: zone().name, size: zone().size, tile: z.TILE, repeat: zone().repeat, sky: zone().sky, view: zone().view, objects: zone().objects.length, plants: zone().plants.length, start: zone().camera });
+  let about = () => ({ id: state.id, name: zone().name, size: zone().size, tile: z.TILE, repeat: zone().repeat, sky: zone().sky, jet: app._jet, view: zone().view, objects: zone().objects.length, plants: zone().plants.length, start: zone().camera });
   let extras = a => {
     let out = {};
     if (a.turn !== undefined) out.turn = num(a.turn, 'turn', -3600, 3600);
@@ -39,20 +43,21 @@ export function zoneHarness(app) {
     'zone.new': [`{name, size = 512, cells = true} a new one, all sea. size: tiles a side, of 128 px, from 32 to 1024. cells: its land is made of squares of ${CELL} tiles (cell.lay), as in old flight games, and not shaped freely`, async a => { Object.assign(state.setup, { name: text(a.name, 'name'), size: num(a.size ?? 512, 'size', 32, z.MOST), cells: a.cells !== false }); await actions.create(); return about(); }],
     'zone.open': ['{zone}', async a => { await actions.open(one(a.zone, state.zones.map(x => x.id), 'zone')); if (state.error) fail(state.error); return about(); }],
     'zone.close': ['() back to the list', async () => { await actions.close(); return state.zones; }],
-    'zone.set': [`{name?, repeat?, sky?: ${z.SKIES.join(' | ')}, view?: tiles that one can see} repeat: the zone goes on over its edges, with itself`, a => {
+    'zone.set': [`{name?, repeat?, sky?: ${z.SKIES.join(' | ')}, view?: tiles that one can see, jet?: a model} jet: the one that flies here, see flight.set. repeat: the zone goes on over its edges, with itself`, a => {
       let out = {};
       zone();
       if (a.name !== undefined) out.name = text(a.name, 'name').slice(0, 80);
       if (a.repeat !== undefined) out.repeat = one(a.repeat, [true, false], 'repeat');
       if (a.sky !== undefined) out.sky = one(a.sky, z.SKIES, 'sky');
       if (a.view !== undefined) out.view = Math.round(num(a.view, 'view', 40, 360));
+      if (a.jet !== undefined) { if (!state.models.some(m => m.id === a.jet)) fail(`There's no model "${a.jet}"`); out.jet = a.jet; }
       actions.setZone(out);
       return about();
     }],
     'zone.delete': ["{zone, sure: true} for good. One of the project's goes back to how its file is", async a => { let x = state.zones.find(m => m.id === a.zone) || fail(`There's no zone "${a.zone}"`); if (!x.own) fail("That's the project's own, and wasn't changed"); if (state.id === a.zone) fail('It is open. Use zone.close first'); if (!a.sure) fail("This can't be undone. If that's what the user wants, pass sure: true"); await actions.removeZone(x, true); return state.zones; }],
-    'zone.export': ['() its file (use --out x.json). In media/zones/, with its name in zones.json there, it belongs to the project', async () => ({ name: `${state.id}.json`, mime: 'application/json', base64: await toBase64(new Blob([JSON.stringify(await z.packZone(zone()))])) })],
-    'zone.import': ['(with --file x.json) adds a zone and opens it', async a => { if (!a.base64) fail('Give a file, with --file'); await actions.importZone(new File([Uint8Array.from(atob(a.base64), c => c.charCodeAt(0))], 'zone.json')); if (state.error) { let { error } = state; state.error = ''; fail(error); } return about(); }],
-    'rooms.back': ['() to the room builder, which then answers the bridge', () => { actions.toRooms(); return {}; }],
+    'zone.export': ['() its file (use --out x.yaml). In library/zones/, with its name in library/zones.yaml, it comes with Tsukuru, for all projects', async () => ({ name: `${state.id.split('/').at(-1)}.yaml`, mime: 'text/yaml', base64: await toBase64(new Blob([dump(await z.packZone(zone()))])) })],
+    'zone.import': ['(with --file x.yaml) adds a zone and opens it', async a => { if (!a.base64) fail('Give a file, with --file'); await actions.importZone(new File([Uint8Array.from(atob(a.base64), c => c.charCodeAt(0))], 'zone.yaml')); if (state.error) { let { error } = state; state.error = ''; fail(error); } return about(); }],
+    'rooms.back': ['() to the room builder, which then answers the bridge', async () => { await actions.toRooms(); return {}; }],
 
     'spot.get': ['{x, y} in px: how high the land is there, its ground and piece', a => { let { x, y } = spot(a), { size } = zone(), n = z.wrap(Math.floor(y / z.TILE), size) * size + z.wrap(Math.floor(x / z.TILE), size); return { height: Math.round(z.landAt(zone(), x, y)), ground: z.GROUNDS[zone().ground[n]], ...z.pieceOf(zone().pieces[n]), tile: [Math.floor(x / z.TILE), Math.floor(y / z.TILE)] }; }],
     'cell.lay': [`{kind: ${CELLS.join(' | ')}, or null for sea, x, y, w = 1, h = 1, quarter = 0} in cells of ${CELL} tiles, for zones made of them. Makes land where there's sea. Coasts go straight or cut corners by themselves`, a => { celled(); if (a.kind !== null) one(a.kind, CELLS, 'kind'); actions.layCells({ ...tiles(a), kind: a.kind, quarter: one(a.quarter ?? 0, [0, 1, 2, 3], 'quarter') }); return {}; }],
@@ -76,7 +81,7 @@ export function zoneHarness(app) {
     'object.repair': ['{object: id, name, or "all"}', a => { zone(); return { repaired: actions.repair(a.object === 'all' ? 'all' : [find(a.object).id]) }; }],
     'object.joints': ['{object} what moves on it, for pose', a => jointsOf(app._models.get(find(a.object).model)).map(j => j.joint)],
     'object.delete': ['{object}', a => { let o = find(a.object); actions.select(o.id); actions.remove(); return { deleted: o }; }],
-    'object.editModel': ['{object} goes to its model in the model editor, which then answers the bridge. room.back there comes back here', a => { actions.editModel(find(a.object).model); return {}; }],
+    'object.editModel': ['{object} goes to its model in the model editor, which then answers the bridge. room.back there comes back here', async a => { await actions.editModel(find(a.object).model); return {}; }],
     'object.select': ['{object | null}', a => { zone(); actions.setTool('select'); actions.select(a.object === null ? 0 : find(a.object).id); return state.object || null; }],
 
     'view.camera': ['{x?, y?, z?, yaw?, pitch?, roll?, fov?, to?: object | [x, y], save?: true, home?: true} yaw: 0 is north, 90 east. pitch: up. to: looks at that from nearby. save has the zone open there. home goes there', a => {
@@ -98,9 +103,11 @@ export function zoneHarness(app) {
       return { flying: state.flying, ...(f && { speed: Math.round(f.speed), exhaust: Math.round(f.exhaust), low: f.low, jet: { yaw: Math.round(f.yaw), pitch: Math.round(f.pitch), roll: Math.round(f.roll), ahead: Math.round(f.gap) } }), camera: app._camera };
     }],
     'view.set': ['{tool?, grid?, grain?: 1 | 2 | 3 | ps1, live?} what the user sees, not the zone. grain: how big pixels are, or ps1 for about 240 lines. live: whether things move', a => { zone(); if (a.tool !== undefined) actions.setTool(one(a.tool, state.tools.map(t => t[0]), 'tool')); if (a.grid !== undefined) actions.pick('grid', !!a.grid); if (a.live !== undefined) actions.pick('live', !!a.live); if (a.grain !== undefined) actions.setGrain(one(a.grain, [1, 2, 3, 'ps1'], 'grain')); return { tool: state.tool, grid: state.grid, grain: state.grain, live: state.live }; }],
-    'view.picture': ['{x?, y?, z?, yaw?, pitch?, roll?, fov?, w = 1280, h = 720, at = 4, settle = 6, blast?: {object, age}} a PNG (use --out) from the camera, or from anywhere else without moving it. at: seconds. settle: how many seconds guns had to move before. blast: as if that had blown up so many seconds ago', async a => {
+    'view.picture': ['{x?, y?, z?, yaw?, pitch?, roll?, fov?, w = 1280, h = 720, at = 4, settle = 6, loop?, blast?: {object, age}, jet?: {bank = 0, exhaust = 70}} a PNG (use --out) from the camera, or from anywhere else without moving it. at: seconds. loop: for recordings that repeat, after how many seconds everything is the same again. settle: how many seconds guns had to move before. blast: as if that had blown up so many seconds ago. jet: with a jet ahead of the camera, banked by so many degrees', async a => {
       let camera = z.cleanCamera({ ...app._camera, ...Object.fromEntries(['x', 'y', 'z', 'yaw', 'pitch', 'roll', 'fov'].filter(k => a[k] !== undefined).map(k => [k, num(a[k], k)])) }, zone().size);
-      let { canvas, triangles, things, puffs, error } = await app._picture({ camera, w: num(a.w ?? 1280, 'w', 16, 2560), h: num(a.h ?? 720, 'h', 16, 1600), t: num(a.at ?? 4, 'at', 0, 1e6), settle: num(a.settle ?? 6, 'settle', 0, 30), ...(a.blast && { blast: { ids: [find(a.blast.object).id], age: num(a.blast.age, 'age', 0, 6) } }) }), blob = await new Promise(done => canvas.toBlob(done, 'image/png'));
+      if (a.jet) await app._need(app._jet);
+      setLoop(num(a.loop ?? 0, 'loop', 0, 60));
+      let { canvas, triangles, things, puffs, error } = await app._picture({ camera, w: num(a.w ?? 1280, 'w', 16, 2560), h: num(a.h ?? 720, 'h', 16, 1600), t: num(a.at ?? 4, 'at', 0, 1e6), settle: num(a.settle ?? 6, 'settle', 0, 30), ...(a.jet && { extra: jetOf({ ...camera, gap: 350, exhaust: num(a.jet.exhaust ?? 70, 'exhaust', 0, 200), yaw: camera.yaw + num(a.jet.bank ?? 0, 'bank', -80, 80) / 6, view: camera, roll: num(a.jet.bank ?? 0, 'bank', -80, 80) }, app._jet) }), ...(a.blast && { blast: { ids: [find(a.blast.object).id], age: num(a.blast.age, 'age', 0, 6) } }) }).finally(() => setLoop(0)), blob = await new Promise(done => canvas.toBlob(done, 'image/png'));
       return { name: `${state.id}.png`, mime: 'image/png', triangles, things, puffs, glError: error, base64: await toBase64(blob) };
     }],
     'view.check': ["{frames = 0} how the page's own view is doing: its size, triangles, and ms per frame on the processor. frames: draws that many now, also in the background, and says how long each took in all", ({ frames = 0 }) => {
@@ -115,6 +122,7 @@ export function zoneHarness(app) {
     'history.redo': ['{steps = 1}', a => { zone(); return travel('redo', a); }],
   };
 
+  Object.assign(ops, editorFileOps(async () => { if (state.zone) await actions.close(); }));
   return async (op, args) => {
     if (op === 'ops') return Object.entries(ops).map(([name, [help]]) => `${name} ${help}`).join('\n');
     if (!Object.hasOwn(ops, op)) fail(`There's no operation "${op}" in the zone editor. "ops" lists them`);

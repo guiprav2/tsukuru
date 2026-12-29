@@ -1,0 +1,52 @@
+name: Forest greens
+size: [260, 80, 240]
+outline: 0
+soft: 0.6
+parts:
+  - name: "Thicket of dense, dark forest foliage"
+    type: card
+    faces: {cutout: sheets/forest-greens}
+    "on": {cutout: [0.234, 0.035, 0.319, 0.445]}
+    size: [210, 220]
+    count: 1
+    sway: 2
+    when: Thicket
+    swatch: leaves
+  - name: Large leafy branch
+    type: card
+    faces: {cutout: sheets/forest-greens}
+    "on": {cutout: [0.579, 0.035, 0.395, 0.344]}
+    size: [260, 170]
+    count: 1
+    sway: 5
+    hang: 1
+    when: Branch
+    at: [0, 0, 0]
+    swatch: leaves
+  - name: Slender young tree
+    type: card
+    faces: {cutout: sheets/forest-greens}
+    "on": {cutout: [0.026, 0.035, 0.182, 0.465]}
+    size: [120, 230]
+    count: 2
+    sway: 3
+    when: Young tree
+    swatch: leaves
+  - name: Large fern
+    type: card
+    faces: {cutout: sheets/forest-greens}
+    "on": {cutout: [0.026, 0.535, 0.137, 0.134]}
+    size: [90, 66]
+    count: 2
+    sway: 2
+    when: Fern
+    swatch: leaves
+  - name: Tuft of tall forest grass
+    type: card
+    faces: {cutout: sheets/forest-greens}
+    "on": {cutout: [0.026, 0.703, 0.091, 0.109]}
+    size: [60, 54]
+    count: 2
+    sway: 3
+    when: Grass
+    swatch: leaves

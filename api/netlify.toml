@@ -1,0 +1,7 @@
+# A Netlify project of its own, apart from the editor's: its base directory is api/. See README.md
+[build]
+  publish = "public"
+
+[functions]
+  directory = "functions"
+  node_bundler = "esbuild"

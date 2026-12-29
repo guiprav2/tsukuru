@@ -1,0 +1,21 @@
+name: Palm
+size: [180, 180, 240]
+outline: 0
+parts:
+  - name: Trunk
+    type: tube
+    path: [[0, 0, -10], [6, 3, 90], [16, 8, 176]]
+    radius: 6.5
+    bend: 0
+    sides: 5
+    at: [0, 0, 0]
+    swatch: bark
+  - name: Fronds
+    type: cut
+    outline: [[0, -5], [44, -15], [92, 0], [44, 15]]
+    thick: 2.5
+    axis: z
+    at: [16, 8, 176]
+    rotate: [0, 24, 0]
+    swatch: leaves
+    repeat: [{ring: 7}]

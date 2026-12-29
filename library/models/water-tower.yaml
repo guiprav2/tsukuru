@@ -1,0 +1,328 @@
+name: Water tower
+size: [130, 130, 260]
+outline: 0
+parts:
+  - {name: Leg, type: beam, from: [-46, -46, 0], to: [-30, -30, 170], size: [9, 9], bevel: 0, swatch: dark navy}
+  - {name: Leg, type: beam, from: [-46, 46, 0], to: [-30, 30, 170], size: [9, 9], bevel: 0, swatch: dark navy}
+  - {name: Leg, type: beam, from: [46, -46, 0], to: [30, -30, 170], size: [9, 9], bevel: 0, swatch: dark navy}
+  - {name: Leg, type: beam, from: [46, 46, 0], to: [30, 30, 170], size: [9, 9], bevel: 0, swatch: dark navy}
+  - {name: Brace, type: box, size: [84, 5, 5], bevel: 0, at: [0, 40, 70], swatch: dark navy, repeat: [{mirror: y}]}
+  - {name: Brace, type: box, size: [5, 84, 5], bevel: 0, at: [40, 0, 70], swatch: dark navy, repeat: [{mirror: x}]}
+  - name: Tank
+    type: turned
+    outline: [[0, 0], [40, 8], [54, 24], [54, 72], [30, 90], [0, 94]]
+    sides: 14
+    axis: z
+    at: [0, 0, 162]
+    swatch: white paint
+  - name: Band
+    type: turned
+    outline: [[0, 0], [54.8, 0], [54.8, 12], [0, 12]]
+    sides: 14
+    axis: z
+    at: [0, 0, 204]
+    swatch: red paint
+  - name: Pipe
+    type: turned
+    outline: [[0, 0], [6, 0], [6, 164], [0, 164]]
+    sides: 6
+    axis: z
+    at: [0, 0, 0]
+    swatch: navy grey
+  - name: Wreckage
+    type: group
+    when: Destroyed
+    alone: 1
+    at: [0, 0, 0]
+    parts:
+      - {name: Broken leg, type: beam, from: [-46, -46, 0], to: [-48, -38, 85], size: [9, 9], bevel: 0, swatch: charred}
+      - name: Broken leg
+        type: beam
+        from: [-46, 46, 0]
+        to: [-34.16, 42.16, 40.8]
+        size: [9, 9]
+        bevel: 0
+        swatch: charred
+      - name: Broken leg
+        type: beam
+        from: [46, -46, 0]
+        to: [54.24, -40.24, 61.2]
+        size: [9, 9]
+        bevel: 0
+        swatch: charred
+      - name: Broken leg
+        type: beam
+        from: [46, 46, 0]
+        to: [43.44, 43.44, 27.2]
+        size: [9, 9]
+        bevel: 0
+        swatch: charred
+      - name: Fallen tank
+        type: group
+        at: [34, 50, 48]
+        rotate: [-66, 18, 20]
+        parts:
+          - name: Tank
+            type: turned
+            outline: [[0, 0], [40, 8], [54, 24], [54, 50]]
+            sides: 14
+            axis: z
+            at: [0, 0, 0]
+            swatch: burnt white
+          - name: Shell
+            type: group
+            at: [0, 0, 48]
+            rotate: [0, 0, 0]
+            parts:
+              - name: Broken shell
+                type: cut
+                outline: [[0, -14.77], [0, 14.77], [37.87, 14.77], [33.9, -1.94], [38.22, -14.77]]
+                thick: 3
+                axis: y
+                at: [0, 51.19, 0]
+                swatch: burnt white
+                scale: 2
+          - name: Shell
+            type: group
+            at: [0, 0, 48]
+            rotate: [0, 0, 30]
+            parts:
+              - name: Broken shell
+                type: cut
+                outline: [[0, -14.77], [0, 14.77], [36.12, 14.77], [15.88, -5.05], [28.16, -14.77]]
+                thick: 3
+                axis: y
+                at: [0, 51.19, 0]
+                swatch: burnt white
+                scale: 2
+          - name: Shell
+            type: group
+            at: [0, 0, 48]
+            rotate: [0, 0, 60]
+            parts:
+              - name: Broken shell
+                type: cut
+                outline: [[0, -14.77], [0, 14.77], [19.13, 14.77], [17.31, 5.88], [39.59, -14.77]]
+                thick: 3
+                axis: y
+                at: [0, 51.19, 0]
+                swatch: burnt white
+                scale: 2
+          - name: Shell
+            type: group
+            at: [0, 0, 48]
+            rotate: [0, 0, 180]
+            parts:
+              - name: Broken shell
+                type: cut
+                outline: [[0, -14.77], [0, 14.77], [30.66, 14.77], [15.46, -1.98], [40.27, -14.77]]
+                thick: 3
+                axis: y
+                at: [0, 51.19, 0]
+                swatch: burnt white
+                scale: 2
+          - name: Shell
+            type: group
+            at: [0, 0, 48]
+            rotate: [0, 0, 210]
+            parts:
+              - name: Broken shell
+                type: cut
+                outline: [[0, -14.77], [0, 14.77], [25.05, 14.77], [19.42, 1.67], [34.96, -14.77]]
+                thick: 3
+                axis: y
+                at: [0, 51.19, 0]
+                swatch: burnt white
+                scale: 2
+          - name: Shell
+            type: group
+            at: [0, 0, 48]
+            rotate: [0, 0, 240]
+            parts:
+              - name: Broken shell
+                type: cut
+                outline: [[0, -14.77], [0, 14.77], [20.53, 14.77], [15.2, 1.72], [35.08, -14.77]]
+                thick: 3
+                axis: y
+                at: [0, 51.19, 0]
+                swatch: burnt white
+                scale: 2
+          - name: Shell
+            type: group
+            at: [0, 0, 48]
+            rotate: [0, 0, 270]
+            parts:
+              - name: Broken shell
+                type: cut
+                outline: [[0, -14.77], [0, 14.77], [31.16, 14.77], [19.34, -0.64], [16.99, -14.77]]
+                thick: 3
+                axis: y
+                at: [0, 51.19, 0]
+                swatch: burnt white
+                scale: 2
+          - name: Shell
+            type: group
+            at: [0, 0, 48]
+            rotate: [0, 0, 300]
+            parts:
+              - name: Broken shell
+                type: cut
+                outline: [[0, -14.77], [0, 14.77], [36.55, 14.77], [16.83, -5.83], [32.42, -14.77]]
+                thick: 3
+                axis: y
+                at: [0, 51.19, 0]
+                swatch: burnt white
+                scale: 2
+          - name: Shell
+            type: group
+            at: [0, 0, 48]
+            rotate: [0, 0, 330]
+            parts:
+              - name: Broken shell
+                type: cut
+                outline: [[0, -14.77], [0, 14.77], [24.99, 14.77], [30.01, -2.23], [24.44, -14.77]]
+                thick: 3
+                axis: y
+                at: [0, 51.19, 0]
+                swatch: burnt white
+                scale: 2
+          - name: Soot
+            type: turned
+            outline: [[0, 0], [50, 0], [50, 3], [0, 3]]
+            sides: 12
+            axis: z
+            at: [0, 0, 46]
+            swatch: charred
+          - name: Band
+            type: turned
+            outline: [[0, 0], [54.8, 0], [54.8, 8], [0, 8]]
+            sides: 14
+            axis: z
+            at: [0, 0, 36]
+            swatch: burnt red
+      - name: Twisted beam
+        type: tube
+        path: [[0, 0, 0], [4, 0, 50], [26, 30, 84], [60, 34, 70]]
+        radius: 6
+        bend: 0
+        sides: 5
+        at: [0, 0, 0]
+        swatch: burnt grey
+      - name: Twisted beam
+        type: tube
+        path: [[-70, 30, 3], [-20, 70, 8], [40, 120, 3]]
+        radius: 4.5
+        bend: 0
+        sides: 5
+        at: [0, 0, 0]
+        swatch: charred
+      - name: Fallen sheet
+        type: box
+        size: [56, 40, 3]
+        bevel: 0
+        at: [70, -60, 4]
+        rotate: [10, -14, 30]
+        swatch: burnt white
+        scale: 2
+      - name: Rubble
+        type: box
+        size: [8.43, 5.64, 4.41]
+        bevel: 0
+        at: [-20.32, -93.25, -0.81]
+        rotate: [16.2, -10.63, 68.76]
+        swatch: charred
+      - name: Rubble
+        type: box
+        size: [15.08, 9.21, 6.42]
+        bevel: 0
+        at: [64.22, 46.33, -1.41]
+        rotate: [27.2, 19.37, 160.69]
+        swatch: charred
+      - name: Rubble
+        type: box
+        size: [8.4, 11.94, 9.46]
+        bevel: 0
+        at: [78.03, -8.28, -1.39]
+        rotate: [10.24, -0.13, 165.38]
+        swatch: rubble
+      - name: Rubble
+        type: box
+        size: [20.35, 10.68, 11.37]
+        bevel: 0
+        at: [-77.74, -47.43, -1.62]
+        rotate: [-11.94, 11.36, 111.51]
+        swatch: charred
+      - name: Rubble
+        type: box
+        size: [16.56, 6.48, 7.51]
+        bevel: 0
+        at: [30.49, -44.12, -1.26]
+        rotate: [16.66, -16.35, 129.87]
+        swatch: rubble
+      - name: Rubble
+        type: box
+        size: [9.92, 13.64, 5.43]
+        bevel: 0
+        at: [20.93, -52.04, -1.43]
+        rotate: [6.92, -25.89, 150.86]
+        swatch: rubble
+      - name: Rubble
+        type: box
+        size: [12.53, 6, 7.37]
+        bevel: 0
+        at: [9.05, -81.83, -0.98]
+        rotate: [24.73, -3.5, 56.37]
+        swatch: rubble
+      - name: Rubble
+        type: box
+        size: [10.53, 7.55, 3.61]
+        bevel: 0
+        at: [97.65, -20.43, -0.86]
+        rotate: [-3.71, -28, 56.45]
+        swatch: charred
+      - name: Rubble
+        type: box
+        size: [8.5, 13.44, 6.26]
+        bevel: 0
+        at: [-32.13, 78.19, -1.39]
+        rotate: [7.55, -0.34, 48.77]
+        swatch: charred
+      - name: Rubble
+        type: box
+        size: [13.65, 12.4, 5.04]
+        bevel: 0
+        at: [-72.68, 33.97, -1.48]
+        rotate: [0.78, -18.2, 132.94]
+        swatch: rubble
+      - name: Rubble
+        type: box
+        size: [8.81, 6.39, 5.56]
+        bevel: 0
+        at: [78.97, -57.13, -0.85]
+        rotate: [-7.96, -22.86, 139.63]
+        swatch: rubble
+      - name: Rubble
+        type: box
+        size: [6.23, 7.53, 6.73]
+        bevel: 0
+        at: [-14.09, 85.98, -0.97]
+        rotate: [-27.18, 23.06, 30.97]
+        swatch: rubble
+      - name: Fire
+        type: glow
+        radius: 26
+        color: "#ff8a30"
+        strength: 0.8
+        flicker: 0.7
+        flames: 1
+        smoke: 1
+        at: [10, 10, 14]
+      - name: Fire
+        type: glow
+        radius: 24
+        color: "#ff8a30"
+        strength: 0.4
+        flicker: 0.7
+        flames: 0.7
+        smoke: 0.8
+        at: [44, 50, 52]

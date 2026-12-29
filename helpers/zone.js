@@ -14,6 +14,7 @@
 //   view     how far one can see, in tiles
 // Arrays of an open zone are never changed in place, except by a stroke in the editor, which works on its own copy.
 import { cleanCells } from './cells.js';
+import { isModelName } from './model.js';
 
 export let TILE = 128, MOST = 1024, DEEP = -700, VERSION = 1;
 export let GROUNDS = ['seabed', 'sand', 'grass', 'dry grass', 'woods', 'dirt', 'rock', 'cliff', 'dark rock', 'snow', 'scrub', 'jungle', 'farmland', 'town', 'city'];
@@ -247,9 +248,10 @@ export function cleanZone(z) {
     };
   });
   let plants = z.plants.map(p => { ok(Array.isArray(p) && p.length === 5 && PLANTS[p[0]], 'A plant'); return [p[0], number(p[1], 'A plant', 0, all), number(p[2], 'A plant', 0, all), number(p[3], 'A plant', -360, 360), number(p[4], 'A plant', 0.1, 10)]; });
-  return { name: text(z.name || 'Zone', 'The name'), size: z.size, repeat: z.repeat !== false, sky: SKIES.includes(z.sky) ? z.sky : 'day', view: clamp(Math.round(Number(z.view) || 260), 40, 380), ...(z.cells && { cells: cleanCells(z.cells, z.size) }), camera: cleanCamera(z.camera, z.size), heights: z.heights, ground: z.ground, pieces: z.pieces, objects, plants };
+  return { name: text(z.name || 'Zone', 'The name'), size: z.size, repeat: z.repeat !== false, sky: SKIES.includes(z.sky) ? z.sky : 'day', ...(typeof z.jet === 'string' && z.jet !== JET && isModelName(z.jet) && { jet: z.jet }), view: clamp(Math.round(Number(z.view) || 260), 40, 380), ...(z.cells && { cells: cleanCells(z.cells, z.size) }), camera: cleanCamera(z.camera, z.size), heights: z.heights, ground: z.ground, pieces: z.pieces, objects, plants };
 }
 export let CEILING = 14000;
+export let JET = 'mig-31'; // the model that flies in zones that don't name another one, as `jet`
 export function cleanCamera(c = {}, size = 500) {
   let all = size * TILE, n = (key, a, b, or) => { let v = Number(c?.[key]); return Math.round((Number.isFinite(v) ? clamp(v, a, b) : or) * 100) / 100; }, angle = key => { let v = Number(c?.[key]); return Number.isFinite(v) ? Math.round((wrap(v + 180, 360) - 180) * 100) / 100 : 0; };
   return { x: n('x', -1e7, 1e7, all / 2), y: n('y', -1e7, 1e7, all / 2), z: n('z', -DEEP * -1, CEILING, 2000), yaw: angle('yaw'), pitch: angle('pitch'), roll: angle('roll'), fov: n('fov', 20, 110, 60) };

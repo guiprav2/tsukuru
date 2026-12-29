@@ -1,5 +1,6 @@
 // What the joints of a zone's objects do by themselves (joint in helpers/model.js): standing still in a pose, idling, following a
 // target, and firing at it. No page or graphics here, so a game can use the same.
+import { isLooping, rounds } from './ambience.js';
 import { withinRange } from './model.js';
 
 export let REACH = 12000; // px, how far they fire
@@ -22,11 +23,11 @@ export function stepJoints({ act = 'still', turn = 0, scale = 1, pose: fixed = {
       aims = true;
       if (Math.abs(range ? want - now : turned(want - now)) > AIMED) aimed = false;
     } else if (act !== 'still' && idle === 'sweep') {
-      let [a, b] = range || [goal - 60, goal + 60], wave = 0.5 - 0.5 * Math.cos(((t + seed) / every) * 2 * Math.PI);
+      let [a, b] = range || [goal - 60, goal + 60], wave = 0.5 - 0.5 * Math.cos((t * rounds(1 / every) + seed / every) * 2 * Math.PI);
       goal = joint.aim === 'tilt' ? a + (b - a) * 0.45 * wave : a + (b - a) * wave;
     }
     if (joint.fires) return void (turns[i] = before); // below, once it's known whether it's aimed
-    if (idle === 'spin' && act !== 'still') now = (now + speed * dt) % 360;
+    if (idle === 'spin' && act !== 'still') now = isLooping() ? (t * rounds(speed / 360) * 360) % 360 : (now + speed * dt) % 360;
     else if (act === 'still') now = goal;
     else { let left = range || joint.slide || joint.stretch ? goal - now : turned(goal - now); now += Math.sign(left) * Math.min(Math.abs(left), speed * dt); if (!range && !joint.slide && !joint.stretch) now = turned(now); }
     pose[name] = now;
@@ -34,7 +35,7 @@ export function stepJoints({ act = 'still', turn = 0, scale = 1, pose: fixed = {
   });
   let firing = act === 'fire' && aims && aimed;
   spin = Math.min(1, Math.max(0, spin + (firing ? dt / 0.7 : -dt / 1.6)));
-  for (let { joint } of bones) if (joint?.fires) pose[joint.name] = act === 'still' ? fixed[joint.name] || 0 : ((was?.pose[joint.name] ?? 0) + (joint.speed || 720) * spin * dt) % 360;
+  for (let { joint } of bones) if (joint?.fires) pose[joint.name] = act === 'still' ? fixed[joint.name] || 0 : isLooping() ? (firing ? t * rounds((joint.speed || 720) / 360) * 360 : 0) % 360 : ((was?.pose[joint.name] ?? 0) + (joint.speed || 720) * spin * dt) % 360;
   return { pose, spin, firing: firing && spin > 0.6 };
 }
 

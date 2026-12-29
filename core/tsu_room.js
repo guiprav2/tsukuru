@@ -1,4 +1,4 @@
-// Plays the rooms that the room builder makes, from game/rooms/<id>/room.json. Props: { room, at: [x, y, up], dir }.
+// Plays the rooms that the room builder makes, from game/rooms/<id>/room.yaml. Props: { room, at: [x, y, up], dir }.
 // up is only needed under a bridge, and is how high the hero is there (0 is the floor).
 // What rectangles and characters do is in their onaction, ontouch and onlook (helpers/room-extras.js): paths of modules
 // that export a function, called with a script (core/script.js). A room's `game` can have:

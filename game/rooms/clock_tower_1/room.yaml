@@ -1,0 +1,239 @@
+format: tsukuru-room
+version: 2
+name: Clock Tower - Floor 1 (finished)
+cols: 28
+rows: 21
+tile: 32
+layers:
+  - {id: 1, name: Outside, visible: true, autotile: false, rects: [{x: 0, y: 0, w: 896, h: 672, color: slate-900}]}
+  - id: 2
+    name: Floor
+    visible: true
+    autotile: false
+    rects:
+      - {x: 48, y: 112, w: 800, h: 67, color: stone-300}
+      - {x: 398, y: 179, w: 98, h: 121, color: stone-300}
+      - {x: 48, y: 300, w: 800, h: 296, color: stone-300}
+      - {x: 418, y: 596, w: 62, h: 76, color: emerald-500}
+  - id: 3
+    name: Wall
+    visible: true
+    autotile: false
+    rects:
+      - {x: 32, y: 28, w: 832, h: 86, color: slate-500}
+      - {x: 32, y: 222, w: 346, h: 83, color: slate-500}
+      - {x: 378, y: 190, w: 20, h: 122, color: slate-500}
+      - {x: 497, y: 190, w: 21, h: 122, color: slate-500}
+      - {x: 518, y: 222, w: 346, h: 83, color: slate-500}
+  - id: 4
+    name: Stairs
+    visible: true
+    autotile: false
+    rects:
+      - {x: 733, y: 28, w: 17, h: 117, color: slate-500}
+      - {x: 750, y: 28, w: 56, h: 117, color: white}
+      - {x: 806, y: 28, w: 17, h: 117, color: slate-500}
+  - id: 5
+    name: Props
+    visible: true
+    autotile: false
+    rects:
+      - {x: 265, y: 28, w: 26, h: 102, color: yellow-200}
+      - {x: 582, y: 28, w: 26, h: 102, color: yellow-200}
+      - {x: 340, y: 222, w: 26, h: 99, color: yellow-200}
+      - {x: 532, y: 222, w: 26, h: 99, color: yellow-200}
+      - {x: 694, y: 235, w: 152, h: 120, color: fuchsia-700}
+  - id: 6
+    name: Gears
+    visible: true
+    autotile: true
+    rects:
+      - {x: 54, y: 92, w: 61, h: 68, color: orange-500}
+      - {x: 115, y: 116, w: 36, h: 44, color: orange-500}
+      - {x: 54, y: 514, w: 62, h: 82, color: orange-500}
+      - {x: 116, y: 524, w: 34, h: 72, color: orange-500}
+      - {x: 150, y: 562, w: 20, h: 32, color: orange-500}
+      - {x: 776, y: 516, w: 72, h: 80, color: orange-500}
+      - {x: 728, y: 546, w: 48, h: 48, color: orange-500}
+  - id: 8
+    name: Flat things
+    visible: true
+    autotile: false
+    rects:
+      - x: 415
+        y: 354
+        w: 66
+        h: 49
+        color: cyan-300
+        state: 0
+        states: [{name: Up, image: null, solid: 0}, {name: Pressed, image: 4, solid: 0}]
+        name: Plate top
+      - x: 172
+        y: 500
+        w: 65
+        h: 49
+        color: cyan-300
+        state: 0
+        states: [{name: Up, image: null, solid: 0}, {name: Pressed, image: 4, solid: 0}]
+        name: Plate left
+      - x: 659
+        y: 500
+        w: 65
+        h: 49
+        color: cyan-300
+        state: 0
+        states: [{name: Up, image: null, solid: 0}, {name: Pressed, image: 4, solid: 0}]
+        name: Plate right
+      - x: 378
+        y: 168
+        w: 140
+        h: 148
+        color: red-600
+        state: 0
+        states: [{name: Closed, image: 3, solid: null}, {name: Open, image: null, solid: 0}]
+        name: Gate
+        onaction: core/actions/talk.js
+        when: "!gate_1"
+        params:
+          pages:
+            - who: null
+              text:
+                - "The gate is shut tight. Three thin rods run from it into the floor, one toward each brass plate."
+  - id: 9
+    name: Objects
+    visible: true
+    autotile: false
+    rects:
+      - x: 293
+        y: 390
+        w: 66
+        h: 54
+        color: rose-400
+        state: 0
+        states: [{name: Spikes in, image: 4, solid: 0}, {name: Spikes out, image: null, solid: 0}]
+        name: Spikes
+      - x: 537
+        y: 390
+        w: 66
+        h: 54
+        color: rose-400
+        state: 0
+        states: [{name: Spikes in, image: 4, solid: 0}, {name: Spikes out, image: null, solid: 0}]
+        name: Spikes
+      - x: 73
+        y: 259
+        w: 90
+        h: 95
+        color: pink-400
+        state: 0
+        states: [{name: Slumped, image: 2, solid: 40}, {name: Gone, image: null, solid: 0}]
+        name: Tock
+      - x: 209
+        y: 299
+        w: 58
+        h: 101
+        color: amber-600
+        state: 0
+        states: [{name: Here, image: 2, solid: 34}, {name: Moved, image: null, solid: 0}]
+        name: Weight left
+        onaction: game/actions/weight.js
+        when: "!weight_left"
+        params: {which: left, push: down}
+      - x: 629
+        y: 299
+        w: 58
+        h: 101
+        color: amber-600
+        state: 0
+        states: [{name: Here, image: 2, solid: 34}, {name: Moved, image: null, solid: 0}]
+        name: Weight right
+        onaction: game/actions/weight.js
+        when: "!weight_right"
+        params: {which: right, push: down}
+      - x: 418
+        y: 454
+        w: 60
+        h: 104
+        color: amber-600
+        state: 0
+        states: [{name: Here, image: 2, solid: 34}, {name: Moved, image: null, solid: 0}]
+        name: Weight top
+        onaction: game/actions/weight.js
+        when: "!weight_top"
+        params: {which: top, push: up}
+      - x: 419
+        y: 295
+        w: 58
+        h: 101
+        color: amber-600
+        state: 0
+        states: [{name: No weight, image: null, solid: 0}, {name: Weight, image: 5, solid: 34}]
+        name: Placed top
+      - x: 176
+        y: 441
+        w: 58
+        h: 101
+        color: amber-600
+        state: 0
+        states: [{name: No weight, image: null, solid: 0}, {name: Weight, image: 5, solid: 34}]
+        name: Placed left
+      - x: 662
+        y: 441
+        w: 58
+        h: 101
+        color: amber-600
+        state: 0
+        states: [{name: No weight, image: null, solid: 0}, {name: Weight, image: 5, solid: 34}]
+        name: Placed right
+      - {x: 43, y: 357, w: 54, h: 142, color: indigo-500, state: 0, states: [{name: Pillar, image: 2, solid: 28}]}
+      - {x: 799, y: 357, w: 54, h: 142, color: indigo-500, state: 0, states: [{name: Pillar, image: 2, solid: 28}]}
+      - {x: 287, y: 457, w: 55, h: 139, color: indigo-500, state: 0, states: [{name: Pillar, image: 2, solid: 28}]}
+      - {x: 554, y: 457, w: 55, h: 139, color: indigo-500, state: 0, states: [{name: Pillar, image: 2, solid: 28}]}
+  - id: 10
+    name: Actions
+    visible: false
+    autotile: false
+    rects:
+      - x: 390
+        y: 656
+        w: 116
+        h: 16
+        color: sky-400
+        ontouch: core/actions/go.js
+        params: {to: clock_tower_road, at: [384, 290], dir: down}
+      - x: 745
+        y: 20
+        w: 66
+        h: 48
+        color: sky-400
+        ontouch: core/actions/go.js
+        params: {to: clock_tower_2, at: [90, 140], dir: down, sfx: stairs}
+      - {x: 385, y: 560, w: 126, h: 30, color: sky-400, ontouch: game/actions/tock.js, when: "!met_tock"}
+      - {x: 297, y: 396, w: 58, h: 42, color: sky-400, ontouch: game/actions/spikes.js}
+      - {x: 541, y: 396, w: 58, h: 42, color: sky-400, ontouch: game/actions/spikes.js}
+      - x: 690
+        y: 240
+        w: 140
+        h: 115
+        color: sky-400
+        onaction: core/actions/talk.js
+        params:
+          pages:
+            - {who: null, text: ["A little puppet theater, its curtains in rags. The last show was never finished."]}
+        name: Puppet theater
+layer: 9
+solid: [red-600, orange-500, amber-600, yellow-200, indigo-500, fuchsia-700, pink-400, slate-500, slate-900]
+sprites: [{id: 1, sheet: hero, x: 448, y: 636, dir: up, height: 88, above: 1, name: hero}]
+effects:
+  - {kind: glow, x: 235, y: 5, w: 84, h: 84, color: "#ffc46a", strength: 0.38}
+  - {kind: glow, x: 551, y: 5, w: 84, h: 84, color: "#ffc46a", strength: 0.38}
+  - {kind: glow, x: 309, y: 198, w: 84, h: 84, color: "#ffc46a", strength: 0.38}
+  - {kind: glow, x: 503, y: 198, w: 84, h: 84, color: "#ffc46a", strength: 0.38}
+  - {kind: fireflies, x: 60, y: 310, w: 770, h: 270, color: "#ffe8b0", strength: 0.25}
+images:
+  - {id: 1, name: Clock Tower 1, visible: true, file: images/clock_tower_1.png}
+  - {id: 2, name: Objects, visible: true, file: images/objects.png}
+  - {id: 3, name: Gate closed, visible: true, file: images/gate_closed.png}
+  - {id: 4, name: Pressed and pulled in, visible: true, file: images/pressed_and_pulled_in.png}
+  - {id: 5, name: Weights on plates, visible: true, file: images/weights_on_plates.png}
+game: {title: "Clock Tower, 1st Floor", music: tower}

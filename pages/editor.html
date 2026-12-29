@@ -1,0 +1,1259 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Tsukuru</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1"
+    />
+    <script>
+      // rootPrefix is the project's base URL, so the runtime loads from pages at any depth.
+      window.rootPrefix = /^\/(files|preview)\//.test(location.pathname)
+        ? location.pathname.split('/').slice(0, 4).join('/')
+        : '/';
+      for (let [src, module] of [
+        ['webfoundry/ifdesigner.js', true],
+        ['webfoundry/head.js', false],
+      ]) {
+        let s = document.createElement('script');
+        s.src = rootPrefix.replace(/\/$/, '') + '/' + src;
+        module ? (s.type = 'module') : (s.async = false);
+        document.head.append(s);
+      }
+    </script>
+  </head>
+  <body
+    class="flex flex-col [&amp;&gt;div:first-child]:flex-1 min-h-screen"
+    style="display: none"
+  >
+    <div
+      class="relative"
+      wf-ondetach="post('editor.destroy')"
+      wf-onattach="post('editor.init')"
+    >
+      <div
+        class="Editor absolute inset-0 flex text-neutral-100 bg-[#060a0f] overflow-hidden gfont-[Inter]"
+      >
+        <nav
+          class="Icons flex flex-col border-r border-black/50 select-none bg-[#060a0f] overflow-auto"
+          aria-label="Panels"
+        >
+          <a
+            href="index.html"
+            class="Icons-home w-14 h-14 flex items-center justify-center border-b border-black/50 hover:bg-black/90 shrink-0"
+            title="Tsukuru"
+            ><img src="../media/logo-icon.png" class="w-8 h-8" alt="Tsukuru"
+          /></a>
+          <button
+            type="button"
+            class="outline-none nf border-b border-black/50 transition-all w-14 h-14 text-xl hover:bg-black/90 shrink-0 Icons-projects nf-fa-sitemap"
+            title="Projects"
+            aria-label="Projects"
+            wf-onclick="post('editor.pickPanel', 'projects')"
+            wf-class="{{state.editor.panel === 'projects' &amp;&amp; 'bg-black/90'}}"
+            value=""
+          ></button>
+          <button
+            type="button"
+            class="outline-none nf border-b border-black/50 transition-all w-14 h-14 text-xl hover:bg-black/90 shrink-0 Icons-files nf-fa-folder"
+            title="Files"
+            aria-label="Files"
+            wf-onclick="post('editor.pickPanel', 'files')"
+            wf-class="{{state.editor.panel === 'files' &amp;&amp; 'bg-black/90'}}"
+            value=""
+          ></button>
+          <button
+            type="button"
+            class="outline-none nf border-b border-black/50 transition-all w-14 h-14 text-xl hover:bg-black/90 shrink-0 Icons-rooms nf-md-floor_plan"
+            title="New room"
+            aria-label="New room"
+            wf-onclick="post('editor.openList', 'rooms')"
+            wf-class="{{state.editor.page === 'room-builder' &amp;&amp; 'bg-black/90'}}"
+            value=""
+          ></button>
+          <button
+            type="button"
+            class="outline-none nf border-b border-black/50 transition-all w-14 h-14 text-xl hover:bg-black/90 shrink-0 Icons-models nf-md-cube_outline"
+            title="New 3D model"
+            aria-label="New 3D model"
+            wf-onclick="post('editor.openList', 'models')"
+            wf-class="{{state.editor.page === 'model-editor' &amp;&amp; 'bg-black/90'}}"
+            value=""
+          ></button>
+          <button
+            type="button"
+            class="outline-none nf border-b border-black/50 transition-all w-14 h-14 text-xl hover:bg-black/90 shrink-0 Icons-zones nf-md-airplane"
+            title="New flight zone"
+            aria-label="New flight zone"
+            wf-onclick="post('editor.openList', 'zones')"
+            wf-class="{{state.editor.page === 'zone-editor' &amp;&amp; 'bg-black/90'}}"
+            value=""
+          ></button>
+          <button
+            type="button"
+            class="outline-none nf border-b border-black/50 transition-all w-14 h-14 text-xl hover:bg-black/90 shrink-0 Icons-settings nf-md-dots_vertical_circle"
+            title="Settings"
+            aria-label="Settings"
+            wf-onclick="post('editor.pickPanel', 'settings')"
+            wf-class="{{state.editor.panel === 'settings' &amp;&amp; 'bg-black/90'}}"
+            value=""
+          ></button>
+        </nav>
+
+        <aside
+          class="Projects flex flex-col w-full md:w-80 shrink-0 border-r border-black/50 bg-[#091017] select-none"
+          wf-if="state.editor.panel === 'projects'"
+        >
+          <div class="flex shrink-0">
+            <button
+              type="button"
+              class="Projects-create h-12 flex-1 text-lg bg-[#0071b2] hover:bg-[#008ad9] transition-colors outline-none"
+              wf-onclick="post('editor.newProject')"
+              value=""
+            >
+              New project
+            </button>
+            <button
+              type="button"
+              class="Projects-import h-12 px-4 border-l border-black/30 bg-[#0071b2] hover:bg-[#008ad9] transition-colors outline-none nf nf-fa-upload"
+              title="Open a project's ZIP file"
+              aria-label="Open a project's ZIP file"
+              wf-onclick="post('editor.loadProject')"
+              value=""
+            ></button>
+          </div>
+          <div class="flex flex-col gap-1 p-3 overflow-auto min-h-0 flex-1">
+            <p
+              class="italic text-neutral-400 p-2"
+              wf-if="state.editor.ready &amp;&amp; !state.editor.projects.length"
+            >
+              Make your first project with the button above.
+            </p>
+            <div
+              class="Projects-project flex items-center rounded px-2 py-1 cursor-pointer hover:bg-[#091020]"
+              role="button"
+              tabindex="0"
+              wf-map="p of state.editor.projects"
+              wf-class="{{state.editor.project === p &amp;&amp; 'bg-black/50'}}"
+              wf-onclick="post('editor.pickProject', p.id)"
+              wf-onkeydown="event.key === 'Enter' &amp;&amp; event.target === event.currentTarget &amp;&amp; post('editor.pickProject', p.id)"
+            >
+              <span class="nf nf-fa-sitemap p-2"></span>
+              <span class="flex-1 truncate">{{p.name}}</span>
+              <button
+                type="button"
+                class="outline-none nf p-2 rounded hover:bg-white/10 hover:text-white text-sm shrink-0 nf-fa-download"
+                title="Save as a ZIP file"
+                aria-label="Save as a ZIP file"
+                wf-onclick="event.preventDefault(), event.stopPropagation(), post('editor.saveProject', p)"
+                value=""
+              ></button>
+              <button
+                type="button"
+                class="outline-none nf p-2 rounded hover:bg-white/10 hover:text-white text-sm shrink-0 nf-fa-pencil"
+                title="Rename"
+                aria-label="Rename"
+                wf-onclick="event.preventDefault(), event.stopPropagation(), post('editor.renameProject', p)"
+                value=""
+              ></button>
+              <button
+                type="button"
+                class="outline-none nf p-2 rounded hover:bg-white/10 hover:text-white text-sm shrink-0 nf-fa-trash"
+                title="Delete"
+                aria-label="Delete"
+                wf-onclick="event.preventDefault(), event.stopPropagation(), post('editor.removeProject', p)"
+                value=""
+              ></button>
+            </div>
+          </div>
+        </aside>
+
+        <aside
+          class="Files flex flex-col w-full md:w-80 shrink-0 border-r border-black/50 bg-[#091017] select-none"
+          wf-if="state.editor.panel === 'files'"
+        >
+          <div class="flex shrink-0">
+            <button
+              type="button"
+              class="Files-create h-12 flex-1 text-lg bg-[#0071b2] hover:bg-[#008ad9] transition-colors outline-none"
+              wf-onclick="post('editor.create')"
+              value=""
+            >
+              Create
+            </button>
+            <button
+              type="button"
+              class="Files-folder h-12 px-4 border-l border-black/30 bg-[#0071b2] hover:bg-[#008ad9] transition-colors outline-none nf nf-md-folder_plus"
+              title="New folder"
+              aria-label="New folder"
+              wf-onclick="post('editor.newFolder')"
+              value=""
+            ></button>
+            <button
+              type="button"
+              class="Files-upload h-12 px-4 border-l border-black/30 bg-[#0071b2] hover:bg-[#008ad9] transition-colors outline-none nf nf-fa-upload"
+              title="Add files from this computer"
+              aria-label="Add files from this computer"
+              wf-onclick="post('editor.upload')"
+              value=""
+            ></button>
+          </div>
+          <div
+            class="px-4 pt-3 pb-1 text-xs uppercase tracking-wider text-neutral-500 truncate"
+            wf-if="state.editor.project"
+          >
+            {{state.editor.project.name}}
+          </div>
+          <div
+            class="Files-list flex flex-col gap-0.5 px-2 pb-6 overflow-auto min-h-0 flex-1"
+            wf-class="{{state.editor.drop === '/' &amp;&amp; 'bg-black/50'}}"
+            wf-ondragover="post('editor.dragOver', event)"
+            wf-ondragleave="state.editor.drop === '/' &amp;&amp; post('editor.dragEnd')"
+            wf-ondrop="post('editor.drop', event)"
+          >
+            <div class="Files-file" wf-map="x of state.editor.rows">
+              <div
+                class="flex items-center rounded cursor-pointer hover:bg-[#0d1722] pl-1 pr-1 h-9 outline-none focus-visible:ring-1 ring-[#0071b2]"
+                role="button"
+                tabindex="0"
+                wf-class="{{x.pad}} {{(state.editor.file === x.path || state.editor.drop === x.path) &amp;&amp; 'bg-black/60 text-white'}}"
+                draggable="true"
+                wf-onclick="post('editor.pick', x)"
+                wf-onkeydown="event.key === 'Enter' &amp;&amp; event.target === event.currentTarget &amp;&amp; post('editor.pick', x)"
+                wf-ondragstart="post('editor.dragStart', event, x)"
+                wf-ondragover="post('editor.dragOver', event, x)"
+                wf-ondrop="post('editor.drop', event)"
+                wf-ondragend="post('editor.dragEnd')"
+              >
+                <span class="nf px-2 shrink-0" wf-class="{{x.icon}}"></span>
+                <span class="flex-1 truncate" wf-title="x.path"
+                  >{{x.name}}</span
+                >
+                <span
+                  class="text-xs text-neutral-500 px-1 shrink-0"
+                  wf-if="x.count"
+                  >{{x.count}}</span
+                >
+                <button
+                  type="button"
+                  class="outline-none nf p-2 rounded hover:bg-white/10 hover:text-white text-sm shrink-0 nf-fa-plus"
+                  wf-if="x.folder &amp;&amp; !x.library"
+                  title="Make something in here"
+                  aria-label="Make something in here"
+                  wf-onclick="event.preventDefault(), event.stopPropagation(), post('editor.create', x.path)"
+                  value=""
+                ></button>
+                <button
+                  type="button"
+                  class="outline-none nf p-2 rounded hover:bg-white/10 hover:text-white text-sm shrink-0 nf-fa-pencil"
+                  wf-if="!x.fixed"
+                  title="Rename or move"
+                  aria-label="Rename or move"
+                  wf-onclick="event.preventDefault(), event.stopPropagation(), post('editor.rename', x.path)"
+                  value=""
+                ></button>
+                <button
+                  type="button"
+                  class="outline-none nf p-2 rounded hover:bg-white/10 hover:text-white text-sm shrink-0 nf-fa-trash"
+                  wf-if="!x.fixed"
+                  title="Delete"
+                  aria-label="Delete"
+                  wf-onclick="event.preventDefault(), event.stopPropagation(), post('editor.remove', x.path)"
+                  value=""
+                ></button>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        <aside
+          class="Settings flex flex-col gap-6 w-full md:w-80 shrink-0 border-r border-black/50 bg-[#091017] p-5 overflow-auto"
+          wf-if="state.editor.panel === 'settings'"
+        >
+          <section class="flex flex-col gap-2">
+            <h2 class="font-semibold">License</h2>
+            <p class="text-sm text-neutral-400 break-all">
+              Key: {{state.editor.license}}
+            </p>
+            <button
+              type="button"
+              class="outline-none h-8 px-3 rounded text-sm whitespace-nowrap shrink-0 bg-white/10 hover:bg-white/20"
+              wf-onclick="post('editor.signOut')"
+              value=""
+            >
+              Change the key
+            </button>
+          </section>
+          <section class="flex flex-col gap-2">
+            <h2 class="font-semibold">Storage</h2>
+            <p class="text-sm text-neutral-400">
+              Everything is kept in this browser: {{state.editor.storage}} so
+              far. Save projects as ZIP files now and then, from the list of
+              projects, to have a copy of your own.
+            </p>
+          </section>
+          <section class="flex flex-col gap-2 select-text">
+            <h2 class="font-semibold">Work with an AI</h2>
+            <p class="text-sm text-neutral-400">
+              An AI agent on this computer can do whatever you can here, while
+              you watch, and undo works for both of you. Start the bridge in
+              Tsukuru's folder:
+            </p>
+            <code class="text-xs bg-black/50 rounded p-2"
+              >node bin/bridge.mjs</code
+            >
+            <p class="text-sm text-neutral-400">
+              Then ask your agent to read AGENTS.md, or try it yourself:
+            </p>
+            <code class="text-xs bg-black/50 rounded p-2"
+              >node bin/tsukuru.mjs ops</code
+            >
+          </section>
+          <section class="flex flex-col gap-2">
+            <h2 class="font-semibold">Tsukuru</h2>
+            <p class="text-sm text-neutral-400">
+              © 2025-2026 Vessel Software. All rights reserved. Games that you
+              make are yours.
+            </p>
+          </section>
+        </aside>
+
+        <main class="Main flex-1 min-w-0 flex flex-col relative">
+          <header
+            class="Bar flex items-center gap-1 h-12 px-3 border-b border-black/50 bg-[#091017] shrink-0 overflow-x-auto"
+          >
+            <button
+              type="button"
+              class="Bar-back outline-none nf p-2 rounded hover:bg-white/10 hover:text-white text-sm shrink-0 nf-fa-arrow_left disabled:opacity-30"
+              title="Back to the last file"
+              aria-label="Back to the last file"
+              wf-disabled="!state.editor.file"
+              wf-onclick="post('editor.goBack')"
+              value=""
+            ></button>
+            <span
+              class="Bar-file truncate min-w-0 px-2 font-medium"
+              wf-if="state.editor.file"
+              wf-title="state.editor.file"
+              >{{state.editor.file}}</span
+            >
+            <span
+              class="Bar-list px-2 font-medium"
+              wf-if="!state.editor.file &amp;&amp; state.editor.view"
+              >{{state.editor.pageName()}}</span
+            >
+            <span
+              class="text-xs text-neutral-500 whitespace-nowrap px-1"
+              wf-if="state.editor.about &amp;&amp; state.editor.view !== 'editor'"
+              >{{state.editor.about}}</span
+            >
+            <span
+              class="text-xs text-neutral-500 whitespace-nowrap"
+              wf-if="state.editor.saving || state.hexEditor.saving"
+              >Saving…</span
+            >
+            <div class="flex-1"></div>
+            <div
+              class="flex items-center gap-1"
+              wf-if="state.editor.view === 'media' &amp;&amp; state.editor.media === 'image'"
+            >
+              <button
+                type="button"
+                class="outline-none nf p-2 rounded hover:bg-white/10 hover:text-white text-sm shrink-0 nf-fa-minus"
+                title="Smaller"
+                aria-label="Smaller"
+                wf-onclick="post('editor.zoom', 0.5)"
+                value=""
+              ></button>
+              <button
+                type="button"
+                class="outline-none h-8 px-3 rounded text-sm whitespace-nowrap shrink-0 px-2 hover:bg-white/10 tabular-nums"
+                title="Actual size"
+                wf-onclick="post('editor.zoom', 0)"
+                value=""
+              >
+                {{Math.round(state.editor.zoom * 100)}}%
+              </button>
+              <button
+                type="button"
+                class="outline-none nf p-2 rounded hover:bg-white/10 hover:text-white text-sm shrink-0 nf-fa-plus"
+                title="Bigger"
+                aria-label="Bigger"
+                wf-onclick="post('editor.zoom', 2)"
+                value=""
+              ></button>
+            </div>
+            <div
+              class="Bar-views flex rounded bg-black/50 p-0.5 shrink-0"
+              wf-if="state.editor.file &amp;&amp; state.editor.views.length &gt; 1"
+            >
+              <button
+                type="button"
+                class="h-7 px-3 rounded text-sm outline-none capitalize"
+                wf-map="v of state.editor.views"
+                wf-class="{{state.editor.view === v ? 'bg-[#0071b2] text-white' : 'text-neutral-400 hover:text-white'}}"
+                wf-onclick="post('editor.show', v)"
+                value=""
+              >
+                {{v}}
+              </button>
+            </div>
+            <div class="flex items-center shrink-0" wf-if="state.editor.file">
+              <button
+                type="button"
+                class="outline-none nf p-2 rounded hover:bg-white/10 hover:text-white text-sm shrink-0 nf-fa-copy"
+                title="Duplicate"
+                aria-label="Duplicate"
+                wf-onclick="post('editor.duplicate', state.editor.file)"
+                value=""
+              ></button>
+              <button
+                type="button"
+                class="outline-none nf p-2 rounded hover:bg-white/10 hover:text-white text-sm shrink-0 nf-fa-download"
+                title="Save to this computer"
+                aria-label="Save to this computer"
+                wf-onclick="post('editor.download', state.editor.file)"
+                value=""
+              ></button>
+            </div>
+          </header>
+          <div
+            class="Error flex items-center gap-3 px-4 py-2 bg-[#5c1a12] text-sm"
+            role="alert"
+            wf-if="state.editor.error"
+          >
+            <span class="flex-1">{{state.editor.error}}</span
+            ><button
+              type="button"
+              class="outline-none nf p-2 rounded hover:bg-white/10 hover:text-white text-sm shrink-0 nf-fa-close"
+              title="Close"
+              aria-label="Close"
+              wf-onclick="post('editor.dismissError')"
+              value=""
+            ></button>
+          </div>
+          <div
+            class="Note px-4 py-1.5 bg-[#4a3208] text-sm"
+            wf-if="state.editor.view === 'text' &amp;&amp; state.editor.note"
+          >
+            {{state.editor.note}}
+          </div>
+
+          <div
+            class="Hex-bar flex flex-wrap items-center gap-2 px-3 py-2 border-b border-black/50 bg-[#091017]"
+            wf-if="state.editor.view === 'hex' || state.editor.view === 'format'"
+          >
+            <div
+              class="flex items-center gap-2"
+              wf-if="state.editor.view === 'hex'"
+            >
+              <label class="flex items-center gap-2 text-sm text-neutral-400"
+                >Format
+                <select
+                  class="Hex-formats bg-black/50 border border-white/10 rounded px-2 h-8 text-sm outline-none focus:border-[#0071b2] min-w-0 text-neutral-100"
+                  wf-value="state.hexEditor.format"
+                  wf-onchange="post('hexEditor.pickFormat', event.target.value)"
+                  value=""
+                >
+                  <option value="" selected="">None</option>
+                  <option
+                    wf-map="f of state.hexEditor.formats"
+                    wf-value="f.path"
+                    value="{{f.name}}"
+                  >
+                    {{f.name}}
+                  </option>
+                </select></label
+              >
+              <button
+                type="button"
+                class="Hex-newFormat outline-none h-8 px-3 rounded text-sm whitespace-nowrap shrink-0 bg-white/10 hover:bg-white/20"
+                wf-onclick="post('hexEditor.newFormat').catch(e =&gt; post('editor.fail', e.message))"
+                value=""
+              >
+                New format
+              </button>
+              <button
+                type="button"
+                class="Hex-field outline-none h-8 px-3 rounded text-sm whitespace-nowrap shrink-0 bg-white/10 hover:bg-white/20"
+                title="Describe the selected bytes in the format"
+                wf-if="state.hexEditor.format"
+                wf-onclick="post('hexEditor.fieldHere')"
+                value=""
+              >
+                Make field
+              </button>
+            </div>
+            <button
+              type="button"
+              class="Hex-newFile outline-none h-8 px-3 rounded text-sm whitespace-nowrap shrink-0 bg-[#0071b2] hover:bg-[#008ad9]"
+              wf-if="state.hexEditor.format"
+              title="A new file with everything in it at its start"
+              wf-onclick="post('editor.newByFormat')"
+              value=""
+            >
+              New file
+            </button>
+            <button
+              type="button"
+              class="outline-none nf p-2 rounded hover:bg-white/10 hover:text-white text-sm shrink-0 nf-fa-undo disabled:opacity-30"
+              title="Undo"
+              aria-label="Undo"
+              wf-disabled="!state.hexEditor.canUndo"
+              wf-onclick="post('hexEditor.undo')"
+              value=""
+            ></button>
+            <button
+              type="button"
+              class="outline-none nf p-2 rounded hover:bg-white/10 hover:text-white text-sm shrink-0 nf-fa-repeat disabled:opacity-30"
+              title="Redo"
+              aria-label="Redo"
+              wf-disabled="!state.hexEditor.canRedo"
+              wf-onclick="post('hexEditor.redo')"
+              value=""
+            ></button>
+            <div
+              class="flex flex-wrap items-center gap-2"
+              wf-if="state.editor.view === 'hex'"
+            >
+              <input
+                class="Hex-find bg-black/50 border border-white/10 rounded px-2 h-8 text-sm outline-none focus:border-[#0071b2] min-w-0 w-36"
+                aria-label="Find bytes or text"
+                placeholder="0A FF or text"
+                wf-value="state.hexEditor.find"
+                wf-onkeydown="event.key === 'Enter' &amp;&amp; post('hexEditor.findNext')"
+                value=""
+              /><button
+                type="button"
+                class="outline-none h-8 px-3 rounded text-sm whitespace-nowrap shrink-0 bg-white/10 hover:bg-white/20"
+                wf-onclick="post('hexEditor.findNext')"
+                value=""
+              >
+                Find
+              </button>
+              <input
+                class="Hex-goto bg-black/50 border border-white/10 rounded px-2 h-8 text-sm outline-none focus:border-[#0071b2] min-w-0 w-24"
+                aria-label="Place in the file"
+                placeholder="0x1F"
+                wf-value="state.hexEditor.goto"
+                wf-onkeydown="event.key === 'Enter' &amp;&amp; post('hexEditor.goTo')"
+                value=""
+              /><button
+                type="button"
+                class="outline-none h-8 px-3 rounded text-sm whitespace-nowrap shrink-0 bg-white/10 hover:bg-white/20"
+                wf-onclick="post('hexEditor.goTo')"
+                value=""
+              >
+                Go to
+              </button>
+              <input
+                class="Hex-insert bg-black/50 border border-white/10 rounded px-2 h-8 text-sm outline-none focus:border-[#0071b2] min-w-0 w-16"
+                type="number"
+                min="1"
+                aria-label="How many bytes to insert"
+                wf-value="state.hexEditor.insert"
+                value=""
+              /><button
+                type="button"
+                class="outline-none h-8 px-3 rounded text-sm whitespace-nowrap shrink-0 bg-white/10 hover:bg-white/20"
+                title="Zeros, before the cursor"
+                wf-onclick="post('hexEditor.insertBytes')"
+                value=""
+              >
+                Insert
+              </button>
+              <button
+                type="button"
+                class="outline-none h-8 px-3 rounded text-sm whitespace-nowrap shrink-0 bg-white/10 hover:bg-white/20"
+                title="The selected bytes"
+                wf-onclick="post('hexEditor.cut')"
+                value=""
+              >
+                Delete
+              </button>
+              <span class="text-xs text-neutral-400 font-mono"
+                >{{state.hexEditor.where()}}</span
+              >
+            </div>
+          </div>
+          <div
+            class="Error flex items-center gap-3 px-4 py-1.5 bg-[#5c1a12] text-sm"
+            role="alert"
+            wf-if="(state.editor.view === 'hex' || state.editor.view === 'format') &amp;&amp; state.hexEditor.error"
+          >
+            <span class="flex-1">{{state.hexEditor.error}}</span
+            ><button
+              type="button"
+              class="outline-none nf p-2 rounded hover:bg-white/10 hover:text-white text-sm shrink-0 nf-fa-close"
+              title="Close"
+              aria-label="Close"
+              wf-onclick="post('hexEditor.dismissError')"
+              value=""
+            ></button>
+          </div>
+
+          <div class="flex-1 min-h-0 flex flex-col lg:flex-row relative">
+            <div
+              class="Pane relative flex-1 min-w-0 min-h-0 bg-[#060a0f]"
+              wf-if="state.editor.view &amp;&amp; state.editor.view !== 'format'"
+              wf-onattach="post('editor.mountPane', _1)"
+            ></div>
+
+            <div
+              class="Welcome absolute inset-0 flex flex-col items-center justify-center gap-8 p-6 overflow-auto"
+              wf-if="state.editor.ready &amp;&amp; !state.editor.view &amp;&amp; !state.editor.loading"
+            >
+              <img
+                src="../media/logo-light.png"
+                class="w-72 max-w-full"
+                alt="Tsukuru"
+              />
+              <div
+                class="grid sm:grid-cols-3 gap-4 max-w-3xl w-full"
+                wf-if="state.editor.project"
+              >
+                <button
+                  type="button"
+                  class="Welcome-rooms text-left rounded-lg border border-white/10 bg-[#091017] hover:border-[#008ad9] p-5 outline-none"
+                  wf-onclick="post('editor.openList', 'rooms')"
+                  value=""
+                >
+                  <span class="nf nf-md-floor_plan text-2xl"></span
+                  ><span class="block font-semibold mt-3">Rooms and mazes</span
+                  ><span class="block text-sm text-neutral-400 mt-1"
+                    >Seen from above, isometric or from inside</span
+                  >
+                </button>
+                <button
+                  type="button"
+                  class="Welcome-models text-left rounded-lg border border-white/10 bg-[#091017] hover:border-[#008ad9] p-5 outline-none"
+                  wf-onclick="post('editor.openList', 'models')"
+                  value=""
+                >
+                  <span class="nf nf-md-cube_outline text-2xl"></span
+                  ><span class="block font-semibold mt-3">3D models</span
+                  ><span class="block text-sm text-neutral-400 mt-1"
+                    >Furniture, machines, plants and buildings</span
+                  >
+                </button>
+                <button
+                  type="button"
+                  class="Welcome-zones text-left rounded-lg border border-white/10 bg-[#091017] hover:border-[#008ad9] p-5 outline-none"
+                  wf-onclick="post('editor.openList', 'zones')"
+                  value=""
+                >
+                  <span class="nf nf-md-airplane text-2xl"></span
+                  ><span class="block font-semibold mt-3">Flight zones</span
+                  ><span class="block text-sm text-neutral-400 mt-1"
+                    >Islands and coasts to fly over</span
+                  >
+                </button>
+              </div>
+              <p class="text-sm text-neutral-500" wf-if="state.editor.project">
+                Or pick a file on the left. Drop files there to add them.
+              </p>
+            </div>
+
+            <aside
+              class="Hex-side flex flex-col min-h-0 bg-[#091017] border-l border-black/50 h-1/2 lg:h-auto"
+              wf-if="state.editor.view === 'hex' || state.editor.view === 'format'"
+              wf-class="{{state.editor.view === 'format' ? 'flex-1' : 'w-full lg:w-[29rem] shrink-0'}}"
+            >
+              <div
+                class="flex shrink-0 border-b border-black/50"
+                wf-if="state.editor.view === 'hex'"
+              >
+                <button
+                  type="button"
+                  class="Hex-values flex-1 h-10 text-sm outline-none"
+                  wf-class="{{state.hexEditor.side === 'values' ? 'bg-black/50' : 'text-neutral-400 hover:text-white'}}"
+                  wf-onclick="post('hexEditor.pickSide', 'values')"
+                  value=""
+                >
+                  Values
+                </button>
+                <button
+                  type="button"
+                  class="Hex-fields flex-1 h-10 text-sm outline-none"
+                  wf-if="state.hexEditor.format"
+                  wf-class="{{state.hexEditor.side === 'format' ? 'bg-black/50' : 'text-neutral-400 hover:text-white'}}"
+                  wf-onclick="post('hexEditor.pickSide', 'format')"
+                  value=""
+                >
+                  Format
+                </button>
+              </div>
+              <div
+                class="px-4 py-2 text-sm bg-[#4a3208]"
+                wf-if="state.hexEditor.problem"
+              >
+                {{state.hexEditor.problem}}
+              </div>
+
+              <div
+                class="flex-1 min-h-0 flex flex-col"
+                wf-if="state.hexEditor.side === 'values'"
+              >
+                <div class="flex-1 min-h-0 overflow-auto p-2">
+                  <p
+                    class="p-3 text-sm text-neutral-400"
+                    wf-if="!state.hexEditor.format"
+                  >
+                    Pick a format to see what these bytes mean, or make a new
+                    one: select bytes on the left and press Make field.
+                  </p>
+                  <p
+                    class="p-3 text-sm text-neutral-400"
+                    wf-if="state.hexEditor.partial &amp;&amp; !state.hexEditor.problem"
+                  >
+                    This format doesn't describe the whole file yet, so values
+                    can change, but not their size.
+                  </p>
+                  <div class="Hex-row" wf-map="x of state.hexEditor.rows">
+                    <div
+                      class="flex items-center gap-1 rounded text-sm min-h-8 px-1 cursor-pointer hover:bg-[#0d1722]"
+                      wf-class="{{x.pad}} {{state.hexEditor.row === x &amp;&amp; 'HexEditor-now bg-[#0071b2]/30'}}"
+                      wf-onclick="post('hexEditor.pickRow', x)"
+                      wf-title="x.doc"
+                    >
+                      <button
+                        type="button"
+                        class="w-5 nf text-xs outline-none shrink-0"
+                        wf-if="!x.leaf &amp;&amp; !x.more"
+                        aria-label="Open or close"
+                        wf-class="{{x.open ? 'nf-fa-chevron_down' : 'nf-fa-chevron_right'}}"
+                        wf-onclick="event.preventDefault(), event.stopPropagation(), post('hexEditor.toggleRow', x)"
+                        value=""
+                      ></button>
+                      <span class="text-[#38b6ff] px-2" wf-if="x.more"
+                        >{{x.more}} more…</span
+                      >
+                      <span
+                        class="font-mono text-neutral-200 shrink-0 max-w-40 truncate"
+                        wf-if="!x.more"
+                        >{{x.name}}</span
+                      >
+                      <span
+                        class="text-xs text-neutral-500 shrink-0 max-w-28 truncate"
+                        wf-if="!x.more"
+                        >{{x.about}}</span
+                      >
+                      <span
+                        class="text-xs text-[#ffb573] shrink-0 max-w-32 truncate"
+                        wf-if="x.label"
+                        >{{x.label}}</span
+                      >
+                      <span class="flex-1"></span>
+                      <span
+                        class="text-xs text-[#ff8c66] truncate max-w-32"
+                        wf-if="x.wrong"
+                        wf-title="x.wrong"
+                        >wrong</span
+                      >
+                      <input
+                        class="Hex-value bg-black/50 border border-white/10 rounded px-2 h-8 text-sm outline-none focus:border-[#0071b2] min-w-0 h-7 w-44 font-mono read-only:opacity-60"
+                        wf-if="x.leaf"
+                        wf-title="x.calc"
+                        wf-value="x.value"
+                        wf-disabled="x.fixed"
+                        wf-onclick="event.stopPropagation()"
+                        wf-onchange="post('hexEditor.setValue', x, event.target.value)"
+                        value=""
+                      />
+                      <button
+                        type="button"
+                        class="outline-none nf p-2 rounded hover:bg-white/10 hover:text-white text-sm shrink-0 py-1 nf-fa-plus"
+                        wf-if="x.list"
+                        title="Add an item at the end"
+                        aria-label="Add an item at the end"
+                        wf-onclick="event.preventDefault(), event.stopPropagation(), post('hexEditor.addItem', x)"
+                        value=""
+                      ></button>
+                      <div
+                        class="flex shrink-0"
+                        wf-if="x.item &amp;&amp; !x.more"
+                      >
+                        <button
+                          type="button"
+                          class="outline-none nf p-2 rounded hover:bg-white/10 hover:text-white text-sm shrink-0 p-1 nf-fa-arrow_up"
+                          title="Up"
+                          aria-label="Up"
+                          wf-onclick="event.preventDefault(), event.stopPropagation(), post('hexEditor.moveItem', x, -1)"
+                          value=""
+                        ></button
+                        ><button
+                          type="button"
+                          class="outline-none nf p-2 rounded hover:bg-white/10 hover:text-white text-sm shrink-0 p-1 nf-fa-arrow_down"
+                          title="Down"
+                          aria-label="Down"
+                          wf-onclick="event.preventDefault(), event.stopPropagation(), post('hexEditor.moveItem', x, 1)"
+                          value=""
+                        ></button
+                        ><button
+                          type="button"
+                          class="outline-none nf p-2 rounded hover:bg-white/10 hover:text-white text-sm shrink-0 p-1 nf-fa-trash"
+                          title="Remove"
+                          aria-label="Remove"
+                          wf-onclick="event.preventDefault(), event.stopPropagation(), post('hexEditor.removeItem', x)"
+                          value=""
+                        ></button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="Hex-peek shrink-0 border-t border-black/50 p-3">
+                  <div
+                    class="flex items-center justify-between text-xs text-neutral-400 mb-2"
+                  >
+                    <span>At the cursor</span
+                    ><button
+                      type="button"
+                      class="px-2 h-6 rounded bg-white/10 hover:bg-white/20 text-neutral-100"
+                      title="The order of bytes in numbers"
+                      wf-onclick="post('hexEditor.flipOrder')"
+                      value=""
+                    >
+                      {{state.hexEditor.big ? 'Big end first' : 'Little end first'}}
+                    </button>
+                  </div>
+                  <div class="grid grid-cols-2 gap-x-3 gap-y-1">
+                    <label
+                      class="flex items-center gap-2 text-xs text-neutral-400"
+                      wf-map="p of state.hexEditor.peek"
+                      ><span class="w-7 font-mono shrink-0">{{p.name}}</span
+                      ><input
+                        class="bg-black/50 border border-white/10 rounded px-2 h-8 text-sm outline-none focus:border-[#0071b2] min-w-0 h-7 flex-1 font-mono text-neutral-100"
+                        wf-value="p.text"
+                        wf-onchange="post('hexEditor.setPeek', p, event.target.value)"
+                        value=""
+                    /></label>
+                  </div>
+                </div>
+              </div>
+
+              <div
+                class="Format flex-1 min-h-0 overflow-auto p-4 flex flex-col gap-5"
+                wf-if="state.hexEditor.side === 'format' &amp;&amp; state.hexEditor.format"
+              >
+                <div class="flex flex-wrap items-end gap-3">
+                  <label
+                    class="flex flex-col gap-1 text-xs text-neutral-400 flex-1 min-w-32"
+                    >What it is<input
+                      class="bg-black/50 border border-white/10 rounded px-2 h-8 text-sm outline-none focus:border-[#0071b2] min-w-0 text-neutral-100"
+                      wf-value="state.hexEditor.title"
+                      wf-onchange="post('hexEditor.shaped')"
+                      value=""
+                  /></label>
+                  <label class="flex flex-col gap-1 text-xs text-neutral-400"
+                    >Files end in<input
+                      class="bg-black/50 border border-white/10 rounded px-2 h-8 text-sm outline-none focus:border-[#0071b2] min-w-0 text-neutral-100 w-24"
+                      placeholder="dat"
+                      wf-value="state.hexEditor.ending"
+                      wf-onchange="post('hexEditor.shaped')"
+                      value=""
+                  /></label>
+                  <label class="flex flex-col gap-1 text-xs text-neutral-400"
+                    >Numbers<select
+                      class="bg-black/50 border border-white/10 rounded px-2 h-8 text-sm outline-none focus:border-[#0071b2] min-w-0 text-neutral-100"
+                      wf-value="state.hexEditor.endian"
+                      wf-onchange="post('hexEditor.shaped')"
+                      value="le"
+                    >
+                      <option value="le" selected="">Little end first</option>
+                      <option value="be">Big end first</option>
+                    </select></label
+                  >
+                </div>
+                <div class="flex flex-wrap items-center gap-1">
+                  <button
+                    type="button"
+                    class="Format-type h-8 px-3 rounded text-sm font-mono outline-none"
+                    wf-map="t of state.hexEditor.types"
+                    wf-class="{{state.hexEditor.type === t ? 'bg-[#0071b2]' : 'bg-white/10 hover:bg-white/20'}}"
+                    wf-onclick="post('hexEditor.pickType', t)"
+                    value=""
+                  >
+                    {{t || 'The file'}}
+                  </button>
+                  <button
+                    type="button"
+                    class="Format-addType outline-none h-8 px-3 rounded text-sm whitespace-nowrap shrink-0 text-[#38b6ff] hover:bg-white/10"
+                    title="A part made of several fields, that can be used many times"
+                    wf-onclick="post('hexEditor.addType')"
+                    value=""
+                  >
+                    + Part
+                  </button>
+                </div>
+                <div
+                  class="flex items-center gap-2"
+                  wf-if="state.hexEditor.type"
+                >
+                  <label
+                    class="flex items-center gap-2 text-sm text-neutral-400"
+                    >Name
+                    <input
+                      class="bg-black/50 border border-white/10 rounded px-2 h-8 text-sm outline-none focus:border-[#0071b2] min-w-0 font-mono text-neutral-100"
+                      wf-value="state.hexEditor.typeTo"
+                      wf-onfocus="state.hexEditor.typeTo = state.hexEditor.type"
+                      wf-onchange="post('hexEditor.renameType', event.target.value)"
+                      wf-placeholder="state.hexEditor.type"
+                      value="" /></label
+                  ><button
+                    type="button"
+                    class="outline-none h-8 px-3 rounded text-sm whitespace-nowrap shrink-0 bg-white/10 hover:bg-white/20"
+                    wf-onclick="post('hexEditor.removeType')"
+                    value=""
+                  >
+                    Delete part
+                  </button>
+                </div>
+                <div class="flex flex-col gap-2">
+                  <div
+                    class="Format-field rounded border border-white/10 bg-black/30 p-2 flex flex-col gap-2"
+                    wf-map="f of state.hexEditor.fields"
+                  >
+                    <div class="flex flex-wrap items-center gap-2">
+                      <input
+                        class="Format-name bg-black/50 border border-white/10 rounded px-2 h-8 text-sm outline-none focus:border-[#0071b2] min-w-0 font-mono w-32 flex-1"
+                        aria-label="Name"
+                        wf-value="f.id"
+                        wf-onchange="post('hexEditor.shaped')"
+                        value=""
+                      />
+                      <select
+                        class="Format-kind bg-black/50 border border-white/10 rounded px-2 h-8 text-sm outline-none focus:border-[#0071b2] min-w-0 w-28"
+                        aria-label="Type"
+                        wf-if="f.where !== 'value'"
+                        wf-value="f.type"
+                        wf-onchange="post('hexEditor.shaped')"
+                        value="{{t}}"
+                      >
+                        <option
+                          wf-map="t of state.hexEditor.typeNames"
+                          value="{{t}}"
+                          selected=""
+                        >
+                          {{t}}
+                        </option>
+                      </select>
+                      <input
+                        class="bg-black/50 border border-white/10 rounded px-2 h-8 text-sm outline-none focus:border-[#0071b2] min-w-0 font-mono w-28"
+                        aria-label="Always these bytes"
+                        placeholder="text or 1, 0xFF"
+                        wf-if="f.type === 'contents'"
+                        wf-value="f.contents"
+                        wf-onchange="post('hexEditor.shaped')"
+                        value=""
+                      />
+                      <input
+                        class="bg-black/50 border border-white/10 rounded px-2 h-8 text-sm outline-none focus:border-[#0071b2] min-w-0 font-mono w-24"
+                        aria-label="Size in bytes"
+                        title="Bytes: a number, a field's name, a calculation, or rest for all that's left"
+                        placeholder="size"
+                        wf-if="f.type === 'bytes' || f.type === 'str'"
+                        wf-value="f.size"
+                        wf-onchange="post('hexEditor.shaped')"
+                        value=""
+                      />
+                      <span
+                        class="text-sm text-neutral-400 flex items-center gap-1"
+                        wf-if="f.where !== 'seq'"
+                        >{{f.where === 'pos' ? 'at' : '='}}<input
+                          class="bg-black/50 border border-white/10 rounded px-2 h-8 text-sm outline-none focus:border-[#0071b2] min-w-0 font-mono w-28 text-neutral-100"
+                          aria-label="Where it is, or how it is calculated"
+                          wf-value="f.pos"
+                          wf-onchange="post('hexEditor.shaped')"
+                          value=""
+                      /></span>
+                      <span class="flex"
+                        ><button
+                          type="button"
+                          class="outline-none nf p-2 rounded hover:bg-white/10 hover:text-white text-sm shrink-0 p-1.5 nf-fa-sliders"
+                          title="More"
+                          aria-label="More"
+                          wf-if="f.where !== 'value'"
+                          wf-onclick="post('hexEditor.toggleField', f)"
+                          value=""
+                        ></button
+                        ><button
+                          type="button"
+                          class="outline-none nf p-2 rounded hover:bg-white/10 hover:text-white text-sm shrink-0 p-1.5 nf-fa-arrow_up"
+                          title="Up"
+                          aria-label="Up"
+                          wf-onclick="post('hexEditor.moveField', f, -1)"
+                          value=""
+                        ></button
+                        ><button
+                          type="button"
+                          class="outline-none nf p-2 rounded hover:bg-white/10 hover:text-white text-sm shrink-0 p-1.5 nf-fa-arrow_down"
+                          title="Down"
+                          aria-label="Down"
+                          wf-onclick="post('hexEditor.moveField', f, 1)"
+                          value=""
+                        ></button
+                        ><button
+                          type="button"
+                          class="outline-none nf p-2 rounded hover:bg-white/10 hover:text-white text-sm shrink-0 p-1.5 nf-fa-trash"
+                          title="Delete"
+                          aria-label="Delete"
+                          wf-onclick="post('hexEditor.removeField', f)"
+                          value=""
+                        ></button
+                      ></span>
+                    </div>
+                    <div
+                      class="grid grid-cols-2 gap-2 text-xs text-neutral-400"
+                      wf-if="f.more || f.type === 'depends' || f.repeat"
+                    >
+                      <label class="flex flex-col gap-1"
+                        >Repeat<select
+                          class="bg-black/50 border border-white/10 rounded px-2 h-8 text-sm outline-none focus:border-[#0071b2] min-w-0 text-neutral-100"
+                          wf-value="f.repeat"
+                          wf-onchange="post('hexEditor.shaped')"
+                          value=""
+                        >
+                          <option value="" selected="">Once</option>
+                          <option value="expr">This many times</option>
+                          <option value="until">Until this is true</option>
+                          <option value="eos">To the end</option>
+                        </select></label
+                      >
+                      <label
+                        class="flex flex-col gap-1"
+                        wf-if="f.repeat === 'expr' || f.repeat === 'until'"
+                        >{{f.repeat === 'expr' ? 'How many' : 'Until'}}<input
+                          class="bg-black/50 border border-white/10 rounded px-2 h-8 text-sm outline-none focus:border-[#0071b2] min-w-0 font-mono text-neutral-100"
+                          wf-value="f.times"
+                          wf-onchange="post('hexEditor.shaped')"
+                          value=""
+                      /></label>
+                      <label
+                        class="flex flex-col gap-1"
+                        wf-if="f.type === 'depends'"
+                        >Depends on<input
+                          class="bg-black/50 border border-white/10 rounded px-2 h-8 text-sm outline-none focus:border-[#0071b2] min-w-0 font-mono text-neutral-100"
+                          placeholder="kind"
+                          wf-value="f.on"
+                          wf-onchange="post('hexEditor.shaped')"
+                          value=""
+                      /></label>
+                      <label
+                        class="flex flex-col gap-1 col-span-2"
+                        wf-if="f.type === 'depends'"
+                        >A value and its type on each line, _ for
+                        others<textarea
+                          class="bg-black/50 border border-white/10 rounded px-2 h-8 text-sm outline-none focus:border-[#0071b2] min-w-0 h-20 py-1 font-mono text-neutral-100"
+                          wf-value="f.cases"
+                          wf-onchange="post('hexEditor.shaped')"
+                          value=""
+                        ></textarea>
+                      </label>
+                      <label class="flex flex-col gap-1"
+                        >Only if<input
+                          class="bg-black/50 border border-white/10 rounded px-2 h-8 text-sm outline-none focus:border-[#0071b2] min-w-0 font-mono text-neutral-100"
+                          placeholder="version &gt; 1"
+                          wf-value="f.cond"
+                          wf-onchange="post('hexEditor.shaped')"
+                          value=""
+                      /></label>
+                      <label class="flex flex-col gap-1"
+                        >Calculated as<input
+                          class="bg-black/50 border border-white/10 rounded px-2 h-8 text-sm outline-none focus:border-[#0071b2] min-w-0 font-mono text-neutral-100"
+                          placeholder="crc32(data)"
+                          wf-value="f.is"
+                          wf-onchange="post('hexEditor.shaped')"
+                          value=""
+                      /></label>
+                      <label class="flex flex-col gap-1"
+                        >Names from<select
+                          class="bg-black/50 border border-white/10 rounded px-2 h-8 text-sm outline-none focus:border-[#0071b2] min-w-0 text-neutral-100"
+                          wf-value="f.enum"
+                          wf-onchange="post('hexEditor.shaped')"
+                          value="{{e}}"
+                        >
+                          <option
+                            wf-map="e of state.hexEditor.enumNames"
+                            value="{{e}}"
+                            selected=""
+                          >
+                            {{e}}
+                          </option>
+                        </select></label
+                      >
+                      <label class="flex flex-col gap-1"
+                        >In new files<input
+                          class="bg-black/50 border border-white/10 rounded px-2 h-8 text-sm outline-none focus:border-[#0071b2] min-w-0 font-mono text-neutral-100"
+                          placeholder="0"
+                          wf-value="f.start"
+                          wf-onchange="post('hexEditor.shaped')"
+                          value=""
+                      /></label>
+                      <label
+                        class="flex flex-col gap-1"
+                        wf-if="f.type === 'str' || f.type === 'strz'"
+                        >Encoding<input
+                          class="bg-black/50 border border-white/10 rounded px-2 h-8 text-sm outline-none focus:border-[#0071b2] min-w-0 font-mono text-neutral-100"
+                          placeholder="utf-8"
+                          wf-value="f.encoding"
+                          wf-onchange="post('hexEditor.shaped')"
+                          value=""
+                      /></label>
+                      <label
+                        class="flex flex-col gap-1"
+                        wf-if="f.type !== 'bytes' &amp;&amp; f.type !== 'str'"
+                        >Room for it, in bytes<input
+                          class="bg-black/50 border border-white/10 rounded px-2 h-8 text-sm outline-none focus:border-[#0071b2] min-w-0 font-mono text-neutral-100"
+                          wf-value="f.size"
+                          wf-onchange="post('hexEditor.shaped')"
+                          value=""
+                      /></label>
+                      <label class="flex flex-col gap-1 col-span-2"
+                        >Notes<input
+                          class="bg-black/50 border border-white/10 rounded px-2 h-8 text-sm outline-none focus:border-[#0071b2] min-w-0 text-neutral-100"
+                          wf-value="f.doc"
+                          wf-onchange="post('hexEditor.shaped')"
+                          value=""
+                      /></label>
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      class="Format-add outline-none h-8 px-3 rounded text-sm whitespace-nowrap shrink-0 bg-[#0071b2] hover:bg-[#008ad9]"
+                      wf-onclick="post('hexEditor.addField', 'seq')"
+                      value=""
+                    >
+                      Add field</button
+                    ><button
+                      type="button"
+                      class="outline-none h-8 px-3 rounded text-sm whitespace-nowrap shrink-0 bg-white/10 hover:bg-white/20"
+                      title="Something in another place of the file, such as a table that a number points to"
+                      wf-onclick="post('hexEditor.addField', 'pos')"
+                      value=""
+                    >
+                      Field elsewhere</button
+                    ><button
+                      type="button"
+                      class="outline-none h-8 px-3 rounded text-sm whitespace-nowrap shrink-0 bg-white/10 hover:bg-white/20"
+                      title="Calculated from others, and not in the file"
+                      wf-onclick="post('hexEditor.addField', 'value')"
+                      value=""
+                    >
+                      Calculation
+                    </button>
+                  </div>
+                </div>
+                <div class="flex flex-col gap-2">
+                  <h3 class="text-sm font-semibold">Names for numbers</h3>
+                  <div
+                    class="rounded border border-white/10 bg-black/30 p-2 flex gap-2 items-start"
+                    wf-map="e of state.hexEditor.enums"
+                  >
+                    <input
+                      class="bg-black/50 border border-white/10 rounded px-2 h-8 text-sm outline-none focus:border-[#0071b2] min-w-0 font-mono w-28"
+                      aria-label="Name of the list"
+                      wf-value="e.name"
+                      wf-onchange="post('hexEditor.shaped')"
+                      value=""
+                    /><textarea
+                      class="bg-black/50 border border-white/10 rounded px-2 h-8 text-sm outline-none focus:border-[#0071b2] min-w-0 h-20 py-1 font-mono flex-1"
+                      aria-label="A number and its name on each line"
+                      wf-value="e.text"
+                      wf-onchange="post('hexEditor.shaped')"
+                      value=""
+                    ></textarea
+                    ><button
+                      type="button"
+                      class="outline-none nf p-2 rounded hover:bg-white/10 hover:text-white text-sm shrink-0 nf-fa-trash"
+                      title="Delete"
+                      aria-label="Delete"
+                      wf-onclick="post('hexEditor.removeEnum', e)"
+                      value=""
+                    ></button>
+                  </div>
+                  <button
+                    type="button"
+                    class="outline-none h-8 px-3 rounded text-sm whitespace-nowrap shrink-0 bg-white/10 hover:bg-white/20 self-start"
+                    wf-onclick="post('hexEditor.addEnum')"
+                    value=""
+                  >
+                    Add names
+                  </button>
+                </div>
+              </div>
+            </aside>
+          </div>
+          <div
+            class="Loading absolute inset-x-0 bottom-0 flex justify-center p-4 pointer-events-none"
+            wf-if="state.editor.loading"
+          >
+            <span
+              class="px-4 py-2 rounded-full bg-[#0071b2] text-sm shadow-lg"
+              role="status"
+              >{{state.editor.loading}}</span
+            >
+          </div>
+        </main>
+
+        <div
+          class="Ask fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
+          wf-if="state.editor.dialog"
+          wf-onclick="post('editor.dismissDialog', event)"
+        >
+          <form
+            class="Ask-box w-full max-w-md rounded-lg border border-white/10 bg-[#0b131c] shadow-2xl p-6 flex flex-col gap-4"
+            role="dialog"
+            aria-modal="true"
+            wf-onsubmit="event.preventDefault(), post('editor.answer', true)"
+          >
+            <h2 class="text-lg font-semibold break-words">
+              {{state.editor.dialog.title}}
+            </h2>
+            <p
+              class="text-sm text-neutral-400"
+              wf-if="state.editor.dialog.text"
+            >
+              {{state.editor.dialog.text}}
+            </p>
+            <input
+              class="bg-black/50 border border-white/10 rounded px-2 h-8 text-sm outline-none focus:border-[#0071b2] min-w-0 h-10 text-base"
+              wf-if="state.editor.dialog.value !== null"
+              autocapitalize="off"
+              spellcheck="false"
+              wf-placeholder="state.editor.dialog.hint || ''"
+              wf-value="state.editor.dialog.value"
+              wf-onattach="requestAnimationFrame(() =&gt; (_1.focus(), _1.select()))"
+              value=""
+            />
+            <p
+              class="text-sm text-[#ff9d7a]"
+              role="alert"
+              wf-if="state.editor.dialog.wrong"
+            >
+              {{state.editor.dialog.wrong}}
+            </p>
+            <div class="flex justify-end gap-2">
+              <button
+                type="button"
+                class="h-10 px-4 rounded bg-white/10 hover:bg-white/20 outline-none"
+                wf-onclick="post('editor.answer', false)"
+                value=""
+              >
+                Cancel</button
+              ><button
+                type="submit"
+                class="Ask-ok h-10 px-5 rounded outline-none"
+                wf-class="{{state.editor.dialog.danger ? 'bg-[#b3331c] hover:bg-[#d13f24]' : 'bg-[#0071b2] hover:bg-[#008ad9]'}}"
+                value=""
+              >
+                {{state.editor.dialog.ok}}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

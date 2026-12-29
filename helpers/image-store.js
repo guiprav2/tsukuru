@@ -1,9 +1,7 @@
-// Keeps rooms' images in IndexedDB, as files.
-import { transact, within } from './db.js';
+// Rooms' images, by their path in the project (helpers/room-store.js)
+import { listFiles, readFile, removeFile, writeFile } from './projects.js';
 
-let run = (mode, fn) => transact(['images'], mode, s => fn(s('images')));
-export let putImage = (key, blob) => run('readwrite', s => s.put(blob, key));
-export let getImage = key => run('readonly', s => s.get(key)); // or undefined
-export let deleteImage = key => run('readwrite', s => s.delete(key));
-// Those whose key starts with this
-export let imageKeys = prefix => run('readonly', s => s.getAllKeys(within(prefix)));
+export let putImage = (path, blob) => writeFile(path, blob);
+export let getImage = path => readFile(path); // or null
+export let deleteImage = path => removeFile(path);
+export let imageKeys = folder => listFiles(folder);

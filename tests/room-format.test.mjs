@@ -1,3 +1,4 @@
+import { load } from '../helpers/yaml.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -35,7 +36,7 @@ test('autotile shapes scale with the tile', () => {
 
 test("the game's rooms are in whole pixels", () => {
   for (let id of fs.readdirSync('game/rooms')) {
-    let room = JSON.parse(fs.readFileSync(`game/rooms/${id}/room.json`)), { width, height } = sizeOf(room);
+    let room = load(fs.readFileSync(`game/rooms/${id}/room.yaml`, 'utf8')), { width, height } = sizeOf(room);
     assert.equal(room.version, 2, id);
     for (let r of room.layers.flatMap(l => l.rects)) assert.ok([r.x, r.y, r.w, r.h].every(Number.isInteger) && r.x + r.w <= width && r.y + r.h <= height, id);
   }

@@ -1,0 +1,789 @@
+version: 3
+name: Roulette - Sounds
+tempo: 120
+beats: 4
+key: {root: A, mode: minor}
+loop: {"on": false, a: 0, b: 0}
+tracks:
+  - id: 58798963857521
+    type: synth
+    name: Celesta
+    mute: false
+    solo: false
+    vol: 0.8
+    dly: 0
+    rev: 0.35
+    notes:
+      - {v: 84, p: 83, s: 8, d: 20, id: "7fa10175-328e-4aca-b30e-3d818bed043f", m: []}
+      - {v: 88, p: 88, s: 10, d: 20, id: "65ddd9b8-93ed-4f59-b75c-c3a8cf75edc7", m: []}
+      - {v: 80, p: 79, s: 64, d: 2, id: "5a2643ac-556a-4d42-be03-a89f93813dd6", m: []}
+      - {v: 84, p: 84, s: 66, d: 2, id: b852c842-f2be-4b9e-a645-0fee22daa47b, m: []}
+      - {v: 88, p: 88, s: 68, d: 2, id: f639aa35-bf8f-492a-a80d-aff281ed2fdb, m: []}
+      - {v: 92, p: 91, s: 70, d: 10, id: "42fa7e38-aacd-4d6b-8fa4-50c4aaeffdd9", m: []}
+      - {v: 80, p: 86, s: 256, d: 2, id: "874cee97-81f4-4d40-9d51-f064d6220dd9", m: []}
+      - {v: 74, p: 89, s: 257, d: 2, id: dc99ae13-9704-48c5-9c00-e2c6e11f96f6, m: []}
+      - {v: 80, p: 92, s: 258, d: 2, id: "425a19e1-1510-448d-8803-66666122ce77", m: []}
+      - {v: 84, p: 95, s: 259, d: 2, id: "137fc0dd-6e49-4152-bbd4-d94b6179f08d", m: []}
+      - {v: 90, p: 98, s: 260, d: 10, id: f39ea5c2-3706-446e-b5e1-b382d3f7b10a, m: []}
+      - {v: 78, p: 76, s: 390, d: 2, id: "57615805-3fb7-4f80-8dbc-20a1a03397eb", m: []}
+      - {v: 82, p: 81, s: 392, d: 2, id: fb16056e-d8f6-49d8-b242-cce40462a81c, m: []}
+      - {v: 88, p: 85, s: 394, d: 10, id: "39ae953b-d573-40ca-9f06-41790f6330db", m: []}
+    synth:
+      w1: Saw
+      t1: 0
+      l1: 0.82
+      w2: Square
+      t2: -12
+      l2: 0.45
+      ft: Low
+      cut: 1800
+      res: 0.34
+      a: 0.012
+      d: 0.24
+      s: 0.6
+      r: 0.38
+    arp: {"on": false, mode: Up, rate: 4, oct: 1, gate: 0.8}
+    inst:
+      font: musescore
+      fontName: MuseScore General
+      bank: 0
+      prog: 8
+      name: Celesta
+      tune: 0
+      cut: 20000
+      a: 0.002
+      r: 1
+  - id: 60881276876320
+    type: synth
+    name: Harp
+    mute: false
+    solo: false
+    vol: 0.85
+    dly: 0
+    rev: 0.3
+    notes:
+      - {v: 70, p: 64, s: 0, d: 12, id: "84b3f1de-b100-4bbd-9ddd-907858f2882d", m: []}
+      - {v: 72, p: 71, s: 2, d: 12, id: "714cf707-582e-46f8-967f-6852679e2c25", m: []}
+      - {v: 76, p: 76, s: 4, d: 12, id: b37f8bc2-3224-4eee-a41c-6e56de62967c, m: []}
+      - {v: 80, p: 80, s: 6, d: 16, id: "96fc78e4-2238-43e0-adad-71b553afb75f", m: []}
+      - {v: 70, p: 72, s: 64, d: 8, id: ed9010bc-3ca5-45d6-b2e7-0c8fb1848f0c, m: []}
+      - {v: 70, p: 76, s: 66, d: 8, id: "59089bdf-9581-43d0-80f8-7ff7078380d0", m: []}
+      - {v: 70, p: 79, s: 68, d: 8, id: "1d30071f-f8e3-4542-b870-350d04671d0b", m: []}
+      - {v: 66, p: 65, s: 192, d: 8, id: d8605dc4-9450-4cfa-9821-9e413d35f073, m: []}
+      - {v: 70, p: 69, s: 194, d: 8, id: "39548d1a-4ab7-4656-82cf-ecab0c10de31", m: []}
+      - {v: 74, p: 72, s: 196, d: 8, id: "417b0aae-626e-4d6c-a635-96c61015d194", m: []}
+      - {v: 78, p: 77, s: 198, d: 8, id: "4aa6f8ae-fd58-4039-bfed-ef0d301cf182", m: []}
+      - {v: 82, p: 81, s: 200, d: 8, id: "6e32d647-7d0e-4ed5-8a57-a1b580c72285", m: []}
+      - {v: 86, p: 84, s: 202, d: 12, id: a9e0ee44-3d11-4ede-adcb-6e340ec198d4, m: []}
+    synth:
+      w1: Saw
+      t1: 0
+      l1: 0.82
+      w2: Square
+      t2: -12
+      l2: 0.45
+      ft: Low
+      cut: 1800
+      res: 0.34
+      a: 0.012
+      d: 0.24
+      s: 0.6
+      r: 0.38
+    arp: {"on": false, mode: Up, rate: 4, oct: 1, gate: 0.8}
+    inst:
+      font: musescore
+      fontName: MuseScore General
+      bank: 0
+      prog: 46
+      name: Harp
+      tune: 0
+      cut: 20000
+      a: 0.002
+      r: 1
+  - id: 14132507562271
+    type: synth
+    name: Glock
+    mute: false
+    solo: false
+    vol: 0.6
+    dly: 0
+    rev: 0.35
+    notes: []
+    synth:
+      w1: Saw
+      t1: 0
+      l1: 0.82
+      w2: Square
+      t2: -12
+      l2: 0.45
+      ft: Low
+      cut: 1800
+      res: 0.34
+      a: 0.012
+      d: 0.24
+      s: 0.6
+      r: 0.38
+    arp: {"on": false, mode: Up, rate: 4, oct: 1, gate: 0.8}
+    inst:
+      font: musescore
+      fontName: MuseScore General
+      bank: 0
+      prog: 9
+      name: Glockenspiel
+      tune: 0
+      cut: 20000
+      a: 0.002
+      r: 1
+  - id: 64334123276183
+    type: synth
+    name: Brass
+    mute: false
+    solo: false
+    vol: 0.45
+    dly: 0
+    rev: 0.25
+    notes:
+      - {v: 90, p: 67, s: 320, d: 2, id: fc416c90-83a7-4370-a640-3e6b8b1656dd, m: []}
+      - {v: 90, p: 71, s: 320, d: 2, id: d8118c0f-aaf6-441c-8c33-dd27aa1ef3d1, m: []}
+      - {v: 92, p: 74, s: 320, d: 2, id: "151d9da2-f78f-4c24-981b-38959bbd8789", m: []}
+      - {v: 98, p: 72, s: 324, d: 14, id: "7f3e5096-5d62-4708-b5ff-cc0b3f957f26", m: []}
+      - {v: 98, p: 76, s: 324, d: 14, id: "1071a068-0cd6-4f4b-aa00-6c61da16f68f", m: []}
+      - {v: 100, p: 79, s: 324, d: 14, id: bc507381-4c4b-43b3-b14c-702f436d1e13, m: []}
+      - {v: 90, p: 60, s: 324, d: 14, id: "86d8fa6b-62ee-418e-976f-dd22874ecc64", m: []}
+      - {v: 86, p: 48, s: 1216, d: 4, id: "0b4f9495-7074-4b78-8952-6f5609efc81a", m: []}
+      - {v: 86, p: 54, s: 1216, d: 4, id: cefe9ec7-0d9c-4484-9cc9-ffa7ae66a29b, m: []}
+      - {v: 90, p: 48, s: 1220, d: 10, id: "507ca018-3644-4a8e-8181-61acaca45c9c", m: []}
+      - {v: 88, p: 54, s: 1220, d: 10, id: "27f1801e-9730-42fb-a794-9747a79bc703", m: []}
+      - {v: 88, p: 47, s: 1220, d: 10, id: b38734ac-a5b3-48d0-9ae3-ec3f3b592972, m: []}
+    synth:
+      w1: Saw
+      t1: 0
+      l1: 0.82
+      w2: Square
+      t2: -12
+      l2: 0.45
+      ft: Low
+      cut: 1800
+      res: 0.34
+      a: 0.012
+      d: 0.24
+      s: 0.6
+      r: 0.38
+    arp: {"on": false, mode: Up, rate: 4, oct: 1, gate: 0.8}
+    inst:
+      font: musescore
+      fontName: MuseScore General
+      bank: 0
+      prog: 61
+      name: Brass Section
+      tune: 0
+      cut: 20000
+      a: 0.002
+      r: 1
+  - id: 54271063970174
+    type: synth
+    name: Strings
+    mute: false
+    solo: false
+    vol: 0.7
+    dly: 0
+    rev: 0.4
+    notes:
+      - {v: 60, p: 64, s: 0, d: 24, id: "352acc70-c66b-4258-83f4-04524b6d3c05", m: []}
+      - {v: 60, p: 71, s: 0, d: 24, id: c75e5b86-471f-4759-851b-45ce3d9b26cd, m: []}
+      - {v: 60, p: 68, s: 0, d: 24, id: b59549f0-84e8-48c8-8a6b-3a1a6e260b7a, m: []}
+    synth:
+      w1: Saw
+      t1: 0
+      l1: 0.82
+      w2: Square
+      t2: -12
+      l2: 0.45
+      ft: Low
+      cut: 1800
+      res: 0.34
+      a: 0.012
+      d: 0.24
+      s: 0.6
+      r: 0.38
+    arp: {"on": false, mode: Up, rate: 4, oct: 1, gate: 0.8}
+    inst:
+      font: musescore
+      fontName: MuseScore General
+      bank: 0
+      prog: 48
+      name: Strings Fast
+      tune: 0
+      cut: 20000
+      a: 0.002
+      r: 1
+  - id: 60633843132711
+    type: synth
+    name: Choir
+    mute: false
+    solo: false
+    vol: 0.8
+    dly: 0
+    rev: 0.5
+    notes:
+      - {v: 60, p: 65, s: 194, d: 18, id: "0b8e7f4f-b933-472d-99c7-4a92e2f6b6c9", m: []}
+      - {v: 60, p: 69, s: 194, d: 18, id: "835b167c-c7ed-4fc7-8610-cee0776ccfc2", m: []}
+      - {v: 60, p: 72, s: 194, d: 18, id: dee84838-863f-4561-a481-eafaceae3d7b, m: []}
+      - {v: 66, p: 74, s: 256, d: 16, id: "60cf273f-29b7-4167-9e59-9cbe6ae632ad", m: []}
+      - {v: 60, p: 80, s: 256, d: 16, id: "1d8f7c7d-21f5-4dfd-aa69-3b71b4b6f360", m: []}
+      - {v: 90, p: 48, s: 1632, d: 24, id: "11f5533e-df00-489e-b33a-a0ad83bdaff8", m: []}
+      - {v: 90, p: 49, s: 1632, d: 24, id: "55326fac-a602-4d23-95af-451a90129976", m: []}
+      - {v: 84, p: 55, s: 1632, d: 24, id: "56e30de4-1ab3-441f-8811-5b280ef073aa", m: []}
+      - {v: 70, p: 66, s: 1634, d: 22, id: "5452c2dd-8ef3-490a-87c1-7b5fcaa7682b", m: []}
+    synth:
+      w1: Saw
+      t1: 0
+      l1: 0.82
+      w2: Square
+      t2: -12
+      l2: 0.45
+      ft: Low
+      cut: 1800
+      res: 0.34
+      a: 0.012
+      d: 0.24
+      s: 0.6
+      r: 0.38
+    arp: {"on": false, mode: Up, rate: 4, oct: 1, gate: 0.8}
+    inst:
+      font: musescore
+      fontName: MuseScore General
+      bank: 0
+      prog: 52
+      name: Choir Aahs
+      tune: 0
+      cut: 20000
+      a: 0.002
+      r: 1
+  - id: 67338354384364
+    type: synth
+    name: Trem
+    mute: false
+    solo: false
+    vol: 0.75
+    dly: 0
+    rev: 0.4
+    notes:
+      - {v: 60, p: 74, s: 256, d: 14, id: "13063818-da0d-440a-8f3c-c53fbadf08a6", m: []}
+      - {v: 76, p: 60, s: 1632, d: 24, id: d233f995-0979-41ec-9881-b876c4637070, m: []}
+      - {v: 76, p: 61, s: 1632, d: 24, id: "5a3c977f-39be-4a98-9366-8b288c79127e", m: []}
+      - {v: 72, p: 66, s: 1636, d: 20, id: cc016cb5-1776-45b6-82a1-a27e515f645c, m: []}
+    synth:
+      w1: Saw
+      t1: 0
+      l1: 0.82
+      w2: Square
+      t2: -12
+      l2: 0.45
+      ft: Low
+      cut: 1800
+      res: 0.34
+      a: 0.012
+      d: 0.24
+      s: 0.6
+      r: 0.38
+    arp: {"on": false, mode: Up, rate: 4, oct: 1, gate: 0.8}
+    inst:
+      font: musescore
+      fontName: MuseScore General
+      bank: 0
+      prog: 44
+      name: Strings Tremolo
+      tune: 0
+      cut: 20000
+      a: 0.002
+      r: 1
+  - id: 59598007106814
+    type: synth
+    name: Bells
+    mute: false
+    solo: false
+    vol: 0.9
+    dly: 0
+    rev: 0.5
+    notes:
+      - {v: 100, p: 52, s: 896, d: 32, id: a982b619-7ce0-4170-8a5a-ca51306c640e, m: []}
+      - {v: 76, p: 64, s: 896, d: 28, id: e9ab4e6a-8197-4b87-b8f1-329f8acc74f1, m: []}
+      - {v: 80, p: 74, s: 960, d: 12, id: "3c4913f3-e468-4a49-b400-7079a1f0b0db", m: []}
+      - {v: 82, p: 81, s: 1024, d: 12, id: "24a3ed16-7bf3-4247-9323-36e73a885c0c", m: []}
+      - {v: 84, p: 77, s: 1088, d: 12, id: "13aeda9d-dab7-46f1-80e4-226c045dd889", m: []}
+      - {v: 90, p: 86, s: 1152, d: 16, id: b13924bc-8805-4d8a-8349-03fac97126c4, m: []}
+      - {v: 76, p: 81, s: 1152, d: 16, id: bfddb07a-f46f-4e04-92de-10b2c3a8c51d, m: []}
+      - {v: 76, p: 77, s: 1152, d: 16, id: "9fbfecf4-aef8-486f-a968-bbc0ca76ebb0", m: []}
+    synth:
+      w1: Saw
+      t1: 0
+      l1: 0.82
+      w2: Square
+      t2: -12
+      l2: 0.45
+      ft: Low
+      cut: 1800
+      res: 0.34
+      a: 0.012
+      d: 0.24
+      s: 0.6
+      r: 0.38
+    arp: {"on": false, mode: Up, rate: 4, oct: 1, gate: 0.8}
+    inst:
+      font: musescore
+      fontName: MuseScore General
+      bank: 0
+      prog: 14
+      name: Tubular Bells
+      tune: 0
+      cut: 20000
+      a: 0.002
+      r: 1
+  - id: 44328462985769
+    type: synth
+    name: Timpani
+    mute: false
+    solo: false
+    vol: 0.9
+    dly: 0
+    rev: 0.3
+    notes:
+      - {v: 90, p: 43, s: 320, d: 2, id: "172b5e91-3a3b-4fef-b3b6-625c6a6aa8c8", m: []}
+      - {v: 100, p: 48, s: 324, d: 10, id: "86fccd85-6719-4211-a03b-ac75af7ae20f", m: []}
+    synth:
+      w1: Saw
+      t1: 0
+      l1: 0.82
+      w2: Square
+      t2: -12
+      l2: 0.45
+      ft: Low
+      cut: 1800
+      res: 0.34
+      a: 0.012
+      d: 0.24
+      s: 0.6
+      r: 0.38
+    arp: {"on": false, mode: Up, rate: 4, oct: 1, gate: 0.8}
+    inst:
+      font: musescore
+      fontName: MuseScore General
+      bank: 0
+      prog: 47
+      name: Timpani
+      tune: 0
+      cut: 20000
+      a: 0.002
+      r: 1
+  - id: 57086685948503
+    type: synth
+    name: Organ
+    mute: false
+    solo: false
+    vol: 0.7
+    dly: 0
+    rev: 0.4
+    notes:
+      - {v: 80, p: 62, s: 1280, d: 6, id: "03b769e5-e3f2-4a2d-a042-857cf28d4011", m: []}
+      - {v: 80, p: 65, s: 1280, d: 6, id: "1379b8b0-e1a4-4997-beac-a02a42bffcd3", m: []}
+      - {v: 80, p: 71, s: 1280, d: 6, id: "0f697049-df75-4d30-a470-aed8c3ad65a0", m: []}
+      - {v: 84, p: 61, s: 1286, d: 10, id: b1232a63-c071-4975-a6ed-751b7e91f505, m: []}
+      - {v: 84, p: 64, s: 1286, d: 10, id: ffeab620-c36f-4a15-a997-e9509a21c470, m: []}
+      - {v: 84, p: 70, s: 1286, d: 10, id: "0ba0eea8-5f21-46f7-88a0-8c84eaa8a8e8", m: []}
+    synth:
+      w1: Saw
+      t1: 0
+      l1: 0.82
+      w2: Square
+      t2: -12
+      l2: 0.45
+      ft: Low
+      cut: 1800
+      res: 0.34
+      a: 0.012
+      d: 0.24
+      s: 0.6
+      r: 0.38
+    arp: {"on": false, mode: Up, rate: 4, oct: 1, gate: 0.8}
+    inst:
+      font: musescore
+      fontName: MuseScore General
+      bank: 0
+      prog: 19
+      name: Church Organ
+      tune: 0
+      cut: 20000
+      a: 0.002
+      r: 1
+  - id: 50283082908156
+    type: synth
+    name: Wood
+    mute: false
+    solo: false
+    vol: 0.9
+    dly: 0
+    rev: 0.1
+    notes:
+      - {v: 90, p: 72, s: 704, d: 2, id: d9176cbb-76eb-49e9-8b27-23d403a8ccaf, m: []}
+      - {v: 80, p: 72, s: 832, d: 2, id: "1b114a8b-5148-4457-be1d-b0094a771c44", m: []}
+      - {v: 70, p: 67, s: 834, d: 2, id: "33cc438a-e7ac-408f-a30a-fb2758cea905", m: []}
+      - {v: 80, p: 72, s: 836, d: 2, id: "1d539663-5791-46c2-a5d6-87ad63f2765c", m: []}
+      - {v: 70, p: 67, s: 838, d: 2, id: "9c978767-95b6-448d-a99c-e669f09f923d", m: []}
+      - {v: 84, p: 72, s: 840, d: 2, id: "0623fb93-b818-466d-8182-602206489019", m: []}
+      - {v: 74, p: 67, s: 842, d: 2, id: "17b439d7-74d0-4d79-9831-6c53f12e3454", m: []}
+      - {v: 88, p: 72, s: 844, d: 2, id: "3f1e99c5-801e-4f56-9477-3031d4eeafe2", m: []}
+      - {v: 78, p: 67, s: 846, d: 2, id: "4b44e7be-5a08-4ecd-8b9f-2fd3266bae05", m: []}
+      - {v: 90, p: 72, s: 848, d: 2, id: "309b4464-d6fe-45a3-9388-bbf3d3339943", m: []}
+      - {v: 80, p: 67, s: 850, d: 2, id: "9f1d91d1-a1b1-42a4-9cf5-3ee79e82526f", m: []}
+      - {v: 60, p: 72, s: 1472, d: 2, id: "953db556-ca36-480c-b075-8a918ea3554d", m: []}
+      - {v: 58, p: 72, s: 1474, d: 2, id: "1b48ef13-71b4-49e3-947d-2bf2fd3ec7fc", m: []}
+      - {v: 54, p: 72, s: 1477, d: 2, id: "720fb7d5-578a-4e8f-beed-efe0127a6b59", m: []}
+      - {v: 48, p: 72, s: 1481, d: 2, id: df55a00b-56da-4faf-8ab0-878eeb81bbe4, m: []}
+      - {v: 42, p: 72, s: 1487, d: 2, id: "3743b4d5-a3e3-487e-a4f0-8e251fc1a41e", m: []}
+      - {v: 36, p: 72, s: 1495, d: 2, id: "2d921695-2418-44d8-b0b0-880ce8a51eb5", m: []}
+    synth:
+      w1: Saw
+      t1: 0
+      l1: 0.82
+      w2: Square
+      t2: -12
+      l2: 0.45
+      ft: Low
+      cut: 1800
+      res: 0.34
+      a: 0.012
+      d: 0.24
+      s: 0.6
+      r: 0.38
+    arp: {"on": false, mode: Up, rate: 4, oct: 1, gate: 0.8}
+    inst:
+      font: musescore
+      fontName: MuseScore General
+      bank: 0
+      prog: 115
+      name: Woodblock
+      tune: 0
+      cut: 20000
+      a: 0.002
+      r: 1
+  - id: 39799080501519
+    type: synth
+    name: Low
+    mute: false
+    solo: false
+    vol: 0.9
+    dly: 0
+    rev: 0.3
+    notes:
+      - {v: 60, p: 40, s: 896, d: 24, id: "2f1d4018-57af-4a50-b070-959c3e199d17", m: []}
+      - {v: 60, p: 37, s: 1570, d: 14, id: "2b210f78-9e74-4e7a-b10d-8f1a6263cf1b", m: []}
+      - {v: 90, p: 36, s: 1632, d: 24, id: e259de77-dff2-483e-9c0f-bc0533287a80, m: []}
+      - {v: 100, p: 38, s: 1696, d: 14, id: "2cdf568e-e1f3-4d04-b244-357b9c0f43c3", m: []}
+      - {v: 96, p: 39, s: 1696, d: 14, id: "1e70a1eb-5d9a-4779-8540-13648850a4c0", m: []}
+      - {v: 90, p: 40, s: 1698, d: 12, id: "446ee83b-bf22-40df-9b52-ce4bafca470c", m: []}
+    synth:
+      w1: Saw
+      t1: 0
+      l1: 0.82
+      w2: Square
+      t2: -12
+      l2: 0.45
+      ft: Low
+      cut: 1800
+      res: 0.34
+      a: 0.012
+      d: 0.24
+      s: 0.6
+      r: 0.38
+    arp: {"on": false, mode: Up, rate: 4, oct: 1, gate: 0.8}
+    inst:
+      font: musescore
+      fontName: MuseScore General
+      bank: 0
+      prog: 43
+      name: Contrabass
+      tune: 0
+      cut: 20000
+      a: 0.002
+      r: 1
+  - id: 26793071930416
+    type: synth
+    name: Toy
+    mute: false
+    solo: false
+    vol: 0.7
+    dly: 0
+    rev: 0.3
+    notes:
+      - {v: 50, p: 81, s: 1420, d: 4, id: ace12bab-5148-4637-ba33-5ad62b8a57ad, m: []}
+      - {v: 46, p: 76, s: 1424, d: 8, id: ae775d69-96cb-4acc-8672-7941ab31e94c, m: []}
+      - {v: 80, p: 88, s: 1472, d: 2, id: "2ce409fc-4ba3-4de9-8698-4b472e8e5f7b", m: []}
+      - {v: 78, p: 86, s: 1474, d: 2, id: "56838e95-9bc5-4306-aee6-5e0fdf63c1b4", m: []}
+      - {v: 74, p: 84, s: 1476, d: 3, id: "96191dd1-96f0-40b7-b67d-caae0304e095", m: []}
+      - {v: 70, p: 83, s: 1480, d: 4, id: eb5cd396-d1a9-4813-b733-d729a79c3a90, m: []}
+      - {v: 64, p: 81, s: 1485, d: 5, id: "2dae2fad-3805-40f0-a4fe-bc48b88c8509", m: []}
+      - {v: 58, p: 79, s: 1491, d: 6, id: d394df5f-8adc-4045-9b4c-359a2366fd46, m: []}
+      - {v: 50, p: 76, s: 1498, d: 8, id: b656001e-78f1-4faa-81c7-56aacb806a31, m: []}
+    synth:
+      w1: Saw
+      t1: 0
+      l1: 0.82
+      w2: Square
+      t2: -12
+      l2: 0.45
+      ft: Low
+      cut: 1800
+      res: 0.34
+      a: 0.012
+      d: 0.24
+      s: 0.6
+      r: 0.38
+    arp: {"on": false, mode: Up, rate: 4, oct: 1, gate: 0.8}
+    inst:
+      font: musescore
+      fontName: MuseScore General
+      bank: 0
+      prog: 10
+      name: Music Box
+      tune: 0
+      cut: 20000
+      a: 0.002
+      r: 1
+  - id: 58837344729096
+    type: drums
+    name: Drums
+    mute: false
+    solo: false
+    vol: 0.5
+    dly: 0
+    rev: 0.2
+    notes:
+      - {v: 84, p: 49, s: 324, d: 8, id: "2c9decbc-d45b-4561-8dfa-f1a116f56ced", m: []}
+      - {v: 100, p: 36, s: 782, d: 6, id: "68eaaebb-949e-46d0-81ba-2d2194613274", m: []}
+      - {v: 100, p: 49, s: 1760, d: 16, id: "1514a06d-8a8e-414a-82c7-cc45ac7c75e3", m: []}
+      - {v: 100, p: 36, s: 1760, d: 8, id: edee19b0-6cae-43a3-bc8a-ec20eabcbdf1, m: []}
+      - {v: 90, p: 36, s: 1762, d: 8, id: "8deed965-3cdd-4784-9919-af30da20357e", m: []}
+  - id: 27712872327654
+    type: drums
+    name: Kit
+    mute: false
+    solo: false
+    vol: 0.8
+    dly: 0
+    rev: 0.15
+    notes: []
+    inst:
+      font: musescore
+      fontName: MuseScore General
+      bank: 128
+      prog: 0
+      name: Standard
+      tune: 0
+      cut: 20000
+      a: 0.002
+      r: 1
+  - id: 26222506835563
+    type: drums
+    name: FX
+    mute: false
+    solo: false
+    vol: 0.8
+    dly: 0
+    rev: 0.2
+    notes: []
+    inst:
+      font: generaluser
+      fontName: GeneralUser GS
+      bank: 128
+      prog: 56
+      name: SFX
+      tune: 0
+      cut: 20000
+      a: 0.002
+      r: 1
+  - id: 2004121650212
+    type: synth
+    name: Metal
+    mute: false
+    solo: false
+    vol: 0.7
+    dly: 0
+    rev: 0.2
+    notes:
+      - {v: 80, p: 83, s: 128, d: 2, id: "2fc3d103-6d5e-44c4-98f5-d995a36219e4", m: []}
+      - {v: 92, p: 88, s: 130, d: 8, id: "4ce88801-9314-432f-8d01-60441b6f2da1", m: []}
+      - {v: 60, p: 74, s: 641, d: 4, id: "0d945360-6419-4cf5-9b5a-6c4893524237", m: []}
+      - {v: 84, p: 55, s: 705.2, d: 4, id: "12f9ea02-b036-40ed-8ed2-c7489c99b45c", m: []}
+      - {v: 60, p: 48, s: 768, d: 2, id: "929f12f4-b7bf-4bae-b034-561714bf67a0", m: []}
+      - {v: 62, p: 48, s: 770, d: 2, id: "2542918c-2e01-4150-9d53-cff1dbf73cd7", m: []}
+      - {v: 64, p: 48, s: 772, d: 2, id: e997716f-f41f-4b91-90e2-3acb0692578b, m: []}
+      - {v: 66, p: 48, s: 774, d: 2, id: "4cbc218d-4c08-4104-ae1b-d19e2cb16699", m: []}
+      - {v: 68, p: 48, s: 776, d: 2, id: b2290937-4ed9-4ab9-b355-cc118a95849e, m: []}
+      - {v: 70, p: 48, s: 778, d: 2, id: e12eafba-4fb8-426d-8507-681969964cfd, m: []}
+      - {v: 60, p: 55, s: 832, d: 2, id: "3e98c483-b2d7-4b8b-af28-d13dd4ff851d", m: []}
+      - {v: 66, p: 55, s: 840, d: 2, id: "04fa33ad-5cbb-425f-8b8b-c1a0d1db77b6", m: []}
+      - {v: 72, p: 55, s: 848, d: 4, id: "74f5c954-eb49-475f-84ac-74cb0ccaf136", m: []}
+      - {v: 90, p: 84, s: 1344, d: 2, id: "5556bc8a-239c-4d1c-84a0-fa85e45a54e6", m: []}
+      - {v: 90, p: 90, s: 1344.4, d: 2, id: a3e9ee6c-b41c-41d4-a982-79c015bee608, m: []}
+      - {v: 84, p: 96, s: 1344.8, d: 4, id: "427c74a2-4710-4de2-90b8-7d264f9d51f4", m: []}
+      - {v: 100, p: 76, s: 1824, d: 8, id: "120a64ac-8165-450f-b144-f014605d44c7", m: []}
+      - {v: 94, p: 83, s: 1824, d: 8, id: "8a55caa7-ec9a-4766-b6d0-890dc9992e59", m: []}
+      - {v: 80, p: 89, s: 1824, d: 6, id: c69b4035-3e89-44bd-9c92-79b6586d8f62, m: []}
+    synth:
+      w1: Metal
+      t1: 0
+      l1: 0.9
+      w2: Metal
+      t2: 7
+      l2: 0.4
+      ft: Low
+      cut: 9000
+      res: 0.1
+      a: 0.002
+      d: 0.5
+      s: 0
+      r: 0.4
+    arp: {"on": false, mode: Up, rate: 4, oct: 1, gate: 0.8}
+  - id: 64935706359258
+    type: synth
+    name: Noise
+    mute: false
+    solo: false
+    vol: 0.7
+    dly: 0
+    rev: 0.15
+    notes:
+      - {v: 50, p: 48, s: 576, d: 8, id: b7951eee-de46-4a37-a6a0-1c819a00f4d0, m: []}
+      - {v: 80, p: 84, s: 1344, d: 2, id: "1cb5beb5-a589-451f-88a5-31cc61007c29", m: []}
+      - {v: 70, p: 72, s: 1568, d: 6, id: "1d815c2c-11d7-4823-93e8-d22cd65782f4", m: []}
+      - {v: 50, p: 67, s: 1570, d: 6, id: "3b5361eb-ce17-4e43-8c62-15f978344f61", m: []}
+      - {v: 96, p: 60, s: 1760, d: 12, id: "371ca57f-a268-425a-94a8-06c576ce5d68", m: []}
+      - {v: 90, p: 48, s: 1762, d: 12, id: "4d74ba56-3ec1-4bd4-9bba-7ac069d365b6", m: []}
+      - {v: 84, p: 60, s: 1888, d: 18, id: "2d609f85-e789-486c-bf26-55d205e43563", m: []}
+      - {v: 70, p: 67, s: 1890, d: 16, id: d668db5d-9465-406d-9e89-a9c4bbaeffd5, m: []}
+      - {v: 54, p: 72, s: 1892, d: 12, id: "27605cb1-4471-4ef4-87df-1d631ceefe6d", m: []}
+    synth:
+      w1: Noise
+      t1: 0
+      l1: 0.9
+      w2: Noise
+      t2: -12
+      l2: 0.5
+      ft: Low
+      cut: 2600
+      res: 0.2
+      a: 0.02
+      d: 0.5
+      s: 0.3
+      r: 0.35
+    arp: {"on": false, mode: Up, rate: 4, oct: 1, gate: 0.8}
+  - id: 9076376815420
+    type: synth
+    name: Thud
+    mute: false
+    solo: false
+    vol: 0.5
+    dly: 0
+    rev: 0.1
+    notes:
+      - {v: 86, p: 45, s: 389.2, d: 4, id: "136e4c92-0ca4-4961-83a4-500dda41554c", m: []}
+      - {v: 92, p: 50, s: 452, d: 4, id: "942fad48-414d-4533-91ed-1d04379e9724", m: []}
+      - {v: 70, p: 52, s: 512, d: 2, id: "0c52aa0c-59a7-4dd9-a847-fa20c0ef9cce", m: []}
+      - {v: 66, p: 54, s: 515.2, d: 2, id: d90a8f01-2bf2-4f1e-8dbe-b704f842c53b, m: []}
+      - {v: 60, p: 52, s: 518.4, d: 2, id: "25bfade4-a44d-4597-9f41-558911558938", m: []}
+      - {v: 52, p: 54, s: 521.6, d: 2, id: ff1df3a1-2447-46fc-9787-12bbb7451054, m: []}
+      - {v: 96, p: 43, s: 640, d: 4, id: d7b0535f-57c0-48a9-a1e4-84f5aa42e25a, m: []}
+      - {v: 96, p: 48, s: 706, d: 4, id: "097ef21b-96ba-485b-8d4a-b644bc3fb9fd", m: []}
+      - {v: 100, p: 36, s: 782, d: 6, id: "22174ba0-65e1-4160-be39-b5e4e4fb1756", m: []}
+      - {v: 90, p: 36, s: 1216, d: 4, id: "387452bf-999b-4566-8797-7d91f2872abb", m: []}
+      - {v: 100, p: 36, s: 1760, d: 8, id: "93abd068-3de4-4c9f-a39e-d2bb9d766436", m: []}
+      - {v: 96, p: 40, s: 1762, d: 8, id: "2532d0c4-c6a6-405b-b798-822e55e27593", m: []}
+      - {v: 90, p: 43, s: 1764, d: 8, id: "7c88b696-01c0-4fb7-88f5-2f4d73884774", m: []}
+      - {v: 84, p: 38, s: 1766, d: 8, id: ded59f5c-c537-4ee6-b73c-5f72075bb725, m: []}
+      - {v: 80, p: 57, s: 1824, d: 2, id: e6412cd9-7c2d-48d8-bfbc-f5abb5d3b461, m: []}
+    synth:
+      w1: Resonator
+      t1: 0
+      l1: 1
+      w2: Sine
+      t2: -12
+      l2: 0.6
+      ft: Low
+      cut: 1500
+      res: 0.1
+      a: 0.002
+      d: 0.25
+      s: 0
+      r: 0.2
+    arp: {"on": false, mode: Up, rate: 4, oct: 1, gate: 0.8}
+  - id: 63811008188787
+    type: synth
+    name: Scrape
+    mute: false
+    solo: false
+    vol: 0.5
+    dly: 0
+    rev: 0.12
+    notes:
+      - {v: 70, p: 52, s: 384, d: 6, id: "944cdfe5-ec0a-4714-a3f9-c1682d57403a", m: []}
+      - {v: 58, p: 57, s: 448, d: 4, id: "3c393fc5-2b6d-4540-b0d9-75739960c30e", m: []}
+      - {v: 90, p: 36, s: 576, d: 8, id: cbbe46e8-f6f3-4c90-ba94-8760db6b98a4, m: []}
+      - {v: 80, p: 38, s: 580, d: 8, id: f944b947-909e-49bc-905e-d499ad7033b5, m: []}
+      - {v: 96, p: 40, s: 768, d: 14, id: d1aafac3-1806-484c-9c7d-99d496145cd9, m: []}
+      - {v: 70, p: 45, s: 770, d: 12, id: "7bec0df7-c239-4bde-b247-67439568c7e7", m: []}
+      - {v: 60, p: 36, s: 832, d: 20, id: "7088f2dd-3607-46a3-9a5f-27f128cb96c5", m: []}
+      - {v: 64, p: 66, s: 1408, d: 6, id: "001af856-84aa-4942-9798-d310aab9127f", m: []}
+      - {v: 56, p: 69, s: 1414, d: 4, id: "60f74173-a8a2-42ea-9a7f-cf65157b275c", m: []}
+      - {v: 70, p: 64, s: 1418, d: 8, id: f82327ec-69b1-49ff-80c1-939c4ea3e639, m: []}
+      - {v: 80, p: 36, s: 1696, d: 12, id: f5cb9e88-3b8d-43d4-b563-ba4ffe321e91, m: []}
+    synth:
+      w1: Resonator
+      t1: 0
+      l1: 0.8
+      w2: Noise
+      t2: 0
+      l2: 0.5
+      ft: Low
+      cut: 1900
+      res: 0.3
+      a: 0.12
+      d: 0.5
+      s: 0.5
+      r: 0.25
+    arp: {"on": false, mode: Up, rate: 4, oct: 1, gate: 0.8}
+patterns: []
+sections:
+  - {id: 7049666093159, name: logo, a: 0, b: 32}
+  - {id: 39324252735696, name: item, a: 64, b: 96}
+  - {id: 922372404591, name: coin, a: 128, b: 160}
+  - {id: 27157420842678, name: heal, a: 192, b: 224}
+  - {id: 30202975177102, name: magic, a: 256, b: 288}
+  - {id: 35032397122752, name: tada, a: 320, b: 352}
+  - {id: 68213621030441, name: chest, a: 384, b: 416}
+  - {id: 29559562877111, name: door, a: 448, b: 480}
+  - {id: 26775758388261, name: stairs, a: 512, b: 544}
+  - {id: 57952167641744, name: push, a: 576, b: 608}
+  - {id: 19222183827652, name: plate, a: 640, b: 672}
+  - {id: 58931186480004, name: lever, a: 704, b: 736}
+  - {id: 60060561302509, name: gate, a: 768, b: 800}
+  - {id: 19663863772679, name: gears, a: 832, b: 864}
+  - {id: 13783771236352, name: bell, a: 896, b: 928}
+  - {id: 39216757946472, name: chime_1, a: 960, b: 992}
+  - {id: 4231938474864, name: chime_2, a: 1024, b: 1056}
+  - {id: 54531675225945, name: chime_3, a: 1088, b: 1120}
+  - {id: 67994084023682, name: chime_4, a: 1152, b: 1184}
+  - {id: 2788107691463, name: wrong, a: 1216, b: 1248}
+  - {id: 33911687249472, name: organ, a: 1280, b: 1312}
+  - {id: 15263106191611, name: spikes, a: 1344, b: 1376}
+  - {id: 50190421476757, name: creak, a: 1408, b: 1440}
+  - {id: 27519480146616, name: winddown, a: 1472, b: 1536}
+  - {id: 11078712815510, name: lantern, a: 1568, b: 1600}
+  - {id: 19770880293554, name: phantom, a: 1632, b: 1664}
+  - {id: 22808650411204, name: growl, a: 1696, b: 1728}
+  - {id: 35488429925750, name: crash, a: 1760, b: 1792}
+  - {id: 22052583378572, name: clash, a: 1824, b: 1856}
+  - {id: 31962791591968, name: fire, a: 1888, b: 1920}
+chords: []
+eqs: []
+next: 1

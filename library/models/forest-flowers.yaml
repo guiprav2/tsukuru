@@ -1,0 +1,30 @@
+name: Flowers
+size: [270, 270, 30]
+outline: 0
+soft: 0.5
+parts:
+  - {name: Flowers, type: card, size: [270, 270], count: 1, sway: 0, lying: 1, at: [0, 0, 1.6], swatch: forest/flowers}
+  - name: Grass
+    type: card
+    size: [64.5, 30.7]
+    count: 3
+    sway: 7
+    at: [68.8, 58.9, -1.5]
+    rotate: [0, 0, 188.9]
+    swatch: forest/tuft
+  - name: Grass
+    type: card
+    size: [69.6, 33.2]
+    count: 3
+    sway: 7
+    at: [-83.3, 14.1, -1.6]
+    rotate: [0, 0, 328.8]
+    swatch: forest/tuft
+  - name: Grass
+    type: card
+    size: [69.9, 33.3]
+    count: 3
+    sway: 7
+    at: [30.5, -83.5, -1.6]
+    rotate: [0, 0, 194.9]
+    swatch: forest/tuft

@@ -1,0 +1,110 @@
+format: tsukuru-room
+version: 2
+name: Clock Tower Road
+cols: 24
+rows: 18
+tile: 32
+layers:
+  - {id: 1, name: Trees, visible: true, autotile: false, rects: [{x: 0, y: 0, w: 768, h: 576, color: green-900}]}
+  - id: 2
+    name: Grass
+    visible: true
+    autotile: true
+    rects:
+      - {x: 85, y: 100, w: 605, h: 30, color: green-400}
+      - {x: 60, y: 130, w: 652, h: 120, color: green-400}
+      - {x: 55, y: 250, w: 661, h: 80, color: green-400}
+      - {x: 60, y: 330, w: 662, h: 70, color: green-400}
+      - {x: 66, y: 400, w: 650, h: 25, color: green-400}
+      - {x: 70, y: 425, w: 642, h: 30, color: green-400}
+      - {x: 90, y: 455, w: 610, h: 21, color: green-400}
+      - {x: 325, y: 476, w: 120, h: 100, color: green-400}
+  - id: 3
+    name: Path
+    visible: true
+    autotile: true
+    rects:
+      - {x: 358, y: 246, w: 54, h: 146, color: amber-200}
+      - {x: 330, y: 392, w: 52, h: 60, color: amber-200}
+      - {x: 382, y: 392, w: 28, h: 18, color: amber-200}
+      - {x: 356, y: 452, w: 56, h: 124, color: amber-200}
+  - id: 4
+    name: Tower
+    visible: true
+    autotile: false
+    rects:
+      - {x: 228, y: 0, w: 124, h: 250, color: slate-500}
+      - {x: 352, y: 0, w: 66, h: 156, color: slate-500}
+      - {x: 418, y: 0, w: 122, h: 250, color: slate-500}
+  - id: 7
+    name: Objects
+    visible: true
+    autotile: false
+    rects:
+      - {x: 75, y: 101, w: 147, h: 151, color: lime-700, state: 0, states: [{name: Dead tree, image: 2, solid: 26}]}
+      - {x: 560, y: 96, w: 144, h: 156, color: lime-700, state: 0, states: [{name: Dead tree, image: 2, solid: 26}]}
+      - {x: 100, y: 258, w: 112, h: 62, color: orange-500, state: 0, states: [{name: Gear, image: 2, solid: 22}]}
+      - {x: 546, y: 259, w: 116, h: 63, color: orange-500, state: 0, states: [{name: Gear, image: 2, solid: 22}]}
+      - {x: 62, y: 347, w: 197, h: 54, color: amber-700, state: 0, states: [{name: Fence, image: 2, solid: 14}]}
+      - x: 259
+        y: 347
+        w: 54
+        h: 68
+        color: red-600
+        state: 0
+        states: [{name: Warning sign, image: 2, solid: 12}]
+        name: Warning sign
+        onaction: core/actions/talk.js
+        params:
+          pages:
+            - who: null
+              text:
+                - "KEEP OUT.\nUnder it, in smaller letters: “We mean it.”"
+                - "Under that, in crayon: “Unless you have a ticket!”"
+      - {x: 452, y: 351, w: 252, h: 50, color: amber-700, state: 0, states: [{name: Fence, image: 2, solid: 14}]}
+      - {x: 82, y: 423, w: 124, h: 53, color: stone-500, state: 0, states: [{name: Rubble, image: 2, solid: 34}]}
+      - {x: 560, y: 423, w: 137, h: 52, color: stone-500, state: 0, states: [{name: Rubble, image: 2, solid: 34}]}
+      - x: 352
+        y: 156
+        w: 66
+        h: 90
+        color: amber-900
+        state: 0
+        states: [{name: Ajar, image: null, solid: 66}, {name: Open, image: 3, solid: 0}]
+        name: Tower door
+        onaction: game/actions/tower_door.js
+  - id: 6
+    name: Free ground beside trunks
+    visible: true
+    autotile: false
+    rects:
+      - {x: 75, y: 226, w: 37, h: 26, color: green-400}
+      - {x: 178, y: 226, w: 44, h: 26, color: green-400}
+      - {x: 560, y: 226, w: 32, h: 26, color: green-400}
+      - {x: 662, y: 226, w: 42, h: 26, color: green-400}
+      - {x: 259, y: 403, w: 17, h: 12, color: green-400}
+      - {x: 294, y: 403, w: 19, h: 12, color: green-400}
+  - id: 8
+    name: Actions
+    visible: false
+    autotile: false
+    rects:
+      - x: 330
+        y: 560
+        w: 110
+        h: 16
+        color: sky-400
+        ontouch: core/actions/go.js
+        params: {to: [[festival, festival_square], ["!festival", village_square]], at: [636, 60], dir: down}
+layer: 7
+solid: [red-600, orange-500, amber-700, yellow-200, lime-700, green-900, slate-500, stone-500]
+sprites: [{id: 1, sheet: hero, x: 384, y: 540, dir: up, height: 88, above: 1, name: hero}]
+effects:
+  - {kind: mist, x: 60, y: 240, w: 300, h: 90, color: "#8fa8d0", strength: 0.3}
+  - {kind: mist, x: 430, y: 400, w: 280, h: 80, color: "#8fa8d0", strength: 0.3}
+  - {kind: leaves, x: 0, y: 0, w: 768, h: 576, color: "#c2c860", strength: 0.85}
+images:
+  - {id: 1, name: Clock Tower Road, visible: true, file: images/clock_tower_road.png}
+  - {id: 2, name: Objects, visible: true, file: images/objects.png}
+  - {id: 3, name: Door open, visible: true, file: images/door_open.png}
+game: {title: Clock Tower Road, music: tower}

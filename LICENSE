@@ -1,0 +1,67 @@
+Copyright (c) 2025-2026 Vessel Software. All rights reserved.
+
+Tsukuru, meaning everything in this repository except as noted below, is
+proprietary. Without a license from Vessel Software, no permission is granted
+to copy, modify, distribute or host it.
+
+1. Your games are yours
+
+   Whatever you make with Tsukuru is yours: rooms, mazes, models, flight zones,
+   pictures, data, file formats, scripts and whole games. You may sell them,
+   give them away and publish them anywhere, and you owe Vessel Software
+   nothing for that.
+
+   A game may include the parts of the engine that it needs to run, changed or
+   not, and what is in library/, as part of the game.
+
+2. License keys
+
+   Using the hosted editor requires a valid license key from Vessel Software or
+   a store that sells Tsukuru for it. You may not share a key with more devices
+   than it was sold for, publish it, or bypass the license check. Tsukuru Studio
+   needs no key.
+
+   If your purchase is refunded or your license ends, you may not go on using
+   the editor, in any edition. Games that you made until then stay yours, with
+   everything section 1 allows.
+
+3. Tsukuru Online
+
+   You may use the hosted editor for any purpose, including commercial games.
+   This edition doesn't include Tsukuru's source code.
+
+   A key covers the number of devices that it was sold for. They may belong to
+   different people.
+
+4. Tsukuru Studio
+
+   You receive Tsukuru as a Webfoundry project. You may change the editor and
+   the engine however you like, including the license check, and use the result
+   to make your own games.
+
+   One license covers your whole team, on any number of devices. Your team is
+   you, or your company, and the people who work with you on your games, such as
+   employees, contractors and collaborators. You may share the editor and its
+   source code, changed or not, among them, also through private repositories
+   and servers that only they can access. They may only use it for your team's
+   games, and have to stop using it when they leave the team.
+
+   You may not distribute the editor or its source code, changed or not, to
+   anyone else. That includes publishing it, reselling it, sublicensing it, and
+   hosting it where others can use it. You also may not offer it, or anything
+   that is based on it, as a game engine, an editor or another product that
+   competes with Tsukuru. Your own games, with the engine changes in them,
+   aren't affected by this.
+
+5. No warranty
+
+   Tsukuru is provided "as is", without warranty of any kind. As far as the
+   law allows, Vessel Software isn't liable for damages that come from using
+   it.
+
+Exceptions:
+
+- The Webfoundry runtime, in webfoundry/, is under the ISC license. See
+  webfoundry/LICENSE for the license and the files that it covers.
+- Third-party files stay under their own licenses. See
+  webfoundry/THIRD_PARTY_LICENSES and vendor/.

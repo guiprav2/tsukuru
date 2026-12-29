@@ -2,6 +2,7 @@
 // characters. Heights are true here, so a room's heights go by RISE (helpers/model.js). Places are px from the middle of the room at 0, 0.
 import { OPEN, angleOf, centerOf, cornersOf, isCorner, leadsNowhere, longOf, stepOf, toMaze, turned, typeOf, wallOf } from './maze.js';
 import { CARD, RISE, STRIDE as LONG, bonesOf, coatsOf, glowsOf, inState, meshOf, standing, statesOf } from './model.js';
+import { loopOf, wave } from './ambience.js';
 import { facesOf, flickerAt } from './space.js';
 import { settle } from './view.js';
 import { framesOf, placeOf, through } from './turrets.js';
@@ -16,10 +17,13 @@ let MOODS = {
 };
 let HEAD = `#version 300 es
 precision highp float; precision highp sampler2D; precision highp sampler2DArray;
-uniform mat4 clip; uniform vec3 eye; uniform float t; uniform vec3 low, high, sun, shade; uniform float far, roof; uniform sampler2D noise;
+uniform mat4 clip; uniform vec3 eye; uniform float t, loop; uniform vec3 low, high, sun, shade; uniform float far, roof; uniform sampler2D noise;
 vec3 misty(vec3 way) { return mix(low, high, smoothstep(-0.16, 0.42, way.z)); }
 vec3 fogged(vec3 c, vec3 at) { vec3 way = at - eye; float d = length(way) / far, f = 1.0 - exp(-d * d * 1.5); f = max(f, smoothstep(520.0, 860.0, at.z) * roof); return mix(c, misty(way / max(1.0, length(way))), clamp(f, 0.0, 1.0)); }
-float dapple(vec2 p) { vec2 q = p / 620.0; float n = texture(noise, q + vec2(t * 0.004, t * 0.002)).r * 0.6 + texture(noise, q * 2.7 - vec2(t * 0.006, 0.0)).g * 0.4; return smoothstep(0.44, 0.68, n); }
+// As in helpers/ambience.js, for recordings that repeat without a seam
+float whole(float f) { return loop > 0.0 ? floor(f * loop + 0.5) / loop : f; }
+float wave(float f) { return loop > 0.0 ? max(1.0, floor(f * loop / 6.2831853 + 0.5)) * 6.2831853 / loop : f; }
+float dapple(vec2 p) { vec2 q = p / 620.0; float n = texture(noise, q + t * vec2(whole(0.004), whole(0.002))).r * 0.6 + texture(noise, q * 2.7 - vec2(t * whole(0.006), 0.0)).g * 0.4; return smoothstep(0.44, 0.68, n); }
 `;
 let THINGS = [HEAD + `
 layout(location = 0) in vec3 place; layout(location = 1) in vec3 normal; layout(location = 2) in vec2 uv; layout(location = 3) in vec2 more;
@@ -29,7 +33,7 @@ void main() {
   vec4 p = vec4(place, 1.0); at = vec3(dot(m0, p), dot(m1, p), dot(m2, p));
   facing = normalize(vec3(dot(m0.xyz, normal), dot(m1.xyz, normal), dot(m2.xyz, normal)));
   // Along the plane of the leaves only, or else those right behind one another would take turns in front
-  vec2 wind = more.x * vec2(sin(t * 1.1 + at.x * 0.012 + own.x * 6.0), cos(t * 0.9 + at.y * 0.013)) * 0.85, across = facing.xy / max(length(facing.xy), 0.001);
+  vec2 wind = more.x * vec2(sin(t * wave(1.1) + at.x * 0.012 + own.x * 6.0), cos(t * wave(0.9) + at.y * 0.013)) * 0.85, across = facing.xy / max(length(facing.xy), 0.001);
   at.xy += wind - across * dot(wind, across);
   on = uv;
   light = more.y; tint = own.x; gl_Position = clip * vec4(at, 1.0);
@@ -71,7 +75,7 @@ void main() {
 let WATER = [FLOOR[0].replace('at = vec3(place, 0.0)', 'at = vec3(place, 3.0)'), HEAD + `
 in vec3 at; in float edge; out vec4 result;
 void main() {
-  vec3 way = normalize(at - eye); vec2 q = at.xy / 260.0; vec2 slope = (texture(noise, q + vec2(t * 0.02, 0.0)).ba + texture(noise, q * 1.7 - vec2(0.0, t * 0.017)).ba - 1.0) * 0.5;
+  vec3 way = normalize(at - eye); vec2 q = at.xy / 260.0; vec2 slope = (texture(noise, q + vec2(t * whole(0.02), 0.0)).ba + texture(noise, q * 1.7 - vec2(0.0, t * whole(0.017))).ba - 1.0) * 0.5;
   vec3 n = normalize(vec3(slope * 0.5, 1.0)), back = reflect(way, n); float shine = 0.12 + 0.75 * pow(1.0 - max(0.0, dot(-way, n)), 3.0);
   vec3 deep = mix(low * 0.22, low * vec3(0.5, 0.85, 0.9), dapple(at.xy) * 0.5), sky = misty(vec3(back.xy, abs(back.z))) * (0.7 + 0.5 * texture(noise, at.xy / 300.0 + back.xy).r);
   float glint = pow(max(0.0, dot(back, normalize(vec3(-0.4, -0.3, 0.6)))), 60.0) + smoothstep(0.62, 0.7, slope.x + slope.y + 0.5) * 0.25;
@@ -86,14 +90,14 @@ let LIGHTS = [HEAD + `
 layout(location = 0) in vec3 place; layout(location = 1) in vec2 corner; layout(location = 2) in vec4 color; out vec2 uv; out vec4 tint; out vec3 at;
 void main() { uv = corner; tint = color; at = place; gl_Position = clip * vec4(place, 1.0); }`, HEAD + `
 in vec2 uv; in vec4 tint; in vec3 at; out vec4 result;
-void main() { float a = tint.a > 0.5 ? pow(max(0.0, 1.0 - length(uv)), 1.8) : pow(max(0.0, 1.0 - abs(uv.x)), 1.5) * smoothstep(-1.0, -0.7, uv.y) * smoothstep(1.0, 0.1, uv.y) * (0.7 + 0.3 * texture(noise, at.xy / 500.0 + t * 0.01).r); a *= exp(-length(at - eye) / far); result = vec4(tint.rgb * a, 0.0); }`];
+void main() { float a = tint.a > 0.5 ? pow(max(0.0, 1.0 - length(uv)), 1.8) : pow(max(0.0, 1.0 - abs(uv.x)), 1.5) * smoothstep(-1.0, -0.7, uv.y) * smoothstep(1.0, 0.1, uv.y) * (0.7 + 0.3 * texture(noise, at.xy / 500.0 + t * whole(0.01)).r); a *= exp(-length(at - eye) / far); result = vec4(tint.rgb * a, 0.0); }`];
 let MOTES = [HEAD + `
 uniform float dense; out float much;
 void main() {
   float i = float(gl_VertexID); vec3 s = fract(sin(vec3(i * 12.98, i * 78.23, i * 37.71)) * 43758.545), box = vec3(1500.0, 1500.0, 460.0);
-  vec3 p = s * box + vec3(sin(t * 0.3 + i), cos(t * 0.23 + i * 1.7), 0.0) * 40.0 + vec3(t * 9.0, t * 4.0, sin(t * 0.4 + i * 2.1) * 30.0);
+  vec3 p = s * box + vec3(sin(t * wave(0.3) + i), cos(t * wave(0.23) + i * 1.7), 0.0) * 40.0 + vec3(t * 1500.0 * whole(0.006), t * 1500.0 * whole(0.0027), sin(t * wave(0.4) + i * 2.1) * 30.0);
   p.xy = eye.xy + mod(p.xy - eye.xy + 750.0, 1500.0) - 750.0; float d = distance(p, eye);
-  much = (0.35 + 0.65 * abs(sin(t * (0.5 + s.x) + i))) * smoothstep(750.0, 250.0, d) * smoothstep(20.0, 90.0, d); gl_Position = clip * vec4(p, 1.0); gl_PointSize = clamp(dense * 3.4 / d, 1.0, 14.0);
+  much = (0.35 + 0.65 * abs(sin(t * wave(0.5 + s.x) + i))) * smoothstep(750.0, 250.0, d) * smoothstep(20.0, 90.0, d); gl_Position = clip * vec4(p, 1.0); gl_PointSize = clamp(dense * 3.4 / d, 1.0, 14.0);
 }`, HEAD + `
 in float much; out vec4 result; void main() { float a = max(0.0, 1.0 - 2.0 * length(gl_PointCoord - 0.5)); result = vec4(high * vec3(1.2, 1.15, 0.8) * a * a * much, 0.0); }`];
 let MODELS = [HEAD + `
@@ -262,7 +266,7 @@ export class MazeView {
     let clip = new Float32Array([0, 1, 2].flatMap(i => [right[i] / wide, up[i] / high, ahead[i] * a, ahead[i]]).concat([-dot(right) / wide, -dot(up) / high, -dot(ahead) * a + b, -dot(ahead)]));
     gl.viewport(0, 0, canvas.width, canvas.height), gl.clearColor(...mood.low, 1), gl.depthMask(true), gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     let use = ({ program, to }) => {
-      gl.useProgram(program), gl.uniformMatrix4fv(to.clip, false, clip), gl.uniform3f(to.eye, x, y, z), gl.uniform1f(to.t, t), gl.uniform1f(to.far, far), gl.uniform1f(to.roof, mood.clear ? 0 : 0.85);
+      gl.useProgram(program), gl.uniformMatrix4fv(to.clip, false, clip), gl.uniform3f(to.eye, x, y, z), gl.uniform1f(to.t, t), gl.uniform1f(to.loop, loopOf()), gl.uniform1f(to.far, far), gl.uniform1f(to.roof, mood.clear ? 0 : 0.85);
       for (let k of ['low', 'high', 'sun', 'shade']) if (to[k]) gl.uniform3f(to[k], ...mood[k]);
       gl.activeTexture(gl.TEXTURE1), gl.bindTexture(gl.TEXTURE_2D, this.noise), gl.uniform1i(to.noise, 1), gl.uniform1i(to.paint, 0), gl.activeTexture(gl.TEXTURE0);
       return to;
@@ -322,7 +326,7 @@ export class MazeView {
     let quads = [], quad = (p, c) => { for (let i of [0, 1, 2, 0, 2, 3]) quads.push(...p[i], ...c); }, corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
     for (let s of seen) {
       for (let g of s.glows) { let much = g.strength * flickerAt(t, g.flicker, g.seed * 9); 
-        if (g.beam) { let k = g.height / 390, now = much * (1 + 0.45 * Math.sin(t * 0.4 + g.at[0] * 0.05)); quad(corners.map(([p, q]) => [g.at[0] + right[0] * p * g.radius + (q + 1) * 95 * k, g.at[1] + right[1] * p * g.radius + (q + 1) * 60 * k, g.at[2] + q * g.height, p, q]), [...g.rgb.map(n => n * now), 0]); continue; }
+        if (g.beam) { let k = g.height / 390, now = much * (1 + 0.45 * Math.sin(t * wave(0.4) + g.at[0] * 0.05)); quad(corners.map(([p, q]) => [g.at[0] + right[0] * p * g.radius + (q + 1) * 95 * k, g.at[1] + right[1] * p * g.radius + (q + 1) * 60 * k, g.at[2] + q * g.height, p, q]), [...g.rgb.map(n => n * now), 0]); continue; }
         quad(corners.map(([p, q]) => [...g.at.map((n, i) => n + right[i] * p * g.radius + up[i] * q * g.height), p, q]), [...g.rgb.map(n => n * much), 1]);
       }
     }

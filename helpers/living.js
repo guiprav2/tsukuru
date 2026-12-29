@@ -3,7 +3,7 @@
 // show wherever that part of the picture does, behind what's in front of it, and come and go with its floor. The others of
 // helpers/ambience.js can have an image too: then they're drawn right over the box that they come from.
 // Everything follows from the time alone, as there.
-import { BEAT, SCALE, drawAmbience } from './ambience.js';
+import { BEAT, SCALE, again, drawAmbience, isLooping, rounds, wave } from './ambience.js';
 import { bounds, outline, placeOf } from './view.js';
 
 // How often each is drawn, a second, always on a beat (BEAT), and how many pixels it has per room pixel. Screens have to be sharp.
@@ -35,55 +35,58 @@ let ways = {
   // Light on water: bright lines where slow waves meet. An isometric floor is twice as deep as it looks.
   ripple(x, y, t) {
     y *= 2;
-    let a = sin(x * 0.085 + t * 1.1 + 1.8 * sin(y * 0.045 + t * 0.6)), b = sin(y * 0.1 - t * 0.9 + 1.8 * sin(x * 0.05 - t * 0.45)), c = sin((x + y) * 0.055 + t * 0.7);
+    let a = sin(x * 0.085 + t * wave(1.1) + 1.8 * sin(y * 0.045 + t * wave(0.6))), b = sin(y * 0.1 - t * wave(0.9) + 1.8 * sin(x * 0.05 - t * wave(0.45))), c = sin((x + y) * 0.055 + t * wave(0.7));
     let v = 1 - Math.abs(a + b + c) / 3;
     let w = v * v * v;
     return w * w * v - 0.45 * (1 - v);
   },
   // Reflections that shift along a wet floor, with sparks here and there
   glint(x, y, t, seed) {
-    let v = 0.5 + 0.5 * sin(x * 0.06 + y * 0.11 + t * 1.2 + seed + sin(y * 0.07 - t * 0.7));
-    let spark = Math.max(0, sin(t * (0.8 + hash(x >> 2, y >> 2)) + hash(x >> 2, y >> 2, 5) * 6.28)) ** 14;
+    let v = 0.5 + 0.5 * sin(x * 0.06 + y * 0.11 + t * wave(1.2) + seed + sin(y * 0.07 - t * wave(0.7)));
+    let spark = Math.max(0, sin(t * wave(0.8 + hash(x >> 2, y >> 2)) + hash(x >> 2, y >> 2, 5) * 6.28)) ** 14;
     return Math.min(1, v * 1.1 - 0.5 + spark);
   },
   // A machine's light, that breathes, with something passing up through it
-  pulse: (x, y, t, seed) => 0.65 * sin(t * 1.9 + seed) + 0.25 * sin(y * 0.16 + t * 3.4) + 0.1 * sin(t * 13 + seed),
+  pulse: (x, y, t, seed) => 0.65 * sin(t * wave(1.9) + seed) + 0.25 * sin(y * 0.16 + t * wave(3.4)) + 0.1 * sin(t * wave(13) + seed),
   // Small lamps that go off and on, each on its own
   blink(x, y, t, seed, slope) {
     let i = x >> 2, j = Math.floor((y - slope * x) / 5), r = hash(i, j, seed);
-    return hash(i, j, Math.floor(t * (0.7 + 2 * r) + r * 9)) < 0.3 ? -1 : 0.25;
+    return hash(i, j, again(Math.floor(t * rounds(0.7 + 2 * r) + r * 9), 0.7 + 2 * r)) < 0.3 ? -1 : 0.25;
   },
 };
 
 // What screens show, at u and v from the top left of a screen w by h px big: how bright, from 0 to 1
 let shows = {
   text(u, v, w, h, t) {
-    let line = Math.floor(v / 4) + Math.floor(t * 1.6), i = Math.floor(u / 2);
+    let line = again(Math.floor(v / 4) + Math.floor(t * rounds(1.6)), 1.6), i = Math.floor(u / 2);
     if (v % 4 >= 2 || u < 2 || u > 3 + (w - 6) * (0.3 + 0.7 * hash(line, 1))) return 0;
     let last = Math.floor(v / 4) === Math.floor(h / 4) - 1; // the newest line is still being written
-    return hash(line, i, 2) < 0.28 || (last && u / w > (t * 1.6) % 1) ? 0 : hash(line, 3) < 0.2 ? 1 : 0.65;
+    return hash(line, i, 2) < 0.28 || (last && u / w > (t * rounds(1.6)) % 1) ? 0 : hash(line, 3) < 0.2 ? 1 : 0.65;
   },
   bars(u, v, w, h, t) {
-    let i = Math.floor(u / 4), k = Math.floor(t * 3), f = step(t * 3 - k, 0, 1);
-    let high = (0.15 + 0.75 * (hash(i, k) * (1 - f) + hash(i, k + 1) * f)) * (h - 3);
+    let i = Math.floor(u / 4), now = t * rounds(3), k = Math.floor(now), f = step(now - k, 0, 1);
+    let high = (0.15 + 0.75 * (hash(i, again(k, 3)) * (1 - f) + hash(i, again(k + 1, 3)) * f)) * (h - 3);
     return u % 4 < 3 && h - v < high + 1 ? (h - v > high - 1 ? 1 : 0.7) : Math.floor(v) % 6 === 0 ? 0.12 : 0;
   },
   radar(u, v, w, h, t) {
     let x = (u - w / 2) / (w / 2), y = (v - h / 2) / (h / 2), far = Math.hypot(x, y);
     if (far > 0.96) return 0;
-    let lag = (((t * 1.7 - Math.atan2(y, x)) / 6.283) % 1 + 1) % 1, line = Math.abs(far - 0.9) < 0.06 || Math.abs(far - 0.5) < 0.05 || Math.abs(x) < 0.04 || Math.abs(y) < 0.04;
-    let turn = Math.floor(t * 1.7 / 6.283), blip = [0, 1].some(i => { let a = hash(i, 4) * 6.283 + (turn >> 2) * 0.4, d = 0.3 + 0.45 * hash(i, 5); return Math.hypot(x - d * Math.cos(a), y - d * sin(a)) < 0.11; });
+    let lag = (((t * wave(1.7) - Math.atan2(y, x)) / 6.28318531) % 1 + 1) % 1, line = Math.abs(far - 0.9) < 0.06 || Math.abs(far - 0.5) < 0.05 || Math.abs(x) < 0.04 || Math.abs(y) < 0.04;
+    let turn = isLooping() ? 0 : Math.floor(t * 1.7 / 6.28318531), blip = [0, 1].some(i => { let a = hash(i, 4) * 6.28318531 + (turn >> 2) * 0.4, d = 0.3 + 0.45 * hash(i, 5); return Math.hypot(x - d * Math.cos(a), y - d * sin(a)) < 0.11; });
     return Math.max(line ? 0.45 : 0, 0.75 * (1 - lag) ** 5, blip ? (1 - lag) ** 1.5 : 0);
   },
   graph(u, v, w, h, t) {
-    let at = x => { let p = x * 0.09 + t * 2.2, beat = ((p % 5) + 5) % 5; return h * (0.55 - 0.1 * sin(p * 1.3) - (beat < 0.5 ? 0.38 * sin(beat * 12.57) : 0)); };
+    let at = x => { let p = x * 0.09 + t * 5 * rounds(0.44), beat = ((p % 5) + 5) % 5; return h * (0.55 - 0.1 * sin(p * (isLooping() ? 1.2566 : 1.3)) - (beat < 0.5 ? 0.38 * sin(beat * 12.57) : 0)); };
     let a = at(u), b = at(u + 1);
-    return v >= Math.min(a, b) - 0.8 && v <= Math.max(a, b) + 0.8 ? 1 : Math.floor(u + t * 6) % 9 === 0 || Math.floor(v) % 9 === 0 ? 0.2 : 0;
+    return v >= Math.min(a, b) - 0.8 && v <= Math.max(a, b) + 0.8 ? 1 : Math.floor(u + t * 9 * rounds(6 / 9)) % 9 === 0 || Math.floor(v) % 9 === 0 ? 0.2 : 0;
   },
 };
 
+// All of them, as (x, y, t), for checking
+export let looks = { ...Object.fromEntries(Object.entries(ways).map(([k, fn]) => [k, (x, y, t) => fn(x, y, t, 1.3, 0)])), ...Object.fromEntries(Object.entries(shows).map(([k, fn]) => [k, (x, y, t) => fn(x, y, 60, 40, t)])) };
+
 // How far a shaking thing is off its place, in px
-export let shakeAt = ({ strength }, t) => { let i = Math.floor(t * HOW.shake[0]); return strength && hash(Math.floor(t * 0.6), 8) < 0.75 ? [hash(i, 1) < 0.5 ? 0 : strength > 0.5 ? 2 * (i % 2) - 1 : i % 2, hash(i, 2) < 0.3 ? 1 : 0] : [0, 0]; };
+export let shakeAt = ({ strength }, t) => { let i = again(Math.floor(t * HOW.shake[0]), HOW.shake[0]); return strength && hash(again(Math.floor(t * rounds(0.6)), 0.6), 8) < 0.75 ? [hash(i, 1) < 0.5 ? 0 : strength > 0.5 ? 2 * (i % 2) - 1 : i % 2, hash(i, 2) < 0.3 ? 1 : 0] : [0, 0]; };
 
 // One of them, on a picture that's loaded, which goes `at` a place on a picture as big as `size`
 export class Living {

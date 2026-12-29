@@ -1,0 +1,474 @@
+format: tsukuru-room
+version: 2
+name: Festival of Harvest
+cols: 40
+rows: 30
+tile: 32
+layers:
+  - {id: 1, name: Trees, visible: true, autotile: false, rects: [{x: 0, y: 0, w: 1280, h: 960, color: green-900}]}
+  - id: 2
+    name: Grass
+    visible: true
+    autotile: true
+    rects:
+      - {x: 595, y: 0, w: 85, h: 48, color: green-400}
+      - {x: 120, y: 48, w: 1000, h: 22, color: green-400}
+      - {x: 80, y: 70, w: 1080, h: 110, color: green-400}
+      - {x: 75, y: 180, w: 1105, h: 150, color: green-400}
+      - {x: 60, y: 330, w: 1140, h: 140, color: green-400}
+      - {x: 50, y: 470, w: 1120, h: 170, color: green-400}
+      - {x: 70, y: 640, w: 1110, h: 60, color: green-400}
+      - {x: 75, y: 700, w: 1055, h: 160, color: green-400}
+      - {x: 180, y: 860, w: 950, h: 36, color: green-400}
+      - {x: 595, y: 896, w: 85, h: 64, color: green-400}
+  - id: 3
+    name: Paths
+    visible: true
+    autotile: true
+    rects:
+      - {x: 606, y: 0, w: 64, h: 362, color: amber-200}
+      - {x: 250, y: 274, w: 52, h: 162, color: amber-200}
+      - {x: 302, y: 398, w: 138, h: 38, color: amber-200}
+      - {x: 812, y: 398, w: 172, h: 38, color: amber-200}
+      - {x: 930, y: 274, w: 54, h: 124, color: amber-200}
+      - {x: 150, y: 606, w: 50, h: 34, color: amber-200}
+      - {x: 150, y: 640, w: 922, h: 42, color: amber-200}
+      - {x: 336, y: 606, w: 50, h: 34, color: amber-200}
+      - {x: 1022, y: 606, w: 50, h: 34, color: amber-200}
+      - {x: 602, y: 682, w: 66, h: 278, color: amber-200}
+      - {x: 956, y: 862, w: 60, h: 12, color: amber-200}
+  - {id: 4, name: Square, visible: true, autotile: true, rects: [{x: 440, y: 362, w: 372, h: 274, color: neutral-300}]}
+  - id: 5
+    name: Fountain
+    visible: true
+    autotile: true
+    rects:
+      - {x: 600, y: 444, w: 66, h: 16, color: blue-500}
+      - {x: 574, y: 460, w: 120, h: 20, color: blue-500}
+      - {x: 560, y: 480, w: 148, h: 50, color: blue-500}
+      - {x: 574, y: 530, w: 120, h: 16, color: blue-500}
+      - {x: 600, y: 546, w: 66, h: 10, color: blue-500}
+  - id: 6
+    name: Festival ground
+    visible: true
+    autotile: false
+    rects: [{x: 684, y: 756, w: 150, h: 108, color: orange-300}]
+  - id: 10
+    name: Moving pictures
+    visible: true
+    autotile: false
+    rects:
+      - x: 575
+        y: 449
+        w: 118
+        h: 81
+        color: blue-500
+        states: [{name: Flowing, image: 4, solid: 0, frames: [5, 6, 7], fps: 7}]
+        state: 0
+  - id: 8
+    name: Objects
+    visible: true
+    autotile: false
+    rects:
+      - {x: 127, y: 84, w: 120, h: 190, color: red-600, state: 0, states: [{name: House, image: 2, solid: 130}]}
+      - {x: 247, y: 84, w: 66, h: 121, color: red-600, state: 0, states: [{name: House, image: 2, solid: 61}]}
+      - {x: 313, y: 84, w: 99, h: 190, color: red-600, state: 0, states: [{name: House, image: 2, solid: 130}]}
+      - x: 247
+        y: 205
+        w: 66
+        h: 69
+        color: amber-900
+        state: 0
+        states: [{name: Closed, image: null, solid: null}, {name: Open, image: 3, solid: 0}]
+        name: Inn door
+        onaction: core/actions/go.js
+        params:
+          to: inn
+          at: [320, 420]
+          dir: up
+          door: Inn door
+          sfx: door
+          locked: [{text: Closed for the festival. Everybody is outside.}]
+      - {x: 826, y: 84, w: 104, h: 190, color: orange-600, state: 0, states: [{name: House, image: 2, solid: 130}]}
+      - {x: 930, y: 84, w: 65, h: 121, color: orange-600, state: 0, states: [{name: House, image: 2, solid: 61}]}
+      - {x: 995, y: 84, w: 86, h: 190, color: orange-600, state: 0, states: [{name: House, image: 2, solid: 130}]}
+      - x: 930
+        y: 205
+        w: 65
+        h: 69
+        color: amber-900
+        state: 0
+        states: [{name: Closed, image: null, solid: null}, {name: Open, image: 3, solid: 0}]
+        name: Weapon shop door
+        onaction: core/actions/go.js
+        params:
+          to: weapon_shop
+          at: [320, 420]
+          dir: up
+          door: Weapon shop door
+          sfx: door
+          locked: [{text: Closed for the festival. Everybody is outside.}]
+      - {x: 45, y: 412, w: 102, h: 196, color: violet-600, state: 0, states: [{name: House, image: 2, solid: 130}]}
+      - {x: 147, y: 412, w: 62, h: 126, color: violet-600, state: 0, states: [{name: House, image: 2, solid: 60}]}
+      - {x: 209, y: 412, w: 89, h: 196, color: violet-600, state: 0, states: [{name: House, image: 2, solid: 130}]}
+      - x: 147
+        y: 538
+        w: 62
+        h: 70
+        color: amber-900
+        state: 0
+        states: [{name: Closed, image: null, solid: null}, {name: Open, image: 3, solid: 0}]
+        name: Elder door
+        onaction: core/actions/go.js
+        params:
+          to: elders_cottage
+          at: [316, 420]
+          dir: up
+          door: Elder door
+          sfx: door
+          locked: [{text: Closed for the festival. Everybody is outside.}]
+      - {x: 911, y: 418, w: 106, h: 189, color: sky-600, state: 0, states: [{name: House, image: 2, solid: 130}]}
+      - {x: 1017, y: 418, w: 62, h: 120, color: sky-600, state: 0, states: [{name: House, image: 2, solid: 61}]}
+      - {x: 1079, y: 418, w: 99, h: 189, color: sky-600, state: 0, states: [{name: House, image: 2, solid: 130}]}
+      - x: 1017
+        y: 538
+        w: 62
+        h: 69
+        color: amber-900
+        state: 0
+        states: [{name: Closed, image: null, solid: null}, {name: Open, image: 3, solid: 0}]
+        name: Armor shop door
+        onaction: core/actions/go.js
+        params:
+          to: armor_shop
+          at: [320, 420]
+          dir: up
+          door: Armor shop door
+          sfx: door
+          locked: [{text: Closed for the festival. Everybody is outside.}]
+      - {x: 847, y: 689, w: 109, h: 174, color: zinc-500, state: 0, states: [{name: House, image: 2, solid: 115}]}
+      - {x: 956, y: 689, w: 60, h: 109, color: zinc-500, state: 0, states: [{name: House, image: 2, solid: 50}]}
+      - {x: 1016, y: 689, w: 106, h: 174, color: zinc-500, state: 0, states: [{name: House, image: 2, solid: 115}]}
+      - x: 956
+        y: 798
+        w: 60
+        h: 65
+        color: amber-900
+        state: 0
+        states: [{name: Closed, image: null, solid: null}, {name: Open, image: 3, solid: 0}]
+        name: Home door
+        onaction: game/actions/home.js
+      - x: 422
+        y: 87
+        w: 162
+        h: 125
+        color: amber-600
+        state: 0
+        states: [{name: Parked, image: 2, solid: 72}, {name: Gone, image: null, solid: 0}]
+        name: Wagons
+      - x: 683
+        y: 86
+        w: 143
+        h: 113
+        color: amber-600
+        state: 0
+        states: [{name: Parked, image: 2, solid: 72}, {name: Gone, image: null, solid: 0}]
+        name: Wagons
+      - {x: 88, y: 204, w: 39, h: 70, color: teal-600, state: 0, states: [{name: Crates, image: 2, solid: 40}]}
+      - {x: 1081, y: 211, w: 64, h: 63, color: teal-600, state: 0, states: [{name: Crates, image: 2, solid: 40}]}
+      - x: 129
+        y: 280
+        w: 114
+        h: 100
+        color: rose-500
+        state: 0
+        states: [{name: Food stall, image: 2, solid: 46}]
+        name: Food stall
+        onaction: game/actions/food.js
+      - x: 828
+        y: 280
+        w: 113
+        h: 100
+        color: rose-500
+        state: 0
+        states: [{name: Food stall, image: 2, solid: 46}]
+        name: Food stall
+        onaction: game/actions/food.js
+      - x: 1106
+        y: 278
+        w: 120
+        h: 104
+        color: rose-500
+        state: 0
+        states: [{name: Food stall, image: 2, solid: 46}]
+        name: Food stall
+        onaction: game/actions/food.js
+      - {x: 434, y: 279, w: 36, h: 103, color: yellow-200, state: 0, states: [{name: Lamp, image: 2, solid: 14}]}
+      - {x: 428, y: 442, w: 134, h: 166, color: lime-500, state: 0, states: [{name: Acrobats, image: 2, solid: 100}]}
+      - x: 302
+        y: 454
+        w: 112
+        h: 156
+        color: cyan-400
+        state: 0
+        states: [{name: Shrine, image: 2, solid: 90}]
+        name: Shrine
+        onaction: core/actions/talk.js
+        params: {pages: [{who: null, text: [Somebody left the shrine a very small pie.]}]}
+      - x: 706
+        y: 428
+        w: 142
+        h: 142
+        color: emerald-600
+        state: 0
+        states: [{name: Merchant, image: 2, solid: 76}]
+        name: Merchant stall
+      - {x: 772, y: 570, w: 36, h: 83, color: yellow-200, state: 0, states: [{name: Lamp, image: 2, solid: 14}]}
+      - {x: 87, y: 730, w: 155, h: 135, color: yellow-400, state: 0, states: [{name: Wheat, image: 2, solid: 69}]}
+      - {x: 250, y: 730, w: 140, h: 135, color: yellow-400, state: 0, states: [{name: Wheat, image: 2, solid: 69}]}
+      - x: 392
+        y: 675
+        w: 184
+        h: 197
+        color: purple-800
+        state: 0
+        states: [{name: Fortune teller, image: 2, solid: 131}]
+        name: Fortune teller's tent
+      - {x: 576, y: 706, w: 20, h: 103, color: yellow-200, state: 0, states: [{name: Lamp, image: 2, solid: 14}]}
+  - id: 9
+    name: Objects 2
+    visible: true
+    autotile: false
+    rects:
+      - x: 487
+        y: 208
+        w: 302
+        h: 166
+        color: fuchsia-700
+        state: 0
+        states: [{name: Stage, image: 2, solid: 133}]
+        name: Stage
+        onaction: game/actions/show.js
+        when: "!show"
+  - id: 11
+    name: Actions
+    visible: false
+    autotile: false
+    rects:
+      - x: 690
+        y: 770
+        w: 150
+        h: 80
+        color: sky-400
+        onaction: core/actions/talk.js
+        params:
+          pages: [{who: null, text: [A ring for friendly duels. The rope is mostly there for the look of it.]}]
+        name: Dueling ring
+layer: 1
+solid:
+  - red-600
+  - orange-600
+  - amber-600
+  - amber-900
+  - yellow-200
+  - yellow-400
+  - lime-500
+  - green-900
+  - emerald-600
+  - teal-600
+  - cyan-400
+  - sky-600
+  - blue-500
+  - violet-600
+  - purple-800
+  - fuchsia-700
+  - rose-500
+  - zinc-500
+  - stone-300
+sprites:
+  - {id: 1, sheet: hero, x: 636, y: 920, dir: up, height: 88, above: 1, name: hero}
+  - id: 2
+    above: 1
+    name: brenvel
+    sheet: brenvel
+    height: 90
+    x: 776
+    y: 598
+    dir: down
+    onaction: game/actions/brenvel.js
+    when: "!phantoms"
+  - id: 3
+    above: 1
+    name: tessa
+    sheet: tessa
+    height: 88
+    x: 588
+    y: 868
+    dir: right
+    onaction: game/actions/tessa.js
+    when: "!phantoms"
+  - id: 4
+    above: 1
+    name: roderic
+    sheet: roderic
+    height: 92
+    x: 655
+    y: 800
+    dir: left
+    onaction: game/actions/roderic.js
+    when: "!phantoms"
+  - id: 5
+    above: 1
+    name: zib
+    sheet: acrobat
+    height: 84
+    x: 450
+    y: 636
+    dir: down
+    onaction: game/actions/twins.js
+    when: "!phantoms"
+  - id: 6
+    above: 1
+    name: zab
+    sheet: acrobat
+    height: 84
+    x: 520
+    y: 640
+    dir: left
+    onaction: game/actions/twins.js
+    when: "!phantoms"
+    filter: hue-rotate(60deg)
+  - id: 7
+    above: 1
+    name: grandma
+    sheet: grandma
+    height: 82
+    x: 780
+    y: 706
+    dir: right
+    when: "!phantoms"
+    onaction: core/actions/talk.js
+    params: {pages: [{who: grandma, text: ["Your first festival as a grown man! Here I go, crying again."]}]}
+  - id: 8
+    above: 1
+    name: grandpa
+    sheet: grandpa
+    height: 86
+    x: 590
+    y: 560
+    dir: right
+    when: "!phantoms"
+    onaction: core/actions/talk.js
+    params: {pages: [{who: grandpa, text: ["Watch your pockets around those twins, son."]}]}
+  - id: 9
+    above: 1
+    name: elder
+    sheet: elder
+    height: 88
+    x: 330
+    y: 650
+    dir: right
+    when: "!phantoms"
+    onaction: core/actions/talk.js
+    params:
+      pages:
+        - who: elder
+          text: ["The clock ticks, and the harvest is in. I should feel at ease.", "…Enjoy your evening, Kael."]
+  - id: 10
+    above: 1
+    name: smith
+    sheet: smith
+    height: 92
+    x: 900
+    y: 400
+    dir: down
+    when: "!phantoms"
+    onaction: core/actions/talk.js
+    params:
+      pages:
+        - who: smith
+          text:
+            - "Sold every last blade to the caravans, and now their knight wants to know why I've got none to lend him!"
+  - id: 11
+    above: 1
+    name: villager_woman
+    sheet: villager_woman
+    height: 86
+    x: 560
+    y: 430
+    dir: up
+    when: "!phantoms"
+    onaction: core/actions/talk.js
+    params:
+      pages: [{who: villager_woman, text: [The illusionist's called Siona. I've saved this spot since noon.]}]
+  - id: 12
+    above: 1
+    name: villager_man
+    sheet: villager_man
+    height: 88
+    x: 250
+    y: 400
+    dir: left
+    when: "!phantoms"
+    onaction: core/actions/talk.js
+    params: {pages: [{who: villager_man, text: ["I've had four pies. Something finally happened here!"]}]}
+effects:
+  - {kind: glow, x: 410, y: 263, w: 84, h: 84, color: "#ffc46a", strength: 0.38}
+  - {kind: glow, x: 747, y: 538, w: 84, h: 84, color: "#ffc46a", strength: 0.38}
+  - {kind: glow, x: 536, y: 693, w: 84, h: 84, color: "#ffc46a", strength: 0.38}
+  - {kind: glow, x: 317, y: 500, w: 84, h: 90, color: "#6fdcff", strength: 0.4}
+  - {kind: smoke, x: 170, y: 4, w: 110, h: 86, color: "#c8ccd8", strength: 0.45}
+  - {kind: glow, x: 467, y: 278, w: 64, h: 64, color: "#ffc46a", strength: 0.38}
+  - {kind: glow, x: 748, y: 278, w: 64, h: 64, color: "#ffc46a", strength: 0.38}
+  - {kind: glow, x: 409, y: 105, w: 56, h: 56, color: "#ffc46a", strength: 0.38, when: Parked}
+  - {kind: glow, x: 667, y: 105, w: 56, h: 56, color: "#ffc46a", strength: 0.38, when: Parked}
+  - {kind: glow, x: 526, y: 265, w: 220, h: 70, color: "#ffd27a", strength: 0.25}
+  - {kind: glow, x: 57, y: 160, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 87, y: 157, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 108, y: 147, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 428, y: 218, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 457, y: 222, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 772, y: 220, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 1070, y: 158, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 1095, y: 165, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 1126, y: 168, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 1150, y: 163, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 106, y: 305, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 216, y: 305, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 805, y: 307, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 903, y: 307, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 1090, y: 302, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 1205, y: 302, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 275, y: 430, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 297, y: 438, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 396, y: 428, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 828, y: 450, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 856, y: 455, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 880, y: 450, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 1177, y: 428, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 160, y: 683, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 187, y: 695, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 222, y: 697, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 284, y: 687, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 332, y: 695, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 357, y: 696, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 540, y: 683, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 735, y: 702, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 775, y: 698, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 1100, y: 708, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 1119, y: 708, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 709, y: 485, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 788, y: 480, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 409, y: 818, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 517, y: 818, w: 40, h: 40, color: "#ffc46a", strength: 0.45}
+  - {kind: glow, x: 454, y: 778, w: 60, h: 56, color: "#d08cff", strength: 0.5}
+  - {kind: glimmer, x: 465, y: 790, w: 38, h: 32, color: "#ffffff", strength: 0.7}
+images:
+  - {id: 1, name: Festival, visible: true, file: images/festival.png}
+  - {id: 2, name: Objects, visible: true, file: images/objects.png}
+  - {id: 3, name: Doors open, visible: true, file: images/doors_open.png}
+  - {id: 4, name: Fountain 1, visible: true, file: images/fountain_1.png}
+  - {id: 5, name: Fountain 2, visible: true, file: images/fountain_2.png}
+  - {id: 6, name: Fountain 3, visible: true, file: images/fountain_3.png}
+  - {id: 7, name: Fountain 4, visible: true, file: images/fountain_4.png}
+game: {title: Festival of Harvest, music: festival, onenter: game/actions/festival.js}

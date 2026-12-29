@@ -49,9 +49,11 @@
 // `solid`: how many px around its middle block those who walk in a maze (0 is nothing, and half its smaller side if not given), and
 // `cutaway`: 1, for walls that only show while their front, the y+ side, faces the viewer, as in a dollhouse.
 // Parts are never changed in place: what's been worked out for one is kept by the object.
+import { rounds } from './ambience.js';
 export let RISE = Math.sqrt(3 / 2);
 export let TYPES = ['box', 'turned', 'tube', 'cut', 'beam', 'skin', 'card', 'glow', 'group', 'model'];
-export let isModelName = x => typeof x === 'string' && /^[\w-]{1,60}$/.test(x);
+// A model's id, which is its file's path in models/, without the ending
+export let isModelName = x => typeof x === 'string' && x.length <= 200 && /^[^\s/\\:*?"<>|.][^\\:*?"<>|\x00-\x1f]*$/.test(x) && !x.split('/').some(p => !p.trim() || p === '..' || p === '.');
 export let STRIDE = 14; // numbers per corner: place 3, normal 3, outward 3 (for outlines), on the swatch 2, swatch, shine, bright
 export let CARD = 10, LYING = 50; // a card's shine is CARD and how much that corner sways, or LYING
 export let isPainting = name => !!name?.includes('/');
@@ -370,7 +372,7 @@ export function blinksOf(model) {
 // Whether something with that blink is there, at a time in seconds
 export function isThere(blink, t = 0) {
   if (!blink) return true;
-  let [every, from, to] = blink, share = (t / every) % 1;
+  let [every, from, to] = blink, share = (t * rounds(1 / every)) % 1;
   return from <= to ? share >= from && share < to : share >= from || share < to;
 }
 // Its glows: { at, part }, one for each copy

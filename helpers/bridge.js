@@ -12,6 +12,16 @@ let wanted = () => isLocal() && (!navigator.webdriver || chosen());
 // Text, so that the browser needn't ask for permission first.
 let reply = msg => fetch(url('/reply'), { method: 'POST', body: JSON.stringify(msg) }).catch(() => {});
 
+// Browsers don't redraw pages in the background, nor in frames that don't show, but operations rely on what's on the page.
+// So while one runs and no frame gets drawn, this redraws.
+async function shown(fn) {
+  let drawn = true, look = () => { drawn = false; requestAnimationFrame(() => (drawn = true)); };
+  let draw = () => { if (document.hidden || !drawn) try { globalThis.d?.updateSync?.(); } catch (err) { console.error(err); } };
+  look();
+  let every = setInterval(() => { draw(); if (drawn) look(); }, 60);
+  try { return await fn(); } finally { clearInterval(every), draw(); }
+}
+
 // handler(op, args) runs an operation. They run one at a time.
 export function startBridge(handler) {
   stopBridge();
@@ -55,7 +65,7 @@ async function connect() {
     queue = queue.then(async () => {
       if (!run) return reply({ id, ok: false, error: 'The page closed.' });
       try {
-        await reply({ id, ok: true, result: (await run(op, args || {})) ?? null });
+        await reply({ id, ok: true, result: (await shown(() => run(op, args || {}))) ?? null });
       } catch (err) {
         await reply({ id, ok: false, error: err.message || String(err) });
       }

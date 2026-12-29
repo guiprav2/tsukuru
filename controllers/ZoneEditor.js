@@ -1,14 +1,17 @@
 // Makes flight zones (helpers/zone.js) by hand. Everything the page does is an action here, and helpers/zone-harness.js offers the
 // same to outside programs.
 import { startBridge, stopBridge } from '../helpers/bridge.js';
-import { hear } from '../helpers/db.js';
+import { hearFiles } from '../helpers/projects.js';
+import { guard } from '../helpers/license.js';
+import { goTo, listenToShell, paneFile, paneFolder, sayOpen } from '../helpers/pane.js';
+import { dump, load } from '../helpers/yaml.js';
 import { CELL, CELLS, cellAt, foldLand, layCells, newCells, raiseCorner } from '../helpers/cells.js';
 import { cameraOf, fly, jetOf, takeOff } from '../helpers/flight.js';
 import { DESTROYED, inState, jointsOf, sliderOf, statesOf } from '../helpers/model.js';
-import { listModels, loadModel, loadSwatches } from '../helpers/models.js';
+import { listModels, loadModel, loadSwatches, modelIdOf, modelPath, touchModels } from '../helpers/models.js';
 import * as z from '../helpers/zone.js';
 import { ZoneView } from '../helpers/zone-view.js';
-import { deleteZone, listZones, loadGround, loadZone, newZoneId, saveZone } from '../helpers/zones.js';
+import { deleteZone, listZones, loadGround, loadZone, newZoneId, saveZone, zoneIdOf, zonePath } from '../helpers/zones.js';
 import { zoneHarness } from '../helpers/zone-harness.js';
 
 let { TILE } = z, clamp = (n, a, b) => Math.max(a, Math.min(b, n)), round = n => Math.round(n * 100) / 100;
@@ -32,6 +35,7 @@ export default class ZoneEditor {
     group: 'Guns',
     groups: Object.keys(GROUPS).concat('All'),
     models: [], // { id, own, project }
+    get jet() { return this.zone?.jet || z.JET; }, set jet(id) {}, // the model that flies here. Changes go through setZone
     model: 'sentry',
     turn: 0, // of what's placed next
     brush: { kind: 'raise', radius: 6, much: 0.5 }, // radius in tiles
@@ -140,9 +144,11 @@ export default class ZoneEditor {
     d.update();
   }
 
+  get _jet() { return this.state.zone?.jet || z.JET; }
+
   // Gets the models that a zone needs, and any more
   async _need(...more) {
-    let { zone } = this.state, ids = [...new Set([...zone.objects.map(o => o.model), ...z.PLANTS, ...(this._flight ? ['mig-31'] : []), ...more])], fresh = ids.filter(id => !this._models.has(id));
+    let { zone } = this.state, ids = [...new Set([...zone.objects.map(o => o.model), ...z.PLANTS, ...(this._flight ? [this._jet] : []), ...more])], fresh = ids.filter(id => !this._models.has(id));
     let found = await Promise.all(fresh.map(async id => [id, await loadModel(id).catch(err => void (this.state.error = `${id}: ${err.message}`))]));
     for (let [id, model] of found) if (model) this._models.set(id, model);
     this._view?.setModels(this._models);
@@ -164,9 +170,18 @@ export default class ZoneEditor {
       await this._need();
       this._drawMap();
       this._refresh();
-      if (new URLSearchParams(location.search).get('zone') !== id) { let q = new URLSearchParams(location.search); q.set('zone', id); history.replaceState(null, '', `${location.pathname}?${q}`); }
+      sayOpen(zonePath(id));
     } catch (err) { state.error = err.message; if (!state.zone) state.id = ''; }
     state.loading = '';
+  }
+
+  // To the zone in a file, or the list with ''
+  async _goToFile(file) {
+    let id = zoneIdOf(file);
+    if (this.state.zone && this.state.id !== id) await this.actions.close();
+    if (id && !this.state.zone) await this._open(id);
+    d.update();
+    if (id && !this.state.zone) throw new Error(this.state.error || `${file} couldn't be opened`);
   }
 
   // --- Drawing
@@ -202,7 +217,7 @@ export default class ZoneEditor {
     this._drawnAt = now, this._dirty = false;
     if (!still) this._time = (this._time || 0) + since;
     let start = performance.now();
-    this._view.draw({ camera: this._camera, t: this._time || 0, dt: still ? 0 : since, lines: this._lines(), grid: state.grid || ['shape', 'piece'].includes(state.tool) ? 0.35 : 0, extra: this._flight ? jetOf(this._flight) : this._ghost });
+    this._view.draw({ camera: this._camera, t: this._time || 0, dt: still ? 0 : since, lines: this._lines(), grid: state.grid || ['shape', 'piece'].includes(state.tool) ? 0.35 : 0, extra: this._flight ? jetOf(this._flight, this._jet) : this._ghost });
     this._cost = performance.now() - start;
     this._drawMark();
   }
@@ -467,13 +482,13 @@ export default class ZoneEditor {
   }
 
   // A picture of what a camera sees, also while the page is in the background
-  async _picture({ camera, w = 1280, h = 720, t = 4, settle = 6, blast }) {
+  async _picture({ camera, w = 1280, h = 720, t = 4, settle = 6, blast, extra = this._flight && jetOf(this._flight, this._jet) }) {
     let canvas = Object.assign(document.createElement('canvas'), { width: w, height: h }), view = new ZoneView(canvas, { ground: this._ground, swatches: this._swatches, smooth: this.state.grain === 1 }), out = Object.assign(document.createElement('canvas'), { width: w, height: h });
     try {
       view.setModels(this._models), view.load(blast ? { ...this.state.zone, objects: this.state.zone.objects.map(o => (blast.ids.includes(o.id) ? { ...o, state: DESTROYED } : o)) } : this.state.zone);
       if (blast) for (let id of blast.ids) view.blasts.set(id, t - blast.age);
       view.settle(camera, t, settle);
-      view.draw({ camera, t, extra: this._flight && jetOf(this._flight) });
+      view.draw({ camera, t, extra });
       out.getContext('2d').drawImage(canvas, 0, 0);
       return { canvas: out, ...view.last };
     } finally { view.close(); }
@@ -481,17 +496,24 @@ export default class ZoneEditor {
 
   actions = {
     init: async () => {
+      let here = (this._here = {});
+      if (!(await guard()) || this._here !== here) return; // or it was left meanwhile
       this._models.clear(); // the model editor may have changed some since
-      this._stops = [hear(async what => { if (what.model) { this._models.delete(what.model.slice(6)); if (this.state.zone) await this._need(); d.update(); } })];
+      this._stops = [hearFiles(async ({ files = [] }) => {
+        if (files.some(p => p.startsWith('zones/'))) this.state.zones = await listZones();
+        if (this.state.zone && files.includes(zonePath(this.state.id)) && !this.state.saving) await this._open(this.state.id);
+        if (touchModels(files)) { for (let p of files) this._models.delete(modelIdOf(p)); if (this.state.zone) this._swatches = await loadSwatches(), await this._need(); }
+        d.update();
+      }), listenToShell({ open: file => this._goToFile(file), flush: async () => { await this._saveNow(); if (this.state.saving) throw new Error(this.state.error); } })];
       for (let [on, fn, more] of [['pointermove', this._moveOn], ['pointerup', this._up], ['pointercancel', this._up], ['keydown', this._key], ['keyup', this._keyUp], ['blur', this._blur], ['wheel', this._wheel, { passive: false }]]) window.addEventListener(on, fn, more), this._stops.push(() => window.removeEventListener(on, fn, more));
       this._harness = zoneHarness(this);
       startBridge(this._harness);
       this._loop = requestAnimationFrame(this._frame);
       this.state.zones = await listZones().catch(err => ((this.state.error = err.message), []));
-      let id = new URLSearchParams(location.search).get('zone');
-      if (id && this.state.zones.some(x => x.id === id)) await this._open(id);
+      if (paneFile() && !this.state.zone) await this._goToFile(paneFile()).catch(console.error);
     },
     destroy: () => {
+      this._here = null;
       stopBridge(this._harness);
       cancelAnimationFrame(this._loop);
       this._stops?.forEach(stop => stop());
@@ -508,7 +530,7 @@ export default class ZoneEditor {
     mountSwatch: (el, kind, name) => { let list = { ground: z.GROUNDS, piece: z.PIECES, cell: [...CELLS, 'sea'] }[kind], n = list.indexOf(name), all = list.length; Object.assign(el.style, { backgroundImage: `url("${this._ground?.[{ ground: 'land', piece: 'pieces', cell: 'cells' }[kind]].src}")`, backgroundSize: `100% ${all * 100}%`, backgroundPosition: `0 ${(n / (all - 1)) * 100}%`, imageRendering: 'pixelated' }); },
 
     create: async () => {
-      let { setup } = this.state, size = clamp(Math.round(Number(setup.size)) || 500, 32, z.MOST), name = setup.name.trim() || 'Flight zone', id = await newZoneId(name), zone = z.newZone({ name, size: setup.cells ? Math.max(2, Math.round(size / CELL)) * CELL : size, ...(setup.cells && { sky: 'sea air' }) });
+      let { setup } = this.state, size = clamp(Math.round(Number(setup.size)) || 500, 32, z.MOST), name = setup.name.trim() || 'Flight zone', id = await newZoneId(name, paneFolder('zones')), zone = z.newZone({ name, size: setup.cells ? Math.max(2, Math.round(size / CELL)) * CELL : size, ...(setup.cells && { sky: 'sea air' }) });
       if (setup.cells) zone.cells = newCells(zone.size), foldLand(zone);
       this.state.zones = [...this.state.zones, { id, name, own: true }];
       await this._open(id, z.cleanZone(zone));
@@ -516,15 +538,15 @@ export default class ZoneEditor {
       this._save();
     },
     open: id => this._open(id),
-    close: async () => { await this._saveNow(); this._unmount(); this._flight = null; Object.assign(this.state, { zone: null, id: '', selected: 0, menu: '', flying: false }); this.state.zones = await listZones(); let q = new URLSearchParams(location.search); q.delete('zone'); history.replaceState(null, '', `${location.pathname}${`${q}` && `?${q}`}`); },
-    toRooms: async () => { await this._saveNow(); let port = new URLSearchParams(location.search).get('bridgePort'); history.pushState(null, '', `${location.pathname.replace(/[^/]*$/, '')}room-builder.html${port ? `?bridgePort=${port}` : ''}`); },
-    editModel: async id => { await this._saveNow(); let port = new URLSearchParams(location.search).get('bridgePort'); history.pushState(null, '', `${location.pathname.replace(/[^/]*$/, '')}model-editor.html?${new URLSearchParams({ model: id, zone: this.state.id, ...(port && { bridgePort: port }) })}`); },
+    close: async () => { await this._saveNow(); this._unmount(); this._flight = null; Object.assign(this.state, { zone: null, id: '', selected: 0, menu: '', flying: false }); this.state.zones = await listZones(); sayOpen(''); },
+    toRooms: async () => { await this._saveNow(); goTo('room-builder', { back: true }); },
+    editModel: async id => { await this._saveNow(); goTo('model-editor', { file: modelPath(id) }); },
     // Gone for good, or back to how the project's file is
     removeZone: async (zone, sure) => { if (!sure && !confirm(zone.project ? `Undo all your changes to "${zone.name}"?` : `Delete "${zone.name}"? This can't be undone.`)) return; await deleteZone(zone.id); this.state.zones = await listZones(); },
-    exportZone: async () => { let { id, zone } = this.state, blob = new Blob([JSON.stringify(await z.packZone(zone))], { type: 'application/json' }), a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `${id}.json` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); },
+    exportZone: async () => { let { id, zone } = this.state, blob = new Blob([dump(await z.packZone(zone))], { type: 'text/yaml' }), a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `${id.split('/').at(-1)}.yaml` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); },
     importZone: async file => {
       if (!file) return;
-      try { let zone = await z.unpackZone(JSON.parse(await file.text())), id = await newZoneId(zone.name); await this._open(id, zone); this._save(); } catch (err) { this.state.error = err instanceof SyntaxError ? "This isn't a zone's file" : err.message; }
+      try { let zone = await z.unpackZone(load(await file.text())), id = await newZoneId(zone.name, paneFolder('zones')); await this._open(id, zone); this._save(); } catch (err) { this.state.error = err.message; }
     },
     clearError: () => { this.state.error = ''; },
 
@@ -595,7 +617,7 @@ export default class ZoneEditor {
     pull: area => this._change(zone => z.pullPlants(zone, area)),
 
     // The zone itself: name, repeat, sky, view
-    setZone: values => { this._change(zone => { Object.assign(zone, values); }); this._view?.load(this.state.zone); },
+    setZone: values => { this._change(zone => { Object.assign(zone, values); }); this._view?.load(this.state.zone); if (values.jet) return this._need(values.jet); },
     toggleRepeat: () => { this.actions.setZone({ repeat: !this.state.zone.repeat }); },
     aim: values => { this._setCamera(values); this._showCamera(); },
     aimField: (key, value) => { let n = Number(value); if (String(value).trim() !== '' && Number.isFinite(n)) this._setCamera({ [key]: n }); this._showCamera(); },

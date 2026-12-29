@@ -1,0 +1,5 @@
+name: Fern
+size: [150, 150, 140]
+outline: 0
+soft: 0.5
+parts: [{name: Fern, type: card, size: [170, 150], count: 3, sway: 6, at: [0, 0, -8], swatch: forest/fern}]

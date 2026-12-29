@@ -1,0 +1,5 @@
+name: Tree
+size: [300, 300, 614]
+outline: 0
+soft: 0.5
+parts: [{name: Tree, type: card, size: [620, 620], count: 3, sway: 12, at: [0, 0, -6], swatch: forest/tree}]

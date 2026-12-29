@@ -1,0 +1,588 @@
+name: "Corner wardrobe, diagonal middle"
+size: [74, 74, 144]
+soft: 0.75
+parts:
+  - name: Base
+    type: cut
+    outline: [[-37, -37], [55, -37], [55, 7.02], [7.02, 55], [-37, 55]]
+    thick: 9
+    axis: z
+    at: [0, 0, 4.5]
+    swatch: lacquer
+  - name: Floor
+    type: cut
+    outline: [[-36.5, -36.5], [55, -36.5], [55, 7.59], [7.59, 55], [-36.5, 55]]
+    thick: 1.4
+    axis: z
+    at: [0, 0, 9.7]
+    swatch: blush
+  - name: Top line
+    type: cut
+    outline: [[-37, -37], [55, -37], [55, 11.83], [11.83, 55], [-37, 55]]
+    thick: 1.6
+    axis: z
+    at: [0, 0, 114.4]
+    swatch: gold
+  - name: Top
+    type: cut
+    outline: [[-37, -37], [55, -37], [55, 10.98], [10.98, 55], [-37, 55]]
+    thick: 6.4
+    axis: z
+    at: [0, 0, 118.4]
+    swatch: lacquer
+  - name: Shelf
+    type: cut
+    outline: [[-36, -36], [55, -36], [55, 1.93], [1.93, 55], [-36, 55]]
+    thick: 2
+    axis: z
+    at: [0, 0, 96]
+    swatch: lacquer
+  - {name: Backs, type: box, size: [92, 2, 104], bevel: 0, at: [9, -36, 10], swatch: lining}
+  - {name: Backs, type: box, size: [2, 92, 104], bevel: 0, at: [-36, 9, 10], swatch: lining}
+  - {name: Ends, type: box, size: [1.6, 46, 104], bevel: 0, at: [54, -14, 10], swatch: lining}
+  - {name: Ends, type: box, size: [46, 1.6, 104], bevel: 0, at: [-14, 54, 10], swatch: lining}
+  - name: Front
+    type: group
+    at: [32, 32, 0]
+    rotate: [0, 0, -45]
+    parts:
+      - name: Uprights
+        type: box
+        size: [3, 3, 105]
+        bevel: 0.5
+        at: [31, -1.4, 8.6]
+        swatch: lacquer
+        repeat: [{mirror: x}]
+      - name: Upright edges
+        type: box
+        size: [3.2, 1, 103]
+        bevel: 0.3
+        at: [31, 0.2, 9.6]
+        swatch: gold
+        repeat: [{mirror: x}]
+      - {name: Base line, type: box, size: [64, 1, 1.4], bevel: 0.3, at: [0, -0.6, 8.6], swatch: gold}
+      - {name: Lintel, type: box, size: [60, 3, 6], bevel: 0.6, at: [0, -1.4, 108], swatch: lacquer}
+      - name: Heart
+        type: cut
+        outline:
+          - [2.19, 0]
+          - [2.86, 0.16]
+          - [4.29, 1.11]
+          - [5.19, 3.02]
+          - [4.7, 5.27]
+          - [2.9, 6.79]
+          - [0.56, 6.79]
+          - [-1.71, 5.27]
+          - [-3.73, 3.02]
+          - [-5.53, 1.11]
+          - [-6.91, 0.16]
+          - [-7.44, 0]
+          - [-6.91, -0.16]
+          - [-5.53, -1.11]
+          - [-3.73, -3.02]
+          - [-1.71, -5.27]
+          - [0.56, -6.79]
+          - [2.9, -6.79]
+          - [4.7, -5.27]
+          - [5.19, -3.02]
+          - [4.29, -1.11]
+          - [2.86, -0.16]
+        thick: 2.4
+        axis: y
+        at: [0, 1, 116]
+        swatch: velvet
+      - {name: Light, type: box, size: [58, 1.4, 1.4], bevel: 0, at: [0, -4, 106.6], swatch: bulb}
+      - {name: Halo, type: glow, radius: 7, color: "#ffc458", strength: 0.6, at: [-24.86, -3, 106]}
+      - {name: Halo, type: glow, radius: 7, color: "#ffc458", strength: 0.6, at: [-16.57, -3, 106]}
+      - {name: Halo, type: glow, radius: 7, color: "#ffc458", strength: 0.6, at: [-8.29, -3, 106]}
+      - {name: Halo, type: glow, radius: 7, color: "#ffc458", strength: 0.6, at: [0, -3, 106]}
+      - {name: Halo, type: glow, radius: 7, color: "#ffc458", strength: 0.6, at: [8.29, -3, 106]}
+      - {name: Halo, type: glow, radius: 7, color: "#ffc458", strength: 0.6, at: [16.57, -3, 106]}
+      - {name: Halo, type: glow, radius: 7, color: "#ffc458", strength: 0.6, at: [24.86, -3, 106]}
+      - {name: Rail, type: tube, path: [[-46, -22, 92], [46, -22, 92]], radius: 1, sides: 8, at: [0, 0, 0], swatch: gold}
+      - name: Dress
+        type: group
+        at: [-31, -22, 88]
+        parts:
+          - name: Dress
+            type: turned
+            outline: [[0, -59], [8, -60], [6.4, -43.2], [3.36, -21.6], [4.96, -4], [4.4, -1], [0, 0]]
+            sides: 10
+            axis: z
+            at: [0, 0, 0]
+            swatch: lilac
+          - {name: Hanger, type: tube, path: [[0, 0, -1], [0, 0, 3]], radius: 0.6, sides: 5, at: [0, 0, 0], swatch: gold}
+          - {name: Shoulders, type: box, size: [1.6, 13, 1.4], bevel: 0.4, at: [0, 0, -2.4], swatch: gold}
+          - name: Belt
+            type: turned
+            outline: [[4, -1], [4.48, -0.6], [4.48, 0.6], [4, 1]]
+            sides: 10
+            axis: z
+            at: [0, 0, -21.6]
+            swatch: lacquer
+      - name: Dress
+        type: group
+        at: [-20.7, -20.4, 88]
+        parts:
+          - name: Dress
+            type: turned
+            outline: [[0, -67], [7.4, -68], [5.92, -48.96], [3.108, -24.48], [4.588, -4], [4.07, -1], [0, 0]]
+            sides: 10
+            axis: z
+            at: [0, 0, 0]
+            swatch: sequin
+          - {name: Hanger, type: tube, path: [[0, 0, -1], [0, 0, 3]], radius: 0.6, sides: 5, at: [0, 0, 0], swatch: gold}
+          - {name: Shoulders, type: box, size: [1.6, 13, 1.4], bevel: 0.4, at: [0, 0, -2.4], swatch: gold}
+      - name: Dress
+        type: group
+        at: [-10.4, -22, 88]
+        parts:
+          - name: Dress
+            type: turned
+            outline: [[0, -53], [7.4, -54], [5.92, -38.88], [3.108, -19.44], [4.588, -4], [4.07, -1], [0, 0]]
+            sides: 10
+            axis: z
+            at: [0, 0, 0]
+            swatch: velvet
+          - {name: Hanger, type: tube, path: [[0, 0, -1], [0, 0, 3]], radius: 0.6, sides: 5, at: [0, 0, 0], swatch: gold}
+          - {name: Shoulders, type: box, size: [1.6, 13, 1.4], bevel: 0.4, at: [0, 0, -2.4], swatch: gold}
+          - name: Belt
+            type: turned
+            outline: [[3.7, -1], [4.144, -0.6], [4.144, 0.6], [3.7, 1]]
+            sides: 10
+            axis: z
+            at: [0, 0, -19.44]
+            swatch: black satin
+      - name: Dress
+        type: group
+        at: [-0.1, -20.4, 88]
+        parts:
+          - name: Dress
+            type: turned
+            outline: [[0, -69], [8.6, -70], [6.88, -50.4], [3.612, -25.2], [5.332, -4], [4.73, -1], [0, 0]]
+            sides: 10
+            axis: z
+            at: [0, 0, 0]
+            swatch: satin
+          - {name: Hanger, type: tube, path: [[0, 0, -1], [0, 0, 3]], radius: 0.6, sides: 5, at: [0, 0, 0], swatch: gold}
+          - {name: Shoulders, type: box, size: [1.6, 13, 1.4], bevel: 0.4, at: [0, 0, -2.4], swatch: gold}
+          - name: Belt
+            type: turned
+            outline: [[4.3, -1], [4.816, -0.6], [4.816, 0.6], [4.3, 1]]
+            sides: 10
+            axis: z
+            at: [0, 0, -25.2]
+            swatch: gold
+      - name: Dress
+        type: group
+        at: [10.2, -22, 88]
+        parts:
+          - name: Dress
+            type: turned
+            outline: [[0, -56], [7.8, -57], [6.24, -41.04], [3.276, -20.52], [4.836, -4], [4.29, -1], [0, 0]]
+            sides: 10
+            axis: z
+            at: [0, 0, 0]
+            swatch: white fluff
+          - {name: Hanger, type: tube, path: [[0, 0, -1], [0, 0, 3]], radius: 0.6, sides: 5, at: [0, 0, 0], swatch: gold}
+          - {name: Shoulders, type: box, size: [1.6, 13, 1.4], bevel: 0.4, at: [0, 0, -2.4], swatch: gold}
+      - name: Dress
+        type: group
+        at: [20.5, -20.4, 88]
+        parts:
+          - name: Dress
+            type: turned
+            outline: [[0, -65], [7, -66], [5.6, -47.52], [2.94, -23.76], [4.34, -4], [3.85, -1], [0, 0]]
+            sides: 10
+            axis: z
+            at: [0, 0, 0]
+            swatch: black satin
+          - {name: Hanger, type: tube, path: [[0, 0, -1], [0, 0, 3]], radius: 0.6, sides: 5, at: [0, 0, 0], swatch: gold}
+          - {name: Shoulders, type: box, size: [1.6, 13, 1.4], bevel: 0.4, at: [0, 0, -2.4], swatch: gold}
+          - name: Belt
+            type: turned
+            outline: [[3.5, -1], [3.92, -0.6], [3.92, 0.6], [3.5, 1]]
+            sides: 10
+            axis: z
+            at: [0, 0, -23.76]
+            swatch: velvet
+      - name: Dress
+        type: group
+        at: [30.8, -22, 88]
+        parts:
+          - name: Dress
+            type: turned
+            outline: [[0, -57], [7.6, -58], [6.08, -41.76], [3.192, -20.88], [4.712, -4], [4.18, -1], [0, 0]]
+            sides: 10
+            axis: z
+            at: [0, 0, 0]
+            swatch: mint
+          - {name: Hanger, type: tube, path: [[0, 0, -1], [0, 0, 3]], radius: 0.6, sides: 5, at: [0, 0, 0], swatch: gold}
+          - {name: Shoulders, type: box, size: [1.6, 13, 1.4], bevel: 0.4, at: [0, 0, -2.4], swatch: gold}
+      - name: Heels
+        type: group
+        at: [-22.3, -6, 10.4]
+        repeat: [{row: [2, [4.6, 0, 0]]}]
+        parts:
+          - name: Sole
+            type: cut
+            outline: [[6, 0], [3, 0], [-1, 2.6], [-5, 4.4], [-5, 5.6], [-1, 4.6], [4, 2], [6.4, 1.6]]
+            thick: 2.8
+            axis: x
+            at: [0, 0, 0]
+            swatch: satin
+          - {name: Heel, type: box, size: [1, 1, 4.6], bevel: 0.2, at: [0, -4.6, 0], swatch: gold}
+          - name: Strap
+            type: turned
+            outline: [[1.9, -2], [2.2, 0], [1.9, 2]]
+            sides: 8
+            axis: y
+            at: [0, 3, 2]
+            swatch: satin
+      - name: Heels
+        type: group
+        at: [-8.9, -6, 10.4]
+        repeat: [{row: [2, [4.6, 0, 0]]}]
+        parts:
+          - name: Sole
+            type: cut
+            outline: [[6, 0], [3, 0], [-1, 2.6], [-5, 4.4], [-5, 5.6], [-1, 4.6], [4, 2], [6.4, 1.6]]
+            thick: 2.8
+            axis: x
+            at: [0, 0, 0]
+            swatch: lemon
+          - {name: Heel, type: box, size: [1, 1, 4.6], bevel: 0.2, at: [0, -4.6, 0], swatch: gold}
+          - name: Strap
+            type: turned
+            outline: [[1.9, -2], [2.2, 0], [1.9, 2]]
+            sides: 8
+            axis: y
+            at: [0, 3, 2]
+            swatch: lemon
+      - name: Heels
+        type: group
+        at: [4.5, -6, 10.4]
+        repeat: [{row: [2, [4.6, 0, 0]]}]
+        parts:
+          - name: Sole
+            type: cut
+            outline: [[6, 0], [3, 0], [-1, 2.6], [-5, 4.4], [-5, 5.6], [-1, 4.6], [4, 2], [6.4, 1.6]]
+            thick: 2.8
+            axis: x
+            at: [0, 0, 0]
+            swatch: velvet
+          - {name: Heel, type: box, size: [1, 1, 4.6], bevel: 0.2, at: [0, -4.6, 0], swatch: gold}
+          - name: Strap
+            type: turned
+            outline: [[1.9, -2], [2.2, 0], [1.9, 2]]
+            sides: 8
+            axis: y
+            at: [0, 3, 2]
+            swatch: velvet
+      - name: Heels
+        type: group
+        at: [17.9, -6, 10.4]
+        repeat: [{row: [2, [4.6, 0, 0]]}]
+        parts:
+          - name: Sole
+            type: cut
+            outline: [[6, 0], [3, 0], [-1, 2.6], [-5, 4.4], [-5, 5.6], [-1, 4.6], [4, 2], [6.4, 1.6]]
+            thick: 2.8
+            axis: x
+            at: [0, 0, 0]
+            swatch: black satin
+          - {name: Heel, type: box, size: [1, 1, 4.6], bevel: 0.2, at: [0, -4.6, 0], swatch: gold}
+          - name: Strap
+            type: turned
+            outline: [[1.9, -2], [2.2, 0], [1.9, 2]]
+            sides: 8
+            axis: y
+            at: [0, 3, 2]
+            swatch: black satin
+      - name: Hat box
+        type: group
+        at: [-17, -19, 97]
+        parts:
+          - {name: Box, type: turned, outline: [[10, 0], [10, 9]], sides: 18, axis: z, at: [0, 0, 0], swatch: velvet}
+          - name: Lid
+            type: turned
+            outline: [[9, 0], [10.7, 0], [10.7, 3], [10, 3.6], [0, 3.6]]
+            sides: 18
+            axis: z
+            at: [0, 0, 8]
+            swatch: lacquer
+          - {name: Ribbon, type: box, size: [2.4, 21.6, 0.8], bevel: 0.2, at: [0, 0, 11.4], swatch: velvet}
+          - name: Bow
+            type: turned
+            outline: [[0, -2], [1.41, -1.41], [2, 0], [1.41, 1.41], [0, 2]]
+            sides: 8
+            axis: z
+            at: [2.2, 0, 13]
+            swatch: velvet
+            repeat: [{mirror: x}]
+      - name: Bag
+        type: group
+        at: [6, -14, 97]
+        parts:
+          - {name: Body, type: box, size: [18, 7, 9], bevel: 1.6, at: [0, 0, 0], swatch: leopard}
+          - {name: Flap, type: box, size: [17.28, 1, 4.5], bevel: 0.5, at: [0, 3.6, 4.14], swatch: leopard}
+          - {name: Clasp, type: box, size: [2.4, 1.2, 2.4], bevel: 0.4, at: [0, 4.2, 3.6], swatch: gold}
+          - name: Handle
+            type: tube
+            path: [[-5.76, 0, 8], [-4.68, 0, 15], [4.68, 0, 15], [5.76, 0, 8]]
+            radius: 0.7
+            bend: 4
+            sides: 6
+            at: [0, 0, 0]
+            swatch: gold
+      - name: Hat box
+        type: group
+        at: [25, -20, 97]
+        parts:
+          - {name: Box, type: turned, outline: [[8, 0], [8, 8]], sides: 18, axis: z, at: [0, 0, 0], swatch: lilac}
+          - name: Lid
+            type: turned
+            outline: [[7.2, 0], [8.7, 0], [8.7, 3], [8, 3.6], [0, 3.6]]
+            sides: 18
+            axis: z
+            at: [0, 0, 7]
+            swatch: lacquer
+          - {name: Ribbon, type: box, size: [2.4, 17.6, 0.8], bevel: 0.2, at: [0, 0, 10.4], swatch: velvet}
+          - name: Bow
+            type: turned
+            outline: [[0, -2], [1.41, -1.41], [2, 0], [1.41, 1.41], [0, 2]]
+            sides: 8
+            axis: z
+            at: [2.2, 0, 12]
+            swatch: velvet
+            repeat: [{mirror: x}]
+      - name: "Door, open"
+        type: group
+        at: [32.4, 1.8, 10.4]
+        rotate: [0, 0, -112]
+        parts:
+          - {name: Door, type: box, size: [31.5, 2.4, 98], bevel: 0.6, at: [-16, 0, 0], swatch: lacquer}
+          - {name: Panel line, type: box, size: [26, 3, 35.28], bevel: 0.3, at: [-16, 0, 5], swatch: gold}
+          - {name: Panel, type: box, size: [23.6, 3.8, 32.88], bevel: 0.5, at: [-16, 0, 6.2], swatch: blush}
+          - name: Panel heart
+            type: cut
+            outline:
+              - [2.21, 0]
+              - [3.02, 0.21]
+              - [4.6, 1.44]
+              - [5.26, 3.75]
+              - [4.15, 6.09]
+              - [1.77, 7.08]
+              - [-0.84, 6.09]
+              - [-3.18, 3.75]
+              - [-5.25, 1.44]
+              - [-6.88, 0.21]
+              - [-7.52, 0]
+              - [-6.88, -0.21]
+              - [-5.25, -1.44]
+              - [-3.18, -3.75]
+              - [-0.84, -6.09]
+              - [1.77, -7.08]
+              - [4.15, -6.09]
+              - [5.26, -3.75]
+              - [4.6, -1.44]
+              - [3.02, -0.21]
+            thick: 5
+            axis: y
+            at: [-16, 0, 22.64]
+            swatch: velvet
+          - {name: Panel line, type: box, size: [26, 3, 47.72], bevel: 0.3, at: [-16, 0, 45.28], swatch: gold}
+          - {name: Panel, type: box, size: [23.6, 3.8, 45.32], bevel: 0.5, at: [-16, 0, 46.48], swatch: blush}
+          - name: Panel heart
+            type: cut
+            outline:
+              - [2.21, 0]
+              - [3.02, 0.21]
+              - [4.6, 1.44]
+              - [5.26, 3.75]
+              - [4.15, 6.09]
+              - [1.77, 7.08]
+              - [-0.84, 6.09]
+              - [-3.18, 3.75]
+              - [-5.25, 1.44]
+              - [-6.88, 0.21]
+              - [-7.52, 0]
+              - [-6.88, -0.21]
+              - [-5.25, -1.44]
+              - [-3.18, -3.75]
+              - [-0.84, -6.09]
+              - [1.77, -7.08]
+              - [4.15, -6.09]
+              - [5.26, -3.75]
+              - [4.6, -1.44]
+              - [3.02, -0.21]
+            thick: 5
+            axis: y
+            at: [-16, 0, 69.14]
+            swatch: velvet
+          - name: Handle
+            type: cut
+            outline:
+              - [0.88, 0]
+              - [1.47, 0.23]
+              - [2.09, 1.34]
+              - [1.4, 2.59]
+              - [-0.05, 2.59]
+              - [-1.38, 1.34]
+              - [-2.48, 0.23]
+              - [-2.97, 0]
+              - [-2.48, -0.23]
+              - [-1.38, -1.34]
+              - [-0.05, -2.59]
+              - [1.4, -2.59]
+              - [2.09, -1.34]
+              - [1.47, -0.23]
+            thick: 2.4
+            axis: y
+            at: [-29, 2.2, 40.28]
+            swatch: gold
+          - {name: Mirror frame, type: box, size: [27, 2, 90], bevel: 0.4, at: [-16, -1.6, 4], swatch: gold}
+          - name: Mirror
+            type: box
+            size: [24, 2, 87]
+            bevel: 0
+            at: [-16, -1.9, 5.5]
+            swatch: mirror
+            scale: 1.4
+            shift: [32, 32]
+      - name: "Door, open"
+        type: group
+        at: [-32.4, 1.8, 10.4]
+        rotate: [0, 0, 112]
+        parts:
+          - {name: Door, type: box, size: [31.5, 2.4, 98], bevel: 0.6, at: [16, 0, 0], swatch: lacquer}
+          - {name: Panel line, type: box, size: [26, 3, 35.28], bevel: 0.3, at: [16, 0, 5], swatch: gold}
+          - {name: Panel, type: box, size: [23.6, 3.8, 32.88], bevel: 0.5, at: [16, 0, 6.2], swatch: blush}
+          - name: Panel heart
+            type: cut
+            outline:
+              - [2.21, 0]
+              - [3.02, 0.21]
+              - [4.6, 1.44]
+              - [5.26, 3.75]
+              - [4.15, 6.09]
+              - [1.77, 7.08]
+              - [-0.84, 6.09]
+              - [-3.18, 3.75]
+              - [-5.25, 1.44]
+              - [-6.88, 0.21]
+              - [-7.52, 0]
+              - [-6.88, -0.21]
+              - [-5.25, -1.44]
+              - [-3.18, -3.75]
+              - [-0.84, -6.09]
+              - [1.77, -7.08]
+              - [4.15, -6.09]
+              - [5.26, -3.75]
+              - [4.6, -1.44]
+              - [3.02, -0.21]
+            thick: 5
+            axis: y
+            at: [16, 0, 22.64]
+            swatch: velvet
+          - {name: Panel line, type: box, size: [26, 3, 47.72], bevel: 0.3, at: [16, 0, 45.28], swatch: gold}
+          - {name: Panel, type: box, size: [23.6, 3.8, 45.32], bevel: 0.5, at: [16, 0, 46.48], swatch: blush}
+          - name: Panel heart
+            type: cut
+            outline:
+              - [2.21, 0]
+              - [3.02, 0.21]
+              - [4.6, 1.44]
+              - [5.26, 3.75]
+              - [4.15, 6.09]
+              - [1.77, 7.08]
+              - [-0.84, 6.09]
+              - [-3.18, 3.75]
+              - [-5.25, 1.44]
+              - [-6.88, 0.21]
+              - [-7.52, 0]
+              - [-6.88, -0.21]
+              - [-5.25, -1.44]
+              - [-3.18, -3.75]
+              - [-0.84, -6.09]
+              - [1.77, -7.08]
+              - [4.15, -6.09]
+              - [5.26, -3.75]
+              - [4.6, -1.44]
+              - [3.02, -0.21]
+            thick: 5
+            axis: y
+            at: [16, 0, 69.14]
+            swatch: velvet
+          - name: Handle
+            type: cut
+            outline:
+              - [0.88, 0]
+              - [1.47, 0.23]
+              - [2.09, 1.34]
+              - [1.4, 2.59]
+              - [-0.05, 2.59]
+              - [-1.38, 1.34]
+              - [-2.48, 0.23]
+              - [-2.97, 0]
+              - [-2.48, -0.23]
+              - [-1.38, -1.34]
+              - [-0.05, -2.59]
+              - [1.4, -2.59]
+              - [2.09, -1.34]
+              - [1.47, -0.23]
+            thick: 2.4
+            axis: y
+            at: [29, 2.2, 40.28]
+            swatch: gold
+          - {name: Mirror frame, type: box, size: [27, 2, 90], bevel: 0.4, at: [16, -1.6, 4], swatch: gold}
+          - name: Mirror
+            type: box
+            size: [24, 2, 87]
+            bevel: 0
+            at: [16, -1.9, 5.5]
+            swatch: mirror
+            scale: 1.4
+            shift: [32, 32]
+  - name: Hat box
+    type: group
+    at: [2, 2, 121.6]
+    parts:
+      - {name: Box, type: turned, outline: [[16, 0], [16, 16]], sides: 18, axis: z, at: [0, 0, 0], swatch: velvet}
+      - name: Lid
+        type: turned
+        outline: [[14.4, 0], [16.7, 0], [16.7, 3], [16, 3.6], [0, 3.6]]
+        sides: 18
+        axis: z
+        at: [0, 0, 15]
+        swatch: lacquer
+      - {name: Ribbon, type: box, size: [2.4, 33.6, 0.8], bevel: 0.2, at: [0, 0, 18.4], swatch: velvet}
+      - name: Bow
+        type: turned
+        outline: [[0, -2], [1.41, -1.41], [2, 0], [1.41, 1.41], [0, 2]]
+        sides: 8
+        axis: z
+        at: [2.2, 0, 20]
+        swatch: velvet
+        repeat: [{mirror: x}]
+  - name: Hat box
+    type: group
+    at: [-16, 28, 121.6]
+    parts:
+      - {name: Box, type: turned, outline: [[11, 0], [11, 12]], sides: 18, axis: z, at: [0, 0, 0], swatch: lacquer}
+      - name: Lid
+        type: turned
+        outline: [[9.9, 0], [11.7, 0], [11.7, 3], [11, 3.6], [0, 3.6]]
+        sides: 18
+        axis: z
+        at: [0, 0, 11]
+        swatch: satin
+      - {name: Ribbon, type: box, size: [2.4, 23.6, 0.8], bevel: 0.2, at: [0, 0, 14.4], swatch: velvet}
+      - name: Bow
+        type: turned
+        outline: [[0, -2], [1.41, -1.41], [2, 0], [1.41, 1.41], [0, 2]]
+        sides: 8
+        axis: z
+        at: [2.2, 0, 16]
+        swatch: velvet
+        repeat: [{mirror: x}]

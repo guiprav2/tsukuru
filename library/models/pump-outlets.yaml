@@ -1,0 +1,22 @@
+name: Pump outlets
+size: [36, 26, 12]
+parts:
+  - name: Outlets
+    type: group
+    at: [-23, -7, 7]
+    repeat: [{row: [2, [0, 14, 0]]}]
+    parts:
+      - {type: tube, swatch: iron, radius: 4.8, sides: 14, path: [[0, 0, 0], [34, 0, 0]]}
+      - type: turned
+        axis: x
+        swatch: iron
+        sides: 14
+        at: [31, 0, 0]
+        outline: [[4.8, 0], [6.3, 0.4], [6.3, 5.6], [5.8, 6], [4.6, 6], [4.6, 3.2]]
+      - type: turned
+        axis: x
+        swatch: iron
+        sides: 14
+        at: [9, 0, 0]
+        outline: [[4.8, 0], [6, 0.4], [6, 4.6], [4.8, 5]]
+      - {type: turned, axis: x, swatch: dark, sides: 14, at: [34.3, 0, 0], outline: [[4.9, 0], [0, 0.1]]}

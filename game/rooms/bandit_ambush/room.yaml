@@ -1,0 +1,277 @@
+format: tsukuru-room
+version: 2
+name: Forest - Bandit Ambush
+cols: 32
+rows: 24
+tile: 32
+layers:
+  - {id: 1, name: Trees, visible: true, autotile: false, rects: [{x: 0, y: 0, w: 1024, h: 768, color: green-900}]}
+  - id: 2
+    name: Grass
+    visible: true
+    autotile: true
+    rects:
+      - {x: 410, y: 110, w: 390, h: 70, color: green-400}
+      - {x: 400, y: 180, w: 440, h: 30, color: green-400}
+      - {x: 412, y: 210, w: 612, h: 25, color: green-400}
+      - {x: 405, y: 235, w: 619, h: 55, color: green-400}
+      - {x: 400, y: 290, w: 500, h: 20, color: green-400}
+      - {x: 90, y: 310, w: 790, h: 50, color: green-400}
+      - {x: 60, y: 360, w: 790, h: 80, color: green-400}
+      - {x: 0, y: 440, w: 810, h: 30, color: green-400}
+      - {x: 0, y: 470, w: 800, h: 20, color: green-400}
+      - {x: 0, y: 490, w: 770, h: 18, color: green-400}
+      - {x: 0, y: 508, w: 750, h: 12, color: green-400}
+      - {x: 0, y: 520, w: 590, h: 10, color: green-400}
+      - {x: 0, y: 530, w: 565, h: 25, color: green-400}
+      - {x: 68, y: 555, w: 477, h: 45, color: green-400}
+      - {x: 100, y: 600, w: 440, h: 40, color: green-400}
+  - id: 3
+    name: Road
+    visible: true
+    autotile: true
+    rects:
+      - {x: 0, y: 475, w: 195, h: 62, color: amber-200}
+      - {x: 195, y: 440, w: 165, h: 62, color: amber-200}
+      - {x: 360, y: 375, w: 130, h: 62, color: amber-200}
+      - {x: 490, y: 322, w: 155, h: 56, color: amber-200}
+      - {x: 645, y: 258, w: 180, h: 60, color: amber-200}
+      - {x: 825, y: 225, w: 199, h: 62, color: amber-200}
+  - id: 4
+    name: Side trail
+    visible: true
+    autotile: true
+    rects:
+      - {x: 345, y: 545, w: 150, h: 16, color: stone-400}
+      - {x: 495, y: 520, w: 90, h: 16, color: stone-400}
+      - {x: 585, y: 492, w: 150, h: 16, color: stone-400}
+  - id: 5
+    name: Tall grass
+    visible: true
+    autotile: true
+    rects: [{x: 90, y: 315, w: 150, h: 95, color: lime-400}, {x: 370, y: 570, w: 170, h: 75, color: lime-400}]
+  - {id: 6, name: Things, visible: true, autotile: false, rects: [{x: 556, y: 224, w: 58, h: 30, color: rose-500}]}
+  - id: 9
+    name: Flat things
+    visible: true
+    autotile: false
+    rects:
+      - x: 480
+        y: 176
+        w: 200
+        h: 110
+        color: rose-500
+        states: [{name: Burning, image: 5, solid: 0, frames: [6, 7, 8], fps: 8}, {name: Out, image: 4, solid: 0}]
+        state: 0
+        name: Campfire
+        onaction: game/actions/campfire.js
+  - id: 10
+    name: Objects
+    visible: true
+    autotile: false
+    rects:
+      - {x: 395, y: 100, w: 149, h: 96, color: red-700, states: [{name: Tent, image: 2, solid: 50}], state: 0}
+      - {x: 544, y: 100, w: 149, h: 96, color: red-700, states: [{name: Tent, image: 2, solid: 50}], state: 0}
+      - {x: 697, y: 117, w: 90, h: 72, color: teal-600, states: [{name: Crates, image: 2, solid: 44}], state: 0}
+      - x: 259
+        y: 320
+        w: 51
+        h: 105
+        color: yellow-200
+        states: [{name: Lantern, image: 2, solid: 12}]
+        state: 0
+        name: Lantern
+        onaction: game/actions/loot.js
+        params: {what: lantern}
+      - {x: 491, y: 427, w: 89, h: 66, color: stone-500, states: [{name: Boulder, image: 2, solid: 34}], state: 0}
+      - x: 73
+        y: 551
+        w: 115
+        h: 73
+        color: amber-800
+        states: [{name: Stump, image: 2, solid: 36}]
+        state: 0
+        name: Stump
+        onaction: game/actions/loot.js
+        params: {what: stump}
+      - {x: 225, y: 555, w: 120, h: 44, color: amber-700, states: [{name: Log, image: 2, solid: 26}], state: 0}
+      - x: 284
+        y: 599
+        w: 40
+        h: 26
+        color: orange-600
+        states: [{name: There, image: 2, solid: 10}, {name: Taken, image: null, solid: 0}]
+        state: 0
+        name: Satchel
+        onaction: game/actions/loot.js
+        params: {what: log_satchel}
+        when: "!log_satchel"
+      - x: 853
+        y: 149
+        w: 100
+        h: 34
+        color: orange-700
+        states: [{name: Blocking, image: 3, solid: null}, {name: Cleared, image: null, solid: 0}]
+        state: 0
+        name: Fallen tree
+        onaction: game/actions/fallen_tree.js
+        when: "!tree_cleared"
+      - x: 844
+        y: 183
+        w: 133
+        h: 34
+        color: orange-700
+        states: [{name: Blocking, image: 3, solid: null}, {name: Cleared, image: null, solid: 0}]
+        state: 0
+        name: Fallen tree
+        onaction: game/actions/fallen_tree.js
+        when: "!tree_cleared"
+      - x: 827
+        y: 217
+        w: 146
+        h: 34
+        color: orange-700
+        states: [{name: Blocking, image: 3, solid: null}, {name: Cleared, image: null, solid: 0}]
+        state: 0
+        name: Fallen tree
+        onaction: game/actions/fallen_tree.js
+        when: "!tree_cleared"
+      - x: 802
+        y: 251
+        w: 107
+        h: 34
+        color: orange-700
+        states: [{name: Blocking, image: 3, solid: null}, {name: Cleared, image: null, solid: 0}]
+        state: 0
+        name: Fallen tree
+        onaction: game/actions/fallen_tree.js
+        when: "!tree_cleared"
+      - x: 780
+        y: 285
+        w: 107
+        h: 34
+        color: orange-700
+        states: [{name: Blocking, image: 3, solid: null}, {name: Cleared, image: null, solid: 0}]
+        state: 0
+        name: Fallen tree
+        onaction: game/actions/fallen_tree.js
+        when: "!tree_cleared"
+      - x: 760
+        y: 319
+        w: 112
+        h: 34
+        color: orange-700
+        states: [{name: Blocking, image: 3, solid: null}, {name: Cleared, image: null, solid: 0}]
+        state: 0
+        name: Fallen tree
+        onaction: game/actions/fallen_tree.js
+        when: "!tree_cleared"
+      - x: 739
+        y: 353
+        w: 112
+        h: 34
+        color: orange-700
+        states: [{name: Blocking, image: 3, solid: null}, {name: Cleared, image: null, solid: 0}]
+        state: 0
+        name: Fallen tree
+        onaction: game/actions/fallen_tree.js
+        when: "!tree_cleared"
+      - x: 716
+        y: 387
+        w: 118
+        h: 34
+        color: orange-700
+        states: [{name: Blocking, image: 3, solid: null}, {name: Cleared, image: null, solid: 0}]
+        state: 0
+        name: Fallen tree
+        onaction: game/actions/fallen_tree.js
+        when: "!tree_cleared"
+      - x: 695
+        y: 421
+        w: 120
+        h: 68
+        color: orange-700
+        states: [{name: Blocking, image: 3, solid: null}, {name: Cleared, image: null, solid: 0}]
+        state: 0
+        name: Fallen tree
+        onaction: game/actions/fallen_tree.js
+        when: "!tree_cleared"
+  - id: 8
+    name: Free ground beside trunks
+    visible: true
+    autotile: false
+    rects:
+      - {x: 284, y: 413, w: 26, h: 12, color: green-400}
+      - {x: 73, y: 588, w: 15, h: 36, color: green-400}
+      - {x: 172, y: 588, w: 16, h: 36, color: green-400}
+  - id: 11
+    name: Actions
+    visible: false
+    autotile: false
+    rects:
+      - x: 80
+        y: 310
+        w: 180
+        h: 100
+        color: sky-400
+        name: Tall grass
+        onaction: game/actions/loot.js
+        onlook: game/actions/loot.js
+        params: {what: grass}
+      - x: 370
+        y: 560
+        w: 190
+        h: 90
+        color: sky-400
+        name: Tall grass 2
+        onaction: game/actions/loot.js
+        onlook: game/actions/loot.js
+        params: {what: grass_2}
+      - {x: 400, y: 330, w: 60, h: 170, color: sky-400, ontouch: game/actions/bandits.js, when: "!bandits_gone"}
+      - {x: 400, y: 500, w: 60, h: 120, color: sky-400, ontouch: game/actions/bandits.js, when: "!bandits_gone"}
+      - x: 1008
+        y: 180
+        w: 16
+        h: 140
+        color: sky-400
+        ontouch: core/actions/go.js
+        params: {to: cobweb, at: [40, 516], dir: right}
+      - x: 0
+        y: 420
+        w: 14
+        h: 150
+        color: sky-400
+        ontouch: core/actions/go.js
+        params: {to: caravan_wreck, at: [980, 290], dir: left}
+layer: 7
+solid: [green-900, stone-500, amber-800, yellow-200, amber-700, orange-600, red-700, rose-500, teal-600, orange-700]
+sprites:
+  - {id: 1, sheet: hero, x: 40, y: 508, dir: right, height: 88, above: 1, name: hero}
+  - {id: 2, above: 1, name: bandit, sheet: bandit, height: 90, x: 600, y: 330, dir: left, when: "!bandits_gone"}
+  - id: 3
+    above: 1
+    name: bandit_2
+    sheet: bandit
+    height: 90
+    x: 690
+    y: 300
+    dir: left
+    when: "!bandits_gone"
+    filter: hue-rotate(150deg)
+images:
+  - {id: 1, name: Bandit Ambush, visible: true, file: images/bandit_ambush.png}
+  - {id: 2, name: Objects, visible: true, file: images/objects.png}
+  - {id: 3, name: Fallen tree, visible: true, file: images/fallen_tree.png}
+  - {id: 4, name: Fire out, visible: true, file: images/fire_out.png}
+  - {id: 5, name: Campfire 1, visible: true, file: images/campfire_1.png}
+  - {id: 6, name: Campfire 2, visible: true, file: images/campfire_2.png}
+  - {id: 7, name: Campfire 3, visible: true, file: images/campfire_3.png}
+  - {id: 8, name: Campfire 4, visible: true, file: images/campfire_4.png}
+effects:
+  - {kind: glow, x: 460, y: 150, w: 240, h: 150, color: "#ff9a3c", strength: 0.5, when: Burning}
+  - {kind: mist, x: 40, y: 50, w: 330, h: 130, color: "#7fa8e0", strength: 0.5}
+  - {kind: mist, x: 60, y: 400, w: 560, h: 110, color: "#7fa8e0", strength: 0.3}
+  - {kind: mist, x: 700, y: 560, w: 320, h: 130, color: "#7fa8e0", strength: 0.5}
+  - {kind: fireflies, x: 80, y: 300, w: 420, h: 280, color: "#d8ff7a", strength: 1}
+  - {kind: fireflies, x: 480, y: 440, w: 260, h: 190, color: "#d8ff7a", strength: 0.9}
+game: {title: Deeper in the Forest, music: forest}

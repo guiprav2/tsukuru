@@ -1,0 +1,175 @@
+name: Rocking horse
+size: [66, 24, 62]
+soft: 0.75
+parts:
+  - name: Rockers
+    type: tube
+    path: [[-30, 0, 10], [-20, 0, 6.11], [-10, 0, 3.78], [0, 0, 3], [10, 0, 3.78], [20, 0, 6.11], [30, 0, 10]]
+    radius: 2
+    bend: 0
+    sides: 8
+    at: [0, 8.6, 0]
+    swatch: gold
+    repeat: [{mirror: y}]
+  - {name: Bars, type: beam, from: [17, -8.6, 6.4], to: [17, 8.6, 6.4], size: [4, 2], bevel: 0.5, swatch: lacquer}
+  - {name: Bars, type: beam, from: [-17, -8.6, 6.4], to: [-17, 8.6, 6.4], size: [4, 2], bevel: 0.5, swatch: lacquer}
+  - name: Legs
+    type: beam
+    from: [17, 8, 7]
+    to: [11, 5, 26]
+    size: [4.4, 4.4]
+    bevel: 1
+    swatch: lacquer
+    repeat: [{mirror: y}]
+  - name: Legs
+    type: beam
+    from: [-17, 8, 7]
+    to: [-11, 5, 26]
+    size: [4.4, 4.4]
+    bevel: 1
+    swatch: lacquer
+    repeat: [{mirror: y}]
+  - name: Body
+    type: turned
+    outline:
+      - [0, -17.86]
+      - [3.6, -16.5]
+      - [6.65, -12.63]
+      - [8.68, -6.83]
+      - [9.4, 0]
+      - [8.68, 6.83]
+      - [6.65, 12.63]
+      - [3.6, 16.5]
+      - [0, 17.86]
+    sides: 16
+    axis: x
+    at: [0, 0, 31]
+    swatch: painted wood
+  - name: Neck
+    type: group
+    at: [11, 0, 34]
+    rotate: [0, 24, 0]
+    parts:
+      - name: Neck
+        type: turned
+        outline: [[7, 0], [5, 17], [0, 19]]
+        sides: 14
+        axis: z
+        at: [0, 0, 0]
+        swatch: painted wood
+  - name: Head
+    type: group
+    at: [22, 0, 53]
+    rotate: [0, 28, 0]
+    parts:
+      - name: Head
+        type: turned
+        outline:
+          - [0, -8.64]
+          - [2.34, -7.78]
+          - [4.22, -5.39]
+          - [5.26, -1.92]
+          - [5.26, 1.92]
+          - [4.22, 5.39]
+          - [2.34, 7.78]
+          - [0, 8.64]
+        sides: 14
+        axis: x
+        at: [0, 0, 0]
+        swatch: painted wood
+      - name: Muzzle
+        type: turned
+        outline: [[0, -4], [2, -3.46], [3.46, -2], [4, 0], [3.46, 2], [2, 3.46], [0, 4]]
+        sides: 12
+        axis: x
+        at: [6.6, 0, 0]
+        swatch: blush
+      - name: Eyes
+        type: turned
+        outline: [[0, -1.1], [0.78, -0.78], [1.1, 0], [0.78, 0.78], [0, 1.1]]
+        sides: 8
+        axis: z
+        at: [-1, 4.6, 1.6]
+        swatch: black satin
+        repeat: [{mirror: y}]
+  - name: Ears
+    type: turned
+    outline: [[1.8, 0], [0, 5]]
+    sides: 6
+    axis: z
+    at: [16.6, 2.8, 57]
+    swatch: lacquer
+    repeat: [{mirror: y}]
+  - name: Mane
+    type: turned
+    outline: [[0, -3.6], [1.8, -3.12], [3.12, -1.8], [3.6, 0], [3.12, 1.8], [1.8, 3.12], [0, 3.6]]
+    sides: 10
+    axis: z
+    at: [17, 0, 58]
+    swatch: velvet
+  - name: Mane
+    type: turned
+    outline: [[0, -4], [2, -3.46], [3.46, -2], [4, 0], [3.46, 2], [2, 3.46], [0, 4]]
+    sides: 10
+    axis: z
+    at: [12.6, 0, 53]
+    swatch: satin
+  - name: Mane
+    type: turned
+    outline: [[0, -4.2], [2.1, -3.64], [3.64, -2.1], [4.2, 0], [3.64, 2.1], [2.1, 3.64], [0, 4.2]]
+    sides: 10
+    axis: z
+    at: [9.4, 0, 47]
+    swatch: velvet
+  - name: Mane
+    type: turned
+    outline: [[0, -4.2], [2.1, -3.64], [3.64, -2.1], [4.2, 0], [3.64, 2.1], [2.1, 3.64], [0, 4.2]]
+    sides: 10
+    axis: z
+    at: [7, 0, 41.6]
+    swatch: satin
+  - name: Forelock
+    type: turned
+    outline: [[0, -2.8], [1.65, -2.27], [2.66, -0.87], [2.66, 0.87], [1.65, 2.27], [0, 2.8]]
+    sides: 8
+    axis: z
+    at: [20.6, 0, 58.6]
+    swatch: satin
+  - name: Tail
+    type: tube
+    path: [[-16, 0, 35], [-25, 0, 36], [-28, 0, 22]]
+    radius: 3
+    bend: 7
+    sides: 10
+    at: [0, 0, 0]
+    swatch: velvet
+  - name: Tail end
+    type: turned
+    outline: [[0, -5.32], [1.9, -4.61], [3.29, -2.66], [3.8, 0], [3.29, 2.66], [1.9, 4.61], [0, 5.32]]
+    sides: 10
+    axis: z
+    at: [-28, 0, 20]
+    swatch: satin
+  - name: Saddle
+    type: turned
+    outline: [[9.7, -6], [10.6, -5], [10.6, 5], [9.7, 6]]
+    sides: 18
+    axis: x
+    at: [0, 0, 31.4]
+    swatch: velvet
+  - {name: Seat, type: box, size: [13, 10, 4], bevel: 1.8, at: [0, 0, 39.4], swatch: velvet}
+  - name: Handles
+    type: turned
+    outline: [[1.3, -10], [1.3, 10], [0, 10.6]]
+    sides: 8
+    axis: y
+    at: [14.6, 0, 46]
+    swatch: gold
+  - name: Rein
+    type: tube
+    path: [[25, 5.4, 50], [14, 7.4, 43], [14, -7.4, 43], [25, -5.4, 50]]
+    radius: 0.8
+    bend: 6
+    sides: 6
+    at: [0, 0, 0]
+    swatch: velvet

@@ -1,7 +1,7 @@
 // Flying a jet over a zone (helpers/zone.js), seen from behind, with the controls of Ace Combat 2's novice setting: left and right bank
 // and turn at once, and the wings level by themselves. Up on the stick puts the nose down, and down pulls it up. No page or
 // graphics here, so a game can use the same.
-import { CEILING, facingOf, wrap } from './zone.js';
+import { CEILING, JET, facingOf, wrap } from './zone.js';
 
 export let METER = 14; // px, by the jet's own size
 export let CRUISE = 250, FASTEST = 450; // km/h
@@ -54,9 +54,9 @@ export function fly(f, stick, dt, ground) {
 export let cameraOf = ({ x, y, z, view }) => ({ x, y, z, yaw: view.yaw, pitch: view.pitch, roll: view.roll });
 
 // The jet, as ZoneView's `extra`: ahead of the camera, on the side that it turns to
-export function jetOf(f) {
+export function jetOf(f, model = JET) {
   let { ahead, right, up } = facingOf(f.view), aside = clamp(turned(f.yaw - f.view.yaw), -30, 30) * 2.2, over = clamp(f.pitch - f.view.pitch, -20, 20) * 1.6 - UNDER, at = [f.x, f.y, f.z].map((n, i) => n + ahead[i] * f.gap + right[i] * aside + up[i] * over);
-  return { id: -2, model: 'mig-31', state: 'Flying', x: at[0], y: at[1], z: at[2], turn: 0, way: { yaw: f.yaw, pitch: f.pitch, roll: f.roll }, pivot: PIVOT, pose: { Exhaust: f.exhaust } };
+  return { id: -2, model, state: 'Flying', x: at[0], y: at[1], z: at[2], turn: 0, way: { yaw: f.yaw, pitch: f.pitch, roll: f.roll }, pivot: PIVOT, pose: { Exhaust: f.exhaust } };
 }
 
 // Three rows of four numbers, as placeOf in helpers/turrets.js, for something that's turned any way. Its front, y+, goes ahead, and

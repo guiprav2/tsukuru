@@ -41,7 +41,7 @@ export async function preload(configPath, onProgress = () => {}) {
     for (let x of fonts(value)) addFont(x);
     if (path === configPath) {
       let root = value.root || 'game';
-      for (let id of value.rooms || []) add(`${root}/rooms/${id}/room.json`, true);
+      for (let id of value.rooms || []) add(`${root}/rooms/${id}/room.yaml`, true);
       for (let name of value.data || []) add(`${root}/${name}.yaml`, true);
       if (value.audio) audio = value.audio;
       if (value.hero?.sheet) add(`media/char/${value.hero.sheet}.png`);
@@ -50,8 +50,8 @@ export async function preload(configPath, onProgress = () => {}) {
       for (let [kind, folder] of [['sfx', 'sfx'], ['music', 'bgm']]) for (let [name, x] of Object.entries(value[kind] || {})) add(`media/${folder}/${x?.file || name}.ogg`);
     }
     if (/(^|\/)characters\.yaml$/.test(path)) for (let x of Object.values(value)) if (x.sheet) add(`media/char/${x.sheet}.png`);
-    if (path.endsWith('/room.json')) {
-      for (let x of (value.images || []).filter(i => !i.side)) add(path.replace('room.json', x.file));
+    if (path.endsWith('/room.yaml')) {
+      for (let x of (value.images || []).filter(i => !i.side)) add(path.replace('room.yaml', x.file));
       for (let x of value.sprites || []) add(`media/char/${x.sheet}.png`);
     }
     for (let x of strings(value)) add(x);

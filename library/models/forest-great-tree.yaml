@@ -1,0 +1,248 @@
+name: Great tree
+size: [540, 540, 1150]
+outline: 0
+soft: 0.5
+parts:
+  - name: Trunk
+    type: group
+    at: [0, 0, 0]
+    parts:
+      - name: Bark
+        type: turned
+        outline: [[0, -20], [193.8, -20], [165, 14], [140, 46], [127.5, 110], [120, 575], [112.5, 1150], [0, 1150]]
+        sides: 18
+        uneven: 0.07
+        swatch: forest/bark
+        scale: 12.9
+      - name: Root
+        type: tube
+        path: [[75, 0, 137.5], [156.3, 0, 52.5], [212.5, 14, 17.5], [262.5, 0, -14]]
+        radius: 38.8
+        bend: 37.5
+        sides: 8
+        taper: 0.3
+        rotate: [0, 0, 0]
+        swatch: forest/bark
+        scale: 3
+      - name: Root
+        type: tube
+        path: [[75, 0, 137.5], [156.3, 0, 52.5], [212.5, 14, 17.5], [312.5, 0, -14]]
+        radius: 38.8
+        bend: 37.5
+        sides: 8
+        taper: 0.3
+        rotate: [0, 0, 57]
+        swatch: forest/bark
+        scale: 3
+      - name: Root
+        type: tube
+        path: [[75, 0, 137.5], [156.3, 0, 52.5], [212.5, 14, 17.5], [362.5, 0, -14]]
+        radius: 38.8
+        bend: 37.5
+        sides: 8
+        taper: 0.3
+        rotate: [0, 0, 80]
+        swatch: forest/bark
+        scale: 3
+      - name: Root
+        type: tube
+        path: [[75, 0, 137.5], [156.3, 0, 52.5], [212.5, 14, 17.5], [262.5, 0, -14]]
+        radius: 38.8
+        bend: 37.5
+        sides: 8
+        taper: 0.3
+        rotate: [0, 0, 137]
+        swatch: forest/bark
+        scale: 3
+      - name: Root
+        type: tube
+        path: [[75, 0, 137.5], [156.3, 0, 52.5], [212.5, 14, 17.5], [312.5, 0, -14]]
+        radius: 38.8
+        bend: 37.5
+        sides: 8
+        taper: 0.3
+        rotate: [0, 0, 160]
+        swatch: forest/bark
+        scale: 3
+      - name: Root
+        type: tube
+        path: [[75, 0, 137.5], [156.3, 0, 52.5], [212.5, 14, 17.5], [362.5, 0, -14]]
+        radius: 38.8
+        bend: 37.5
+        sides: 8
+        taper: 0.3
+        rotate: [0, 0, 217]
+        swatch: forest/bark
+        scale: 3
+      - name: Root
+        type: tube
+        path: [[75, 0, 137.5], [156.3, 0, 52.5], [212.5, 14, 17.5], [262.5, 0, -14]]
+        radius: 38.8
+        bend: 37.5
+        sides: 8
+        taper: 0.3
+        rotate: [0, 0, 240]
+        swatch: forest/bark
+        scale: 3
+      - name: Root
+        type: tube
+        path: [[75, 0, 137.5], [156.3, 0, 52.5], [212.5, 14, 17.5], [312.5, 0, -14]]
+        radius: 38.8
+        bend: 37.5
+        sides: 8
+        taper: 0.3
+        rotate: [0, 0, 297]
+        swatch: forest/bark
+        scale: 3
+      - name: Root
+        type: tube
+        path: [[75, 0, 137.5], [156.3, 0, 52.5], [212.5, 14, 17.5], [362.5, 0, -14]]
+        radius: 38.8
+        bend: 37.5
+        sides: 8
+        taper: 0.3
+        rotate: [0, 0, 320]
+        swatch: forest/bark
+        scale: 3
+  - name: Boughs
+    type: card
+    size: [533.9, 266.9]
+    count: 3
+    sway: 9
+    hang: 1
+    at: [210.5, 29.4, 725]
+    rotate: [0, 0, 174.7]
+    swatch: forest/bough
+  - name: Boughs
+    type: card
+    size: [576.9, 288.5]
+    count: 3
+    sway: 9
+    hang: 1
+    at: [84.1, 183.8, 658]
+    rotate: [0, 0, 287.7]
+    swatch: forest/bough
+  - name: Boughs
+    type: card
+    size: [505.6, 252.8]
+    count: 3
+    sway: 9
+    hang: 1
+    at: [-143.4, 166.9, 675]
+    rotate: [0, 0, 215]
+    swatch: forest/bough
+  - name: Boughs
+    type: card
+    size: [664.3, 332.2]
+    count: 3
+    sway: 9
+    hang: 1
+    at: [-214.8, -48.6, 671]
+    rotate: [0, 0, 120.8]
+    swatch: forest/bough
+  - name: Boughs
+    type: card
+    size: [587.6, 293.8]
+    count: 3
+    sway: 9
+    hang: 1
+    at: [-75.7, -199.9, 674]
+    rotate: [0, 0, 213.6]
+    swatch: forest/bough
+  - name: Boughs
+    type: card
+    size: [484.8, 242.4]
+    count: 3
+    sway: 9
+    hang: 1
+    at: [129.3, -171.2, 654]
+    rotate: [0, 0, 284.4]
+    swatch: forest/bough
+  - name: Grass
+    type: card
+    size: [166.7, 79.5]
+    count: 3
+    sway: 7
+    at: [195.8, 65.3, -3.8]
+    rotate: [0, 0, 181.9]
+    swatch: forest/tuft
+  - name: Grass
+    type: card
+    size: [112.4, 53.6]
+    count: 3
+    sway: 7
+    at: [61.9, 214, -2.6]
+    rotate: [0, 0, 303.1]
+    swatch: forest/tuft
+  - name: Grass
+    type: card
+    size: [137.6, 65.6]
+    count: 3
+    sway: 7
+    at: [-71.4, 210.4, -3.2]
+    rotate: [0, 0, 277.1]
+    swatch: forest/tuft
+  - name: Grass
+    type: card
+    size: [108.3, 51.7]
+    count: 3
+    sway: 7
+    at: [-197.8, 83.2, -2.5]
+    rotate: [0, 0, 146.4]
+    swatch: forest/tuft
+  - name: Grass
+    type: card
+    size: [100.8, 48.1]
+    count: 3
+    sway: 7
+    at: [-186.7, -120.7, -2.3]
+    rotate: [0, 0, 252.6]
+    swatch: forest/tuft
+  - name: Grass
+    type: card
+    size: [129.7, 61.8]
+    count: 3
+    sway: 7
+    at: [-42.9, -218.9, -3]
+    rotate: [0, 0, 212.8]
+    swatch: forest/tuft
+  - name: Grass
+    type: card
+    size: [108.9, 51.9]
+    count: 3
+    sway: 7
+    at: [131.6, -159.6, -2.5]
+    rotate: [0, 0, 201.4]
+    swatch: forest/tuft
+  - name: Fern
+    type: card
+    size: [156.6, 138.1]
+    count: 3
+    sway: 6
+    at: [157.4, 125.2, -7.4]
+    rotate: [0, 0, 191.4]
+    swatch: forest/fern
+  - name: Fern
+    type: card
+    size: [125.4, 110.6]
+    count: 3
+    sway: 6
+    at: [-100.2, 169.6, -5.9]
+    rotate: [0, 0, 124.6]
+    swatch: forest/fern
+  - name: Fern
+    type: card
+    size: [145.6, 128.4]
+    count: 3
+    sway: 6
+    at: [-195.3, -22.1, -6.8]
+    rotate: [0, 0, 201.6]
+    swatch: forest/fern
+  - name: Fern
+    type: card
+    size: [109.7, 96.8]
+    count: 3
+    sway: 6
+    at: [64, -186.5, -5.2]
+    rotate: [0, 0, 221.5]
+    swatch: forest/fern

@@ -1,0 +1,483 @@
+name: Generator
+size: [144, 72, 73]
+parts:
+  - name: Frame
+    type: group
+    parts:
+      - {name: Core, type: box, size: [136, 64, 70], bevel: 0, at: [0, 0, 1], swatch: dark}
+      - {name: Base, type: box, size: [144, 72, 8], bevel: 1, at: [0, 0, 0], swatch: olive steel}
+      - name: Corner posts
+        type: box
+        size: [9, 9, 56]
+        bevel: 1
+        at: [67.5, 31.5, 8]
+        swatch: olive steel
+        repeat: [{mirror: x}, {mirror: y}]
+      - name: Middle posts
+        type: box
+        size: [6, 4, 56]
+        bevel: 0.8
+        at: [17, 34, 8]
+        swatch: olive steel
+        repeat: [{mirror: y}]
+  - name: Lid
+    type: group
+    parts:
+      - {name: Left front, type: box, size: [40, 30.6, 9], bevel: 1, at: [-52, 20.7, 64], swatch: olive steel}
+      - {name: Left back, type: box, size: [40, 40.6, 9], bevel: 1, at: [-52, -15.7, 64], swatch: olive steel}
+      - {name: Middle front, type: box, size: [45.4, 30.6, 9], bevel: 1, at: [-8.3, 20.7, 64], swatch: olive steel}
+      - {name: Middle back, type: box, size: [45.4, 40.6, 9], bevel: 1, at: [-8.3, -15.7, 64], swatch: olive steel}
+      - {name: Right, type: box, size: [56.4, 72, 9], bevel: 1, at: [43.8, 0, 64], swatch: olive steel}
+      - {name: Back edge, type: box, size: [142, 4, 1.4], bevel: 0.5, at: [0, -33, 73], swatch: olive steel}
+      - {name: Left edge, type: box, size: [3.5, 34, 1.4], bevel: 0.5, at: [-69.5, -13, 73], swatch: olive steel}
+  - name: Long sides
+    type: group
+    repeat: [{mirror: y}]
+    parts:
+      - {name: Hatch, type: box, size: [27, 3, 24], bevel: 0.8, at: [-47.5, 33.5, 37.5], swatch: olive steel}
+      - {name: Hatch plate, type: box, size: [17, 1.2, 15], bevel: 0.5, at: [-50, 35.2, 42], swatch: olive steel}
+      - name: Hinges
+        type: box
+        size: [2.4, 1.6, 5]
+        bevel: 0.4
+        at: [-36.5, 35.4, 41]
+        swatch: iron
+        repeat: [{row: [2, [0, 0, 11]]}]
+      - {name: Panel, type: box, size: [43, 3, 25], bevel: 0.8, at: [-9.5, 33.5, 37], swatch: olive steel}
+      - {name: Rail, type: box, size: [78, 3.4, 3], bevel: 0.8, at: [-24, 33.4, 34], swatch: olive steel}
+      - {name: Divider, type: box, size: [4, 3.4, 26], bevel: 0.8, at: [-25, 33.4, 8], swatch: olive steel}
+      - name: Louvers
+        type: box
+        size: [35, 1, 3.3]
+        bevel: 0.3
+        at: [-45, 33, 9.6]
+        rotate: [40, 0, 0]
+        swatch: olive steel
+        repeat: [{row: [6, [0, 0, 4.3]]}]
+      - name: Louvers
+        type: box
+        size: [37, 1, 3.3]
+        bevel: 0.3
+        at: [-4.5, 33, 9.6]
+        rotate: [40, 0, 0]
+        swatch: olive steel
+        repeat: [{row: [6, [0, 0, 4.3]]}]
+  - name: Control panel
+    type: group
+    parts:
+      - {name: Plate, type: box, size: [42, 1.5, 38], bevel: 0, at: [42, 32.6, 23], swatch: iron}
+      - {name: Top bar, type: box, size: [43, 3.4, 4], bevel: 0.8, at: [41.5, 33.6, 60], swatch: olive steel}
+      - name: Side bars
+        type: box
+        size: [3, 3.4, 38]
+        bevel: 0.8
+        at: [21.5, 33.6, 22.5]
+        swatch: olive steel
+        repeat: [{row: [2, [40, 0, 0]]}]
+      - {name: Ledge, type: box, size: [43, 4, 2.4], bevel: 0.5, at: [41.5, 34, 20.6], swatch: olive steel}
+      - {name: Lower plate, type: box, size: [43, 2.8, 12.6], bevel: 0.8, at: [41.5, 33.4, 8], swatch: olive steel}
+      - name: Gauge frames
+        type: box
+        size: [17.4, 1.6, 13.6]
+        bevel: 0.4
+        at: [35.4, 33.6, 43.8]
+        swatch: dark
+        repeat: [{row: [2, [18.4, 0, 0]]}]
+      - name: Gauges
+        type: box
+        size: [14.4, 1.2, 10.8]
+        bevel: 0.3
+        at: [35.4, 34.5, 45.2]
+        swatch: gauge
+        repeat: [{row: [2, [18.4, 0, 0]]}]
+      - name: Dials
+        type: tube
+        path:
+          - [5.6, 0, 0]
+          - [5.17, 0, 2.14]
+          - [3.96, 0, 3.96]
+          - [2.14, 0, 5.17]
+          - [0, 0, 5.6]
+          - [-2.14, 0, 5.17]
+          - [-3.96, 0, 3.96]
+          - [-5.17, 0, 2.14]
+          - [-5.6, 0, 0]
+        radius: 0.45
+        bend: 0.5
+        sides: 5
+        at: [35.4, 35.1, 46.4]
+        swatch: lamp
+        repeat: [{row: [2, [18.4, 0, 0]]}]
+      - name: Needles
+        type: beam
+        from: [35.4, 35.2, 46.2]
+        to: [37.6, 35.2, 51.2]
+        size: [0.8, 0.8]
+        bevel: 0
+        swatch: dark
+        repeat: [{row: [2, [18.4, 0, 0]]}]
+      - name: Button collar
+        type: turned
+        outline: [[4.2, -1], [4.2, 1.2], [3.2, 1.6], [0, 1.6]]
+        sides: 16
+        axis: y
+        at: [31.5, 33.6, 35.5]
+        swatch: iron
+      - name: Button
+        type: turned
+        outline: [[2.9, 0], [2.9, 1], [2, 2], [0, 2.4]]
+        sides: 12
+        axis: y
+        at: [31.5, 34.8, 35.5]
+        swatch: red
+      - name: Lamp collars
+        type: turned
+        outline: [[3.5, -1], [3.5, 0.8], [2.6, 1.2], [0, 1.2]]
+        sides: 12
+        axis: y
+        at: [46, 33.6, 35.8]
+        swatch: dark
+        repeat: [{row: [2, [9.4, 0, 0]]}]
+      - name: Lamps
+        type: turned
+        outline: [[2.4, 0], [2.4, 0.8], [1.4, 1.8], [0, 2]]
+        sides: 12
+        axis: y
+        at: [46, 34.2, 35.8]
+        swatch: lamp
+        repeat: [{row: [2, [9.4, 0, 0]]}]
+      - name: Slots
+        type: box
+        size: [6, 1, 1.4]
+        bevel: 0
+        at: [44, 33.8, 28]
+        swatch: dark
+        repeat: [{row: [2, [9.6, 0, 0]]}]
+      - name: Knob
+        type: turned
+        outline: [[3.2, -1], [3.2, 1.4], [2.2, 2.2], [0, 2.2]]
+        sides: 16
+        axis: y
+        at: [29, 34.8, 15]
+        swatch: iron
+  - {name: Back panel, type: box, size: [43, 3, 55], bevel: 0.8, at: [41.5, -33.5, 8.6], swatch: olive steel}
+  - name: Ends
+    type: group
+    repeat: [{mirror: x}]
+    parts:
+      - {name: Panel, type: box, size: [3, 23.6, 55.6], bevel: 0.8, at: [69, 15.2, 8.2], swatch: olive steel}
+      - {name: Door, type: box, size: [3.4, 28.6, 55.6], bevel: 0.8, at: [69.2, -12, 8.2], swatch: olive steel}
+      - {name: Grille bed, type: box, size: [0.8, 17, 27], bevel: 0, at: [70.8, -13, 16], swatch: dark}
+      - name: Grille
+        type: box
+        size: [1, 16, 3.4]
+        bevel: 0.3
+        at: [71.3, -13, 17.4]
+        rotate: [0, 35, 0]
+        swatch: olive steel
+        repeat: [{row: [6, [0, 0, 4.2]]}]
+      - {name: Latch, type: box, size: [1.8, 1.8, 7], bevel: 0.4, at: [71.6, 0, 34], swatch: steel}
+  - name: Side lamp
+    type: group
+    parts:
+      - {name: Plate, type: box, size: [1.4, 8, 9], bevel: 0.4, at: [71, 17.5, 24], swatch: iron}
+      - {name: Light, type: box, size: [1.4, 4.4, 4.6], bevel: 0.4, at: [72, 17.5, 26.4], swatch: lamp}
+  - name: Exhausts
+    type: group
+    at: [-14.5, -2.5, 73]
+    repeat: [{row: [2, [22.5, 0, 0]]}]
+    parts:
+      - name: Pipes
+        type: turned
+        outline:
+          - [0, 0]
+          - [8.4, 0]
+          - [8.4, 3.6]
+          - [7.4, 5]
+          - [5.8, 6]
+          - [5.8, 22]
+          - [6.9, 23]
+          - [7.1, 28]
+          - [6.3, 29]
+          - [4.9, 29]
+          - [4.9, 21]
+          - [0, 21]
+        sides: 24
+        axis: z
+        at: [0, 0, 0]
+        swatch: iron
+      - name: Insides
+        type: turned
+        outline: [[4.8, 21], [4.8, 24], [0, 24]]
+        sides: 16
+        axis: z
+        at: [0, 0, 0]
+        swatch: dark
+  - name: Top grille
+    type: group
+    at: [42, -9, 73]
+    parts:
+      - {name: Bed, type: box, size: [35, 35, 0.5], bevel: 0, at: [0, 0, 0], swatch: dark}
+      - name: Long rims
+        type: box
+        size: [39, 3, 2]
+        bevel: 0.6
+        at: [0, 18, 0]
+        swatch: olive steel
+        repeat: [{mirror: y}]
+      - name: Short rims
+        type: box
+        size: [3, 33, 2]
+        bevel: 0.6
+        at: [18, 0, 0]
+        swatch: olive steel
+        repeat: [{mirror: x}]
+      - name: Bars
+        type: box
+        size: [1.7, 33, 1.2]
+        bevel: 0.4
+        at: [-12.9, 0, 0.1]
+        swatch: olive steel
+        repeat: [{row: [7, [4.3, 0, 0]]}]
+  - name: Lifting eyes
+    type: group
+    parts:
+      - name: Eye
+        type: group
+        at: [-65.5, 31.5, 73]
+        rotate: [0, 0, 0]
+        parts:
+          - {name: Foot, type: box, size: [7, 4.4, 2], bevel: 0.5, at: [0, 0, 0], swatch: iron}
+          - name: Ring
+            type: tube
+            path:
+              - [4.2, 0, 0]
+              - [3.64, 0, 2.5]
+              - [2.1, 0, 4.33]
+              - [0, 0, 5]
+              - [-2.1, 0, 4.33]
+              - [-3.64, 0, 2.5]
+              - [-4.2, 0, 0]
+              - [-3.64, 0, -2.5]
+              - [-2.1, 0, -4.33]
+              - [0, 0, -5]
+              - [2.1, 0, -4.33]
+              - [3.64, 0, -2.5]
+            radius: 1.2
+            bend: 1
+            closed: true
+            sides: 8
+            at: [0, 0, 6.6]
+            swatch: iron
+      - name: Eye
+        type: group
+        at: [66.5, -31, 73]
+        rotate: [0, 0, 0]
+        parts:
+          - {name: Foot, type: box, size: [7, 4.4, 2], bevel: 0.5, at: [0, 0, 0], swatch: iron}
+          - name: Ring
+            type: tube
+            path:
+              - [4.2, 0, 0]
+              - [3.64, 0, 2.5]
+              - [2.1, 0, 4.33]
+              - [0, 0, 5]
+              - [-2.1, 0, 4.33]
+              - [-3.64, 0, 2.5]
+              - [-4.2, 0, 0]
+              - [-3.64, 0, -2.5]
+              - [-2.1, 0, -4.33]
+              - [0, 0, -5]
+              - [2.1, 0, -4.33]
+              - [3.64, 0, -2.5]
+            radius: 1.2
+            bend: 1
+            closed: true
+            sides: 8
+            at: [0, 0, 6.6]
+            swatch: iron
+  - name: Rivets
+    type: group
+    parts:
+      - name: Rivets
+        type: turned
+        outline: [[1.2, -0.4], [1.1, 0.5], [0, 1.1]]
+        sides: 6
+        axis: y
+        at: [-68, 36, 68.5]
+        swatch: steel
+        repeat: [{row: [2, [33, 0, 0]]}, {mirror: y}]
+      - name: Rivets
+        type: turned
+        outline: [[1.2, -0.4], [1.1, 0.5], [0, 1.1]]
+        sides: 6
+        axis: y
+        at: [-27, 36, 68.5]
+        swatch: steel
+        repeat: [{row: [2, [37.5, 0, 0]]}, {mirror: y}]
+      - name: Rivets
+        type: turned
+        outline: [[1.2, -0.4], [1.1, 0.5], [0, 1.1]]
+        sides: 6
+        axis: y
+        at: [19.5, 36, 68.5]
+        swatch: steel
+        repeat: [{row: [2, [48.5, 0, 0]]}, {mirror: y}]
+      - name: Rivets
+        type: turned
+        outline: [[1.2, -0.4], [1.1, 0.5], [0, 1.1]]
+        sides: 6
+        axis: y
+        at: [43.7, 36, 68.5]
+        swatch: steel
+        repeat: [{mirror: y}]
+      - name: Rivets
+        type: turned
+        outline: [[1.2, -0.4], [1.1, 0.5], [0, 1.1]]
+        sides: 6
+        axis: y
+        at: [67.5, 36, 16]
+        swatch: steel
+        repeat: [{row: [4, [0, 0, 13]]}, {mirror: x}, {mirror: y}]
+      - name: Rivets
+        type: turned
+        outline: [[1.2, -0.4], [1.1, 0.5], [0, 1.1]]
+        sides: 6
+        axis: y
+        at: [-44, 36, 4]
+        swatch: steel
+        repeat: [{row: [4, [37, 0, 0]]}, {mirror: y}]
+      - name: Rivets
+        type: turned
+        outline: [[1.2, -0.4], [1.1, 0.5], [0, 1.1]]
+        sides: 6
+        axis: y
+        at: [67.5, 36, 4]
+        swatch: steel
+        repeat: [{mirror: x}, {mirror: y}]
+      - name: Rivets
+        type: turned
+        outline: [[1.2, -0.4], [1.1, 0.5], [0, 1.1]]
+        sides: 6
+        axis: x
+        at: [72, 31.5, 16]
+        swatch: steel
+        repeat: [{row: [4, [0, 0, 13]]}, {mirror: x}, {mirror: y}]
+      - name: Rivets
+        type: turned
+        outline: [[1.2, -0.4], [1.1, 0.5], [0, 1.1]]
+        sides: 6
+        axis: x
+        at: [72, 32, 68.5]
+        swatch: steel
+        repeat: [{mirror: x}, {mirror: y}]
+      - name: Rivets
+        type: turned
+        outline: [[1.2, -0.4], [1.1, 0.5], [0, 1.1]]
+        sides: 6
+        axis: x
+        at: [72, 0, 68.5]
+        swatch: steel
+        repeat: [{mirror: x}]
+      - name: Rivets
+        type: turned
+        outline: [[1.2, -0.4], [1.1, 0.5], [0, 1.1]]
+        sides: 6
+        axis: x
+        at: [72, 31.5, 4]
+        swatch: steel
+        repeat: [{mirror: x}, {mirror: y}]
+      - name: Rivets
+        type: turned
+        outline: [[1.2, -0.4], [1.1, 0.5], [0, 1.1]]
+        sides: 6
+        axis: x
+        at: [72, 0, 4]
+        swatch: steel
+        repeat: [{mirror: x}]
+      - name: Rivets
+        type: turned
+        outline: [[1.2, -0.4], [1.1, 0.5], [0, 1.1]]
+        sides: 6
+        axis: z
+        at: [-57, 32, 73]
+        swatch: steel
+        repeat: [{row: [2, [21.5, 0, 0]]}]
+      - name: Rivets
+        type: turned
+        outline: [[1.2, -0.4], [1.1, 0.5], [0, 1.1]]
+        sides: 6
+        axis: z
+        at: [-27, 32, 73]
+        swatch: steel
+        repeat: [{row: [2, [37.5, 0, 0]]}]
+      - name: Rivets
+        type: turned
+        outline: [[1.2, -0.4], [1.1, 0.5], [0, 1.1]]
+        sides: 6
+        axis: z
+        at: [19.5, 32, 73]
+        swatch: steel
+        repeat: [{row: [2, [48.5, 0, 0]]}]
+      - name: Rivets
+        type: turned
+        outline: [[1.2, -0.4], [1.1, 0.5], [0, 1.1]]
+        sides: 6
+        axis: z
+        at: [-35.5, 9, 73]
+        swatch: steel
+        repeat: [{row: [2, [8.5, 0, 0]]}]
+      - name: Rivets
+        type: turned
+        outline: [[1.2, -0.4], [1.1, 0.5], [0, 1.1]]
+        sides: 6
+        axis: z
+        at: [10.5, 9, 73]
+        swatch: steel
+      - name: Rivets
+        type: turned
+        outline: [[1.2, -0.4], [1.1, 0.5], [0, 1.1]]
+        sides: 6
+        axis: z
+        at: [-35.5, 0, 73]
+        swatch: steel
+        repeat: [{row: [2, [8.5, 0, 0]]}]
+      - name: Rivets
+        type: turned
+        outline: [[1.2, -0.4], [1.1, 0.5], [0, 1.1]]
+        sides: 6
+        axis: z
+        at: [-35.5, -27, 73]
+        swatch: steel
+        repeat: [{row: [2, [8.5, 0, 0]]}]
+      - name: Rivets
+        type: turned
+        outline: [[1.2, -0.4], [1.1, 0.5], [0, 1.1]]
+        sides: 6
+        axis: y
+        at: [-26, 35, 59]
+        swatch: steel
+        repeat: [{row: [2, [33, 0, 0]]}, {mirror: y}]
+      - name: Rivets
+        type: turned
+        outline: [[1.2, -0.4], [1.1, 0.5], [0, 1.1]]
+        sides: 6
+        axis: y
+        at: [-26, 35, 40]
+        swatch: steel
+        repeat: [{row: [2, [33, 0, 0]]}, {mirror: y}]
+      - name: Rivets
+        type: turned
+        outline: [[1.2, -0.4], [1.1, 0.5], [0, 1.1]]
+        sides: 6
+        axis: y
+        at: [55, 34.8, 14]
+        swatch: steel
+      - name: Rivets
+        type: turned
+        outline: [[1.2, -0.4], [1.1, 0.5], [0, 1.1]]
+        sides: 6
+        axis: x
+        at: [70.5, 6.5, 12]
+        swatch: steel
+        repeat: [{row: [2, [0, 0, 48]]}, {row: [2, [0, 17.5, 0]]}, {mirror: x}]

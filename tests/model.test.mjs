@@ -1,3 +1,4 @@
+import { load } from '../helpers/yaml.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { STRIDE, meshOf } from '../helpers/model.js';
@@ -36,7 +37,7 @@ import fs from 'node:fs';
 import { cleanModel, frameOf } from '../helpers/model.js';
 import * as edit from '../helpers/model-edit.js';
 
-let models = ['pump', 'barrels'].map(n => JSON.parse(fs.readFileSync(`media/models/${n}.json`)));
+let models = ['pump', 'barrels'].map(n => load(fs.readFileSync(`library/models/${n}.yaml`, 'utf8')));
 let snap = n => Math.round(n);
 
 test('models from files are checked', () => {

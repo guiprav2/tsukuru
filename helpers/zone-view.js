@@ -6,11 +6,15 @@
 // Where the land is under 0, the grid is flat and shows the sea. Everything is drawn from the camera's place, not from the zone's
 // corner, which keeps numbers small, however far one flies.
 import { DESTROYED, bonesOf, glowsOf, inState, isThere, meshOf, statesOf, STRIDE } from './model.js';
+import { again, isLooping, loopOf, rounds } from './ambience.js';
 import { placeInAir } from './flight.js';
 import { flickerAt } from './space.js';
 import { framesOf, placeOf, stepJoints, through } from './turrets.js';
 import { BUILT, CELL, CELLS, SEA, families, meetings, pieces as places } from './cells.js';
 import { DEEP, GROUNDS, PIECES, PLANTS, TILE, facingOf, landAt, surfaceAt, wrap } from './zone.js';
+
+// How far the sea's pattern has drifted. In a recording that repeats, it goes around in a circle just as fast, as a whole pattern takes minutes
+let driftAt = t => { let long = loopOf(), a = (t * 2 * Math.PI) / long, r = (0.0096 * long) / (2 * Math.PI); return long ? [r + r * Math.cos(a), r + r * Math.sin(a)] : [(t * 0.008) % 1, (t * 0.0053) % 1]; };
 
 let ACROSS = 96, LEVELS = 4; // tiles across each grid, which has to be a multiple of 4
 export let FARTHEST = 360; // tiles
@@ -598,9 +602,9 @@ export class ZoneView {
       gl.useProgram(program);
       gl.uniformMatrix4fv(to.clip, false, clip);
       for (let key of ['sun', 'light', 'shade', 'top', 'low', 'deep', 'shallow', 'cloud', 'mist']) if (to[key]) gl.uniform3f(to[key], ...(look[key] || look.low));
-      for (let [key, n] of [['far', far], ['size', zone.size], ['tile', TILE], ['time', t], ['height', z], ['cover', look.clouds], ['across', this.across], ['gridded', grid], ['cell', zone.cells ? CELL : 0], ['retro', zone.cells ? 1 : 0], ['band', look.band || 0]]) if (to[key]) gl.uniform1f(to[key], n);
+      for (let [key, n] of [['far', far], ['size', zone.size], ['tile', TILE], ['time', (t * rounds(0.13)) / 0.13], ['height', z], ['cover', look.clouds], ['across', this.across], ['gridded', grid], ['cell', zone.cells ? CELL : 0], ['retro', zone.cells ? 1 : 0], ['band', look.band || 0]]) if (to[key]) gl.uniform1f(to[key], n);
       if (to.repeats) gl.uniform1i(to.repeats, zone.repeat ? 1 : 0);
-      if (to.drift) gl.uniform2f(to.drift, (t * 0.008) % 1, (t * 0.0053) % 1);
+      if (to.drift) gl.uniform2f(to.drift, ...driftAt(t));
       let unitAt = 0;
       for (let [key, kind, texture] of [['heights', gl.TEXTURE_2D, this.heightMap], ['slopes', gl.TEXTURE_2D, this.slopeMap], ['noise', gl.TEXTURE_2D, this.noise], ['kinds', gl.TEXTURE_2D, this.kindMap], ['pieces', gl.TEXTURE_2D, this.pieceMap], ['ground', gl.TEXTURE_2D_ARRAY, this.ground], ['wide', gl.TEXTURE_2D_ARRAY, this.wide], ['blocks', gl.TEXTURE_2D_ARRAY, this.blocks], ['baked', gl.TEXTURE_2D, this.baked], ['cells', gl.TEXTURE_2D, this.cellMap], ['swatches', gl.TEXTURE_2D_ARRAY, this.swatches]]) {
         if (!to[key]) continue;
@@ -680,7 +684,7 @@ export class ZoneView {
     use(this.sky);
     let sky = this.sky.to;
     for (let [key, w, k] of [['right', right, wide], ['up', up, high], ['ahead', ahead, 1]]) gl.uniform3f(sky[key], ...w.map(n => n * k));
-    gl.uniform2f(sky.clouds, wrap(x / 90000 + t * 0.0004, 1), wrap(y / 90000, 1)), gl.uniform1f(sky.height, Math.max(2500, CLOUDS - z));
+    gl.uniform2f(sky.clouds, wrap(x / 90000 + (isLooping() ? 0 : t * 0.0004), 1), wrap(y / 90000, 1)), gl.uniform1f(sky.height, Math.max(2500, CLOUDS - z));
     gl.bindVertexArray(this.skyArray), gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     gl.enable(gl.BLEND), gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA), gl.depthMask(false);
@@ -727,13 +731,13 @@ export class ZoneView {
   _burn(puffs, { at: [x, y, z], radius: r, flames, smoke, seed, d }, t, scale) {
     let px = (r / Math.max(d, r)) * scale, many = px > 9 ? 26 : px > 3 ? 16 : 9;
     if (smoke) for (let i = many - 1; i >= 0; i--) { // the oldest ones first
-      let life = 9, turn = t / life + seed, k = (i + (turn * many) % 1) / many, own = Math.floor(turn * many) - i, a = chance(own, seed), b = chance(own, seed + 3), rise = r * 16 * smoke ** 0.5 * k ** 0.85, drift = r * 7 * k ** 1.5, sway = r * (0.25 + 1.5 * k);
-      puffs.push(x + WIND[0] * drift + (a - 0.5) * sway, y + WIND[1] * drift + (b - 0.5) * sway, z + r * 0.5 + rise, r * (0.5 + 2.3 * k) * (0.8 + 0.4 * a), a * 6 + t * (b - 0.5) * 0.6, -Math.max(0, 1 - k * 7) * flames, Math.min(1, k * 14) * (1 - k) ** 1.1 * 0.88 * (0.5 + 0.5 * smoke), 0.07 + 0.36 * k, a * 7 + b);
+      let life = 9, turn = t * rounds(many / life) + seed * many, k = (i + (turn % 1)) / many, own = again(Math.floor(turn) - i, many / life), a = chance(own, seed), b = chance(own, seed + 3), rise = r * 16 * smoke ** 0.5 * k ** 0.85, drift = r * 7 * k ** 1.5, sway = r * (0.25 + 1.5 * k);
+      puffs.push(x + WIND[0] * drift + (a - 0.5) * sway, y + WIND[1] * drift + (b - 0.5) * sway, z + r * 0.5 + rise, r * (0.5 + 2.3 * k) * (0.8 + 0.4 * a), a * 6 + k * life * (b - 0.5) * 0.6, -Math.max(0, 1 - k * 7) * flames, Math.min(1, k * 14) * (1 - k) ** 1.1 * 0.88 * (0.5 + 0.5 * smoke), 0.07 + 0.36 * k, a * 7 + b);
     }
     many = px > 9 ? 18 : px > 3 ? 10 : 5;
     if (flames) for (let i = many - 1; i >= 0; i--) {
-      let life = 0.95, turn = t / life + seed * 7, k = (i + (turn * many) % 1) / many, own = Math.floor(turn * many) - i, a = chance(own, seed + 1), b = chance(own, seed + 5), wide = r * 1.3 * (1 - k * 0.65);
-      puffs.push(x + (a - 0.5) * wide + WIND[0] * r * 0.35 * k * k, y + (b - 0.5) * wide + WIND[1] * r * 0.35 * k * k, z + r * (0.1 + 1.9 * k * flames), r * (0.62 - 0.42 * k) * (0.75 + 0.5 * b), a * 6 + t * (b - 0.5) * 3, 1.05 - k * 0.85, Math.min(1, k * 8) * (1 - k ** 3), 0, a * 5 + b * 3);
+      let life = 0.95, turn = t * rounds(many / life) + seed * 7 * many, k = (i + (turn % 1)) / many, own = again(Math.floor(turn) - i, many / life), a = chance(own, seed + 1), b = chance(own, seed + 5), wide = r * 1.3 * (1 - k * 0.65);
+      puffs.push(x + (a - 0.5) * wide + WIND[0] * r * 0.35 * k * k, y + (b - 0.5) * wide + WIND[1] * r * 0.35 * k * k, z + r * (0.1 + 1.9 * k * flames), r * (0.62 - 0.42 * k) * (0.75 + 0.5 * b), a * 6 + k * life * (b - 0.5) * 3, 1.05 - k * 0.85, Math.min(1, k * 8) * (1 - k ** 3), 0, a * 5 + b * 3);
     }
   }
   // Something blowing up, some seconds ago: a flash, a ball of fire that turns into smoke, and pieces that fly off
@@ -756,7 +760,7 @@ export class ZoneView {
   // Shots on their way from a barrel, along its model's front
   _tracers(glows, frame, { at }, t, seed) {
     let from = through(frame, at), way = unit(through(frame, [0, 1, 0], 0));
-    for (let k = 0; k < 14; k++) { let d = (t * 6500 + k * 640 + seed * 91) % 8960; glows.push({ at: from.map((n, i) => n + way[i] * d), to: from.map((n, i) => n + way[i] * (d + 190)), way, radius: 5 + d / 900, rgb: [1, 0.72, 0.3], strength: 0.95 * (1 - d / 9200), flicker: 0, seed }); }
+    for (let k = 0; k < 14; k++) { let d = (t * rounds(6500 / 8960) * 8960 + k * 640 + seed * 91) % 8960; glows.push({ at: from.map((n, i) => n + way[i] * d), to: from.map((n, i) => n + way[i] * (d + 190)), way, radius: 5 + d / 900, rgb: [1, 0.72, 0.3], strength: 0.95 * (1 - d / 9200), flicker: 0, seed }); }
   }
 
   close() { this.closed = true; this.gl.getExtension('WEBGL_lose_context')?.loseContext(); }

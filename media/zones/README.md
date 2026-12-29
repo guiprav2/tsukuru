@@ -45,7 +45,7 @@ Kinds of ground wind into each other and mix at their borders, in the shader. Wi
 
 ## Files
 
-* `zones.json`: which zones belong to the project, `{ [id]: name }`. `<id>.json` is what "Export" gives. Those changed on this computer are in IndexedDB, and count first. "Undo all your changes" in the list goes back to the file.
+* `library/zones.yaml`: which zones come with Tsukuru, `{ [id]: name }`. `library/zones/<id>.yaml` is what "Export" gives. Those changed on this computer are in IndexedDB, and count first. "Undo all your changes" in the list goes back to the file.
 * `helpers/zone.js`: the data and all that changes it, also in Node. `helpers/zone-view.js`: the drawing. `helpers/turrets.js`: joints that move. `helpers/zones.js`: storage. `helpers/zone-harness.js`: the operations for the bridge.
 
-`helpers/flight.js` flies the jet (`media/models/mig-31.json`), without page or graphics: speeds, the novice controls, the ground, and how the camera follows. The jet is 14 px a metre, so 250 km/h is 972 px a second. Twin Forts 97 opens far out at sea, about 20 seconds from the air base's coast at that speed, for flying in.
+`helpers/flight.js` flies the jet (`library/models/mig-31.yaml`), without page or graphics: speeds, the novice controls, the ground, and how the camera follows. The jet is 14 px a metre, so 250 km/h is 972 px a second. Twin Forts 97 opens far out at sea, about 20 seconds from the air base's coast at that speed, for flying in.

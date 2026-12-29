@@ -1,0 +1,94 @@
+format: tsukuru-room
+version: 2
+name: Weapon Shop
+cols: 20
+rows: 15
+tile: 32
+layers:
+  - {id: 1, name: Outside, visible: true, autotile: false, rects: [{x: 0, y: 0, w: 640, h: 480, color: slate-900}]}
+  - id: 2
+    name: Floor
+    visible: true
+    autotile: false
+    rects: [{x: 45, y: 140, w: 550, h: 275, color: stone-300}, {x: 287, y: 415, w: 66, h: 65, color: emerald-500}]
+  - {id: 3, name: Wall, visible: true, autotile: false, rects: [{x: 26, y: 20, w: 588, h: 120, color: indigo-300}]}
+  - id: 4
+    name: Displays
+    visible: true
+    autotile: false
+    rects:
+      - {x: 53, y: 64, w: 78, h: 84, color: sky-600}
+      - {x: 179, y: 64, w: 66, h: 84, color: sky-600}
+      - {x: 268, y: 35, w: 104, h: 116, color: red-600}
+      - {x: 397, y: 64, w: 66, h: 84, color: sky-600}
+      - {x: 514, y: 64, w: 72, h: 84, color: sky-600}
+  - id: 7
+    name: Objects
+    visible: true
+    autotile: false
+    rects:
+      - {x: 63, y: 164, w: 72, h: 82, color: slate-500, state: 0, states: [{name: Anvil, image: 2, solid: 36}]}
+      - x: 176
+        y: 193
+        w: 286
+        h: 105
+        color: amber-800
+        state: 0
+        states: [{name: Counter, image: 2, solid: 56}]
+        name: Counter
+        onaction: game/actions/shops.js
+        params: {shop: weapons, who: smith}
+      - {x: 495, y: 155, w: 95, h: 91, color: orange-600, state: 0, states: [{name: Grindstone, image: 2, solid: 34}]}
+      - x: 51
+        y: 278
+        w: 74
+        h: 137
+        color: violet-500
+        state: 0
+        states: [{name: Dummy, image: 2, solid: 82}]
+        name: Dummy
+        onaction: core/actions/talk.js
+        params:
+          pages:
+            - when: sword
+              who: null
+              text: [You give it a good whack with the clock hand. It has never looked so punctual.]
+            - {who: null, text: [A straw dummy. It has seen better swords than you have.]}
+      - {x: 465, y: 328, w: 132, h: 88, color: teal-600, state: 0, states: [{name: Crates, image: 2, solid: 48}]}
+  - id: 6
+    name: Free ground beside trunks
+    visible: true
+    autotile: false
+    rects: [{x: 51, y: 391, w: 9, h: 24, color: stone-300}, {x: 117, y: 391, w: 8, h: 24, color: stone-300}]
+  - id: 8
+    name: Actions
+    visible: false
+    autotile: false
+    rects:
+      - x: 260
+        y: 436
+        w: 120
+        h: 44
+        color: sky-400
+        ontouch: core/actions/go.js
+        params: {to: [[festival, festival_square], ["!festival", village_square]], at: [963, 292], dir: down, sfx: door}
+      - x: 50
+        y: 60
+        w: 190
+        h: 90
+        color: sky-400
+        onaction: core/actions/talk.js
+        params: {pages: [{who: null, text: [Empty hooks. Even the dust has the shape of swords.]}]}
+        name: Empty racks
+layer: 1
+solid: [red-600, orange-600, amber-800, yellow-400, teal-600, sky-600, indigo-300, violet-500, slate-500, slate-900]
+sprites:
+  - {id: 1, sheet: hero, x: 320, y: 440, dir: up, height: 88, above: 1, name: hero}
+  - {id: 2, above: 1, name: smith, sheet: smith, height: 92, x: 320, y: 185, dir: down}
+effects:
+  - {kind: glow, x: 265, y: 85, w: 110, h: 80, color: "#ff5a2a", strength: 0.5}
+  - {kind: embers, x: 296, y: 90, w: 50, h: 42, color: "#ff9a4a", strength: 0.8}
+images:
+  - {id: 1, name: Weapon Shop, visible: true, file: images/weapon_shop.png}
+  - {id: 2, name: Objects, visible: true, file: images/objects.png}
+game: {title: Weapon Shop, music: indoors}

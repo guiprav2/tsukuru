@@ -1,0 +1,297 @@
+name: Command bunker
+size: [330, 300, 110]
+outline: 0
+parts:
+  - name: Mound
+    type: turned
+    outline: [[0, 0], [160, 0], [126, 54], [90, 78], [0, 86]]
+    sides: 12
+    axis: z
+    at: [0, 0, 0]
+    swatch: army green
+  - {name: Entrance, type: box, size: [120, 80, 62], bevel: 3, at: [0, 110, 0], swatch: concrete}
+  - {name: Blast door, type: box, size: [60, 6, 46], bevel: 2, at: [0, 150, 0], swatch: dark navy}
+  - {name: Stripes, type: box, size: [74, 3, 8], bevel: 0, at: [0, 151, 48], swatch: hazard}
+  - {name: Slit block, type: box, size: [100, 70, 34], bevel: 4, at: [0, 0, 72], swatch: concrete}
+  - {name: Slit, type: box, size: [84, 72, 8], bevel: 0, at: [0, 0, 88], swatch: dark}
+  - name: Periscope
+    type: turned
+    outline: [[0, 0], [5, 0], [5, 24], [0, 24]]
+    sides: 6
+    axis: z
+    at: [30, 0, 106]
+    swatch: gun metal
+  - {name: Vent, type: box, size: [18, 18, 22], bevel: 2, at: [-80, -60, 52], swatch: dark navy}
+  - name: Wreckage
+    type: group
+    when: Destroyed
+    alone: 1
+    at: [0, 0, 0]
+    parts:
+      - name: Burst mound
+        type: turned
+        outline: [[60, 20], [84, 52], [104, 60], [128, 46], [160, 0]]
+        sides: 12
+        axis: z
+        at: [0, 0, 0]
+        swatch: army green
+      - name: Crater
+        type: turned
+        outline: [[0, 14], [60, 20], [86, 53], [106, 61]]
+        sides: 12
+        axis: z
+        at: [0, 0, 0.6]
+        swatch: charred
+      - name: Slab
+        type: box
+        size: [112, 60, 30]
+        bevel: 1
+        at: [12, -6, 34]
+        rotate: [24, 18, 34]
+        swatch: burnt concrete
+        scale: 2
+      - name: Slab
+        type: box
+        size: [80, 54, 26]
+        bevel: 1
+        at: [-40, 30, 30]
+        rotate: [-28, -14, -20]
+        swatch: burnt concrete
+        scale: 2
+      - name: Slab
+        type: box
+        size: [60, 50, 24]
+        bevel: 1
+        at: [48, 44, 36]
+        rotate: [10, 38, 60]
+        swatch: burnt concrete
+        scale: 2
+      - name: Twisted beam
+        type: tube
+        path: [[30, -20, 30], [39, -24, 70], [50, -30, 92]]
+        radius: 2.4
+        bend: 0
+        sides: 5
+        at: [0, 0, 0]
+        swatch: charred
+      - name: Twisted beam
+        type: tube
+        path: [[-24, -30, 30], [-31.2, -36, 70], [-14.8, -45, 92]]
+        radius: 2.4
+        bend: 0
+        sides: 5
+        at: [0, 0, 0]
+        swatch: charred
+      - name: Twisted beam
+        type: tube
+        path: [[-40, 20, 30], [-52, 24, 70], [-34, 30, 92]]
+        radius: 2.4
+        bend: 0
+        sides: 5
+        at: [0, 0, 0]
+        swatch: charred
+      - name: Twisted beam
+        type: tube
+        path: [[20, 36, 30], [26, 43.2, 70], [38, 54, 92]]
+        radius: 2.4
+        bend: 0
+        sides: 5
+        at: [0, 0, 0]
+        swatch: charred
+      - name: Broken wall
+        type: cut
+        outline: [[0, -13], [0, 13], [55.55, 13], [45.17, 6.41], [50.76, 4.37], [51.06, 2.04], [55.71, -13]]
+        thick: 70
+        axis: y
+        at: [-48, 120, 0]
+        rotate: [0, 0, 90]
+        swatch: burnt concrete
+        scale: 2
+      - name: Broken wall
+        type: cut
+        outline: [[0, -13], [0, 13], [32.14, 13], [25.01, 3.37], [42.74, -10.53], [21.2, -13]]
+        thick: 70
+        axis: y
+        at: [48, 120, 0]
+        rotate: [8, 0, 90]
+        swatch: burnt concrete
+        scale: 2
+      - name: Blast door
+        type: box
+        size: [60, 6, 46]
+        bevel: 2
+        at: [14, 176, 2]
+        rotate: [78, 0, 24]
+        swatch: charred
+      - name: Rubble
+        type: box
+        size: [17.08, 18.04, 17.26]
+        bevel: 0
+        at: [-7.97, 119.81, -2.34]
+        rotate: [6.91, 9.3, 145.85]
+        swatch: rubble
+      - name: Rubble
+        type: box
+        size: [16.68, 26.14, 18.93]
+        bevel: 0
+        at: [-110.55, 10.62, -2.63]
+        rotate: [-16.38, 21.42, 20.91]
+        swatch: burnt concrete
+      - name: Rubble
+        type: box
+        size: [19.06, 14.4, 14.94]
+        bevel: 0
+        at: [-91.53, -104.35, -2.51]
+        rotate: [8.83, 6.26, 89.66]
+        swatch: charred
+      - name: Rubble
+        type: box
+        size: [18.52, 14.96, 19.38]
+        bevel: 0
+        at: [-116.22, 31.65, -2.82]
+        rotate: [-15.55, -22.41, 90.5]
+        swatch: burnt concrete
+      - name: Rubble
+        type: box
+        size: [19.15, 11.48, 7.41]
+        bevel: 0
+        at: [-126.95, 43.64, -1.5]
+        rotate: [8.7, -15.73, 63.19]
+        swatch: burnt concrete
+      - name: Rubble
+        type: box
+        size: [11.57, 8.21, 5.95]
+        bevel: 0
+        at: [-22.01, -82.88, -1.11]
+        rotate: [26.79, -1.55, 156.26]
+        swatch: burnt concrete
+      - name: Rubble
+        type: box
+        size: [19.46, 10.44, 14.72]
+        bevel: 0
+        at: [91.14, -128.56, -2.02]
+        rotate: [-7.17, 1.03, 55.28]
+        swatch: rubble
+      - name: Rubble
+        type: box
+        size: [32.34, 19.25, 16.92]
+        bevel: 0
+        at: [159.84, -13.48, -2.57]
+        rotate: [21.17, 16.91, 179.28]
+        swatch: burnt concrete
+      - name: Rubble
+        type: box
+        size: [25.87, 12.71, 14.5]
+        bevel: 0
+        at: [106.73, 13.91, -2.16]
+        rotate: [-10.36, 23.28, 74.59]
+        swatch: charred
+      - name: Rubble
+        type: box
+        size: [38.23, 28.61, 13.85]
+        bevel: 0
+        at: [-23.3, -80.5, -2.91]
+        rotate: [-22.01, -23.85, 119.59]
+        swatch: charred
+      - name: Rubble
+        type: box
+        size: [30.08, 20.57, 10.96]
+        bevel: 0
+        at: [84.52, -5.84, -2.79]
+        rotate: [-23.2, 11.8, 143.37]
+        swatch: burnt concrete
+      - name: Rubble
+        type: box
+        size: [30.49, 18.74, 11.77]
+        bevel: 0
+        at: [-65.99, 105.87, -2.73]
+        rotate: [21.83, -24.95, 75.81]
+        swatch: charred
+      - name: Rubble
+        type: box
+        size: [15.04, 10.08, 7.5]
+        bevel: 0
+        at: [85.49, 116.26, -1.25]
+        rotate: [20.67, 13, 113.02]
+        swatch: charred
+      - name: Rubble
+        type: box
+        size: [8.32, 9.62, 5.76]
+        bevel: 0
+        at: [-125.08, -35.59, -1.14]
+        rotate: [-3.01, -14.35, 3.07]
+        swatch: charred
+      - name: Rubble
+        type: box
+        size: [30.88, 18.23, 15.94]
+        bevel: 0
+        at: [48.67, -130.33, -2.42]
+        rotate: [-23.17, -17.37, 44.2]
+        swatch: rubble
+      - name: Rubble
+        type: box
+        size: [19.31, 13.41, 10.37]
+        bevel: 0
+        at: [32.59, -140.55, -1.86]
+        rotate: [16.1, 9.64, 108.31]
+        swatch: charred
+      - name: Rubble
+        type: box
+        size: [29.25, 20.91, 11.96]
+        bevel: 0
+        at: [0.02, -100.78, -2.89]
+        rotate: [5.84, 22.74, 27.65]
+        swatch: rubble
+      - name: Rubble
+        type: box
+        size: [9.95, 9.35, 8.24]
+        bevel: 0
+        at: [68.79, -77.64, -1.23]
+        rotate: [3.71, 10.15, 31.62]
+        swatch: burnt concrete
+      - name: Rubble
+        type: box
+        size: [13.15, 13.88, 13.7]
+        bevel: 0
+        at: [39.61, -94.81, -1.96]
+        rotate: [16.49, -24.01, 146.36]
+        swatch: burnt concrete
+      - name: Rubble
+        type: box
+        size: [18.95, 12.8, 10.36]
+        bevel: 0
+        at: [144.65, 5.02, -2.35]
+        rotate: [8.06, -26.19, 78.4]
+        swatch: burnt concrete
+      - name: Rubble
+        type: box
+        size: [18.36, 19.19, 7.98]
+        bevel: 0
+        at: [30.65, 95.66, -2.27]
+        rotate: [-25.88, 26.65, 64.77]
+        swatch: charred
+      - name: Rubble
+        type: box
+        size: [16.39, 20.64, 8.95]
+        bevel: 0
+        at: [5.72, -114.94, -2.12]
+        rotate: [15.66, 20.37, 17.5]
+        swatch: charred
+      - name: Fire
+        type: glow
+        radius: 62
+        color: "#ff8a30"
+        strength: 0.8
+        flicker: 0.7
+        flames: 1
+        smoke: 1
+        at: [0, 0, 40]
+      - name: Fire
+        type: glow
+        radius: 36
+        color: "#ff8a30"
+        strength: 0.8
+        flicker: 0.7
+        flames: 1
+        smoke: 0.4
+        at: [-6, 120, 20]

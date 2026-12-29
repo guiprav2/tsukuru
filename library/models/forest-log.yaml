@@ -1,0 +1,17 @@
+name: Fallen trunk
+size: [390, 150, 90]
+outline: 0
+soft: 0.5
+parts:
+  - name: Bark
+    type: turned
+    outline: [[0, -190], [46, -189], [48, -60], [45, 70], [40, 189], [0, 190]]
+    sides: 14
+    axis: x
+    uneven: 0.05
+    at: [0, 0, 36]
+    swatch: forest/bark
+    scale: 5
+  - {name: Fern, type: card, size: [119, 105], count: 3, sway: 6, at: [-80, 60, -5.6], swatch: forest/fern}
+  - {name: Grass, type: card, size: [130, 62], count: 3, sway: 7, at: [120, 48, -3], swatch: forest/tuft}
+  - {name: Grass, type: card, size: [130, 62], count: 3, sway: 7, at: [20, -56, -3], swatch: forest/tuft}

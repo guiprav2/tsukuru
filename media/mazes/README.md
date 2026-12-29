@@ -1,6 +1,6 @@
 # Mazes
 
-First-person mazes of linked rooms, made in `pages/maze-editor.html`. `mazes.json` lists the project's: `{ "<id>": "<name>" }`, each in `<id>.json`. What's changed in the editor is kept in the browser (IndexedDB) and counts before these files. `maze.export --out media/mazes/<id>.json` puts it here.
+First-person mazes of linked rooms, made in `pages/maze-editor.html`. `mazes.yaml` lists the project's: `{ "<id>": "<name>" }`, each in `<id>.yaml`. What's changed in the editor is kept in the browser (IndexedDB) and counts before these files. `maze.export --out media/mazes/<id>.yaml` puts it here.
 
 ## Forest Maze
 

@@ -63,6 +63,7 @@ export let keys = (prefix = '') => transact(['kv'], 'readonly', s => s('kv').get
 
 // Tells the project's other tabs what changed, and hears from them. Gives a function that stops listening.
 let channel = globalThis.BroadcastChannel && new BroadcastChannel(NAME);
+channel?.unref?.(); // so that tests can end
 export let tell = what => channel?.postMessage(what);
 export function hear(fn) {
   let on = ev => fn(ev.data);

@@ -2,25 +2,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { install } from './fake-idb.mjs';
+install();
+
 let el = () => new Proxy(function () {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : k === 'querySelectorAll' ? () => [] : k === 'querySelector' || k === 'then' ? undefined : k === 'length' ? 0 : el()), apply: () => el(), set: () => true });
 Object.assign(globalThis, { window: globalThis, d: { update() {} }, location: { search: '', pathname: '/room-builder.html' }, history: { replaceState() {}, pushState() {} }, document: { activeElement: null, querySelector: () => null, querySelectorAll: () => [], createElement: el, addEventListener() {}, removeEventListener() {}, body: el(), documentElement: el() }, addEventListener() {}, removeEventListener() {}, requestAnimationFrame: () => 0, cancelAnimationFrame() {}, matchMedia: () => ({ matches: true, addEventListener() {} }), ResizeObserver: class { observe() {} disconnect() {} }, getComputedStyle: () => ({}), innerWidth: 1200, innerHeight: 800, BroadcastChannel: class { addEventListener() {} postMessage() {} } });
 let { default: RoomBuilder } = await import('../controllers/RoomBuilder.js');
 
-function setup(view, walls = 6) {
+async function setup(view, walls = 6) {
   let app = new RoomBuilder(), { state, actions } = app;
   app._written = Promise.resolve(), app._list = async () => {};
   let saved = [];
   app._store = () => { let { layers, layer, images, sprites, effects } = state; saved.push(JSON.parse(JSON.stringify(state.maze ? app._mazeSaved() : { layers, layer, images, sprites, effects }))); };
   Object.assign(state.setup, { view, walls, name: 'Trial', cols: 20, rows: 20, tile: 32 });
-  actions.create();
+  await actions.create();
   assert.equal(state.error, '');
   let draw = rect => { let l = state.layers.find(l => l.id === state.layer); l.rects = [...l.rects, rect]; app._save(); };
   return { app, state, actions, saved, draw, rects: () => state.layers.flatMap(l => l.rects) };
 }
 let box = { x: 200, y: 200, w: 64, h: 64, color: 'red-500', tall: 60 };
 
-for (let view of ['', 'isometric']) test(`a usual room (${view || 'top-down'}) saves and undoes as before, with nothing of mazes`, () => {
-  let { state, actions, saved, draw, rects } = setup(view);
+for (let view of ['', 'isometric']) test(`a usual room (${view || 'top-down'}) saves and undoes as before, with nothing of mazes`, async () => {
+  let { state, actions, saved, draw, rects } = await setup(view);
   assert.equal(state.maze, null);
   draw({ ...box });
   assert.equal(rects().length, 2);
@@ -30,8 +33,8 @@ for (let view of ['', 'isometric']) test(`a usual room (${view || 'top-down'}) s
   actions.redo(); assert.equal(rects().length, 2);
 });
 
-test('linked rooms share changes until one gets a subroom of its own', () => {
-  let { state, actions, draw, rects } = setup('maze');
+test('linked rooms share changes until one gets a subroom of its own', async () => {
+  let { state, actions, draw, rects } = await setup('maze');
   actions.replicateRoom(0), actions.replicateRoom(1);
   assert.equal(state.maze.rooms.length, 3);
   draw({ ...box });
@@ -45,8 +48,8 @@ test('linked rooms share changes until one gets a subroom of its own', () => {
   assert.equal(rects().length, 2);
 });
 
-test('states belong to one room, and undo goes back across rooms', () => {
-  let { state, actions, draw, rects } = setup('maze', 8);
+test('states belong to one room, and undo goes back across rooms', async () => {
+  let { state, actions, draw, rects } = await setup('maze', 8);
   draw({ ...box, states: [{ name: 'Closed', image: null }, { name: 'Open', image: null }], state: 0 });
   actions.replicateRoom(0);
   let app = state.layers[0].rects.find(r => r.states);
@@ -59,17 +62,18 @@ test('states belong to one room, and undo goes back across rooms', () => {
   assert.equal(rects().length, 1);
 });
 
-test('what is saved opens again the same', () => {
-  let { app, state, actions, saved, draw } = setup('maze', 4);
+let { cleanRoom } = await import('../helpers/room-file.js');
+test('what is saved opens again the same', async () => {
+  let { app, state, actions, saved, draw } = await setup('maze', 4);
   draw({ ...box }), actions.replicateRoom(2), actions.toggleDoor(0);
   let was = JSON.stringify(state.maze.rooms), room = state.room;
-  app._open(room, app._mazeOf(saved.at(-1), [], room));
+  app._open(room, await cleanRoom({ ...saved.at(-1), format: 'tsukuru-room', version: 2, ...room }, ['green-500', 'red-500'], () => null));
   assert.equal(JSON.stringify(state.maze.rooms), was);
   assert.equal(state.layers[0].rects.length, 2);
 });
 
-test('drawing always shows the tiles, and hiding them goes on to selecting', () => {
-  let { app, state, actions } = setup('isometric');
+test('drawing always shows the tiles, and hiding them goes on to selecting', async () => {
+  let { app, state, actions } = await setup('isometric');
   actions.pickTool('draw'), actions.toggleTiles();
   assert.deepEqual([state.hideTiles, state.tool], [true, 'select']);
   actions.pickTool('draw');
