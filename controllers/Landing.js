@@ -1,9 +1,11 @@
 // The landing page's videos: each one loads when it comes near the viewport, plays while it's seen, and stands still otherwise.
+import { isMobile } from '../helpers/device.js';
+
 let NEAR = '300px 0px', TRIES = 4;
 let url = path => window.wfProjectUrl ? window.wfProjectUrl(path.replace(/^(\.\.\/)+/, '')) : path;
 
 export default class Landing {
-  state = {};
+  state = { mobile: isMobile() }; // hides what opens the editor
   _videos = new Map(); // element: { near, seen, loaded, tries, timer }
 
   actions = {

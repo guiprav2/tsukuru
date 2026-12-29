@@ -1,6 +1,7 @@
 // The title screen: exchanges the license key for this device's token (helpers/license.js), and goes on to the editor.
 import { startBridge, stopBridge } from '../helpers/bridge.js';
 import { get } from '../helpers/db.js';
+import { turnAway } from '../helpers/device.js';
 import { activate } from '../helpers/license.js';
 
 export default class Title {
@@ -8,6 +9,7 @@ export default class Title {
 
   actions = {
     init: async () => {
+      if (await turnAway()) return;
       startBridge((this._bridge = async (op, { key = '' } = {}) => {
         if (op === 'ops') return 'license.enter {key} types the license key and goes on to the editor';
         if (op !== 'license.enter') throw new Error(`There's no operation "${op}" on the title screen. "ops" lists them`);

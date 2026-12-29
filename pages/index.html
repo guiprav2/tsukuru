@@ -61,6 +61,7 @@
             <a
               href="title.html"
               class="Landing-open inline-flex items-center h-10 px-4 rounded bg-[#0071b2] hover:bg-[#008ad9] font-semibold"
+              wf-if="!state.landing.mobile"
               >Open Tsukuru</a
             >
           </nav>
@@ -842,7 +843,10 @@ seq:
                 >Buy on itch.io</a
               >
             </div>
-            <p class="mt-6 text-center text-neutral-400">
+            <p
+              class="mt-6 text-center text-neutral-400"
+              wf-if="!state.landing.mobile"
+            >
               Already have a key?
               <a
                 class="text-white underline underline-offset-4"

@@ -2,6 +2,7 @@
 // and then by the service, which also notes when the device was last used. Only a clear no from the service counts: if it can't be reached, the token is enough.
 import * as config from './license-config.js';
 import { get, remove, set } from './db.js';
+import { turnAway } from './device.js';
 import { isPane } from './pane.js';
 
 let { API, PUBLIC_KEY } = config;
@@ -57,8 +58,9 @@ export async function isLicensed() {
 
 export let forget = async () => { await remove('license'), await remove('licenseToken'), await remove('licenseNote'); }; // but not the device, whose seat it still has
 
-// For the editors' pages, before anything else: gives false if it went to the title screen instead. Programs that test the pages on this computer pass
+// For the editors' pages, before anything else: gives false if it went to the title screen instead, or to the landing page on a phone. Programs that test the pages on this computer pass
 export async function guard() {
+  if (await turnAway()) return false;
   if (navigator.webdriver && (!isEnforced() || ['localhost', '127.0.0.1'].includes(location.hostname))) return true;
   if (await isLicensed()) return true;
   if (isPane()) return void window.parent.location.reload(), false; // its token expired since, so the editor around it goes there
