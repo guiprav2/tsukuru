@@ -1,6 +1,7 @@
 // Painting a model's sides on one sheet: every side that shows is laid out flat on it, in a color of its own, for an image generator or a
 // person to paint over. What comes back goes onto exactly those sides, with `on` in the parts (helpers/model.js). Nothing here needs a page.
 import { frameOf, inState, isPainting, piecesOf, shapeOf, statesOf } from './model.js';
+import { atRest, isPerson, isWorn } from './mannequin.js';
 import { partAt, rowsOf, whenOf } from './model_edit.js';
 
 export let SHEET = { w: 1536, h: 1152, gap: 40, back: '#ff00ff' };
@@ -26,8 +27,8 @@ function isInside(p, { triangles, low, high }) {
 // swatch share one, and those that nobody can see are left out. leastShown: the share of it that has to show.
 export function sidesOf(model, { leastShown = 0.2, least = 2.5 } = {}) {
   let nameOf = path => [...path.keys()].map(i => partAt(model, path.slice(0, i + 1))).map(p => p.name || (p.type === 'card' ? 'cutout' : p.type)).join(' > ');
-  let out = new Map(), barely = [], states = statesOf(model), leaves = rowsOf(model.parts, () => true).filter(r => ['box', 'beam', 'cut', 'card', 'turned', 'tube'].includes(r.part.type) && !r.part.hidden);
-  let solid = new Map((states.length ? states : ['']).map(s => [s, (s ? inState(model, s) : model).parts.flatMap(piecesOf).filter(p => !['card', 'glow'].includes(p.part.type) && !p.part.open).map(p => { let triangles = p.triangles.map(t => t.map(v => v.at)), all = triangles.flat(), ends = f => [0, 1, 2].map(i => all.reduce((n, q) => f(n, q[i]), all[0]?.[i] ?? 0)); return { triangles, low: ends(Math.min), high: ends(Math.max) }; })]));
+  let out = new Map(), barely = [], person = isPerson(model), states = person ? [] : statesOf(model), leaves = rowsOf(model.parts, () => true).filter(r => ['box', 'beam', 'cut', 'card', 'turned', 'tube'].includes(r.part.type) && !r.part.hidden && (!person || isWorn(model, r.path))); // of someone with a body, only what they wear now
+  let solid = new Map((states.length ? states : ['']).map(s => [s, (s ? inState(model, s) : atRest(model)).parts.flatMap(piecesOf).filter(p => !['card', 'glow'].includes(p.part.type) && !p.part.open).map(p => { let triangles = p.triangles.map(t => t.map(v => v.at)), all = triangles.flat(), ends = f => [0, 1, 2].map(i => all.reduce((n, q) => f(n, q[i]), all[0]?.[i] ?? 0)); return { triangles, low: ends(Math.min), high: ends(Math.max) }; })]));
   for (let { part, path } of leaves) {
     if (part.type === 'card') { // all with the same name and shape look the same
       let [w, h] = part.size, key = JSON.stringify(['cutout', part.name, part.swatch, w, h]), use = { path, face: 'cutout', side: SIDES.cutout };
@@ -157,4 +158,10 @@ export function areasOf(model, painting) {
   for (let { part, path } of rowsOf(model.parts, () => true)) for (let [face, at] of Object.entries(part.on || {})) if (part.faces?.[face] === painting) { let key = at.join(); if (!out.has(key)) out.set(key, { at, uses: [], name: `${part.name || part.type}, ${SIDES[face] || face}` }); out.get(key).uses.push({ path, face }); }
   return [...out.values()];
 }
-export let sheetsOf = model => [...new Set(rowsOf(model.parts, () => true).flatMap(({ part }) => Object.keys(part.on || {}).map(f => part.faces?.[f]).filter(isPainting)))];
+// A name for a new sheet that takes no painting away from what isn't on it, such as clothes that aren't worn now
+export function freeSheet(model, name) {
+  if (!isPerson(model)) return name;
+  let kept = new Set(rowsOf(model.parts, () => true).filter(r => !isWorn(model, r.path)).flatMap(({ part }) => Object.values(part.faces || {})));
+  for (let i = 1; ; i++) { let next = i < 2 ? name : `${name.slice(0, 56)}_${i}`; if (!kept.has(next)) return next; }
+}
+export let sheetsOf = model => [...new Set(rowsOf(model.parts, () => true).filter(r => !isPerson(model) || isWorn(model, r.path)).flatMap(({ part }) => Object.keys(part.on || {}).map(f => part.faces?.[f]).filter(isPainting)))];

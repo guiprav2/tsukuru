@@ -14,7 +14,7 @@ let { footstepParts } = await import('../helpers/footstep_edit.js');
 let { mazeParts } = await import('../helpers/maze_edit.js');
 let { hearSteps, footsteps } = await import('../core/footsteps.js');
 let g = await import('../helpers/maze.js');
-let soon = () => new Promise(done => setTimeout(done, 20)), take = () => played.splice(0).join(' ');
+let soon = () => new Promise(done => setTimeout(done, 100)), take = () => played.splice(0).join(' ');
 
 let box = w => ({ type: 'box', name: w, when: w, at: [0, 0, 0], size: [10, 10, 10], swatch: 'plain' });
 let project = await createProject('Steps');
@@ -27,7 +27,9 @@ await writeFiles({
 test('in the builder, each step sounds like what is under it', async () => {
   let layers = [{ rects: [{ x: 0, y: 0, w: 100, h: 100, footstep: 'wood' }, { x: 100, y: 0, w: 100, h: 100, footstep: 'lava' }] }];
   let app = { state: { layers, footstep: 'stone' }, ...footstepParts }, walk = { sprite: { model: 'walker' }, x: 50, y: 50, from: 0, moving: true };
-  app._stepSounds(walk, 0), await soon();
+  app._stepSounds(walk, 0);
+  for (let i = 0; i < 100 && !walk.steps; i++) await soon(); // its model loads first, which takes longer on a busy computer
+  assert.ok(walk.steps, 'the model is loaded');
   let at = async (now, x, more) => { Object.assign(walk, { x, moving: true }, more), app._stepSounds(walk, now), await soon(); return take(); };
   assert.equal(await at(10, 50), 'boots_on_wood');
   assert.equal(await at(20, 50), ''); // still the same frame

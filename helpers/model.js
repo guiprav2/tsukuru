@@ -9,6 +9,7 @@
 //     up they go, too. With ball: 1, they're around the outside of a ball of that size instead, only its upper part with ball: 2, and `lean` (0 to 1) is how much they
 //     point away from its middle. turn: up to how many degrees they're turned (360), which on a ball is from facing outward if it's less, tilt: up to how many they lean over. apart: px that they keep between them, if there's room. seed: another arrangement
 //     Rows start where the part is, and rings go around that. Mirrors come last, across the middle of what the part is in.
+//   tint: '#rrggbb', a color in place of the swatch's own, which only keeps its pattern
 //   scale: how big the swatch is on it, 1 if not given. shift: [x, y], where it starts. quarter: 1 to 3, how it's turned
 //   when: 'On', the only state in which it's there. A room's rectangle says which one it's in, by the names of its own states.
 //     With alone: 1, all else in the model is gone in that state, as with wreckage. That's for parts of the model itself, not in groups.
@@ -52,14 +53,30 @@
 // footsteps has what steps in each of those frames, such as 'heavy_boots', or '' for no sound (helpers/footsteps.js). Not there if none has any.
 //     One can be in a list several times. inLook gives the model as it is in one, and looksOfModel what others can choose from.
 // `ownSteps`: 1, for one whose footsteps sound the same on any ground, such as heavy boots: the ground only counts if there's no sound for them.
+// Characters can have a body, whose proportions, poses and clothes can be changed: see helpers/mannequin.js, which also has the parts' `bone`, `slot`, `item` and `only`.
 // Parts are never changed in place: what's been worked out for one is kept by the object.
 import { rounds } from './ambience.js';
 import { cleanStep } from './footsteps.js';
+import { BONES, cleanBody } from './mannequin.js';
 export let RISE = Math.sqrt(3 / 2);
 export let TYPES = ['box', 'turned', 'tube', 'cut', 'beam', 'skin', 'card', 'glow', 'group', 'model'];
 // A model's id, which is its file's path in models/, without the ending
 export let isModelName = x => typeof x === 'string' && x.length <= 200 && /^[^\s/\\:*?"<>|.][^\\:*?"<>|\x00-\x1f]*$/.test(x) && !x.split('/').some(p => !p.trim() || p === '..' || p === '.');
-export let STRIDE = 14; // numbers per corner: place 3, normal 3, outward 3 (for outlines), on the swatch 2, swatch, shine, bright
+export let STRIDE = 16; // numbers per corner: place 3, normal 3, outward 3 (for outlines), on the swatch 2, swatch, shine, bright, tint, how light its swatch is
+// A tint is one number: 0 for none, or 1 + the color's. The swatch then only says how light each spot is, so its weave stays. In paintings (light: -1), only what
+// has a color changes, so white and black stay. This is for the shaders of everything that draws models.
+// The number takes all 24 bits that a float is exact to, so it only gets there right in a flat varying, and nothing smaller than 1 may be added to it
+let tintOf = hex => (hex ? 1 + parseInt(hex.slice(1), 16) : 0);
+export let isColor = x => typeof x === 'string' && /^#[0-9a-f]{6}$/i.test(x);
+export let TINTED = `
+vec3 tinted(vec3 c, vec2 tint) {
+  if (tint.x < 0.5) return c;
+  float n = tint.x - 1.0, l = dot(c, vec3(0.3, 0.59, 0.11)); vec3 to = vec3(floor(n / 65536.0), mod(floor(n / 256.0), 256.0), mod(n, 256.0)) / 255.0;
+  if (tint.y >= 0.0) return min(to * l / max(tint.y, 0.02), vec3(1.0));
+  float most = max(c.r, max(c.g, c.b)), much = smoothstep(0.12, 0.35, (most - min(c.r, min(c.g, c.b))) / max(most, 0.01));
+  return mix(c, l < 0.5 ? to * l * 2.0 : mix(to, vec3(1.0), l * 2.0 - 1.0), much);
+}
+`;
 export let CARD = 10, LYING = 50; // a card's shine is CARD and how much that corner sways, or LYING
 export let isPainting = name => !!name?.includes('/');
 let uneven = (much, a, left) => 1 + much * (Math.sin(a * 5) * 0.6 + Math.sin(a * 3 + 1) * 0.4) * Math.max(0.25, left);
@@ -304,11 +321,82 @@ let passing = part => {
   return brief.get(part);
 };
 
+// Pieces with every place moved by fn, and their light too. soft(middle, length): how long an edge can be there. Large triangles are cut into smaller ones first, or they'd stay flat where it bulges.
+// Edges are cut by their length and place alone, so that two triangles always agree on the one that they share
+function finer(t, most) {
+  let long = [0, 1, 2].map(i => { let a = t[i].at, b = t[(i + 1) % 3].at, far = Math.hypot(...sub(b, a)); return far > most(times(add(a, b), 0.5), far); }), cut = long.filter(Boolean).length, half = i => { let [a, b] = [t[i], t[(i + 1) % 3]], mix = k => a[k].map((n, j) => (n + b[k][j]) / 2); return { ...a, at: mix('at'), normal: unit(mix('normal')), uv: mix('uv'), ...(a.spot && b.spot && { spot: mix('spot') }) }; };
+  if (!cut) return [t];
+  let as = list => list.map(x => Object.assign(x, { face: t.face }));
+  if (cut === 3) { let [d, e, f] = [half(0), half(1), half(2)]; return as([[t[0], d, f], [d, t[1], e], [f, e, t[2]], [d, e, f]]); }
+  if (cut === 1) { let i = long.indexOf(true), m = half(i), c = t[(i + 2) % 3]; return as([[t[i], m, c], [m, t[(i + 1) % 3], c]]); }
+  let i = (long.indexOf(false) + 1) % 3, [a, b, c] = [t[i], t[(i + 1) % 3], t[(i + 2) % 3]], [m, n] = [half(i), half((i + 1) % 3)]; // a-b and b-c are the long ones
+  return as([[m, b, n], [a, m, n], [a, n, c]]);
+}
+function bend(list, fn, soft) {
+  let known = new Map(), ways = new Map(), move = at => { let k = at.join(); if (!known.has(k)) known.set(k, fn(at)); return known.get(k); };
+  let way = (at, n) => { let k = `${at}|${n}`; if (ways.has(k)) return ways.get(k); let u = unit(cross(n, Math.abs(n[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1])), v = cross(n, u), from = move(at), to = d => sub(fn(add(at, times(d, 0.01))), from), out = unit(cross(to(u), to(v))); if (!out.some(Boolean)) out = n; ways.set(k, out); return out; };
+  return list.map(({ triangles, ...x }) => {
+    if (soft && x.part.type !== 'glow') for (let i = 0; i < 5; i++) { let next = triangles.flatMap(t => finer(t, soft)); if (next.length === triangles.length) break; triangles = next; }
+    return { ...x, triangles: triangles.map(t => Object.assign(t.map(v => ({ ...v, at: move(v.at), normal: way(v.at, v.normal) })), { face: t.face })) };
+  });
+}
+
+// Pieces with cloth on them: coats is [{ inside: a place => how many px it's inside, or less than 0, swatch, thick, fine: how long edges can be near its edge }], the lowest first. What's inside is cut out
+// along the edge, gets the coat's swatch, and stands `thick` px off, with a rim around it. So nothing is left under it
+function coated(list, coats) {
+  return list.flatMap(piece => {
+    if (piece.part.type === 'glow') return [piece];
+    let layers = [{ triangles: piece.triangles }];
+    for (let coat of coats) {
+      let known = new Map(), far = v => { let k = v.at.join(); if (!known.has(k)) known.set(k, coat.inside(v.at)); return known.get(k); }, within = [];
+      layers = layers.map(layer => {
+        let triangles = layer.triangles, out = [];
+        for (let i = 0; i < 4; i++) { let next = triangles.flatMap(t => finer(t, (middle, long) => (Math.abs(coat.inside(middle)) < long ? coat.fine : Infinity))); if (next.length === triangles.length) break; triangles = next; }
+        for (let t of triangles) {
+          let there = t.map(v => far(v) >= 0), count = there.filter(Boolean).length;
+          if (count === 3 || !count) { (count ? within : out).push(t); continue; }
+          // One corner is alone on its side of the edge. Both triangles on a side meet the edge at the same place, so they have to count from the same end
+          let i = there.indexOf(count === 1), [a, b, c] = [t[i], t[(i + 1) % 3], t[(i + 2) % 3]], as = x => Object.assign(x, { face: t.face });
+          let at = (p, q) => { if (p.at.join() > q.at.join()) [p, q] = [q, p]; let k = far(p) / (far(p) - far(q)), mix = key => p[key].map((n, j) => n + (q[key][j] - n) * k); return { ...a, at: mix('at'), normal: unit(mix('normal')), uv: mix('uv'), ...(p.spot && q.spot && { spot: mix('spot') }) }; };
+          let m = at(a, b), n = at(a, c);
+          (count === 1 ? within : out).push(as([a, m, n])), (count === 1 ? out : within).push(as([m, b, c]), as([m, c, n]));
+        }
+        return { ...layer, triangles: out };
+      });
+      layers.push({ triangles: within, coat });
+    }
+    return layers.filter(l => l.triangles.length).map(({ triangles, coat }) => (coat ? { ...piece, owner: piece.owner || piece.part, tints: coat.tints, part: { type: piece.part.type, swatch: coat.swatch, scale: coat.scale }, triangles: raised(triangles, coat.thick) } : { ...piece, triangles }));
+  });
+}
+function raised(triangles, thick) {
+  let clean = t => Object.assign(t.map(({ side, spot, ...v }) => v), { face: undefined });
+  if (!thick) return triangles.map(clean);
+  let key = p => p.map(n => Math.round(n * 1000)).join(), ways = new Map(), sides = new Map();
+  for (let t of triangles) t.forEach((v, i) => {
+    let k = key(v.at), list = ways.get(k) || ways.set(k, []).get(k), next = t[(i + 1) % 3], edge = [k, key(next.at)].sort().join('|');
+    if (!list.some(n => dot(n, v.normal) > 0.999)) list.push(v.normal);
+    sides.set(edge, [...(sides.get(edge) || []), [v, next, t[(i + 2) % 3]]]);
+  });
+  let up = v => ({ ...v, at: add(v.at, times(unit(ways.get(key(v.at)).reduce(add)), thick)) }), out = triangles.map(t => clean(t.map(up)));
+  for (let list of sides.values()) if (list.length === 1) { // the rim, down to the skin
+    let [a, b, c] = list[0], along = sub(b.at, a.at), normal = unit(cross(along, a.normal));
+    if (Math.hypot(...along) < 1e-4) continue;
+    if (dot(normal, sub(c.at, a.at)) > 0) normal = times(normal, -1);
+    let [p, q, r, s] = [up(a), up(b), b, a].map(v => ({ ...v, normal }));
+    out.push(clean([p, q, r]), clean([p, r, s]));
+  }
+  return out;
+}
+
 function makePieces(part) {
   let { type, at = [0, 0, 0], rotate, repeat = [], hidden } = part;
   if (hidden) return [];
   let list = type === 'group' ? part.parts.flatMap(passing) : type === 'model' ? map((part.parts || []).flatMap(passing), p => times(p, part.size ?? 1), n => n).map(x => ({ ...x, part: x.part.type === 'glow' && (part.size ?? 1) !== 1 ? { ...x.part, radius: x.part.radius * part.size, height: (x.part.height ?? x.part.radius) * part.size } : x.part, owner: part })) : [{ triangles: SHAPES[type](part), part }];
-  if (part.stretch) list = map(list, p => p.map((n, i) => n * part.stretch[i]), n => unit(n.map((v, i) => v / part.stretch[i]))); // only from posed
+  if (part.tints) list = list.map(x => (x.tints ? x : { ...x, tints: part.tints }));
+  if (part.coats) list = coated(list, part.coats); // these four are only from posed and helpers/mannequin.js
+  if (part.bent) list = bend(list, part.bent, part.soft);
+  if (part.flip) list = map(list, ([x, y, z]) => [-x, y, z]);
+  if (part.stretch) list = map(list, p => p.map((n, i) => n * part.stretch[i]), n => unit(n.map((v, i) => v / part.stretch[i])));
   if (rotate) list = map(list, turn(rotate));
   for (let { row, ring, radius = 0, ...more } of repeat) {
     if (more.scatter) list = scattered(more).flatMap(({ place, way }) => map(list, place, way));
@@ -355,6 +443,7 @@ export let DESTROYED = 'Destroyed', INTACT = 'Intact';
 // The names of a model's states, in the order of its parts
 export function statesOf(model) {
   let out = new Set(), look = p => { if (p.when) out.add(p.when); p.parts?.forEach(look); };
+  model.poses?.forEach(p => out.add(p.name)); // before it's dressed (helpers/mannequin.js)
   model.parts.forEach(look);
   let alone = new Set(model.parts.filter(p => p.alone).map(p => p.when));
   return out.size && [...out].every(s => alone.has(s)) ? [INTACT, ...out] : [...out];
@@ -377,7 +466,7 @@ export function inAnimation(model, { states, fps = 6 }) {
   if (!known.has(key)) {
     // When something is there that's in these states: [from, to] in frames, with those beside each other as one
     let spans = fn => list.reduce((out, s, i) => { if (fn(s)) out.at(-1)?.[1] === i ? (out.at(-1)[1] = i + 1) : out.push([i, i + 1]); return out; }, []);
-    let steady = p => { let { blink, ...rest } = p; return p.parts ? { ...rest, parts: p.parts.map(steady) } : rest; };
+    let steady = p => { let { blink, ...rest } = p, parts = p.parts?.map(steady), same = !parts || parts.every((q, i) => q === p.parts[i]); return !blink && same ? p : parts ? { ...rest, parts } : rest; }; // whatever doesn't blink stays the same object, and keeps its mesh
     let during = (p, all) => all.map(([from, to]) => (to - from === list.length ? p : { ...steady(p), blink: [list.length / fps, from / list.length, to / list.length] }));
     let alone = new Set(model.parts.filter(p => p.alone).map(p => p.when));
     let hasWhen = p => !!p.when || !!p.parts?.some(hasWhen);
@@ -467,11 +556,36 @@ export function frameOf(model, path) {
   return { ...frame, parent };
 }
 
+// Groups with `rigid`, which only helpers/mannequin.js makes, are put together from the meshes of what's in them, moved as a whole. So what
+// a bone looks like is only worked out once, for all poses that it's in. Only the outermost one is kept, and not what's in between.
+function rigidMesh(part, swatches) {
+  let all = [], look = (p, before) => {
+    if (p.hidden) return;
+    if (!p.rigid) return void all.push([meshOfPart(p, swatches), before]);
+    let { at = [0, 0, 0], rotate = [0, 0, 0], stretch: k = [1, 1, 1], flip } = p, by = turn(rotate), way = v => by([(flip ? -v[0] : v[0]) * k[0], v[1] * k[1], v[2] * k[2]]);
+    let [x, y, z] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(v => before.way(way(v))), start = before.place(at);
+    let whole = v => [0, 1, 2].map(i => x[i] * v[0] + y[i] * v[1] + z[i] * v[2]), next = { way: whole, place: v => add(whole(v), start), flip: before.flip !== !!flip, x, y, z, start };
+    for (let q of p.parts) look(q, next);
+  };
+  look(part, { way: v => v, place: v => v, flip: false });
+  let out = new Float32Array(all.reduce((n, [m]) => n + m.length, 0)), o = 0;
+  for (let [mesh, { flip, x, y, z, start }] of all) {
+    let big = Math.hypot(...x) || 1; // the same each way: only the whole body is stretched
+    for (let i = 0; i < mesh.length; i += STRIDE, o += STRIDE) {
+      let from = flip ? i + [0, STRIDE, -STRIDE][(i / STRIDE) % 3] : i; // a mirror image goes the other way round
+      for (let j = 0; j < 9; j += 3) { let a = mesh[from + j], b = mesh[from + j + 1], c = mesh[from + j + 2], k = j ? 1 / big : 1; for (let n = 0; n < 3; n++) out[o + j + n] = (x[n] * a + y[n] * b + z[n] * c) * k + (j ? 0 : start[n]); }
+      for (let j = 9; j < STRIDE; j++) out[o + j] = mesh[from + j];
+    }
+  }
+  return out;
+}
+
 function meshOfPart(part, swatches) {
   let known = meshes.get(part);
   if (known?.swatches === swatches) return known.data;
+  if (part.rigid) { let data = rigidMesh(part, swatches); meshes.set(part, { swatches, data }); return data; }
   let out = [];
-  for (let { triangles, part: { swatch = '', faces, scale = 1, shift: [right, down] = [0, 0], quarter = 0, bright = 1, on } } of passing(part)) {
+  for (let { triangles, part: { swatch = '', faces, scale = 1, shift: [right, down] = [0, 0], quarter = 0, bright = 1, on, tint }, tints } of passing(part)) {
     let key = p => p.map(n => Math.round(n * 50)).join(), outward = new Map(); // what sides meet at a place point, on average
     for (let t of triangles) for (let v of t) { let k = key(v.at), list = outward.get(k) || outward.set(k, []).get(k); if (!list.some(n => dot(n, v.normal) > 0.999)) list.push(v.normal); }
     let area = new Map(); // of each side that shows an area of a painting: what its spots go from and to
@@ -481,13 +595,13 @@ function meshOfPart(part, swatches) {
       let [a, b, c] = whole, t = whole, face = cross(sub(b.at, a.at), sub(c.at, a.at)), which = Math.max(0, swatches.indexOf(faces?.[side] || swatch));
       if (Math.hypot(...face) < 1e-6) continue;
       if (dot(face, add(add(a.normal, b.normal), c.normal)) < 0) t = [a, c, b];
-      let name = faces?.[side] || swatch, painted = isPainting(name), high = (painted && swatches.high?.[name]) || 1;
+      let name = faces?.[side] || swatch, painted = isPainting(name), high = (painted && swatches.high?.[name]) || 1, dye = tintOf(tint || tints?.[name]);
       for (let v of t) {
         // A painting covers sheets and cards once, and goes around round things a whole number of times, so that there's no seam
         let around = painted && v.round ? Math.max(1, Math.round(v.round / scale / 64)) / (v.round / scale / 64) : 1, [x, y] = v.whole && painted ? (v.shine >= CARD ? v.uv : [(v.uv[0] * high) / scale, v.uv[1]]) : [(v.uv[0] / scale) * around, v.uv[1] / scale / high], [u, w] = [[x, y], [y, -x], [-x, -y], [-y, x]][quarter];
         let spot = [u + right, w + down];
         if (exact) { let [x, y, w, h] = on[side], [x0, y0, x1, y1] = exact; spot = [(x + ((v.spot[0] - x0) / (x1 - x0 || 1)) * w) * 64, (y + ((v.spot[1] - y0) / (y1 - y0 || 1)) * h) * 64]; }
-        out.push(...v.at, ...v.normal, ...unit(outward.get(key(v.at)).reduce(add)), ...spot, which, bare ? 0 : v.shine, bright * (v.bright ?? 1));
+        out.push(...v.at, ...v.normal, ...unit(outward.get(key(v.at)).reduce(add)), ...spot, which, bare ? 0 : v.shine, bright * (v.bright ?? 1), dye, painted ? -1 : swatches.light?.[which] ?? 0.5);
       }
       if (bare) { let last = out.slice(-3 * STRIDE); for (let i of [0, 2, 1]) out.push(...last.slice(i * STRIDE, (i + 1) * STRIDE)); } // its back
     }
@@ -563,6 +677,10 @@ export function cleanModel(x) {
     has('blink', v => { ok(Array.isArray(v) && v.length === 3, `The blinking of ${what}`); return [number(v[0], `The blinking of ${what}`, 0.1, 600), ...v.slice(1).map(n => number(n, `The blinking of ${what}`, 0, 1))]; });
     if (p.when) out.when = label(p.when, `The state of ${what}`);
     if (p.when && Number(p.alone) && !deep) out.alone = 1;
+    if (p.bone) ok(p.type === 'group' && Object.hasOwn(BONES, p.bone), `Which part of the body ${what} is`), (out.bone = p.bone);
+    if (p.slot) out.slot = label(p.slot, `The slot of ${what}`);
+    if (p.slot && p.item) out.item = label(p.item, `What ${what} belongs to`);
+    if (p.only) out.only = ok(['left', 'right'].includes(p.only), `The side of ${what}`) || p.only;
     has('at', v => numbers(v, 3, `The place of ${what}`));
     has('rotate', v => numbers(v, 3, `The turn of ${what}`, -360, 360));
     if (p.type === 'model') {
@@ -570,7 +688,7 @@ export function cleanModel(x) {
       has('size', n => number(n, `The size of ${what}`, 0.02, 50)), p.state && (out.state = label(p.state, `The state of ${what}`));
       out.parts = insideOf(out.model, out.state);
     }
-    if (!['group', 'glow', 'model'].includes(p.type)) has('swatch', s => label(s, 'A swatch')), has('bright', n => number(n, `The brightness of ${what}`, 0, 2)), has('scale', n => number(n, `The swatch of ${what}`, 0.1, 60)), has('shift', v => numbers(v, 2, `The swatch of ${what}`)), has('quarter', n => { ok([0, 1, 2, 3].includes(n), `The swatch of ${what}`); return n; });
+    if (!['group', 'glow', 'model'].includes(p.type)) has('swatch', s => label(s, 'A swatch')), has('tint', s => { ok(isColor(s), `The color of ${what}`); return s.toLowerCase(); }), has('bright', n => number(n, `The brightness of ${what}`, 0, 2)), has('scale', n => number(n, `The swatch of ${what}`, 0.1, 60)), has('shift', v => numbers(v, 2, `The swatch of ${what}`)), has('quarter', n => { ok([0, 1, 2, 3].includes(n), `The swatch of ${what}`); return n; });
     has('repeat', list => {
       ok(Array.isArray(list), `The copies of ${what}`);
       let some = n => { ok(Number.isInteger(n) && n >= 1, `The copies of ${what}`); return n; };
@@ -607,6 +725,8 @@ export function cleanModel(x) {
   };
   ok(x && typeof x === 'object' && Array.isArray(x.parts), 'This model');
   let out = { name: label(x.name || 'Model', 'Its name'), size: numbers(x.size, 3, 'Its size', 1), ...(x.outline !== undefined && { outline: number(x.outline, 'Its outline', 0, 4) }), ...(x.light !== undefined && { light: number(x.light, 'Its light', 0.2, 3) }), ...(x.soft && { soft: number(x.soft, 'Its soft light', 0, 1) }), ...(Number(x.cutaway) && { cutaway: 1 }), ...(Number(x.ownSteps) && { ownSteps: 1 }), ...(x.solid !== undefined && x.solid !== null && { solid: number(x.solid, 'How much it blocks', 0, 1000) }), parts: x.parts.map(p => part(p, 0)) };
+  let body = cleanBody(x, { ok, number, numbers, label });
+  if (Object.keys(body).length) { let { parts, ...rest } = out; out = { ...rest, ...body, parts }; }
   if (x.animations !== undefined && x.animations !== null) {
     ok(Array.isArray(x.animations), 'Its animations');
     let names = new Set(), list = x.animations.map(a => {

@@ -7,6 +7,7 @@ import { hexOps } from '../helpers/hex_harness.js';
 import { forget, guard } from '../helpers/license.js';
 import { PAGES, partGone, partOf, setShell } from '../helpers/pane.js';
 import { newFile, settings } from '../helpers/new_file.js';
+import { listBodies } from '../helpers/models.js';
 import { FIXED, SOUND, YAML, createProject, currentProject, deleteProject, extOf, folderOf, freePath, hearFiles, firstProject, inSound, isFixed, isSong, isText, isYaml, listFiles, listProjects, makeFolder, moveFile, nameOf, onlyAsked, problemWith, readFile, removeFile, renameProject, topOf, typeOf, useProject, withEnding, writeFile, writeFiles, yamlBlob } from '../helpers/projects.js';
 import { libraryBlob } from '../helpers/library.js';
 import { forgetFootsteps } from '../helpers/footstep_edit.js';
@@ -32,7 +33,7 @@ let tell = message => { throw new Error(message); };
 
 export default class Editor {
   state = {
-    ready: false, projects: [], project: null, panel: 'projects', making: null, viewKinds: VIEWS, rows: [], file: '', view: '', views: [], page: '', loading: '', error: '', note: '', dialog: null, drop: '',
+    ready: false, projects: [], project: null, panel: 'projects', making: null, bodies: [], viewKinds: VIEWS, rows: [], file: '', view: '', views: [], page: '', loading: '', error: '', note: '', dialog: null, drop: '',
     saving: false, about: '', license: '', storage: '', zoom: 1, media: '', connected: false,
     savingNow: () => ['editor', 'roomBuilder', 'zoneEditor', 'modelEditor', 'hexEditor'].some(k => rawctrls[k]?.state.saving),
     isOpen: path => this._open.has(path),
@@ -344,7 +345,9 @@ export default class Editor {
     openList: (top, folder = top) => this._try(() => this._serial(async () => { this._going = true; this.state.loading = 'Opening…', this._folder = folder, d.update(); try { await this._leave({ page: PAGES[top] }); Object.assign(this.state, { view: 'editor', views: [] }); this._now(''); await this._showPart(PAGES[top], ''); } finally { this._going = false, this.state.loading = ''; } })),
 
     // One dialog for whatever is new. In rooms/, models/ and zones/, files always end in .yaml, and it asks for what they start with
-    create: (folder = '') => { folder = folder.replace(/\/$/, ''); if (!this.state.project) return; let form = (this.state.making = { type: 'file', folder, name: '', set: settings(), wrong: '', busy: false, ...this._making(() => form) }); this._makingEl?.close(), (this._makingEl = this._window('CreateDialog', () => this.state.making === form && (this.state.making = null))); },
+    // What new characters can start from: [{ id, name }]
+    listBodies: async () => { this.state.bodies = await listBodies().catch(err => (console.error(err), [])); },
+    create: (folder = '') => { folder = folder.replace(/\/$/, ''); if (!this.state.project) return; let form = (this.state.making = { type: 'file', folder, name: '', set: settings(), wrong: '', busy: false, ...this._making(() => form) }); this.actions.listBodies().then(() => d.update()), this._makingEl?.close(), (this._makingEl = this._window('CreateDialog', () => this.state.making === form && (this.state.making = null))); },
     pickKind: view => { let r = this.state.making.set.room; if (view === 'maze' && r.rows < 20) r.rows = 35; else if (view !== 'maze' && r.view === 'maze') r.rows = 15; r.headroom = view === 'maze' ? 800 : settings().room.headroom, r.view = view; }, // a maze's walls are high
     pickWalls: walls => { this.state.making.set.room.walls = walls; },
     toggleCells: () => { let z = this.state.making.set.zone; z.cells = !z.cells; },

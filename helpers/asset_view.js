@@ -6,6 +6,7 @@ import { autotile } from './autotile.js';
 import { libraryBlob, libraryYaml } from './library.js';
 import { lensOf } from './lens.js';
 import { angleOf, longOf, typeOf, wallOf } from './maze.js';
+import { dress } from './mannequin.js';
 import { cleanModel, isPainting, know, modelsIn, inLook, namesOf, RISE } from './model.js';
 import { cleanRoom } from './room_file.js';
 import { stateFor } from './room_extras.js';
@@ -70,7 +71,7 @@ class Shades {
 function modelsOf(files) {
   let raw = new Map(), made = new Map();
   for (let path of files.keys()) if (/^models\/.+\.yaml$/.test(path)) raw.set(path.slice(7, -5), yamlIn(files, path));
-  let visit = (id, chain) => { if (made.has(id) || !raw.has(id)) return; for (let x of modelsIn(raw.get(id))) if (!chain.includes(x)) visit(x, [...chain, id]); let model = cleanModel(raw.get(id)); made.set(id, model), know(id, model); };
+  let visit = (id, chain) => { if (made.has(id) || !raw.has(id)) return; for (let x of modelsIn(raw.get(id))) if (!chain.includes(x)) visit(x, [...chain, id]); let model = dress(cleanModel(raw.get(id))); made.set(id, model), know(id, model); };
   for (let id of raw.keys()) visit(id, [id]);
   return made;
 }

@@ -5,7 +5,7 @@
 // nothing more, and has no seam. Towards its edge, each grid takes on the shape of the next one, so nothing pops up or leaves a crack.
 // Where the land is under 0, the grid is flat and shows the sea. Everything is drawn from the camera's place, not from the zone's
 // corner, which keeps numbers small, however far one flies.
-import { DESTROYED, bonesOf, glowsOf, inState, isThere, meshOf, statesOf, STRIDE } from './model.js';
+import { DESTROYED, bonesOf, glowsOf, inState, isThere, meshOf, statesOf, STRIDE, TINTED } from './model.js';
 import { again, isLooping, loopOf, rounds } from './ambience.js';
 import { placeInAir } from './flight.js';
 import { flickerAt } from './space.js';
@@ -266,17 +266,18 @@ void main() {
 }`];
 let THINGS = [HEAD + `
 layout(location = 0) in vec3 place; layout(location = 1) in vec3 normal; layout(location = 2) in vec4 look;
-layout(location = 3) in vec4 m0; layout(location = 4) in vec4 m1; layout(location = 5) in vec4 m2;
-out vec3 facing, from; out vec2 uv; flat out float swatch; out float shine;
+layout(location = 3) in vec4 m0; layout(location = 4) in vec4 m1; layout(location = 5) in vec4 m2; layout(location = 6) in vec2 dye;
+out vec3 facing, from; out vec2 uv; flat out float swatch; out float shine; flat out vec2 tint;
 void main() {
+  tint = dye;
   vec4 p = vec4(place, 1.0); from = vec3(dot(m0, p), dot(m1, p), dot(m2, p));
   facing = vec3(dot(m0.xyz, normal), dot(m1.xyz, normal), dot(m2.xyz, normal)); uv = look.xy; swatch = look.z; shine = look.w;
   gl_Position = clip * vec4(from, 1.0);
 }`, HEAD + `
-in vec3 facing, from; in vec2 uv; flat in float swatch; in float shine; out vec4 result;
+in vec3 facing, from; in vec2 uv; flat in float swatch; in float shine; flat in vec2 tint; out vec4 result;
 uniform sampler2DArray swatches; uniform float across;
-void main() {
-  vec4 paint = texture(swatches, vec3(uv / across, floor(swatch + 0.5)));
+${TINTED}void main() {
+  vec4 paint = texture(swatches, vec3(uv / across, floor(swatch + 0.5))); paint.rgb = tinted(paint.rgb, tint);
   if (paint.a < 0.5) { result = vec4(fogged(paint.rgb, from * 0.6), 1.0); return; }
   vec3 n = normalize(facing); float lit = max(0.0, dot(n, sun)), gloss = pow(max(0.0, dot(n, normalize(sun - normalize(from)))), 24.0);
   float steps = floor(lit * 8.0 + 0.5) / 8.0;
@@ -543,16 +544,16 @@ export class ZoneView {
 
   _make(id, from, model) {
     let { gl } = this, least = [1e9, 1e9, 1e9], most = [-1e9, -1e9, -1e9], bones = bonesOf(model).map(bone => {
-      let mesh = meshOf(bone.model, this.names), count = mesh.length / STRIDE, data = new Float32Array(count * 10);
+      let mesh = meshOf(bone.model, this.names), count = mesh.length / STRIDE, data = new Float32Array(count * 12);
       for (let i = 0; i < count; i++) {
-        data.set(mesh.subarray(i * STRIDE, i * STRIDE + 6), i * 10), data.set(mesh.subarray(i * STRIDE + 9, i * STRIDE + 13), i * 10 + 6);
+        data.set(mesh.subarray(i * STRIDE, i * STRIDE + 6), i * 12), data.set(mesh.subarray(i * STRIDE + 9, i * STRIDE + 13), i * 12 + 6), data.set(mesh.subarray(i * STRIDE + 14, i * STRIDE + 16), i * 12 + 10);
         for (let k of [0, 1, 2]) least[k] = Math.min(least[k], mesh[i * STRIDE + k]), most[k] = Math.max(most[k], mesh[i * STRIDE + k]);
       }
       let out = { joint: bone.joint, parent: bone.parent, pivot: bone.pivot, count, glows: glowsOf(bone.model).map(({ at, part }) => ({ at, radius: part.radius, tall: part.height || part.radius, rgb: rgb(part.color || '#ffd98a'), strength: part.strength ?? 0.6, flames: part.flames || 0, smoke: part.smoke || 0, flicker: part.flicker || 0, blink: part.blink, muzzle: part.when === 'Firing' && /^Muzzle flash$/.test(part.name || '') })) };
       if (!count) return out;
       out.array = gl.createVertexArray(), out.buffer = gl.createBuffer();
       gl.bindVertexArray(out.array), gl.bindBuffer(gl.ARRAY_BUFFER, out.buffer), gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-      for (let [i, n, at] of [[0, 3, 0], [1, 3, 12], [2, 4, 24]]) gl.enableVertexAttribArray(i), gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, at);
+      for (let [i, n, at] of [[0, 3, 0], [1, 3, 12], [2, 4, 24], [6, 2, 40]]) gl.enableVertexAttribArray(i), gl.vertexAttribPointer(i, n, gl.FLOAT, false, 48, at);
       for (let i of [3, 4, 5]) gl.enableVertexAttribArray(i), gl.vertexAttribDivisor(i, 1);
       return out;
     });

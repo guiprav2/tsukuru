@@ -54,6 +54,8 @@
 - forest_maze/trunk_wall
 - forest_maze/trunk_wall_2
 - forest_maze/trunk_wall_3
+- mannequins/mannequin_female
+- mannequins/mannequin_male
 - prison_dungeon/crates
 - prison_dungeon/treasure_chest
 - reactor_tower/barrels
@@ -112,3 +114,8 @@
 - twin_forts/water_tower
 - twin_forts/wind_turbine
 - twin_forts/windsock
+- wardrobes/underwear
+- wardrobes/gyaru
+- wardrobes/gothic_lolita
+- wardrobes/street_and_formal
+- wardrobes/traditional_and_costumes

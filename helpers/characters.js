@@ -35,11 +35,12 @@ export function loadCharacter(name) {
   return sheets.get(name);
 }
 
+// tall: how many times as high as usual its frames are, for models that reach above their size, with the feet where they always are.
 // How to show a sprite { height, dir } from its sheet: a box around its position, and the sheet's scale and offsets in it.
-export function frameOf(sheet, { height, dir }) {
-  let scale = height / (sheet.img.naturalHeight / 4), width = (sheet.img.naturalWidth / (sheet.columns || 4)) * scale;
+export function frameOf(sheet, { height: usual, dir }) {
+  let height = usual * (sheet.tall || 1), scale = height / (sheet.img.naturalHeight / 4), width = (sheet.img.naturalWidth / (sheet.columns || 4)) * scale;
   return {
-    x: -width / 2, y: (ORIGIN * height) / HEIGHT - height, width, height, scale,
+    x: -width / 2, y: (ORIGIN * usual) / HEIGHT - height, width, height, scale,
     offsetX: f => -f * width,
     offsetY: -DIRS.indexOf(dir) * height,
     still: (sheet.stand || STAND).from,

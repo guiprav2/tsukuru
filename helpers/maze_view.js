@@ -1,7 +1,7 @@
 // Draws mazes (helpers/maze.js) as seen from inside, with WebGL 2 and no library: every room with its subroom's boxes, 3D models and
 // characters. Heights are true here, so a room's heights go by RISE (helpers/model.js). Places are px from the middle of the room at 0, 0.
 import { OPEN, angleOf, centerOf, cornersOf, isCorner, leadsNowhere, longOf, stepOf, toMaze, turned, typeOf, wallOf } from './maze.js';
-import { CARD, RISE, STRIDE as LONG, bonesOf, coatsOf, glowsOf, inState, meshOf, standing, statesOf } from './model.js';
+import { CARD, RISE, STRIDE as LONG, TINTED, bonesOf, coatsOf, glowsOf, inState, meshOf, standing, statesOf } from './model.js';
 import { loopOf, wave } from './ambience.js';
 import { keyOf as sheetOf } from './characters.js';
 import { facesOf, flickerAt } from './space.js';
@@ -29,9 +29,10 @@ float dapple(vec2 p) { vec2 q = p / 620.0; float n = texture(noise, q + t * vec2
 `;
 let THINGS = [HEAD + `
 layout(location = 0) in vec3 place; layout(location = 1) in vec3 normal; layout(location = 2) in vec2 uv; layout(location = 3) in vec2 more;
-layout(location = 4) in vec4 m0; layout(location = 5) in vec4 m1; layout(location = 6) in vec4 m2; layout(location = 7) in vec4 own;
-out vec3 at, facing; out vec2 on; out float light, tint;
+layout(location = 4) in vec4 m0; layout(location = 5) in vec4 m1; layout(location = 6) in vec4 m2; layout(location = 7) in vec4 own; layout(location = 8) in vec2 dye;
+out vec3 at, facing; out vec2 on; out float light, tint; flat out vec2 dyed;
 void main() {
+  dyed = dye;
   vec4 p = vec4(place, 1.0); at = vec3(dot(m0, p), dot(m1, p), dot(m2, p));
   facing = normalize(vec3(dot(m0.xyz, normal), dot(m1.xyz, normal), dot(m2.xyz, normal)));
   // Along the plane of the leaves only, or else those right behind one another would take turns in front
@@ -40,9 +41,9 @@ void main() {
   on = uv;
   light = more.y; tint = own.x; gl_Position = clip * vec4(at, 1.0);
 }`, HEAD + `
-in vec3 at, facing; in vec2 on; in float light, tint; uniform sampler2D paint; uniform int mode; out vec4 result;
-void main() {
-  vec4 c = texture(paint, on); c.rgb /= max(c.a, 0.004);
+in vec3 at, facing; in vec2 on; in float light, tint; flat in vec2 dyed; uniform sampler2D paint; uniform int mode; out vec4 result;
+${TINTED}void main() {
+  vec4 c = texture(paint, on); c.rgb = tinted(c.rgb / max(c.a, 0.004), dyed);
   if (mode == 1) { c.a = clamp((c.a - 0.5) / max(fwidth(c.a), 0.0001) + 0.5, 0.0, 1.0); if (c.a < 0.1) discard; }
   vec3 n = normalize(facing); float up = n.z * 0.5 + 0.5, lit = dapple(at.xy + at.z * vec2(0.5, 0.35)) * (0.35 + 0.65 * max(0.0, dot(n, normalize(vec3(-0.4, -0.3, 0.86)))));
   vec3 k = shade * (0.66 + 0.5 * up) + sun * lit * 0.62;
@@ -103,11 +104,11 @@ void main() {
 }`, HEAD + `
 in float much; out vec4 result; void main() { float a = max(0.0, 1.0 - 2.0 * length(gl_PointCoord - 0.5)); result = vec4(high * vec3(1.2, 1.15, 0.8) * a * a * much, 0.0); }`];
 let MODELS = [HEAD + `
-layout(location = 0) in vec3 place; layout(location = 1) in vec3 normal; layout(location = 2) in vec4 look; layout(location = 4) in vec4 m0; layout(location = 5) in vec4 m1; layout(location = 6) in vec4 m2;
-out vec3 at, facing; out vec2 uv; flat out float swatch;
-void main() { vec4 p = vec4(place, 1.0); at = vec3(dot(m0, p), dot(m1, p), dot(m2, p)); facing = vec3(dot(m0.xyz, normal), dot(m1.xyz, normal), dot(m2.xyz, normal)); uv = look.xy; swatch = look.z; gl_Position = clip * vec4(at, 1.0); }`, HEAD + `
-in vec3 at, facing; in vec2 uv; flat in float swatch; uniform sampler2DArray swatches; uniform float across; out vec4 result;
-void main() { vec4 c = texture(swatches, vec3(uv / across, floor(swatch + 0.5))); if (c.a < 0.5) { result = vec4(mix(c.rgb, fogged(c.rgb, at), 0.5), 1.0); return; } vec3 n = normalize(facing); c.rgb *= shade * (0.8 + 0.4 * n.z) + sun * (0.25 + 0.75 * dapple(at.xy)) * max(0.0, dot(n, normalize(vec3(-0.4, -0.3, 0.86)))) * 0.8; result = vec4(fogged(c.rgb, at), 1.0); }`];
+layout(location = 0) in vec3 place; layout(location = 1) in vec3 normal; layout(location = 2) in vec4 look; layout(location = 4) in vec4 m0; layout(location = 5) in vec4 m1; layout(location = 6) in vec4 m2; layout(location = 8) in vec2 dye;
+out vec3 at, facing; out vec2 uv; flat out float swatch; flat out vec2 dyed;
+void main() { dyed = dye; vec4 p = vec4(place, 1.0); at = vec3(dot(m0, p), dot(m1, p), dot(m2, p)); facing = vec3(dot(m0.xyz, normal), dot(m1.xyz, normal), dot(m2.xyz, normal)); uv = look.xy; swatch = look.z; gl_Position = clip * vec4(at, 1.0); }`, HEAD + `
+in vec3 at, facing; in vec2 uv; flat in float swatch; flat in vec2 dyed; uniform sampler2DArray swatches; uniform float across; out vec4 result;
+${TINTED}void main() { vec4 c = texture(swatches, vec3(uv / across, floor(swatch + 0.5))); c.rgb = tinted(c.rgb, dyed); if (c.a < 0.5) { result = vec4(mix(c.rgb, fogged(c.rgb, at), 0.5), 1.0); return; } vec3 n = normalize(facing); c.rgb *= shade * (0.8 + 0.4 * n.z) + sun * (0.25 + 0.75 * dapple(at.xy)) * max(0.0, dot(n, normalize(vec3(-0.4, -0.3, 0.86)))) * 0.8; result = vec4(fogged(c.rgb, at), 1.0); }`];
 
 let rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
 function noisePixels(n = 256) { // two kinds, and how the first one slopes. Starts over at its edges
@@ -160,12 +161,13 @@ export class MazeView {
     for (let i = 0; i < gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS); i++) { let { name } = gl.getActiveUniform(program, i); to[name] = gl.getUniformLocation(program, name); }
     return { program, to };
   }
-  _shape(corners, model) {
-    let { gl } = this, long = STRIDE * 4, array = gl.createVertexArray(), buffer = gl.createBuffer();
+  // those of models have 2 more numbers per corner: their tint
+  _shape(corners, model, each = STRIDE) {
+    let { gl } = this, long = each * 4, array = gl.createVertexArray(), buffer = gl.createBuffer();
     gl.bindVertexArray(array), gl.bindBuffer(gl.ARRAY_BUFFER, buffer), gl.bufferData(gl.ARRAY_BUFFER, corners instanceof Float32Array ? corners : new Float32Array(corners), gl.STATIC_DRAW);
-    for (let [i, n, at] of model ? [[0, 3, 0], [1, 3, 12], [2, 4, 24]] : [[0, 3, 0], [1, 3, 12], [2, 2, 24], [3, 2, 32]]) gl.enableVertexAttribArray(i), gl.vertexAttribPointer(i, n, gl.FLOAT, false, long, at);
+    for (let [i, n, at] of (model ? [[0, 3, 0], [1, 3, 12], [2, 4, 24]] : [[0, 3, 0], [1, 3, 12], [2, 2, 24], [3, 2, 32]]).concat(each > STRIDE ? [[8, 2, 40]] : [])) gl.enableVertexAttribArray(i), gl.vertexAttribPointer(i, n, gl.FLOAT, false, long, at);
     for (let i of [4, 5, 6, 7]) gl.enableVertexAttribArray(i), gl.vertexAttribDivisor(i, 1);
-    return { array, buffer, count: corners.length / STRIDE };
+    return { array, buffer, count: corners.length / each };
   }
   // The texture of a painting, or of one color, '#rrggbb'. One that isn't loaded yet has its usual color.
   _paint(name) {
@@ -186,12 +188,13 @@ export class MazeView {
       let model = inState(from, states.includes(state) ? state : states[0]);
       this.made.set(key, bonesOf(model).map(bone => {
         let shapes = coatsOf(meshOf(bone.model, this.names), this.names).map(({ painting, card, lying, mesh }) => {
-          let count = mesh.length / LONG, data = new Float32Array(count * STRIDE), water = !!painting?.endsWith('/water');
-          for (let i = 0, a = 0, b = 0; i < count; i++, a += LONG, b += STRIDE) {
+          let count = mesh.length / LONG, each = STRIDE + 2, data = new Float32Array(count * each), water = !!painting?.endsWith('/water');
+          for (let i = 0, a = 0, b = 0; i < count; i++, a += LONG, b += each) {
+            data.set(mesh.subarray(a + 14, a + 16), b + 10);
             data.set(mesh.subarray(a, a + 6), b);
             if (painting) data.set([mesh[a + 9] / 64, mesh[a + 10] / 64, card && !lying ? mesh[a + 12] - CARD : 0, mesh[a + 13]], b + 6); else data.set(mesh.subarray(a + 9, a + 13), b + 6);
           }
-          return water ? { water: Array.from({ length: count }, (_, i) => [...data.subarray(i * STRIDE, i * STRIDE + 3)]) } : { painting, card, lying, ...this._shape(data, !painting) };
+          return water ? { water: Array.from({ length: count }, (_, i) => [...data.subarray(i * each, i * each + 3)]) } : { painting, card, lying, ...this._shape(data, !painting, each) };
         });
         return { ...bone, shapes, glows: glowsOf(bone.model).map(({ at, part }) => ({ at, radius: part.radius, height: part.height ?? part.radius, beam: part.beam, rgb: rgb(part.color || '#ffd98a'), strength: part.strength ?? 0.6, flicker: part.flicker || 0 })) };
       }));
@@ -256,9 +259,9 @@ export class MazeView {
   }
   // A character stands as a picture that faces the viewer, from the side that they're seen from
   _person(sheet, row) {
-    let { img, columns = 4, stand } = this.look.sheets?.get(sheet) || {}, column = (stand?.from ?? 2) + 0.5, key = `${sheet} ${row}`;
+    let { img, columns = 4, stand, tall = 1 } = this.look.sheets?.get(sheet) || {}, column = (stand?.from ?? 2) + 0.5, key = `${sheet} ${row}`;
     if (!img) return null;
-    if (!this.sheets.has(key)) { let out = [], w = img.width / columns / (img.height / 4); for (let [x, z] of [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 0], [0.5, 1], [-0.5, 1]]) out.push(x * w, 0, z, 0, 0.3, 0.9, (column + x * 0.98) / columns, (row + 0.99 - z * 0.98) / 4, 0, 1.05); if (!this.paintings.has(sheet)) this.paintings.set(sheet, this._texture(img)); this.sheets.set(key, { painting: sheet, card: true, person: true, ...this._shape(out) }); }
+    if (!this.sheets.has(key)) { let out = [], w = (img.width / columns / (img.height / 4)) * tall; for (let [x, z] of [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 0], [0.5, 1], [-0.5, 1]]) out.push(x * w, 0, z * tall, 0, 0.3, 0.9, (column + x * 0.98) / columns, (row + 0.99 - z * 0.98) / 4, 0, 1.05); if (!this.paintings.has(sheet)) this.paintings.set(sheet, this._texture(img)); this.sheets.set(key, { painting: sheet, card: true, person: true, ...this._shape(out) }); }
     return this.sheets.get(key);
   }
 

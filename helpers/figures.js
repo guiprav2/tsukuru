@@ -3,7 +3,7 @@
 // columns: how many frames are in a row, and stand and walk: { from, count, ms }, which of them play when.
 // steps: what's heard while walking (helpers/footsteps.js)
 import { DIRS, FEET, loadCharacter, stepOf } from './characters.js';
-import { beatsOf, gaitOf, headingOf, stepsOf } from './model.js';
+import { STRIDE, beatsOf, gaitOf, headingOf, inAnimation, inState, meshOf, stepsOf } from './model.js';
 import { loadModel, loadSwatches } from './models.js';
 import { Space } from './space.js';
 import { viewOf } from './view.js';
@@ -21,11 +21,20 @@ async function sheetOf(id, iso) {
   return known[iso];
 }
 
+// How many times as high as usual the frames have to be, for hats, raised arms and tall people to be all in them
+function tallOf(model, gaits, names) {
+  let top = 0;
+  for (let a of new Set(gaits)) { let mesh = meshOf(a ? inAnimation(model, a) : inState(model), names); for (let i = 2; i < mesh.length; i += STRIDE) top = Math.max(top, mesh[i]); }
+  let over = top / model.size[2];
+  return over > 1.005 ? Math.min(3, 1 + (over - 1) * FEET + 0.03) : 1;
+}
+
 async function draw(model, swatches, iso) {
   await swatches.ready([model]);
-  let view = viewOf({ view: 'isometric', cols: 10, rows: 10, tile: 32, headroom: HIGH, footroom: 0 }), { width, height } = view.floor, [px, py] = view.to(width / 2, height / 2);
-  let still = gaitOf(model, false), moving = gaitOf(model, true), counts = [still, moving].map(a => beatsOf(model, a)), same = still === moving;
-  let columns = counts[0] + (same ? 0 : counts[1]), out = Object.assign(document.createElement('canvas'), { width: WIDE * columns, height: HIGH * 4 }), ctx = out.getContext('2d');
+  let still = gaitOf(model, false), moving = gaitOf(model, true), tall = tallOf(model, [still, moving], swatches.names), high = Math.round(HIGH * tall);
+  let view = viewOf({ view: 'isometric', cols: 10, rows: 10, tile: 32, headroom: high, footroom: 0 }), { width, height } = view.floor, [px, py] = view.to(width / 2, height / 2);
+  let counts = [still, moving].map(a => beatsOf(model, a)), same = still === moving;
+  let columns = counts[0] + (same ? 0 : counts[1]), out = Object.assign(document.createElement('canvas'), { width: WIDE * columns, height: high * 4 }), ctx = out.getContext('2d');
   let flats = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }), space = new Space(document.createElement('canvas'));
   try {
     space.load({ view, tile: 32, flats, rects: [], boxes: [], floorPicture: null, swatches, actors: [model] });
@@ -33,7 +42,7 @@ async function draw(model, swatches, iso) {
       let angle = headingOf(iso ? stepOf(view, '_iso', dir) : view.step[dir]), column = 0; // screen directions, where the floor isn't turned
       for (let walks of same ? [false] : [false, true]) for (let i = 0; i < counts[+walks]; i++, column++) {
         space.draw({ camera: { yaw: 0 }, figures: [{ x: width / 2, y: height / 2, up: 0, height: HIGH, model, walks, beat: i, angle }], now: Infinity });
-        ctx.drawImage(space.canvas, px - WIDE / 2, py - HIGH * FEET, WIDE, HIGH, column * WIDE, row * HIGH, WIDE, HIGH); // right away, before the browser clears it
+        ctx.drawImage(space.canvas, px - WIDE / 2, py - HIGH * FEET - (high - HIGH), WIDE, high, column * WIDE, row * high, WIDE, high); // right away, before the browser clears it
       }
     });
   } finally { space.close(); }
@@ -41,5 +50,5 @@ async function draw(model, swatches, iso) {
   img.src = url;
   await img.decode();
   let stand = { from: 0, count: counts[0], ms: ms(still, counts[0]) };
-  return { url, img, columns, steps: stepsOf(model, moving), stand, walk: same ? stand : { from: counts[0], count: counts[1], ms: ms(moving, counts[1]) } };
+  return { url, img, columns, tall: high / HIGH, steps: stepsOf(model, moving), stand, walk: same ? stand : { from: counts[0], count: counts[1], ms: ms(moving, counts[1]) } };
 }

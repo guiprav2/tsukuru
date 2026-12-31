@@ -6,9 +6,10 @@ import { DIRS, loadCharacter } from '../helpers/characters.js';
 import { Beats, cleanStep } from '../helpers/footsteps.js';
 import { footstepNames, hearFootstep } from '../helpers/footstep_edit.js';
 import { RISE, animationOf, cleanModel, frameOf, inAnimation, inState, isPainting, jointsOf, posed, statesOf, stepsOf, sliderOf, bare, insideOf, looksOf } from '../helpers/model.js';
+import * as body from '../helpers/mannequin.js';
 import * as edit from '../helpers/model_edit.js';
 import { modelHarness } from '../helpers/model_harness.js';
-import { SWATCH, deleteModel, deleteSwatch, listModels, loadModel, newModelId, loadPictures, loadSwatches, savePainting, saveModel, savePictures, saveSwatch, hasInside, loadInside, modelIdOf, modelPath, touchModels } from '../helpers/models.js';
+import { SWATCH, deleteModel, deleteSwatch, listBodies, listModels, loadModel, newModelId, loadPictures, loadSwatches, savePainting, saveModel, savePictures, saveSwatch, hasInside, loadInside, modelIdOf, modelPath, touchModels } from '../helpers/models.js';
 import * as sheets from '../helpers/model_sheet.js';
 import { BEAT } from '../helpers/ambience.js';
 import { hearFiles } from '../helpers/projects.js';
@@ -21,11 +22,28 @@ import { viewOf } from '../helpers/view.js';
 let TILE = 48, AXES = ['x', 'y', 'z'], COLORS = { x: '#ef4444', y: '#22c55e', z: '#3b82f6' };
 let clamp = (n, a, b) => Math.max(a, Math.min(b, n)), round = n => Math.round(n * 100) / 100;
 let put = (x, [key, ...rest], value) => { let out = Array.isArray(x) ? [...x] : { ...x }; out[key] = rest.length ? put(x?.[key] ?? (typeof rest[0] === 'number' ? [] : {}), rest, value) : value; return out; };
+// Has what the page already shows take over new values, and so keep its objects, or whoever drags a slider would lose it
+let settle = (was, now) => {
+  if (Array.isArray(now) ? !Array.isArray(was) || was.length !== now.length : !now || !was || typeof now !== 'object' || typeof was !== 'object' || Array.isArray(was)) return now;
+  if (!Array.isArray(now)) for (let k of Object.keys(was)) if (!(k in now)) delete was[k];
+  for (let k of Object.keys(now)) was[k] = settle(was[k], now[k]);
+  return was;
+};
 let isTyping = ev => ev.target.closest?.('input, textarea, select');
 
 export default class ModelEditor {
   state = {
     models: [], // { id, own, project }
+    who: null, // for the page, all about the model's body and clothes, or null while it has none: see _about
+    tab: 'body', // what of that shows: 'body', 'clothes' or 'moves'
+    coat: 0, // which area of cloth of it is chosen
+    patterns: ['', ...Object.keys(body.PATTERNS)].map(id => ({ id, name: id || 'My own, from the body' })),
+    editing: null, // the thing to wear that new parts belong to: { slot, name }
+    making: null, // while a new one is being made: { slot, name, covers: [{ slot, on }], loose }
+    outfit: '', // the name for the next one that's kept
+    lending: null, // while one is being taken from another character: { id, list: [{ id, name }], items: [{ slot, name }], slots: [{ name }], slot: '' for all, shown: those of items there }
+    bodyParts: Object.entries(body.BONE_NAMES).map(([id, name]) => ({ id, name })), bodyJoints: body.JOINTS, bodySlots: body.SLOTS.map(name => ({ name })),
+    joint: 'left_upper_arm', // what the pose's sliders turn
     id: '', // the open one's
     model: null,
     selected: [], // paths, see helpers/model_edit.js
@@ -84,6 +102,9 @@ export default class ModelEditor {
 
   // Every change goes through here. group: anything that's the same for changes that are one step, such as while dragging
   _change(model, { selected = this.state.selected, group } = {}) {
+    let wrong = body.isPerson(model) && body.wrongBody(model);
+    if (wrong && this._byHarness) throw new Error(wrong);
+    if (wrong) return this.state.error = `${wrong}.`, this._refresh();
     group = this._opGroup || group; // an operation from the bridge is one step
     if (!group || group !== this._group) {
       this._undo.push({ model: this.state.model, selected: this.state.selected, by: this._byHarness ? 'harness' : 'user' });
@@ -143,7 +164,7 @@ export default class ModelEditor {
     this.state.models = await listModels();
     let { id, saving } = this.state;
     if (id && files.includes(modelPath(id)) && !saving) {
-      let model = await loadModel(id).catch(() => null);
+      let model = await loadModel(id).then(body.asMade, () => null);
       if (this.state.id !== id || this.state.saving) return;
       if (!model) return void this.actions.closeModel();
       Object.assign(this, { _undo: [], _redo: [], _group: null });
@@ -173,7 +194,7 @@ export default class ModelEditor {
     this._placing();
     state.canRedo = this._redo.length;
     state.selected = state.selected.filter(p => edit.partAt(model, p));
-    state.rows = edit.rowsOf(model.parts, p => !this._closed.has(p.name || '')).map(r => ({ ...r, open: !this._closed.has(r.part.name || '') }));
+    state.rows = edit.rowsOf(model.parts, p => !this._closed.has(p.name || '')).filter(r => !body.isPerson(model) || body.isWorn(model, r.path)).map(r => ({ ...r, open: !this._closed.has(r.part.name || '') }));
     let part = state.part(), points = edit.pointsOf(part, this.state.section);
     if (points?.section !== undefined) state.section = points.section;
     let [x, y] = part?.type === 'turned' || part?.type === 'cut' ? [0, 1] : { top: [0, 1], front: [0, 2], side: [1, 2] }[state.plane];
@@ -188,6 +209,7 @@ export default class ModelEditor {
       s.fields.forEach((f, i) => Object.assign(was.fields[i], f));
       return Object.assign(was, s, { fields: was.fields });
     });
+    state.who = settle(state.who, this._about());
     this._dirty = this._drawn = true;
     if (!this._drag?.points) this._fit = null;
     this._drawPoints();
@@ -224,15 +246,62 @@ export default class ModelEditor {
     if (part.joint) {
       let j = part.joint;
       list.push({ title: 'Moves by itself', joint: true, name: j.name, fields: [field('Least', ['joint', 'range', 0], j.range?.[0] ?? '', { step: 5 }), field('Most', ['joint', 'range', 1], j.range?.[1] ?? '', { step: 5 }), field('Speed', ['joint', 'speed'], j.speed ?? 60, { step: 5 }), ...(j.idle === 'sweep' ? [field('Seconds', ['joint', 'every'], j.every ?? 12, { step: 1 })] : [])] });
-    } else if (part.type === 'group' && !part.repeat?.length && !part.rotate?.some(Boolean) && selected[0].slice(0, -1).every((_, i) => edit.partAt(model, selected[0].slice(0, i + 1)).joint)) list.push({ title: 'Moves by itself', still: true, fields: [] });
+    } else if (part.type === 'group' && !body.isPerson(model) && !part.repeat?.length && !part.rotate?.some(Boolean) && selected[0].slice(0, -1).every((_, i) => edit.partAt(model, selected[0].slice(0, i + 1)).joint)) list.push({ title: 'Moves by itself', still: true, fields: [] });
     list.push({ title: 'Only in state', states: true, when: part.when || '', alone: !!part.alone, canBeAlone: !!part.when && selected[0].length === 1, fields: [] });
-    if (!['group', 'glow', 'model'].includes(part.type)) list.push({ title: 'Swatch', swatch: true, fields: [field('Scale', ['scale'], part.scale ?? 1, { step: 0.1 }), field('Right', ['shift', 0], part.shift?.[0] ?? 0), field('Down', ['shift', 1], part.shift?.[1] ?? 0), field('Bright', ['bright'], part.bright ?? 1, { step: 0.1 })] });
+    if (!['group', 'glow', 'model'].includes(part.type)) list.push({ title: 'Swatch', swatch: true, tinted: !!part.tint, color: part.tint || this._colorsOf(part)?.[part.swatch] || this._usual(part.swatch), fields: [field('Scale', ['scale'], part.scale ?? 1, { step: 0.1 }), field('Right', ['shift', 0], part.shift?.[0] ?? 0), field('Down', ['shift', 1], part.shift?.[1] ?? 0), field('Bright', ['bright'], part.bright ?? 1, { step: 0.1 })] });
     return list;
+  }
+
+  _usual(swatch) { return this.state.swatches.find(s => s.name === swatch)?.color || '#808080'; }
+  _colorsOf({ slot, item }) { let { model } = this.state; return item ? model.wardrobe?.find(w => w.slot === slot && w.name === item)?.colors : model.colors; }
+  // The colors of a thing to wear, or of the body itself, for the panel
+  _dyes(slot, name) { let { model } = this.state, colors = this._colorsOf({ slot, item: name }); return body.materialsOf(model, slot, name).map(swatch => ({ swatch, name: swatch.split('/').at(-1), changed: !!colors?.[swatch], color: colors?.[swatch] || this._usual(swatch) })); }
+
+  // For the character panel: see helpers/mannequin.js
+  _about() {
+    let { model, shown, joint, editing } = this.state, path = this.state.selected.length === 1 ? this.state.selected[0] : null, part = this.state.part();
+    if (!model || !body.isPerson(model)) return null;
+    let slots = body.slotsOf(model), pose = model.poses?.find(p => p.name === shown), about = body.JOINTS.find(j => j.id === joint), thing = editing && model.wardrobe?.find(w => w.slot === editing.slot && w.name === editing.name);
+    if (editing && (!thing || model.worn?.[editing.slot] !== editing.name)) this.state.editing = thing = null;
+    let slider = ([key, name, least, most, usual, choices], now) => ({ key, name, least, most, usual, choices: choices?.map(name => ({ name })) || null, value: now?.[key] ?? usual });
+    return {
+      dyes: this._dyes(), outfits: (model.outfits || []).map(({ name }) => ({ name })),
+      groups: Object.entries(body.PROPORTIONS).map(([title, list]) => ({ title, list: list.map(x => slider(x, model.body)) })),
+      slots: slots.map(({ slot, items }) => ({ slot, bare: !model.worn?.[slot], items: items.map(name => ({ slot, name, on: model.worn?.[slot] === name, edited: !!thing && thing.slot === slot && thing.name === name })) })),
+      item: thing ? { slot: thing.slot, name: thing.name, dyes: this._dyes(thing.slot, thing.name), hides: slots.map(({ slot }) => ({ slot, how: thing.hides?.[slot] || '' })), shoes: thing.slot === 'Feet' ? [['heel', 'Heel'], ['sole', 'Sole']].map(([key, name]) => ({ key, name, least: 0, most: body.SHOES[key], usual: 0, value: thing[key] || 0 })) : [], coats: (thing.coats || []).map((c, i) => ({ i, name: `${body.BONE_NAMES[c.bone]}${c.only ? `, ${c.only}` : ''}`, on: i === this.state.coat })) } : null,
+      coat: thing?.coats?.[this.state.coat] ? this._coat(thing.coats[this.state.coat]) : null,
+      gait: body.GAIT.map(x => slider(x, model.gait)), walks: !!model.gait,
+      poses: (model.poses || []).map(p => ({ name: p.name, on: p.name === shown })),
+      pose: pose ? { name: pose.name, up: pose.up || 0, both: !!about.side, turns: ['Forward', 'Out', 'Twist'].map((name, i) => ({ i, name: i === 1 && !about.side ? 'Sideways' : name, value: pose.turns[joint]?.[i] || 0 })) } : null,
+      part: part && { group: part.type === 'group', bone: part.bone || '', slot: part.slot || '', item: part.item || '', only: part.only || '', side: !!body.BONES[body.boneAt(model, path)]?.[1], items: slots.find(s => s.slot === part.slot)?.items.map(name => ({ name })) || [] },
+    };
+  }
+  _thing() { let { model, editing } = this.state; return editing && model.wardrobe?.find(w => w.slot === editing.slot && w.name === editing.name); }
+  // One area of cloth, for the panel
+  _coat(c) {
+    let sided = body.SIDED(c.bone), four = [['Front', 0], [sided ? 'Outside' : 'Sides', 1], ['Back', 2], ...(sided ? [['Inside', 3]] : [])], row = (key, name, value, most = 100) => ({ key, name, least: 0, most, usual: null, value });
+    return { bone: c.bone, swatch: c.swatch, only: c.only || '', sided, thick: c.thick, scale: c.scale ?? 1, groups: [
+      { title: 'Upper edge', list: [row('top', 'All around', c.top[0]), ...four.map(([name, i]) => row(`top.${i}`, name, c.top[i]))] },
+      { title: 'Lower edge', list: [row('bottom', 'All around', c.bottom[0]), ...four.map(([name, i]) => row(`bottom.${i}`, name, c.bottom[i]))] },
+      { title: 'Off the middle', list: [row('across.0', 'From', c.across[0]), row('across.1', 'To', c.across[1])] },
+    ] };
+  }
+  // Changes someone with a body. Mistakes are said on the page
+  _body(fn, options) {
+    try { this._change(fn(this.state.model), options); return true; } catch (err) { this.state.error = `${err.message}.`; this._refresh(); return false; }
+  }
+  // Where a part is, as it's drawn now
+  _frame(path) { let { model, shown, pose } = this.state; return body.isPerson(model) ? body.frameOn(model, path, shown) : frameOf(posed(model, pose), path); }
+  // A box around a part. For a part of the body, only around what's on it itself, and shows
+  _bounds(path) {
+    let { model } = this.state, part = edit.partAt(model, path), shows = body.wears(model);
+    return edit.boundsOf(part.bone ? { type: 'group', parts: part.parts.filter(p => !p.bone && shows(p)) } : part);
   }
 
   _missing() {
     let { model, swatches } = this.state, there = new Set(swatches.map(s => s.name)), out = new Set();
     for (let { part } of model ? edit.rowsOf(model.parts, () => true) : []) for (let name of [part.swatch, ...Object.values(part.faces || {})]) if (name && !there.has(name)) out.add(name);
+    for (let w of model?.wardrobe || []) for (let c of w.coats || []) if (c.swatch && !there.has(c.swatch)) out.add(c.swatch);
     return [...out];
   }
 
@@ -254,7 +323,7 @@ export default class ModelEditor {
       for (let x = 0; x < width; x += TILE) for (let y = 0; y < height; y += TILE) c.fillStyle = (x + y) / TILE % 2 ? '#78736e' : '#807b75', c.fillRect(x, y, TILE, TILE);
       space.load({ view, tile: TILE, flats, rects: [], boxes: [], floorPicture: null, slab: 0 });
     }
-    space.shape([{ rect: { x: (width - w) / 2, y: (height - d) / 2, w, h: d, tall: model.size[2] * RISE }, start: 0, model: posed(animation ? inAnimation(model, animation) : inState(model, this.state.shown || undefined), this.state.pose) }], this._swatches);
+    space.shape([{ rect: { x: (width - w) / 2, y: (height - d) / 2, w, h: d, tall: model.size[2] * RISE }, start: 0, model: body.isPerson(model) ? (animation ? inAnimation(body.dress(model), animation) : body.dressed(model, this.state.shown).model) : posed(animation ? inAnimation(model, animation) : inState(model, this.state.shown || undefined), this.state.pose) }], this._swatches);
   }
 
   _look(yaw) {
@@ -320,7 +389,7 @@ export default class ModelEditor {
     if (picture && this._yaw === this._yawTo) out.push(`<image href="${picture.url}" x="${mx + picture.x}" y="${my + picture.y}" width="${picture.w}" height="${picture.h}" opacity="${opacity}" preserveAspectRatio="none" style="image-rendering: pixelated; pointer-events: none"/>`);
     this._handles = [];
     for (let path of selected) {
-      let part = edit.partAt(model, path), frame = frameOf(posed(model, this.state.pose), path), [from, to] = edit.boundsOf(part);
+      let part = edit.partAt(model, path), frame = this._frame(path), [from, to] = this._bounds(path);
       cage((a, b, c) => frame.place([a, b, c].map((n, i) => (n ? to[i] : from[i]))), `stroke="#fbbf24" stroke-width="${px(1.5)}"`);
       if (selected.length > 1 || brush) continue;
       let middle = frame.place(from.map((n, i) => (n + to[i]) / 2));
@@ -365,21 +434,23 @@ export default class ModelEditor {
       let path = this.state.selected[0];
       return void this._follow(ev, (dx, dy) => this._change(edit.changePart(this.state.model, path, handle.drag([dx / zoom, dy / zoom])), { group }));
     }
-    let box = this._stage.getBoundingClientRect(), [mx, my] = this._middle, hit = edit.pick(posed(model, this.state.pose), this._yaw, [(ev.clientX - box.left) / zoom - mx, (ev.clientY - box.top) / zoom - my], this.state.shown);
+    let box = this._stage.getBoundingClientRect(), [mx, my] = this._middle, person = body.isPerson(model), at = [(ev.clientX - box.left) / zoom - mx, (ev.clientY - box.top) / zoom - my], hit = person ? edit.pick(model, this._yaw, at, this.state.shown, body.dressed(model, this.state.shown).model) : edit.pick(posed(model, this.state.pose), this._yaw, at, this.state.shown);
     if (brush) return void (hit && this.actions.paint(hit.path, brush, this.state.onlyFace ? hit.face : undefined));
     if (!hit) return void (ev.shiftKey || this.actions.select([]));
     // At the level that's selected now, or a part of the model itself
-    let now = this.state.selected[0], deep = now && edit.same(now.slice(0, -1), hit.path.slice(0, now.length - 1)) ? Math.min(now.length, hit.path.length) : 1, path = hit.path.slice(0, deep);
+    let now = this.state.selected[0], deep = now && edit.same(now.slice(0, -1), hit.path.slice(0, now.length - 1)) ? Math.min(now.length, hit.path.length) : 1;
+    if (person) deep = Math.max(deep, body.pickedAt(model, hit.path)); // not all that hangs on the hips
+    let path = hit.path.slice(0, deep);
     if (ev.detail === 2) path = hit.path.slice(0, Math.min(hit.path.length, deep + 1));
     if (ev.shiftKey) return this.actions.select(this.state.isSelected(path) ? this.state.selected.filter(p => !edit.same(p, path)) : [...this.state.selected, path]);
     if (!this.state.isSelected(path)) this.actions.select([path]);
     // Dragging the thing itself moves it over the floor.
-    let was = this.state.selected.map(p => [p, edit.partAt(this.state.model, p).at || [0, 0, 0], frameOf(this.state.model, p).parent.way]), moving = false;
+    let was = this.state.selected.map(p => [p, edit.partAt(this.state.model, p).at || [0, 0, 0], this._frame(p).parent.way]), moving = false;
     this._follow(ev, (dx, dy) => {
       if (!moving && Math.hypot(dx, dy) < 4) return;
       moving = true;
       let a = (-this._yaw * Math.PI) / 2, [px, py] = [dx / zoom, dy / zoom], u = py + px / 2, v = py - px / 2, floor = [this._snap(Math.cos(a) * u - Math.sin(a) * v), this._snap(Math.sin(a) * u + Math.cos(a) * v), 0];
-      this._change(was.reduce((m, [p, at, way]) => { let by = AXES.map((_, i) => way(AXES.map((_, j) => +(i === j))).reduce((n, k, j) => n + k * floor[j], 0)); return edit.changePart(m, p, x => ({ ...x, at: at.map((n, i) => round(n + by[i])) })); }, this.state.model), { group });
+      this._change(was.reduce((m, [p, at, way]) => { let by = AXES.map((_, i) => { let to = way(AXES.map((_, j) => +(i === j))), long = to.reduce((n, k) => n + k * k, 0) || 1; return to.reduce((n, k, j) => n + k * floor[j], 0) / long; }); return edit.changePart(m, p, x => ({ ...x, at: at.map((n, i) => round(n + by[i])) })); }, this.state.model), { group });
     });
   }
 
@@ -433,22 +504,24 @@ export default class ModelEditor {
   async _readSwatches() {
     this._swatches = await loadSwatches();
     let { names, own, pixels, size, urlOf } = this._swatches, urls = new Map(await Promise.all(names.filter(isPainting).map(async n => [n, await urlOf(n)]))), one = size * size * 4;
+    // Their usual colors, for the color pickers
+    let colorOf = i => { let sum = [0, 0, 0]; for (let j = i * one; j < (i + 1) * one; j++) if (j % 4 < 3) sum[j % 4] += pixels[j]; return '#' + sum.map(n => Math.round((n * 4) / one).toString(16).padStart(2, '0')).join(''); };
     this.state.swatches = names.map((name, i) => {
-      if (urls.has(name)) return { name, url: urls.get(name), own: own.includes(name) };
+      if (urls.has(name)) return { name, url: urls.get(name), color: colorOf(i), own: own.includes(name) };
       let canvas = Object.assign(document.createElement('canvas'), { width: size, height: size }), data = new Uint8ClampedArray(pixels.slice(i * one, (i + 1) * one));
       for (let j = 3; j < one; j += 4) data[j] = 255;
       canvas.getContext('2d').putImageData(new ImageData(data, size), 0, 0);
-      return { name, url: canvas.toDataURL(), own: own.includes(name) };
+      return { name, url: canvas.toDataURL(), color: colorOf(i), own: own.includes(name) };
     }).slice(1);
     this._dirty = this._drawn = true;
   }
 
   async _open(id, model) {
     await this._saveNow();
-    model ||= await loadModel(id);
+    model ||= body.asMade(await loadModel(id));
     this._closeSpaceView();
     Object.assign(this, { _undo: [], _redo: [], _group: null, _closed: new Set(), _yaw: 0, _yawTo: 0 });
-    Object.assign(this.state, { pose: {}, playing: '', id, model, selected: [], point: 0, turn: 0, brush: '', error: '', prompt: '', sheet: null });
+    Object.assign(this.state, { pose: {}, playing: '', id, model, selected: [], editing: null, making: null, lending: null, point: 0, turn: 0, brush: '', error: '', prompt: '', sheet: null });
     let fits = (innerHeight - 110) / this._view.height;
     this.state.zoom = fits < 0.85 ? (fits < 0.4 ? 0.25 : 0.5) : clamp(Math.round(fits), 1, 5);
     await this._showPictures(await loadPictures(id));
@@ -512,6 +585,70 @@ export default class ModelEditor {
   };
 
   actions = {
+    // A body, and what it wears: helpers/mannequin.js
+    showTab: tab => { this.state.tab = tab; },
+    startBody: () => this._body(m => body.startBody(m), { selected: [] }),
+    mountSlider: (el, s) => { Object.assign(el, { min: s.least, max: s.most, value: s.value }); },
+    setBody: (key, value) => this._body(m => body.setBody(m, { [key]: value }), { group: `body.${key}` }),
+    resetBody: () => this._body(body.resetBody),
+    wear: (slot, name) => { this.state.playing = ''; return this._body(m => body.wear(m, slot, name), { selected: [] }); },
+    // The form for a new thing to wear. Its name can stay empty
+    openItem: () => { let slots = body.slotsOf(this.state.model).map(s => s.slot); this.state.lending = null, this.state.making = this.state.making ? null : { pattern: '', slot: 'Torso', name: '', loose: 0.8, covers: slots.map(slot => ({ slot, on: slot === 'Torso' })) }; },
+    // It starts with a copy of the body there, unless one chose otherwise
+    pickSlot: slot => { for (let c of this.state.making.covers) c.on = c.slot === slot; },
+    pickPattern: name => { let { making } = this.state, p = body.PATTERNS[name]; making.pattern = name; if (p) making.slot = p.slot, making.loose = p.thick; else making.loose = 0.8, this.actions.pickSlot(making.slot); },
+    toggleCover: slot => { let c = this.state.making.covers.find(c => c.slot === slot); c.on = !c.on; },
+    makeItem: () => { let { pattern, slot, name, covers, loose } = this.state.making; name = name.trim() || body.freeName((this.state.model.wardrobe || []).map(w => w.name), pattern || slot); if (pattern ? this.actions.addItem({ pattern, slot, name, thick: Number(loose) || 0 }) : this.actions.addItem({ slot, name, covers: covers.filter(c => c.on).map(c => c.slot), loose: Number(loose) || 0 })) this.state.making = null; },
+    addItem: about => { let done = this._body(m => body.addItem(m, { swatch: this.state.brush || undefined, ...about }), { selected: [] }); if (done) { let { slot, name } = this.state.model.wardrobe.at(-1); this.state.editing = { slot, name }, this.state.coat = 0, this._refresh(); } return done; },
+    // From now on, new parts are a part of it. Again: no more
+    editItem: (slot, name) => { let { editing } = this.state, same = editing?.slot === slot && editing.name === name; if (!same && this.state.model.worn?.[slot] !== name) this.actions.wear(slot, name); this.state.editing = same ? null : { slot, name }, this.state.coat = 0; this._refresh(); },
+    // color: null for the swatch's own. Without a slot and a name, the body's
+    dye: (slot, name, swatch, color) => this._body(m => body.setColor(m, slot, name, swatch, color), { group: `dye.${slot}.${name}.${swatch}` }),
+    dyeItem: (swatch, color) => { let { slot, name } = this.state.editing; return this.actions.dye(slot, name, swatch, color); },
+    setShoe: (key, value) => { let { slot, name } = this.state.editing; return this._body(m => body.setItem(m, slot, name, { [key]: value }), { group: `shoe.${key}` }); },
+    // Its cloth on the body itself: see COAT in helpers/mannequin.js
+    pickCoat: i => { this.state.coat = i; this._refresh(); },
+    addCoat: () => { let { slot, name } = this.state.editing, was = this._thing()?.coats?.at(-1), picked = this.state.selected.length === 1 && body.boneAt(this.state.model, this.state.selected[0]); if (this._body(m => body.setCoat(m, slot, name, null, { bone: picked || 'torso', swatch: this.state.brush || was?.swatch || '', thick: was?.thick ?? 0.4 }))) this.state.coat = this._thing().coats.length - 1, this._refresh(); },
+    removeCoat: () => { let { slot, name } = this.state.editing, { coat } = this.state; if (this._body(m => body.setCoat(m, slot, name, coat, null))) this.state.coat = Math.max(0, coat - 1), this._refresh(); },
+    // key: bone, swatch, thick, only, or an edge: top and bottom move all of it, top.0 only its front, and so on
+    setCoat: (key, value) => {
+      let { slot, name } = this.state.editing, { coat } = this.state, c = this._thing()?.coats?.[coat], [edge, i] = key.split('.');
+      if (!c) return;
+      if (['top', 'bottom', 'across'].includes(edge)) { let by = Number(value) - c[edge][0]; value = c[edge].map((n, j) => (i === undefined ? Math.max(0, Math.min(100, n + by)) : j === Number(i) || (Number(i) === 1 && j === 3 && !body.SIDED(c.bone)) ? Number(value) : n)); }
+      return this._body(m => body.setCoat(m, slot, name, coat, { [edge]: value === '' && edge === 'only' ? null : value }), { group: `coat.${coat}.${key}` });
+    },
+    renameItem: (slot, name, to) => { if (this._body(m => body.renameItem(m, slot, name, to)) && this.state.model.worn?.[slot] !== name && to.trim()) this.state.editing = { slot, name: to.trim().slice(0, 60) }; this._refresh(); },
+    removeItem: (slot, name) => this._body(m => body.removeItem(m, slot, name), { selected: [] }),
+    // What else is gone while it's worn: nothing, the body there, all that's worn there
+    cycleHides: other => { let { slot, name } = this.state.editing, now = this.state.who.item.hides.find(h => h.slot === other)?.how || ''; this.actions.setHides(slot, name, other, { '': 'body', body: 'all', all: null }[now]); },
+    setHides: (slot, name, other, how) => this._body(m => body.setHides(m, slot, name, other, how)),
+    // Things from other characters
+    openLending: async () => { this.state.making = null; if (this.state.lending) return void (this.state.lending = null); let list = (await listBodies({ wardrobes: true })).filter(b => b.id !== this.state.id); this.state.lending = { id: '', list, items: [], outfits: [], slots: [], slot: '', shown: [] }; if (list.length) await this.actions.pickLender(list[0].id); },
+    pickLender: async id => { try { let from = body.asMade(await loadModel(id)); Object.assign(this.state.lending, { id, outfits: (from.outfits || []).map(({ name }) => ({ name })), items: (from.wardrobe || []).map(({ slot, name }) => ({ slot, name })) }), this.state.lending.slots = [...new Set(this.state.lending.items.map(x => x.slot))].map(name => ({ name })), this.actions.pickLent(''); } catch (err) { this.state.error = `${err.message}.`; } },
+    bringOutfit: async (id, name) => { let from = body.asMade(await loadModel(id)); return this._body(m => body.bringOutfit(m, from, name), { selected: [] }); },
+    wearOutfit: name => { this.state.playing = ''; return this._body(m => body.wearOutfit(m, name), { selected: [] }); },
+    saveOutfit: name => { if (this._body(m => body.saveOutfit(m, name?.trim() || body.freeName((m.outfits || []).map(o => o.name), 'Outfit')))) this.state.outfit = ''; },
+    removeOutfit: name => this._body(m => body.removeOutfit(m, name)),
+    pickLent: slot => { let { lending } = this.state; lending.slot = slot, lending.shown = lending.items.filter(x => !slot || x.slot === slot); },
+    bringItem: async (id, slot, name) => { let from = body.asMade(await loadModel(id)); return this._body(m => body.bringItem(m, from, slot, name), { selected: [] }); },
+
+    // Its own poses and its own walk
+    setGait: (key, value) => { let fresh = !this.state.model.gait, done = this._body(m => body.makeWalk(m, key ? { [key]: value } : {}), { group: key ? `gait.${key}` : undefined }); if (done && (fresh || !key)) this.state.playing = '', this.actions.play(this.state.model.animations.find(a => a.name.toLowerCase() === 'walking').name); return done; },
+    addPose: name => { let made = body.addPose(this.state.model, name, this.state.shown); if (this._body(() => made.model)) this.actions.showState(made.name); return made.name; },
+    renamePose: (name, to) => { if (this._body(m => body.renamePose(m, name, to)) && !this.state.states().includes(name)) this.actions.showState(to.trim().slice(0, 60)); },
+    removePose: name => this._body(m => body.removePose(m, name)),
+    swapSides: name => this._body(m => body.swapSides(m, name)),
+    pickJoint: id => { this.state.joint = id; this._refresh(); },
+    // values: of one joint, or of several, [forward, out, twist] in degrees
+    turnJoint: (i, value) => { let { joint, who, playing } = this.state, now = who.pose.turns.map(t => t.value); if (playing) this.state.playing = ''; return this._body(m => body.setPose(m, who.pose.name, { turns: { [joint]: now.with(i, clamp(Math.round(Number(value)) || 0, -180, 180)) } }), { group: `turn.${joint}.${i}` }); },
+    liftPose: value => { this.state.playing = ''; return this._body(m => body.setPose(m, this.state.who.pose.name, { up: clamp(Number(value) || 0, -200, 200) }), { group: 'lift' }); },
+
+    // Which part of the body a group is, and where on it something is worn. '' for none
+    setBone: bone => this._set(({ bone: _, ...p }) => (bone ? { ...p, bone } : p)),
+    setSlot: slot => { slot = String(slot).trim().slice(0, 60); this._set(({ slot: _, item, ...p }) => (slot ? { ...p, slot } : p)); },
+    setItem: item => this._set(({ item: _, ...p }) => (item ? { ...p, item } : p)),
+    setOnly: only => this._set(({ only: _, ...p }) => (only ? { ...p, only } : p)),
+
     init: async () => {
       let here = (this._here = {});
       if (!(await guard()) || this._here !== here) return; // or it was left meanwhile
@@ -583,7 +720,7 @@ export default class ModelEditor {
     renameModel: name => name.trim() && this._change({ ...this.state.model, name: name.trim().slice(0, 60) }),
 
     // Also shows the state that the part is only there in
-    select: paths => { Object.assign(this.state, { selected: paths, point: 0, playing: '' }); if (paths.length === 1) this.state.shown = edit.whenOf(this.state.model, paths[0]) || this.state.shown; if (!this._opGroup) this._group = null; this._refresh(); },
+    select: paths => { Object.assign(this.state, { selected: paths, point: 0, playing: '' }); if (paths.length === 1) { this.state.shown = edit.whenOf(this.state.model, paths[0]) || this.state.shown; let bone = body.boneAt(this.state.model, paths[0]); if (bone && !this.state.joint.endsWith(bone)) this.state.joint = body.JOINTS.find(j => j.bone === bone).id; } if (!this._opGroup) this._group = null; this._refresh(); },
     pickRow: (row, more) => this.actions.select(more ? (this.state.isSelected(row.path) ? this.state.selected.filter(p => !edit.same(p, row.path)) : [...this.state.selected, row.path]) : [row.path]),
     toggleOpen: row => { let name = row.part.name || ''; this._closed.has(name) ? this._closed.delete(name) : this._closed.add(name); this._refresh(); },
 
@@ -605,6 +742,10 @@ export default class ModelEditor {
     addPart: (type, more = {}) => {
       let { model, selected } = this.state, at = selected[0], into = at && edit.partAt(model, at).type === 'group' ? at : at?.slice(0, -1) || [], part = { ...edit.NEW[type], ...(!['glow', 'model'].includes(type) && { swatch: type === 'card' && !isPainting(this.state.brush) ? edit.NEW.card.swatch : this.state.brush || this.state.swatches[0]?.name || '' }), ...(type !== 'card' && isPainting(this.state.brush) && type !== 'model' && { scale: 5 }), ...more };
       if (type === 'model') part.parts = insideOf(part.model, part.state);
+      if (body.isPerson(model)) { // on the torso if nothing is selected, and a part of what's being made
+        if (!at) into = body.pathOfBone(model, 'torso') || body.pathOfBone(model, 'hips') || into;
+        if (this.state.editing && !into.some((_, i) => edit.partAt(model, into.slice(0, i + 1)).item)) part = { slot: this.state.editing.slot, item: this.state.editing.name, ...part };
+      }
       let next = edit.addPart(model, into, part);
       this._change(next, { selected: [[...into, edit.partAt(next, into).parts.length - 1]] });
     },
@@ -654,7 +795,8 @@ export default class ModelEditor {
     setPose: (name, value) => { this.state.pose = { ...this.state.pose, [name]: Number(value) || 0 }; this._refresh(); },
     resetPose: () => { this.state.pose = {}; this._refresh(); },
     mountJoint: (el, j) => { Object.assign(el, { min: j.least, max: j.most, value: j.value }); },
-    setColor: color => this._set(p => ({ ...p, color })),
+    // Of a light, or in place of the swatch's own: null for that again
+    setColor: color => this._set(p => { if (p.type === 'glow') return { ...p, color }; let { tint, ...rest } = p; return color ? { ...rest, tint: color } : rest; }),
     // The state that a part is only there in, or '' for all
     setWhen: when => { when = String(when).trim().slice(0, 60); this._set(({ when: _, ...p }) => (when ? { ...p, when } : p)); this.state.shown = when || this.state.shown, this.state.playing = ''; this._refresh(); },
     // Whether all else is gone in that state, as with wreckage
@@ -817,7 +959,7 @@ export default class ModelEditor {
       let data = ctx.getImageData(0, 0, w, h), sides = sheets.layOut(sheets.sidesOf(model)), found = sheets.findAreas(data.data, sides), sum = [0, 0, 0];
       sheets.bleed(data.data, undefined, undefined, sides.filter(s => s.cutout).map(s => s.at)), ctx.putImageData(data, 0, 0);
       for (let i = 0; i < data.data.length; i += 4) for (let k = 0; k < 3; k++) sum[k] += data.data[i + k];
-      let color = '#' + sum.map(n => Math.round((n * 4) / data.data.length).toString(16).padStart(2, '0')).join(''), name = `sheets/${id}`.slice(0, 60);
+      let color = '#' + sum.map(n => Math.round((n * 4) / data.data.length).toString(16).padStart(2, '0')).join(''), name = sheets.freeSheet(model, `sheets/${id}`.slice(0, 60));
       await savePainting(name, await new Promise(done => canvas.toBlob(done, 'image/webp', 0.95)), color, h / w);
       await this._readSwatches();
       let next = model, share = ([x, y, a, b]) => [x / w, y / h, a / w, b / h].map(n => Math.round(n * 1e5) / 1e5);

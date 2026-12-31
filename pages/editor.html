@@ -5391,6 +5391,7 @@
               hidden=""
               wf-if="state.editor.view === 'editor' &amp;&amp; state.editor.page === 'model_editor' &amp;&amp; state.modelEditor.model"
             >
+              <div wf-component="CharacterPanel"></div>
               <div
                 wf-if="state.modelEditor.states().length"
                 class="Model-states mb-3"
@@ -5908,18 +5909,27 @@
                     Turn swatch
                   </button>
                 </div>
-                <div wf-if="s.color" class="mt-1.5">
+                <div wf-if="s.color" class="mt-1.5 flex items-center gap-2">
                   <label
                     class="flex items-center gap-2 text-xs text-neutral-300"
                     ><input
                       type="color"
-                      title="The color of the light"
+                      title="The color of the light, or in place of the swatch’s own"
                       class="Glow-color h-7 w-12 cursor-pointer rounded bg-black/40"
                       wf-value="s.color"
                       wf-onchange="post('modelEditor.setColor', s.color)"
                       value="#000000"
                     />Color</label
+                  ><button
+                    wf-if="s.tinted"
+                    type="button"
+                    title="The swatch’s own color again"
+                    class="Tint-reset h-7 rounded bg-white/10 px-2 text-xs font-semibold hover:bg-white/15 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                    wf-onclick="post('modelEditor.setColor', null)"
+                    value=""
                   >
+                    Swatch’s own
+                  </button>
                 </div>
                 <div
                   wf-if="s.joint"

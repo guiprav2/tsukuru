@@ -170,6 +170,23 @@
             class="Create-model flex flex-col gap-3"
             wf-if="state.editor.making.top() === 'models'"
           >
+            <label class="flex flex-col gap-2"
+              ><span class="text-sm text-neutral-400">Start with</span
+              ><select
+                class="Create-from h-11 w-full px-3 rounded bg-black/50 border border-white/10 outline-none focus:border-[#0071b2]"
+                wf-value="state.editor.making.set.model.from"
+                value=""
+              >
+                <option value="" selected="">Nothing</option>
+                <option
+                  wf-map="b of state.editor.bodies"
+                  wf-value="b.id"
+                  value=""
+                >
+                  {{b.own ? b.id : b.name}}
+                </option>
+              </select></label
+            >
             <p class="text-sm text-neutral-400">
               The box it should fit in, in px
             </p>

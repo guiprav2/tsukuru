@@ -4,6 +4,7 @@ import { editorFileOps } from './files_harness.js';
 import { dump } from './yaml.js';
 import { bare, cleanModel, jointsOf } from './model.js';
 import { hasInside, loadModel } from './models.js';
+import * as body from './mannequin.js';
 import * as edit from './model_edit.js';
 import * as tips from './tips.js';
 
@@ -41,6 +42,8 @@ export function modelHarness(app) {
   let animation = name => (model().animations || []).findIndex(x => x.name === one(name, (model().animations || []).map(x => x.name), 'animation'));
   let travel = (way, { steps = 1 }) => { let by = []; while (by.length < steps) { let who = actions[way](); if (!who) break; by.push(who); } return { [way === 'undo' ? 'undone' : 'redone']: by, canUndo: state.canUndo, canRedo: state.canRedo }; };
 
+  let person = () => body.isPerson(model()) || fail('This model has no body. body.start gives it one'), worn = () => ({ wardrobe: state.model.wardrobe || [], worn: state.model.worn || {}, editing: state.editing });
+
   let ops = {
     'state.get': ['() the open model, its parts, what is selected, and how it is seen', () => ({ page: 'model editor', ...(state.model ? { model: whole(), selected: chosen(), turn: state.turn, zoom: state.zoom, snap: state.snap, plane: state.plane, point: state.point, pictures: Object.keys(state.pictures).map(Number), missingSwatches: state.missing(), saving: state.saving } : { model: null, models: state.models }), touched: tips.lastTouched() || undefined })],
     'models.list': ['() own: whether it was made or changed on this computer. project: whether it has a file in media/models/', () => state.models],
@@ -49,6 +52,31 @@ export function modelHarness(app) {
       await actions.create();
       return whole();
     }],
+    'body.start': ["() gives the model a body: a group for each part of it (hips, torso, neck, head, upper_arm, forearm, hand, thigh, shin, foot), in each other, to put parts in. Limbs are made once, for the left side (x+), and the right one is their mirror image. To start with a finished one: file.create {path, model: {from: 'mannequins/mannequin_female'}}", () => { model(); actions.startBody(); ok(); return whole(); }],
+    'body.get': ['() proportions in %, with their least, most and usual, what it can wear, by slot, what it wears, its walk and its poses', () => { person(); let m = state.model; return { proportions: Object.fromEntries(Object.values(body.PROPORTIONS).flat().map(([k, , least, most, usual, choices]) => [k, { now: m.body?.[k] ?? usual, ...(choices ? { choices } : { least, most }), usual }])), slots: body.slotsOf(m), wardrobe: m.wardrobe || [], worn: m.worn || {}, gait: Object.fromEntries(body.GAIT.map(([k, , least, most, usual]) => [k, { now: m.gait?.[k] ?? usual, least, most, usual }])), poses: m.poses || [] }; }],
+    'body.set': ['{[proportion]: %} such as {head: 110, shoulders: 120, breasts: "C", waist: 85, hips: 110, thighs: 115, feet: 95, height: 105}. breasts is a cup size, None or A to F, and breast_shape is Standard, Perky, Round, Teardrop, Heavy, Shallow, Wide-set or Close-set. null is as usual. Clothes change along. body.get has them all', a => { person(); let next = body.setBody(state.model, a); app._change(next); return state.model.body || {}; }],
+    'item.patterns': ['() cloth to start with: its slot, how thick it is and its areas (coats)', () => body.PATTERNS],
+    'item.list': ['{from} what another character, or a wardrobe such as wardrobes/underwear, has to wear, for item.bring', async a => (body.asMade(await loadModel(one(a.from, state.models.map(m => m.id), 'from'))).wardrobe || []).map(({ slot, name, colors }) => ({ slot, name, colors }))],
+    'outfit.list': ['{from?} the outfits of this character, or of another one or a wardrobe', async a => { person(); return (a.from ? body.asMade(await loadModel(one(a.from, state.models.map(m => m.id), 'from'))) : state.model).outfits || []; }],
+    'outfit.wear': ['{name, from?} puts on a whole outfit, and takes off what is not in it, but for the face, hair and underwear. from: a wardrobe, such as wardrobes/gyaru, or another character, whose things are copied', async a => { person(); let name = text(a.name, 'name'); if (a.from) await loadModel(one(a.from, state.models.map(m => m.id), 'from')), await actions.bringOutfit(a.from, name); else actions.wearOutfit(name); ok(); return state.model.worn; }],
+    'outfit.save': ['{name} keeps what is worn now as an outfit, in place of any of that name', a => { person(); actions.saveOutfit(text(a.name, 'name')); ok(); return state.model.outfits; }],
+    'outfit.delete': ['{name} the outfit, not its things', a => { person(); actions.removeOutfit(text(a.name, 'name')); ok(); return state.model.outfits || []; }],
+    'item.color': ["{slot?, name?, swatch?, color?} colors all of a thing that has one swatch: '#rrggbb', or null for the swatch's own. The pattern of the swatch stays. Without slot and name, the body's own, such as its skin. Without swatch, it only says which swatches there are. For a single part: part.set {set: {tint}}", a => { person(); let slot = a.name ? text(a.slot, 'slot') : undefined; if (a.swatch) app._change(body.setColor(state.model, slot, a.name, a.swatch, a.color ?? null)); return { swatches: body.materialsOf(state.model, slot, a.name), colors: app._colorsOf({ slot, item: a.name }) || {} }; }],
+    'item.set': ['{slot, name, heel?, sole?} for footwear: how many px the heels are higher than the toes, and how thick the sole is. The foot slopes along', a => { person(); app._change(body.setItem(state.model, text(a.slot, 'slot'), text(a.name, 'name'), a)); return worn(); }],
+    'item.cloth': ["{slot, name, area?, bone?, swatch?, thick?, top?, bottom?, across?, only?, delete?} cloth on the body itself, as an area of one of its parts, which replaces the skin there. Without area, a new one, else the one of that number. bone: " + Object.keys(body.BONES).join(', ') + ". top and bottom: the edges, in % up that part, as [front, side, back, inside]. across: [from, to] in % off the middle, such as for straps. thick: px off the skin, 0 is painted on. scale: of the swatch on it, 0.1 to 10, 1 is usual. only: left or right", a => { person(); let { slot, name, area, delete: gone, ...values } = a; if (values.swatch) swatch(values.swatch); if (area === undefined) one(values.bone, Object.keys(body.BONES), 'bone'); app._change(body.setCoat(state.model, text(slot, 'slot'), text(name, 'name'), area, gone ? null : values)); return worn(); }],
+    'item.add': ["{slot, name, pattern?, covers?: [slots], loose = 0.8, swatch?, color?} makes something to wear and puts it on. It starts with a copy of the body's own parts of the slots that it covers (its own, if not given, or [] for none), `loose` px larger, and hides those. pattern is one of item.patterns, such as Briefs or Thigh-highs: cloth on the body itself, and then slot and name can be left out, and thick is how far it stands off. part.add puts more on it while it's the edited one", a => { person(); if (!a.pattern) text(a.slot, 'slot'), text(a.name, 'name'); if (a.swatch) swatch(a.swatch); actions.addItem(a); ok(); return worn(); }],
+    'item.edit': ['{slot, name} has new parts belong to it. {} for none', a => { person(); if (!a.name) { if (state.editing) actions.editItem(state.editing.slot, state.editing.name); } else if (state.editing?.slot !== a.slot || state.editing?.name !== a.name) actions.editItem(a.slot, a.name); ok(); return { editing: state.editing }; }],
+    'item.wear': ['{slot, name} puts it on. name: null takes off what is there', a => { person(); actions.wear(text(a.slot, 'slot'), a.name ?? null); ok(); return worn(); }],
+    'item.hides': ["{slot, name, other, how} while it's worn, what's in the other slot is gone: how is null for nothing, \"body\" for the body's own parts, or \"all\" for what's worn there too, as with hair under a helmet", a => { person(); actions.setHides(a.slot, a.name, text(a.other, 'other'), a.how ?? null); ok(); return worn(); }],
+    'item.rename': ['{slot, name, to}', a => { person(); actions.renameItem(a.slot, a.name, text(a.to, 'to')); ok(); return worn(); }],
+    'item.delete': ['{slot, name} with all its parts', a => { person(); actions.removeItem(a.slot, a.name); ok(); return worn(); }],
+    'item.bring': ['{from: the id of another character, slot, name} copies something that they can wear, and puts it on. wardrobes/underwear has bras, briefs, stockings and more: item.list', async a => { person(); await loadModel(one(a.from, state.models.map(m => m.id), 'from')); await actions.bringItem(a.from, a.slot, a.name); ok(); return worn(); }],
+    'walk.set': ['{[trait]: number} makes this character\'s own walk: the poses "Walk 1" to "Walk 8" and the animation "Walking". It makes those anew, so whatever was changed in them by hand is gone. body.get has the traits, under gait', a => { person(); app._change(body.makeWalk(state.model, a)); return state.model.gait || {}; }],
+    'pose.add': ['{name, from?: a pose to copy, the one that shows if not given} for this character alone. It is also a state, for animation.add', a => { person(); if (a.from) actions.showState(one(a.from, (state.model.poses || []).map(p => p.name), 'from')); actions.addPose(text(a.name, 'name')); ok(); return state.model.poses; }],
+    'pose.set': [`{pose, turns?: {[joint]: [forward, out, twist] in degrees, or null}, up?: px above the ground} changes one. Joints: ${body.JOINTS.map(j => j.id).join(', ')}. The feet find the ground by themselves`, a => { person(); let next = body.setPose(state.model, a.pose, { turns: a.turns, up: a.up }); app._change(cleanModel(next)); return state.model.poses.find(p => p.name === a.pose); }],
+    'pose.swap': ['{pose} has left do what right does, and the other way around', a => { person(); actions.swapSides(one(a.pose, (state.model.poses || []).map(p => p.name), 'pose')); return state.model.poses.find(p => p.name === a.pose); }],
+    'pose.rename': ['{pose, to}', a => { person(); actions.renamePose(one(a.pose, (state.model.poses || []).map(p => p.name), 'pose'), text(a.to, 'to')); ok(); return state.model.poses; }],
+    'pose.delete': ['{pose}', a => { person(); actions.removePose(one(a.pose, (state.model.poses || []).map(p => p.name), 'pose')); return state.model.poses || []; }],
     'model.open': ['{model}', async a => { one(a.model, state.models.map(m => m.id), 'model'); await actions.openModel(a.model); ok(); return whole(); }],
     'model.close': ['() back to the list', async () => { await actions.closeModel(); return state.models; }],
     'model.rename': ['{name}', a => { model(); actions.renameModel(text(a.name, 'name')); return { name: state.model.name }; }],
@@ -82,7 +110,7 @@ export function modelHarness(app) {
       actions.addPart(type, more);
       return chosen();
     }],
-    'part.set': ['{part?, set: {...}} changes some of what it has, such as at, size, rotate, outline, path, sections, crease, repeat, scale, shift, quarter, faces, when, alone, blink, color, radius, strength, flicker, flames, smoke. null takes one away. For a model in this one, also model and state', async a => {
+    'part.set': ['{part?, set: {...}} changes some of what it has, such as at, size, rotate, outline, path, sections, crease, repeat, scale, shift, quarter, tint (#rrggbb in place of the swatch’s own color), faces, when, alone, bone (which part of the body a group is), slot, item, only (left | right), blink, color, radius, strength, flicker, flames, smoke. null takes one away. For a model in this one, also model and state', async a => {
       if (a.set?.model) { await loadModel(one(a.set.model, state.models.map(m => m.id), 'model')); if (hasInside(a.set.model, state.id)) fail(`"${a.set.model}" has this model in it`); }
       let next = paths(a).reduce((m, p) => edit.changePart(m, p, was => Object.fromEntries(Object.entries({ ...was, ...a.set, type: was.type }).filter(([, v]) => v !== null))), model());
       app._change(cleanModel(next), { selected: paths(a) });
@@ -153,11 +181,11 @@ export function modelHarness(app) {
 
     'history.undo': ['{steps = 1} gives who made each step undone, last first', a => { model(); return travel('undo', a); }],
     'history.redo': ['{steps = 1}', a => { model(); return travel('redo', a); }],
-    batch: ['{ops: [[op, args], ...]} runs several part.*, select.*, animation.add, animation.set, animation.delete, swatch.paint and model.set as one undo step, all or nothing', async a => {
+    batch: ['{ops: [[op, args], ...]} runs several part.*, select.*, pose.*, item.* (not item.bring), body.set, walk.set, animation.add, animation.set, animation.delete, swatch.paint and model.set as one undo step, all or nothing', async a => {
       let was = { model: model(), selected: state.selected }, undo = [...app._undo], redo = [...app._redo], results = [];
       for (let [i, [op, args = {}]] of (Array.isArray(a.ops) ? a.ops : fail('ops should be a list of [op, args]')).entries()) {
         try {
-          if (!/^(part|select)\.|^animation\.(add|set|delete)$|^(swatch\.paint|model\.set)$/.test(op) || !ops[op]) fail("it can't be in a batch");
+          if (!/^(part|select|pose)\.|^(body|walk)\.set$|^item\.(add|edit|wear|hides|rename|delete)$|^animation\.(add|set|delete)$|^(swatch\.paint|model\.set)$/.test(op) || !ops[op]) fail("it can't be in a batch");
           results.push(await ops[op][1](args));
         } catch (err) {
           Object.assign(app, { _undo: undo, _redo: redo });

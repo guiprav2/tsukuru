@@ -5,6 +5,7 @@
 //   media/models/guides/<id>.yaml        pictures to work from, beside their files
 // Tsukuru comes with models in library/models/, listed in library/models.yaml, and its own swatches in media/models/. A project's own count before those.
 import { bare, cleanModel, isModelName, isPainting, know, modelsIn } from './model.js';
+import { dress } from './mannequin.js';
 import { libraryYaml, urlOf } from './library.js';
 import { freePath, hearFiles, listFiles, readFile, readYaml, removeFile, slug, writeFiles, writeYaml, yamlBlob } from './projects.js';
 
@@ -50,7 +51,7 @@ export let loadModel = id => once(`model.${id}`, async () => {
     if (made.has(x)) return void know(x, made.get(x));
     let raw = await rawOf(x), all = new Set();
     for (let y of modelsIn(raw)) if (y !== x && !chain.includes(y)) await visit(y, [...chain, x]).then(() => { all.add(y), within.get(y)?.forEach(z => all.add(z)); }, () => all.add(y)); // one that isn't there leaves a gap, not an error
-    let model = cleanModel(raw);
+    let model = dress(cleanModel(raw)); // characters with a body get to be ordinary models here. asMade gives what's in the file
     made.set(x, model), within.set(x, all), know(x, model);
   };
   await visit(id, []);
@@ -59,6 +60,16 @@ export let loadModel = id => once(`model.${id}`, async () => {
 // Before cleaning something that isn't kept yet: loads the models in it
 export let loadInside = async model => { await Promise.all(modelsIn(model).map(id => loadModel(id).catch(() => null))); return model; };
 export let hasInside = (id, other) => id === other || !!within.get(id)?.has(other);
+// Those with a body, which new characters can start from: [{ id, name, own }]. wardrobes: also those that only have things to wear, for others to take, first
+export async function listBodies({ wardrobes = false } = {}) {
+  let out = [];
+  for (let { id, own } of await listModels()) {
+    if (id.startsWith('wardrobes/') ? !wardrobes : !own && !id.startsWith('mannequins/')) continue; // the library's are all in there
+    let raw = await rawOf(id).catch(() => null);
+    if (JSON.stringify(raw?.parts || []).includes('"bone":')) out.push({ id, name: raw.name || id, own });
+  }
+  return out.sort((a, b) => b.id.startsWith('wardrobes/') - a.id.startsWith('wardrobes/') || a.own - b.own);
+}
 export async function saveModel(id, model) { await writeYaml(modelPath(id), bare(model)); forget(id); }
 // Back to the one that comes with Tsukuru, if there is one
 export async function deleteModel(id) { await removeFile(modelPath(id)); await savePictures(id, {}); forget(id); }
@@ -132,6 +143,7 @@ export let loadSwatches = () => once('swatches', async () => {
     if ((own.includes(name) ? shining : about.glow).includes(name)) for (let j = 3; j < one; j += 4) pixels[i * one + j] = 0;
   }
   names.high = Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v[1]])); // for how many times their width paintings are high
+  names.light = names.map((_, i) => { let n = 0; for (let j = i * one; j < (i + 1) * one; j += 4) n += pixels[j] * 0.3 + pixels[j + 1] * 0.59 + pixels[j + 2] * 0.11; return n / (one / 4) / 255; }); // for tints
   let once = new Map(), painting = name => { // loads one, as an image
     if (!once.has(name)) once.set(name, (async () => { let img = new Image(), blob = await blobFor(name); img.src = blob ? URL.createObjectURL(blob) : urlOf(paintingFile(name)); await img.decode(); there.set(name, img); return img; })().catch(err => { once.delete(name); console.error(`${name}:`, err); }));
     return once.get(name);

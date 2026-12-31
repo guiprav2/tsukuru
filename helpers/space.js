@@ -8,7 +8,7 @@
 // Places are in the room's px: x and y on the floor, z up. On paintings, turned by an angle around the floor's middle,
 // they're at (u - v, (u + v) / 2 - z). How near they are is as in helpers/lens.js: 1 px toward the viewer on each of them adds 3.
 import { again, wave } from './ambience.js';
-import { STRIDE, blinksOf, coatsOf, glowsOf, gaitOf, inAnimation, inState, isThere, meshOf, RISE as TALLER, stand } from './model.js';
+import { STRIDE, blinksOf, coatsOf, glowsOf, gaitOf, inAnimation, inState, isThere, meshOf, TINTED, RISE as TALLER, stand } from './model.js';
 import { FEET } from './characters.js';
 import { DEEP, lensOf } from './lens.js';
 import { heightAt } from './view.js';
@@ -102,11 +102,11 @@ void main() {
 // Things with a shape of their own (helpers/model.js). They're drawn twice: a little bigger, dark and inside out, which leaves
 // an outline around every part, and then as they are. The light always comes from the upper left of the picture.
 let MODELS = [HEAD + `
-layout(location = 0) in vec3 place; layout(location = 1) in vec3 normal; layout(location = 2) in vec3 outward; layout(location = 3) in vec4 look; layout(location = 4) in float its; // on the swatch, which, shine; its own brightness
+layout(location = 0) in vec3 place; layout(location = 1) in vec3 normal; layout(location = 2) in vec3 outward; layout(location = 3) in vec4 look; layout(location = 4) in float its; layout(location = 5) in vec2 dye; // on the swatch, which, shine; its own brightness
 uniform float outline, ground; uniform vec4 stands; uniform vec2 faces; // where it is and how big, and how far it's turned, for characters
-out vec3 facing; out vec2 uv; flat out float swatch; out float shine; out float height; out float own;
+out vec3 facing; out vec2 uv; flat out float swatch; out float shine; out float height; out float own; flat out vec2 tint;
 void main() {
-  own = its; vec3 at = turnedBy(place, faces) * stands.w + stands.xyz; vec4 p = seen(at); vec3 o = turnedBy(turnedBy(outward, faces), turn);
+  own = its; tint = dye; vec3 at = turnedBy(place, faces) * stands.w + stands.xyz; vec4 p = seen(at); vec3 o = turnedBy(turnedBy(outward, faces), turn);
   vec2 away = vec2((o.x - o.y) * HALF, (o.x + o.y) * HALF * tilt.x - o.z * tilt.y);
   if (outline > 0.0) p = moved(p, away / max(length(away), 0.001) * outline * max(p.w, 1.0), -1.5);
   facing = turnedBy(turnedBy(normal, faces), turn); uv = look.xy; swatch = look.z; shine = look.w; height = (at.z - ground) / 1.2247;
@@ -115,8 +115,10 @@ void main() {
 precision highp float; precision highp int; precision highp sampler2DArray;
 uniform vec2 tilt;
 in vec3 facing; in vec2 uv; flat in float swatch; in float shine; in float height; in float own;
+flat in vec2 tint;
 uniform sampler2DArray swatches; uniform float outline, alpha, across, bright, soft;
 out vec4 result;
+${TINTED}
 const float ORDER[16] = float[](0., 8., 2., 10., 12., 4., 14., 6., 3., 11., 1., 9., 15., 7., 13., 5.);
 void main() {
   float dither = ORDER[(int(gl_FragCoord.y) % 4) * 4 + int(gl_FragCoord.x) % 4] / 16.0;
@@ -124,7 +126,7 @@ void main() {
   if (outline > 0.0) { result = vec4(0.052, 0.055, 0.063, 1.0); return; }
   int which = int(swatch + 0.5);
   vec4 paint = texture(swatches, vec3((floor(uv) + 0.5) / across, float(which)));
-  vec3 color = paint.rgb;
+  vec3 color = tinted(paint.rgb, tint);
   if (paint.a < 0.5) { result = vec4(color, 1.0); return; } // it shines by itself
   vec3 n = normalize(facing), sun = normalize(vec3(-0.05, 0.62, 0.78));
   float lit = max(0.0, dot(n, sun)), gloss = pow(max(0.0, dot(n, normalize(sun + vec3(vec2(tilt.y * 0.70710678), tilt.x)))), 28.0);
@@ -138,12 +140,15 @@ void main() {
 let PAINTED = [MODELS[0], `#version 300 es
 precision highp float; precision highp int;
 in vec3 facing; in vec2 uv; in float height; in float own; flat in float swatch; in float shine;
+flat in vec2 tint;
 uniform sampler2D painting; uniform float alpha, bright, soft; uniform bool leaves; out vec4 result;
+${TINTED}
 const float ORDER[16] = float[](0., 8., 2., 10., 12., 4., 14., 6., 3., 11., 1., 9., 15., 7., 13., 5.);
 void main() {
   if (alpha <= ORDER[(int(gl_FragCoord.y) % 4) * 4 + int(gl_FragCoord.x) % 4] / 16.0) discard;
   vec4 c = texture(painting, uv / 64.0);
   if (leaves) { if (c.a < 0.45) discard; c.rgb /= c.a; } // colors come multiplied with how solid they are, so that nothing of what's cut away shows at the edges
+  c.rgb = tinted(c.rgb, tint);
   vec3 n = normalize(facing); float lit = max(0.0, dot(n, normalize(vec3(-0.05, 0.62, 0.78)))), light = (mix(0.52, 0.8, soft) + mix(0.72, 0.4, soft) * lit) * bright * own;
   result = vec4(c.rgb * light * (1.0 + max(0.0, 1.0 - light) * vec3(-0.12, 0.0, 0.08)), 1.0);
 }`];
@@ -371,7 +376,7 @@ export class Space {
     gl.bindVertexArray(array);
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.STATIC_DRAW);
-    for (let [i, n, from] of [[0, 3, 0], [1, 3, 3], [2, 3, 6], [3, 4, 9], [4, 1, 13]]) gl.enableVertexAttribArray(i), gl.vertexAttribPointer(i, n, gl.FLOAT, false, STRIDE * 4, from * 4);
+    for (let [i, n, from] of [[0, 3, 0], [1, 3, 3], [2, 3, 6], [3, 4, 9], [4, 1, 13], [5, 2, 14]]) gl.enableVertexAttribArray(i), gl.vertexAttribPointer(i, n, gl.FLOAT, false, STRIDE * 4, from * 4);
     // Where its glows are, and next to that 1 px further, for how much bigger or smaller it stands there
     let glows = split.flatMap(({ blink, model }) => glowsOf(model).map(g => ({ ...g, blink }))), spots = new Float32Array(glows.length * STRIDE * 2);
     glows.forEach(({ at }, i) => { spots.set(at, i * STRIDE * 2); spots.set([at[0] + 1, at[1], at[2]], (i * 2 + 1) * STRIDE); });

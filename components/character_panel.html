@@ -1,0 +1,1008 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>character_panel.html</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1"
+    />
+    <script>
+      // rootPrefix is the project's base URL, so the runtime loads from pages at any depth.
+      window.rootPrefix = /^\/(files|preview)\//.test(location.pathname)
+        ? location.pathname.split('/').slice(0, 4).join('/')
+        : '/';
+      for (let [src, module] of [
+        ['webfoundry/ifdesigner.js', true],
+        ['webfoundry/head.js', false],
+      ]) {
+        let s = document.createElement('script');
+        s.src = rootPrefix.replace(/\/$/, '') + '/' + src;
+        module ? (s.type = 'module') : (s.async = false);
+        document.head.append(s);
+      }
+    </script>
+  </head>
+  <body
+    class="flex flex-col [&amp;&gt;div:first-child]:flex-1 min-h-screen"
+    style="display: none"
+  >
+    <div>
+      <div id="CharacterPanel" class="Character mb-4">
+        <div wf-if="!state.modelEditor.who">
+          <button
+            type="button"
+            title="Make it a character, with joints, proportions, poses and clothes"
+            class="Who-start w-full h-8 min-w-0 truncate rounded px-2 font-semibold bg-white/5 hover:bg-white/15 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+            wf-onclick="post('modelEditor.startBody')"
+            value=""
+          >
+            Give it a body
+          </button>
+        </div>
+        <div wf-if="state.modelEditor.who">
+          <div class="flex gap-2">
+            <button
+              type="button"
+              title="Body"
+              class="Who-body h-9 min-w-0 flex-1 truncate rounded font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+              wf-class="{{state.modelEditor.tab === 'body' ? 'bg-[#0071b2] text-white' : 'bg-white/5 hover:bg-white/15'}}"
+              wf-onclick="post('modelEditor.showTab', 'body')"
+              value=""
+            >
+              Body</button
+            ><button
+              type="button"
+              title="Clothes"
+              class="Who-clothes h-9 min-w-0 flex-1 truncate rounded font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+              wf-class="{{state.modelEditor.tab === 'clothes' ? 'bg-[#0071b2] text-white' : 'bg-white/5 hover:bg-white/15'}}"
+              wf-onclick="post('modelEditor.showTab', 'clothes')"
+              value=""
+            >
+              Clothes</button
+            ><button
+              type="button"
+              title="Moves"
+              class="Who-moves h-9 min-w-0 flex-1 truncate rounded font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+              wf-class="{{state.modelEditor.tab === 'moves' ? 'bg-[#0071b2] text-white' : 'bg-white/5 hover:bg-white/15'}}"
+              wf-onclick="post('modelEditor.showTab', 'moves')"
+              value=""
+            >
+              Moves
+            </button>
+          </div>
+          <div wf-if="state.modelEditor.tab === 'body'" class="Who-bodyTab">
+            <div wf-map="g of state.modelEditor.who.groups" class="mt-3">
+              <div
+                class="text-xs font-semibold uppercase tracking-wide text-neutral-400"
+              >
+                {{g.title}}
+              </div>
+              <div wf-map="s of g.list" class="Body-row mt-1">
+                <label
+                  wf-if="!s.choices"
+                  class="Body-slider flex items-center gap-2"
+                  ><span class="w-28 max-w-28 shrink-0 truncate"
+                    >{{s.name}}</span
+                  ><input
+                    type="range"
+                    class="min-w-0 flex-1 cursor-pointer accent-[#0071b2]"
+                    wf-value="s.value"
+                    wf-onattach="post('modelEditor.mountSlider', _1, s)"
+                    wf-oninput="post('modelEditor.setBody', s.key, event.target.value)"
+                    value="50"
+                  /><span
+                    class="w-10 max-w-10 shrink-0 truncate text-right tabular-nums"
+                    wf-class="{{s.value == s.usual ? 'text-neutral-500' : 'text-white'}}"
+                    >{{s.value + '%'}}</span
+                  ></label
+                ><label
+                  wf-if="s.choices"
+                  class="Body-choice flex items-center gap-2"
+                  ><span class="w-28 max-w-28 shrink-0 truncate"
+                    >{{s.name}}</span
+                  ><select
+                    class="h-8 min-w-0 flex-1 rounded bg-black/40 px-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                    wf-value="s.value"
+                    wf-onchange="post('modelEditor.setBody', s.key, event.target.value)"
+                    value=""
+                  >
+                    <option
+                      wf-map="c of s.choices"
+                      wf-value="c.name"
+                      value=""
+                      selected=""
+                    >
+                      {{c.name}}
+                    </option>
+                  </select></label
+                >
+              </div>
+            </div>
+            <div class="Who-colors mt-3">
+              <div
+                class="text-xs font-semibold uppercase tracking-wide text-neutral-400"
+              >
+                Colors
+              </div>
+              <div
+                wf-map="c of state.modelEditor.who.dyes"
+                class="Dye mt-1 flex items-center gap-2"
+              >
+                <input
+                  type="color"
+                  title="The color of all that has this swatch"
+                  class="Dye-color h-7 w-12 shrink-0 cursor-pointer rounded bg-black/40"
+                  wf-value="c.color"
+                  wf-onchange="post('modelEditor.dye', undefined, undefined, c.swatch, event.target.value)"
+                  value="#808080"
+                /><span class="min-w-0 max-w-48 flex-1 truncate"
+                  >{{c.name}}</span
+                ><button
+                  type="button"
+                  wf-if="c.changed"
+                  title="The swatch’s own color again"
+                  aria-label="The swatch’s own color again"
+                  class="Dye-reset size-7 shrink-0 rounded hover:bg-white/15 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                  wf-onclick="post('modelEditor.dye', undefined, undefined, c.swatch, null)"
+                  value=""
+                >
+                  <i class="nf nf-fa-undo"></i>
+                </button>
+              </div>
+            </div>
+            <div class="mt-3">
+              <button
+                type="button"
+                title="Put all proportions back to 100%"
+                class="Who-reset w-full h-8 min-w-0 truncate rounded px-2 font-semibold bg-white/5 hover:bg-white/15 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                wf-onclick="post('modelEditor.resetBody')"
+                value=""
+              >
+                All as usual
+              </button>
+            </div>
+          </div>
+          <div
+            wf-if="state.modelEditor.tab === 'clothes'"
+            class="Who-clothesTab"
+          >
+            <div class="mt-3 flex gap-2">
+              <button
+                type="button"
+                title="Make something new to wear"
+                class="Item-new flex-1 h-8 min-w-0 truncate rounded px-2 font-semibold bg-white/5 hover:bg-white/15 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                wf-onclick="post('modelEditor.openItem')"
+                value=""
+              >
+                New</button
+              ><button
+                type="button"
+                title="Copy something from a wardrobe, or from another character"
+                class="Item-from flex-1 h-8 min-w-0 truncate rounded px-2 font-semibold bg-white/5 hover:bg-white/15 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                wf-onclick="post('modelEditor.openLending')"
+                value=""
+              >
+                Ready-made
+              </button>
+            </div>
+            <form
+              wf-if="state.modelEditor.making"
+              class="Item-form mt-2 rounded bg-white/5 p-3"
+              wf-onsubmit="event.preventDefault(), post('modelEditor.makeItem')"
+            >
+              <label class="mt-1 flex items-center gap-2"
+                ><span class="w-20 shrink-0 text-neutral-300">Start with</span
+                ><span class="min-w-0 flex-1"
+                  ><select
+                    class="Item-pattern h-8 min-w-0 rounded bg-black/40 px-2 focus-visible:outline-2 focus-visible:outline-[#38b6ff] w-full"
+                    aria-label="What to start with"
+                    wf-value="state.modelEditor.making.pattern"
+                    wf-onchange="post('modelEditor.pickPattern', event.target.value)"
+                    value=""
+                  >
+                    <option
+                      wf-map="p of state.modelEditor.patterns"
+                      wf-value="p.id"
+                      value=""
+                      selected=""
+                    >
+                      {{p.name}}
+                    </option>
+                  </select></span
+                ></label
+              >
+              <label class="mt-1 flex items-center gap-2"
+                ><span class="w-20 shrink-0 text-neutral-300">Where</span
+                ><span class="min-w-0 flex-1"
+                  ><select
+                    class="Item-slot h-8 min-w-0 rounded bg-black/40 px-2 focus-visible:outline-2 focus-visible:outline-[#38b6ff] w-full"
+                    aria-label="Where it is worn"
+                    wf-value="state.modelEditor.making.slot"
+                    wf-onchange="post('modelEditor.pickSlot', event.target.value)"
+                    value=""
+                  >
+                    <option
+                      wf-map="s of state.modelEditor.bodySlots"
+                      wf-value="s.name"
+                      value=""
+                      selected=""
+                    >
+                      {{s.name}}
+                    </option>
+                  </select></span
+                ></label
+              >
+              <label class="mt-1 flex items-center gap-2"
+                ><span class="w-20 shrink-0 text-neutral-300">Name</span
+                ><span class="min-w-0 flex-1"
+                  ><input
+                    type="text"
+                    maxlength="60"
+                    placeholder="Such as Red tunic"
+                    class="Item-name h-8 min-w-0 rounded bg-black/40 px-2 focus-visible:outline-2 focus-visible:outline-[#38b6ff] w-full"
+                    wf-value="state.modelEditor.making.name"
+                    value="" /></span
+              ></label>
+              <label class="mt-1 flex items-center gap-2"
+                ><span class="w-20 shrink-0 text-neutral-300">Off the skin</span
+                ><span class="min-w-0 flex-1"
+                  ><span class="flex items-center gap-2"
+                    ><input
+                      type="number"
+                      min="0"
+                      max="20"
+                      step="0.1"
+                      class="Item-loose h-8 min-w-0 rounded bg-black/40 px-2 focus-visible:outline-2 focus-visible:outline-[#38b6ff] w-20 tabular-nums"
+                      wf-value="state.modelEditor.making.loose"
+                      value=""
+                    /><span class="text-neutral-400"
+                      >px. 0 is painted on</span
+                    ></span
+                  ></span
+                ></label
+              >
+              <div
+                wf-if="!state.modelEditor.making.pattern"
+                class="mt-2 text-neutral-300"
+              >
+                Start with a copy of the body’s
+              </div>
+              <div
+                wf-if="!state.modelEditor.making.pattern"
+                class="mt-1 flex flex-wrap gap-1"
+              >
+                <button
+                  type="button"
+                  wf-map="c of state.modelEditor.making.covers"
+                  title="Whether it covers this part of the body. With none, it starts empty"
+                  class="Item-cover h-7 max-w-32 truncate rounded px-2 font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                  wf-class="{{c.on ? 'bg-[#0071b2] text-white' : 'bg-white/5 hover:bg-white/15'}}"
+                  wf-onclick="post('modelEditor.toggleCover', c.slot)"
+                  value=""
+                >
+                  {{c.slot}}
+                </button>
+              </div>
+              <div class="mt-3 flex gap-2">
+                <button
+                  type="submit"
+                  class="Item-ok h-8 flex-1 rounded bg-[#0071b2] font-semibold hover:bg-[#008ad9] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                  value=""
+                >
+                  Make it</button
+                ><button
+                  type="button"
+                  title="Cancel"
+                  class="h-8 min-w-0 truncate rounded px-2 font-semibold bg-white/5 hover:bg-white/15 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                  wf-onclick="post('modelEditor.openItem')"
+                  value=""
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+            <div
+              wf-if="state.modelEditor.lending"
+              class="Item-lending mt-2 rounded bg-white/5 p-3"
+            >
+              <div
+                wf-if="!state.modelEditor.lending.list.length"
+                class="text-neutral-400"
+              >
+                There’s no other character yet.
+              </div>
+              <div wf-if="state.modelEditor.lending.list.length">
+                <select
+                  class="h-8 min-w-0 rounded bg-black/40 px-2 focus-visible:outline-2 focus-visible:outline-[#38b6ff] w-full"
+                  aria-label="From which wardrobe or character"
+                  wf-value="state.modelEditor.lending.id"
+                  wf-onchange="post('modelEditor.pickLender', event.target.value)"
+                  value=""
+                >
+                  <option
+                    wf-map="b of state.modelEditor.lending.list"
+                    wf-value="b.id"
+                    value=""
+                    selected=""
+                  >
+                    {{b.name}}
+                  </option>
+                </select>
+                <div
+                  wf-if="state.modelEditor.lending.outfits.length"
+                  class="mt-3"
+                >
+                  <div
+                    class="text-xs font-semibold uppercase tracking-wide text-neutral-400"
+                  >
+                    Whole outfits
+                  </div>
+                  <button
+                    type="button"
+                    wf-map="o of state.modelEditor.lending.outfits"
+                    title="Put on all of it"
+                    class="Outfit-bring mt-1 h-8 w-full max-w-full truncate rounded bg-[#0071b2] px-2 text-left font-semibold hover:bg-[#008ad9] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                    wf-onclick="post('modelEditor.bringOutfit', state.modelEditor.lending.id, o.name)"
+                    value=""
+                  >
+                    {{o.name}}
+                  </button>
+                </div>
+                <div
+                  wf-if="state.modelEditor.lending.items.length"
+                  class="mt-3"
+                >
+                  <div
+                    class="text-xs font-semibold uppercase tracking-wide text-neutral-400"
+                  >
+                    Single things
+                  </div>
+                  <p class="mt-1 text-neutral-400">Click one to put it on.</p>
+                </div>
+                <select
+                  wf-if="state.modelEditor.lending.slots.length &gt; 1"
+                  class="Item-lentSlot mt-1 h-8 min-w-0 rounded bg-black/40 px-2 focus-visible:outline-2 focus-visible:outline-[#38b6ff] w-full"
+                  aria-label="Worn where"
+                  wf-value="state.modelEditor.lending.slot"
+                  wf-onchange="post('modelEditor.pickLent', event.target.value)"
+                  value=""
+                >
+                  <option value="" selected="">Worn anywhere</option>
+                  <option
+                    wf-map="s of state.modelEditor.lending.slots"
+                    wf-value="s.name"
+                    value=""
+                  >
+                    {{s.name}}
+                  </option>
+                </select>
+                <div
+                  wf-if="!state.modelEditor.lending.items.length"
+                  class="mt-2 text-neutral-400"
+                >
+                  They have nothing to wear.
+                </div>
+                <button
+                  type="button"
+                  wf-map="x of state.modelEditor.lending.shown"
+                  title="Copy it, and put it on"
+                  class="Item-bring mt-1 flex h-8 w-full items-center gap-2 rounded bg-white/5 px-2 text-left hover:bg-white/15 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                  wf-onclick="post('modelEditor.bringItem', state.modelEditor.lending.id, x.slot, x.name)"
+                  value=""
+                >
+                  <span class="min-w-0 max-w-48 flex-1 truncate font-semibold"
+                    >{{x.name}}</span
+                  ><span class="max-w-24 shrink-0 truncate text-neutral-400"
+                    >{{x.slot}}</span
+                  >
+                </button>
+              </div>
+            </div>
+            <div class="Outfits mt-3">
+              <div
+                class="text-xs font-semibold uppercase tracking-wide text-neutral-400"
+              >
+                Outfits
+              </div>
+              <form
+                class="mt-1 flex gap-2"
+                wf-onsubmit="event.preventDefault(), post('modelEditor.saveOutfit', state.modelEditor.outfit)"
+              >
+                <input
+                  type="text"
+                  maxlength="60"
+                  placeholder="Name for what’s worn now"
+                  aria-label="Name of the outfit"
+                  class="Outfit-name h-8 min-w-0 rounded bg-black/40 px-2 focus-visible:outline-2 focus-visible:outline-[#38b6ff] flex-1"
+                  wf-value="state.modelEditor.outfit"
+                  value=""
+                /><button
+                  type="submit"
+                  title="Keep all that is worn now, to put it on again at once"
+                  class="Outfit-save shrink-0 h-8 min-w-0 truncate rounded px-2 font-semibold bg-white/5 hover:bg-white/15 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                  value=""
+                >
+                  Save
+                </button>
+              </form>
+              <div
+                wf-map="o of state.modelEditor.who.outfits"
+                class="Outfit mt-1 flex items-center rounded bg-white/5"
+              >
+                <button
+                  type="button"
+                  title="Put on all of it"
+                  class="Outfit-wear h-8 min-w-0 max-w-72 flex-1 truncate rounded px-2 text-left font-semibold hover:bg-white/15 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                  wf-onclick="post('modelEditor.wearOutfit', o.name)"
+                  value=""
+                >
+                  {{o.name}}</button
+                ><button
+                  type="button"
+                  title="Delete the outfit, but not its things"
+                  aria-label="Delete the outfit, but not its things"
+                  class="Outfit-delete size-8 shrink-0 rounded hover:bg-white/15 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                  wf-onclick="post('modelEditor.removeOutfit', o.name)"
+                  value=""
+                >
+                  <i class="nf nf-fa-trash"></i>
+                </button>
+              </div>
+            </div>
+            <div wf-map="g of state.modelEditor.who.slots" class="Slot mt-3">
+              <div
+                class="max-w-48 truncate text-xs font-semibold uppercase tracking-wide text-neutral-400"
+              >
+                {{g.slot}}
+              </div>
+              <button
+                type="button"
+                title="Wear nothing there"
+                class="Slot-none mt-1 h-8 w-full rounded px-2 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                wf-class="{{g.bare ? 'bg-[#0071b2] text-white' : 'bg-white/5 hover:bg-white/15'}}"
+                wf-onclick="post('modelEditor.wear', g.slot, null)"
+                value=""
+              >
+                Nothing
+              </button>
+              <div
+                wf-map="x of g.items"
+                class="Item mt-1 flex items-center rounded"
+                wf-class="{{x.on ? 'bg-[#0071b2] text-white' : 'bg-white/5'}}"
+              >
+                <button
+                  type="button"
+                  title="Wear this"
+                  class="Item-wear h-8 min-w-0 max-w-64 flex-1 truncate rounded px-2 text-left font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                  wf-onclick="post('modelEditor.wear', x.slot, x.name)"
+                  value=""
+                >
+                  {{x.name}}
+                </button>
+                <button
+                  type="button"
+                  title="Work on it: new parts belong to it"
+                  aria-label="Work on it"
+                  class="Item-edit size-8 shrink-0 rounded cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                  wf-class="{{x.edited ? 'bg-black/40' : 'hover:bg-white/15'}}"
+                  wf-onclick="post('modelEditor.editItem', x.slot, x.name)"
+                  value=""
+                >
+                  <i class="nf nf-fa-pencil"></i>
+                </button>
+                <button
+                  type="button"
+                  title="Delete it, with its parts"
+                  aria-label="Delete it, with its parts"
+                  class="Item-delete size-8 shrink-0 rounded hover:bg-white/15 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                  wf-onclick="post('modelEditor.removeItem', x.slot, x.name)"
+                  value=""
+                >
+                  <i class="nf nf-fa-trash"></i>
+                </button>
+              </div>
+            </div>
+            <div
+              wf-if="state.modelEditor.who.item"
+              class="Item-edited mt-3 rounded bg-white/5 p-3"
+            >
+              <div
+                class="text-xs font-semibold uppercase tracking-wide text-neutral-400"
+              >
+                Working on
+              </div>
+              <input
+                type="text"
+                maxlength="60"
+                aria-label="Its name"
+                class="Item-rename mt-1 h-8 min-w-0 rounded bg-black/40 px-2 focus-visible:outline-2 focus-visible:outline-[#38b6ff] w-full font-semibold"
+                wf-value="state.modelEditor.who.item.name"
+                wf-onchange="post('modelEditor.renameItem', state.modelEditor.editing.slot, state.modelEditor.editing.name, event.target.value)"
+                value=""
+              />
+              <p class="mt-2 text-neutral-400">
+                Parts that you add now belong to it.
+              </p>
+              <div
+                wf-if="state.modelEditor.who.item.dyes.length"
+                class="Item-colors mt-3"
+              >
+                <div
+                  class="text-xs font-semibold uppercase tracking-wide text-neutral-400"
+                >
+                  Colors
+                </div>
+                <div
+                  wf-map="c of state.modelEditor.who.item.dyes"
+                  class="Dye mt-1 flex items-center gap-2"
+                >
+                  <input
+                    type="color"
+                    title="The color of all that has this swatch"
+                    class="Dye-color h-7 w-12 shrink-0 cursor-pointer rounded bg-black/40"
+                    wf-value="c.color"
+                    wf-onchange="post('modelEditor.dyeItem', c.swatch, event.target.value)"
+                    value="#808080"
+                  /><span class="min-w-0 max-w-48 flex-1 truncate"
+                    >{{c.name}}</span
+                  ><button
+                    type="button"
+                    wf-if="c.changed"
+                    title="The swatch’s own color again"
+                    aria-label="The swatch’s own color again"
+                    class="Dye-reset size-7 shrink-0 rounded hover:bg-white/15 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                    wf-onclick="post('modelEditor.dyeItem', c.swatch, null)"
+                    value=""
+                  >
+                    <i class="nf nf-fa-undo"></i>
+                  </button>
+                </div>
+              </div>
+              <div class="mt-2 text-neutral-300">While it’s worn, hide</div>
+              <div class="mt-1 flex flex-wrap gap-1">
+                <button
+                  type="button"
+                  wf-map="h of state.modelEditor.who.item.hides"
+                  title="Nothing there, only the body’s own parts, or everything worn there too"
+                  class="Item-hides h-7 max-w-40 truncate rounded px-2 font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                  wf-class="{{h.how ? 'bg-[#0071b2] text-white' : 'bg-white/5 hover:bg-white/15'}}"
+                  wf-onclick="post('modelEditor.cycleHides', h.slot)"
+                  value=""
+                >
+                  {{h.slot + (h.how === 'body' ? ': body' : h.how === 'all' ? ': all' : '')}}
+                </button>
+              </div>
+              <div
+                wf-if="state.modelEditor.who.item.shoes.length"
+                class="Item-shoes mt-3"
+              >
+                <div class="text-neutral-300">Heels, in px</div>
+                <label
+                  wf-map="s of state.modelEditor.who.item.shoes"
+                  class="Cloth-slider mt-1 flex items-center gap-2"
+                  ><span class="w-24 max-w-24 shrink-0 truncate"
+                    >{{s.name}}</span
+                  ><input
+                    type="range"
+                    class="min-w-0 flex-1 cursor-pointer accent-[#0071b2]"
+                    wf-value="s.value"
+                    wf-onattach="post('modelEditor.mountSlider', _1, s)"
+                    wf-oninput="post('modelEditor.setShoe', s.key, event.target.value)"
+                    value="50"
+                  /><span
+                    class="w-10 max-w-10 shrink-0 truncate text-right tabular-nums text-neutral-400"
+                    >{{s.value}}</span
+                  ></label
+                >
+              </div>
+              <div class="mt-3 flex items-center justify-between">
+                <span class="text-neutral-300">Cloth on the body itself</span
+                ><button
+                  type="button"
+                  title="Cloth on a part of the body, with the swatch that is picked"
+                  class="Cloth-add h-6 text-xs h-8 min-w-0 truncate rounded px-2 font-semibold bg-white/5 hover:bg-white/15 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                  wf-onclick="post('modelEditor.addCoat')"
+                  value=""
+                >
+                  Add area
+                </button>
+              </div>
+              <div class="mt-1 flex flex-wrap gap-1">
+                <button
+                  type="button"
+                  wf-map="c of state.modelEditor.who.item.coats"
+                  title="Change this area"
+                  class="Cloth-pick h-7 max-w-32 truncate rounded px-2 font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                  wf-class="{{c.on ? 'bg-[#0071b2] text-white' : 'bg-white/5 hover:bg-white/15'}}"
+                  wf-onclick="post('modelEditor.pickCoat', c.i)"
+                  value=""
+                >
+                  {{c.name}}
+                </button>
+              </div>
+              <div wf-if="state.modelEditor.who.coat" class="Cloth mt-2">
+                <label class="mt-1 flex items-center gap-2"
+                  ><span class="w-20 shrink-0 text-neutral-300">On</span
+                  ><span class="min-w-0 flex-1"
+                    ><select
+                      class="Cloth-bone h-8 min-w-0 rounded bg-black/40 px-2 focus-visible:outline-2 focus-visible:outline-[#38b6ff] w-full"
+                      aria-label="Which part of the body"
+                      wf-value="state.modelEditor.who.coat.bone"
+                      wf-onchange="post('modelEditor.setCoat', 'bone', event.target.value)"
+                      value=""
+                    >
+                      <option
+                        wf-map="b of state.modelEditor.bodyParts"
+                        wf-value="b.id"
+                        value=""
+                        selected=""
+                      >
+                        {{b.name}}
+                      </option>
+                    </select></span
+                  ></label
+                >
+                <label class="mt-1 flex items-center gap-2"
+                  ><span class="w-20 shrink-0 text-neutral-300">Swatch</span
+                  ><span class="min-w-0 flex-1"
+                    ><select
+                      class="Cloth-swatch h-8 min-w-0 rounded bg-black/40 px-2 focus-visible:outline-2 focus-visible:outline-[#38b6ff] w-full"
+                      aria-label="Its swatch"
+                      wf-value="state.modelEditor.who.coat.swatch"
+                      wf-onchange="post('modelEditor.setCoat', 'swatch', event.target.value)"
+                      value=""
+                    >
+                      <option value="" selected="">None</option>
+                      <option
+                        wf-map="w of state.modelEditor.swatches"
+                        wf-value="w.name"
+                        wf-disabled="w.name.includes('/')"
+                        value=""
+                      >
+                        {{w.name}}
+                      </option>
+                    </select></span
+                  ></label
+                >
+                <div wf-if="state.modelEditor.who.coat.sided">
+                  <label class="mt-1 flex items-center gap-2"
+                    ><span class="w-20 shrink-0 text-neutral-300">Side</span
+                    ><span class="min-w-0 flex-1"
+                      ><select
+                        class="Cloth-only h-8 min-w-0 rounded bg-black/40 px-2 focus-visible:outline-2 focus-visible:outline-[#38b6ff] w-full"
+                        aria-label="On which side"
+                        wf-value="state.modelEditor.who.coat.only"
+                        wf-onchange="post('modelEditor.setCoat', 'only', event.target.value)"
+                        value=""
+                      >
+                        <option value="" selected="">Both</option>
+                        <option value="left">Only left</option>
+                        <option value="right">Only right</option>
+                      </select></span
+                    ></label
+                  >
+                </div>
+                <label class="mt-1 flex items-center gap-2"
+                  ><span class="w-20 shrink-0 text-neutral-300"
+                    >Off the skin</span
+                  ><span class="min-w-0 flex-1"
+                    ><input
+                      type="number"
+                      min="0"
+                      max="4"
+                      step="0.05"
+                      title="In px. 0 is painted on"
+                      class="Cloth-thick h-8 min-w-0 rounded bg-black/40 px-2 focus-visible:outline-2 focus-visible:outline-[#38b6ff] w-20 tabular-nums"
+                      wf-value="state.modelEditor.who.coat.thick"
+                      wf-onchange="post('modelEditor.setCoat', 'thick', event.target.value)"
+                      value="" /></span
+                ></label>
+                <label class="mt-1 flex items-center gap-2"
+                  ><span class="w-20 shrink-0 text-neutral-300"
+                    >Pattern size</span
+                  ><span class="min-w-0 flex-1"
+                    ><input
+                      type="number"
+                      min="0.1"
+                      max="10"
+                      step="0.1"
+                      title="How large its swatch is on it. 1 is usual"
+                      class="Cloth-scale h-8 min-w-0 rounded bg-black/40 px-2 focus-visible:outline-2 focus-visible:outline-[#38b6ff] w-20 tabular-nums"
+                      wf-value="state.modelEditor.who.coat.scale"
+                      wf-onchange="post('modelEditor.setCoat', 'scale', event.target.value)"
+                      value="" /></span
+                ></label>
+                <div
+                  wf-map="g of state.modelEditor.who.coat.groups"
+                  class="mt-2"
+                >
+                  <div
+                    class="text-xs font-semibold uppercase tracking-wide text-neutral-400"
+                  >
+                    {{g.title}}
+                  </div>
+                  <label
+                    wf-map="s of g.list"
+                    class="Cloth-slider mt-1 flex items-center gap-2"
+                    ><span class="w-24 max-w-24 shrink-0 truncate"
+                      >{{s.name}}</span
+                    ><input
+                      type="range"
+                      class="min-w-0 flex-1 cursor-pointer accent-[#0071b2]"
+                      wf-value="s.value"
+                      wf-onattach="post('modelEditor.mountSlider', _1, s)"
+                      wf-oninput="post('modelEditor.setCoat', s.key, event.target.value)"
+                      value="50"
+                    /><span
+                      class="w-10 max-w-10 shrink-0 truncate text-right tabular-nums text-neutral-400"
+                      >{{s.value}}</span
+                    ></label
+                  >
+                </div>
+                <div class="mt-2">
+                  <button
+                    type="button"
+                    title="Delete this area"
+                    class="Cloth-delete w-full h-8 min-w-0 truncate rounded px-2 font-semibold bg-white/5 hover:bg-white/15 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                    wf-onclick="post('modelEditor.removeCoat')"
+                    value=""
+                  >
+                    Delete this area
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div wf-if="state.modelEditor.tab === 'moves'" class="Who-movesTab">
+            <div
+              class="mt-3 text-xs font-semibold uppercase tracking-wide text-neutral-400"
+            >
+              Walk
+            </div>
+            <p class="mt-1 text-neutral-400">
+              Only this character walks like this. Moving a slider makes all
+              eight poses of the walk anew, also those changed by hand.
+            </p>
+            <label
+              wf-map="s of state.modelEditor.who.gait"
+              class="Body-slider mt-1 flex items-center gap-2"
+              ><span class="w-28 max-w-28 shrink-0 truncate">{{s.name}}</span
+              ><input
+                type="range"
+                class="min-w-0 flex-1 cursor-pointer accent-[#0071b2]"
+                wf-value="s.value"
+                wf-onattach="post('modelEditor.mountSlider', _1, s)"
+                wf-oninput="post('modelEditor.setGait', s.key, event.target.value)"
+                value="50"
+              /><span
+                class="w-10 max-w-10 shrink-0 truncate text-right tabular-nums"
+                wf-class="{{s.value == s.usual ? 'text-neutral-500' : 'text-white'}}"
+                >{{s.value}}</span
+              ></label
+            >
+            <div wf-if="!state.modelEditor.who.walks" class="mt-2">
+              <button
+                type="button"
+                title="Make the poses and the animation of a walk"
+                class="Walk-make w-full h-8 min-w-0 truncate rounded px-2 font-semibold bg-white/5 hover:bg-white/15 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                wf-onclick="post('modelEditor.setGait')"
+                value=""
+              >
+                Make a walk
+              </button>
+            </div>
+            <div class="mt-4 flex items-center justify-between">
+              <span
+                class="text-xs font-semibold uppercase tracking-wide text-neutral-400"
+                >Poses</span
+              ><button
+                type="button"
+                title="A copy of the pose that shows"
+                class="Pose-new h-6 text-xs h-8 min-w-0 truncate rounded px-2 font-semibold bg-white/5 hover:bg-white/15 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                wf-onclick="post('modelEditor.addPose', 'Pose')"
+                value=""
+              >
+                New
+              </button>
+            </div>
+            <div class="mt-1 flex flex-wrap gap-1">
+              <button
+                type="button"
+                wf-map="p of state.modelEditor.who.poses"
+                title="Show and change this pose"
+                class="Pose-pick h-7 max-w-40 truncate rounded px-2 font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                wf-class="{{p.on ? 'bg-[#0071b2] text-white' : 'bg-white/5 hover:bg-white/15'}}"
+                wf-onclick="post('modelEditor.showState', p.name)"
+                value=""
+              >
+                {{p.name}}
+              </button>
+            </div>
+            <div
+              wf-if="state.modelEditor.who.pose"
+              class="Pose-edited mt-2 rounded bg-white/5 p-3"
+            >
+              <div class="flex items-center gap-1">
+                <input
+                  type="text"
+                  maxlength="60"
+                  aria-label="The name of the pose"
+                  class="Pose-name h-8 min-w-0 rounded bg-black/40 px-2 focus-visible:outline-2 focus-visible:outline-[#38b6ff] flex-1 font-semibold"
+                  wf-value="state.modelEditor.who.pose.name"
+                  wf-onchange="post('modelEditor.renamePose', state.modelEditor.shown, event.target.value)"
+                  value=""
+                /><button
+                  type="button"
+                  title="Swap left and right"
+                  aria-label="Swap left and right"
+                  class="Pose-swap size-8 shrink-0 rounded hover:bg-white/15 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                  wf-onclick="post('modelEditor.swapSides', state.modelEditor.shown)"
+                  value=""
+                >
+                  <i class="nf nf-fa-exchange"></i></button
+                ><button
+                  type="button"
+                  title="Delete this pose"
+                  aria-label="Delete this pose"
+                  class="Pose-delete size-8 shrink-0 rounded hover:bg-white/15 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                  wf-onclick="post('modelEditor.removePose', state.modelEditor.shown)"
+                  value=""
+                >
+                  <i class="nf nf-fa-trash"></i>
+                </button>
+              </div>
+              <select
+                class="Pose-joint mt-2 h-8 min-w-0 rounded bg-black/40 px-2 focus-visible:outline-2 focus-visible:outline-[#38b6ff] w-full"
+                aria-label="What to turn"
+                wf-value="state.modelEditor.joint"
+                wf-onchange="post('modelEditor.pickJoint', event.target.value)"
+                value=""
+              >
+                <option
+                  wf-map="j of state.modelEditor.bodyJoints"
+                  wf-value="j.id"
+                  value=""
+                  selected=""
+                >
+                  {{j.name}}
+                </option>
+              </select>
+              <label
+                wf-map="t of state.modelEditor.who.pose.turns"
+                class="Pose-turn mt-1 flex items-center gap-2"
+                ><span class="w-16 max-w-16 shrink-0 truncate">{{t.name}}</span
+                ><input
+                  type="range"
+                  min="-180"
+                  max="180"
+                  class="min-w-0 flex-1 cursor-pointer accent-[#0071b2]"
+                  wf-value="t.value"
+                  wf-oninput="post('modelEditor.turnJoint', t.i, event.target.value)"
+                  value="0"
+                /><span
+                  class="w-12 max-w-12 shrink-0 truncate text-right tabular-nums text-neutral-400"
+                  >{{t.value + '°'}}</span
+                ></label
+              >
+              <label class="mt-2 flex items-center gap-2"
+                ><span class="flex-1 text-neutral-300"
+                  >Above the ground, px</span
+                ><input
+                  type="number"
+                  step="0.5"
+                  class="Pose-up h-8 min-w-0 rounded bg-black/40 px-2 focus-visible:outline-2 focus-visible:outline-[#38b6ff] w-20 tabular-nums"
+                  wf-value="state.modelEditor.who.pose.up"
+                  wf-onchange="post('modelEditor.liftPose', event.target.value)"
+                  value="0"
+              /></label>
+            </div>
+          </div>
+          <div
+            wf-if="state.modelEditor.who.part"
+            class="Part-body mt-3 rounded bg-white/5 p-3"
+          >
+            <div
+              class="text-xs font-semibold uppercase tracking-wide text-neutral-400"
+            >
+              Selected part
+            </div>
+            <div wf-if="state.modelEditor.who.part.group">
+              <label class="mt-1 flex items-center gap-2"
+                ><span class="w-20 shrink-0 text-neutral-300">Part of body</span
+                ><span class="min-w-0 flex-1"
+                  ><select
+                    class="Part-bone h-8 min-w-0 rounded bg-black/40 px-2 focus-visible:outline-2 focus-visible:outline-[#38b6ff] w-full"
+                    aria-label="Which part of the body this group is"
+                    title="Which part of the body this group is"
+                    wf-value="state.modelEditor.who.part.bone"
+                    wf-onchange="post('modelEditor.setBone', event.target.value)"
+                    value=""
+                  >
+                    <option value="" selected="">None</option>
+                    <option
+                      wf-map="b of state.modelEditor.bodyParts"
+                      wf-value="b.id"
+                      value=""
+                    >
+                      {{b.name}}
+                    </option>
+                  </select></span
+                ></label
+              >
+            </div>
+            <div wf-if="!state.modelEditor.who.part.bone">
+              <label class="mt-1 flex items-center gap-2"
+                ><span class="w-20 shrink-0 text-neutral-300">Where</span
+                ><span class="min-w-0 flex-1"
+                  ><select
+                    class="Part-slot h-8 min-w-0 rounded bg-black/40 px-2 focus-visible:outline-2 focus-visible:outline-[#38b6ff] w-full"
+                    aria-label="Where on the body it is, so that what’s worn there can take its place"
+                    title="Where on the body it is, so that what’s worn there can take its place"
+                    wf-value="state.modelEditor.who.part.slot"
+                    wf-onchange="post('modelEditor.setSlot', event.target.value)"
+                    value=""
+                  >
+                    <option value="" selected="">Always there</option>
+                    <option
+                      wf-map="b of state.modelEditor.bodySlots"
+                      wf-value="b.name"
+                      value=""
+                    >
+                      {{b.name}}
+                    </option>
+                  </select></span
+                ></label
+              >
+            </div>
+            <div wf-if="state.modelEditor.who.part.slot">
+              <label class="mt-1 flex items-center gap-2"
+                ><span class="w-20 shrink-0 text-neutral-300">Belongs to</span
+                ><span class="min-w-0 flex-1"
+                  ><select
+                    class="Part-item h-8 min-w-0 rounded bg-black/40 px-2 focus-visible:outline-2 focus-visible:outline-[#38b6ff] w-full"
+                    aria-label="What it is a part of"
+                    title="What it is a part of"
+                    wf-value="state.modelEditor.who.part.item"
+                    wf-onchange="post('modelEditor.setItem', event.target.value)"
+                    value=""
+                  >
+                    <option value="" selected="">The body</option>
+                    <option
+                      wf-map="b of state.modelEditor.who.part.items"
+                      wf-value="b.name"
+                      value=""
+                    >
+                      {{b.name}}
+                    </option>
+                  </select></span
+                ></label
+              >
+            </div>
+            <div
+              wf-if="state.modelEditor.who.part.side &amp;&amp; !state.modelEditor.who.part.bone"
+            >
+              <label class="mt-1 flex items-center gap-2"
+                ><span class="w-20 shrink-0 text-neutral-300">Side</span
+                ><span class="min-w-0 flex-1"
+                  ><select
+                    class="Part-only h-8 min-w-0 rounded bg-black/40 px-2 focus-visible:outline-2 focus-visible:outline-[#38b6ff] w-full"
+                    aria-label="Limbs are made once, and mirrored to the other side"
+                    title="Limbs are made once, and mirrored to the other side"
+                    wf-value="state.modelEditor.who.part.only"
+                    wf-onchange="post('modelEditor.setOnly', event.target.value)"
+                    value=""
+                  >
+                    <option value="" selected="">Both</option>
+                    <option value="left">Only left</option>
+                    <option value="right">Only right</option>
+                  </select></span
+                ></label
+              >
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

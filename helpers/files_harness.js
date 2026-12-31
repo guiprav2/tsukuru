@@ -39,6 +39,6 @@ export function fileOps({ open, openProject, leave = async () => {} }) {
     'folder.create': ['{path}', async a => { await makeFolder(text(a.path, 'path')); return {}; }],
   };
 }
-export let CREATE = '{path, room?: {view: "" | "isometric" | "maze", walls, cols, rows, tile, headroom, radius}, model?: {w, d, h}, zone?: {size, cells}} makes a new file as the Create dialog does, and opens it. In rooms/, models/ and zones/, it starts with what the last ones say. A path with / at the end is a folder. media/sound/<name>.sin.json is a new song, which opens in Sin';
+export let CREATE = '{path, room?: {view: "" | "isometric" | "maze", walls, cols, rows, tile, headroom, radius}, model?: {w, d, h} or {from: the id of a mannequin or character, to start with a copy of}, zone?: {size, cells}} makes a new file as the Create dialog does, and opens it. In rooms/, models/ and zones/, it starts with what the last ones say. A path with / at the end is a folder. media/sound/<name>.sin.json is a new song, which opens in Sin';
 // For the editors that open one kind of file: close() saves theirs and goes to their list
 export let editorFileOps = close => ({ 'file.create': [CREATE, createFile], ...fileOps({ open: async (path, as) => openFile(path, as), openProject: async id => { await close(); await goProject(id); }, leave: async path => { let now = paneFile(); if (now && (path === '' || now === path || (path.endsWith('/') && now.startsWith(path)))) await close(); } }) });
