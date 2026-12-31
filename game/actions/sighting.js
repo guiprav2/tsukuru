@@ -1,5 +1,6 @@
 // A phantom, for a moment, among the trees
-export default async s => {
+export default async event => {
+  let s = event.detail;
   s.set('sighting');
   s.music(null);
   await s.say('siona', 'Listen. The crickets have stopped.');

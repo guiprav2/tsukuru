@@ -12,14 +12,16 @@
 //   plants   [[number in PLANTS, x, y, turn, scale], ...], for the many small things that only need to be somewhere
 //   repeat   whether the zone goes on over its edges, with itself, so that one can fly on in any direction
 //   view     how far one can see, in tiles
+//   music    { file, fadeIn, fadeOut }, as rooms have it (helpers/room_music.js), or not there
 // Arrays of an open zone are never changed in place, except by a stroke in the editor, which works on its own copy.
 import { cleanCells } from './cells.js';
 import { isModelName } from './model.js';
+import { cleanMusic } from './room_music.js';
 
 export let TILE = 128, MOST = 1024, DEEP = -700, VERSION = 1;
 export let GROUNDS = ['seabed', 'sand', 'grass', 'dry grass', 'woods', 'dirt', 'rock', 'cliff', 'dark rock', 'snow', 'scrub', 'jungle', 'farmland', 'town', 'city'];
 export let PIECES = ['concrete', 'worn concrete', 'runway', 'runway edge', 'runway line', 'threshold', 'number 09', 'number 27', 'touchdown', 'taxiway', 'taxi line', 'taxi corner', 'helipad', 'road', 'road corner', 'road tee', 'road cross', 'road end', 'hazard', 'parking', 'scorch'];
-export let PLANTS = ['palm', 'pine', 'bush', 'boulder'];
+export let PLANTS = []; // models to sow. There are none for now, so the editor doesn't offer it. Zones keep their numbers, so only ever add at the end
 export let SKIES = ['day', 'dusk', 'overcast', 'night', 'sea air', 'city haze'];
 export let ACTS = ['still', 'idle', 'track', 'fire'];
 export let LAND = ['hills', 'mountain', 'volcano', 'atoll', 'flat'];
@@ -239,7 +241,7 @@ export function cleanZone(z) {
   ok(z.ground.every(n => n < GROUNDS.length) && z.pieces.every(n => (n & 63) <= PIECES.length), "The zone's ground");
   ok(Array.isArray(z.objects) && z.objects.length <= 3000 && Array.isArray(z.plants) && z.plants.length <= 30000, 'What stands in the zone');
   let ids = new Set(), objects = z.objects.map(o => {
-    ok(Number.isInteger(o.id) && !ids.has(o.id) && /^[\w-]{1,60}$/.test(o.model), 'An object'), ids.add(o.id);
+    ok(Number.isInteger(o.id) && !ids.has(o.id) && isModelName(o.model), 'An object'), ids.add(o.id);
     ok(o.act == null || ACTS.includes(o.act), `What ${o.model} does`);
     return {
       id: o.id, model: o.model, x: number(o.x, 'A place', 0, all), y: number(o.y, 'A place', 0, all), turn: number(o.turn ?? 0, 'A turn', -360, 360),
@@ -247,11 +249,11 @@ export function cleanZone(z) {
       ...(o.pose && Object.keys(o.pose).length && { pose: Object.fromEntries(Object.entries(o.pose).slice(0, 20).map(([k, v]) => [text(k, 'A joint'), number(v, 'A joint', -5000, 5000)])) }),
     };
   });
-  let plants = z.plants.map(p => { ok(Array.isArray(p) && p.length === 5 && PLANTS[p[0]], 'A plant'); return [p[0], number(p[1], 'A plant', 0, all), number(p[2], 'A plant', 0, all), number(p[3], 'A plant', -360, 360), number(p[4], 'A plant', 0.1, 10)]; });
-  return { name: text(z.name || 'Zone', 'The name'), size: z.size, repeat: z.repeat !== false, sky: SKIES.includes(z.sky) ? z.sky : 'day', ...(typeof z.jet === 'string' && z.jet !== JET && isModelName(z.jet) && { jet: z.jet }), view: clamp(Math.round(Number(z.view) || 260), 40, 380), ...(z.cells && { cells: cleanCells(z.cells, z.size) }), camera: cleanCamera(z.camera, z.size), heights: z.heights, ground: z.ground, pieces: z.pieces, objects, plants };
+  let plants = z.plants.filter(p => !Array.isArray(p) || PLANTS[p[0]]).map(p => { ok(Array.isArray(p) && p.length === 5, 'A plant'); return [p[0], number(p[1], 'A plant', 0, all), number(p[2], 'A plant', 0, all), number(p[3], 'A plant', -360, 360), number(p[4], 'A plant', 0.1, 10)]; });
+  return { name: text(z.name || 'Zone', 'The name'), size: z.size, repeat: z.repeat !== false, sky: SKIES.includes(z.sky) ? z.sky : 'day', ...(typeof z.jet === 'string' && z.jet !== JET && isModelName(z.jet) && { jet: z.jet }), ...(cleanMusic(z.music) && { music: cleanMusic(z.music) }), view: clamp(Math.round(Number(z.view) || 260), 40, 380), ...(z.cells && { cells: cleanCells(z.cells, z.size) }), camera: cleanCamera(z.camera, z.size), heights: z.heights, ground: z.ground, pieces: z.pieces, objects, plants };
 }
 export let CEILING = 14000;
-export let JET = 'mig_31'; // the model that flies in zones that don't name another one, as `jet`
+export let JET = 'twin_forts/mig_31'; // the model that flies in zones that don't name another one, as `jet`
 export function cleanCamera(c = {}, size = 500) {
   let all = size * TILE, n = (key, a, b, or) => { let v = Number(c?.[key]); return Math.round((Number.isFinite(v) ? clamp(v, a, b) : or) * 100) / 100; }, angle = key => { let v = Number(c?.[key]); return Number.isFinite(v) ? Math.round((wrap(v + 180, 360) - 180) * 100) / 100 : 0; };
   return { x: n('x', -1e7, 1e7, all / 2), y: n('y', -1e7, 1e7, all / 2), z: n('z', -DEEP * -1, CEILING, 2000), yaw: angle('yaw'), pitch: angle('pitch'), roll: angle('roll'), fov: n('fov', 20, 110, 60) };

@@ -8,7 +8,8 @@ let moves = [
   { tell: "He lunges! …But his weight is still on his back foot.", answer: 2 },
 ];
 
-export default async s => {
+export default async event => {
+  let s = event.detail;
   let who = 'roderic';
   if (s.flags.beat_roderic) return s.say(who, 'I let you win, you know. For the children.', 'There are no children here? …For the principle, then.');
   if (!s.flags.saw_roderic) await s.say(who, 'Halt! You stand before Sir Roderic the Unshaken! Slayer of the Beast of… of… somewhere far away!');

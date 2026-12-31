@@ -10,7 +10,9 @@ test('conditions', () => {
 
 test('only what is right is kept', () => {
   assert.deepEqual(cleanExtras({ name: ' Door ', onaction: 'game/actions/door.js', ontouch: 'https://x.example/a.js', onlook: '../a.js', params: { to: 'inn' }, when: 'a &', evil: 1 }),
-    { name: 'Door', onaction: 'game/actions/door.js', params: { to: 'inn' } });
+    { name: 'Door', onprimary: 'game/actions/door.js', params: { to: 'inn' } }); // onaction was its name once
+  assert.deepEqual(cleanExtras({ onaction: 'old.js', onprimary: 'new.js', fixed: true }), { onprimary: 'new.js', fixed: true });
+  assert.deepEqual(cleanExtras({ fixed: 1 }), {});
 });
 
 test('a box that gets another model gets that one\'s states, but keeps its own pictures', async () => {

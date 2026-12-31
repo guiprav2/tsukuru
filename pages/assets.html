@@ -1,0 +1,258 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Asset Library · Tsukuru</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1"
+    />
+    <script>
+      // rootPrefix is the project's base URL, so the runtime loads from pages at any depth.
+      window.rootPrefix = /^\/(files|preview)\//.test(location.pathname)
+        ? location.pathname.split('/').slice(0, 4).join('/')
+        : '/';
+      for (let [src, module] of [
+        ['webfoundry/ifdesigner.js', true],
+        ['webfoundry/head.js', false],
+      ]) {
+        let s = document.createElement('script');
+        s.src = rootPrefix.replace(/\/$/, '') + '/' + src;
+        module ? (s.type = 'module') : (s.async = false);
+        document.head.append(s);
+      }
+    </script>
+  </head>
+  <body
+    class="flex flex-col [&amp;&gt;div:first-child]:flex-1 min-h-screen"
+    style="display: none"
+  >
+    <div
+      wf-ondetach="post('assets.leave')"
+      wf-onattach="post('assets.init')"
+      class="Assets bg-[#060a0f] text-neutral-100 gfont-[Inter]"
+    >
+      <header
+        class="sticky top-0 z-20 bg-[#060a0f]/90 backdrop-blur border-b border-white/10"
+      >
+        <nav class="mx-auto px-5 h-16 flex items-center gap-6 max-w-6xl">
+          <a href="index.html" class="mr-auto shrink-0"
+            ><img
+              src="../media/logo_light.png"
+              class="h-9 w-auto"
+              alt="Tsukuru"
+          /></a>
+          <a href="index.html" class="text-neutral-300 hover:text-white"
+            >About Tsukuru</a
+          >
+        </nav>
+      </header>
+      <main class="mx-auto px-5 py-12 max-w-6xl">
+        <h1 class="text-3xl md:text-5xl font-bold tracking-tight">
+          Asset Library
+        </h1>
+        <p class="mt-4 text-lg text-neutral-300 max-w-3xl">
+          Models, maps, music and sounds made with Tsukuru, free to use in your
+          own games. Each download is a ZIP file with the asset's Tsukuru
+          project files.
+        </p>
+        <p class="mt-3 text-neutral-400 max-w-3xl">
+          Everything here is by Vessel Software, under the
+          <a
+            href="https://creativecommons.org/licenses/by-sa/4.0/"
+            target="_blank"
+            rel="noopener"
+            class="underline hover:text-white"
+            >Creative Commons Attribution-ShareAlike 4.0</a
+          >
+          license: credit us, and share your changed versions of an asset under
+          the same license.
+        </p>
+        <p class="mt-3 text-sm text-neutral-400 max-w-3xl">
+          Drag to turn, Shift+drag to move, and use the wheel to zoom.
+        </p>
+        <p
+          wf-if="state.assets.total"
+          class="mt-8 text-sm font-semibold max-w-60 truncate"
+        >
+          {{state.assets.total}} assets
+        </p>
+        <div class="Assets-sections flex flex-wrap gap-2 mt-3">
+          <button
+            type="button"
+            wf-map="s of state.assets.sections"
+            wf-onclick="post('assets.goTo', s)"
+            class="h-9 px-4 max-w-60 rounded bg-white/10 hover:bg-white/20 text-sm outline-none focus-visible:ring-2 ring-white inline-flex items-baseline gap-2 leading-9"
+            value=""
+          >
+            <span class="min-w-0 truncate">{{s.name}}</span
+            ><span class="shrink-0 max-w-12 truncate text-xs text-neutral-400"
+              >{{s.assets.length}}</span
+            >
+          </button>
+        </div>
+        <p wf-if="state.assets.loading" class="mt-16 text-neutral-400">
+          Loading…
+        </p>
+        <p
+          wf-if="state.assets.error"
+          class="mt-16 text-red-300 max-w-xl line-clamp-3"
+        >
+          {{state.assets.error}}
+        </p>
+        <section
+          wf-map="s of state.assets.sections"
+          wf-onattach="post('assets.mark', s, _1)"
+          class="Assets-section mt-14 scroll-mt-20"
+        >
+          <div class="flex flex-wrap items-center gap-4">
+            <h2
+              class="mr-auto text-2xl font-bold tracking-tight max-w-full truncate"
+            >
+              {{s.name}}
+            </h2>
+            <a
+              wf-if="s.zip"
+              wf-href="s.url"
+              wf-title="s.bytes"
+              download=""
+              class="inline-flex items-center gap-2 h-9 px-4 rounded bg-[#0071b2] hover:bg-[#008ad9] text-sm font-semibold outline-none focus-visible:ring-2 ring-white"
+              ><i class="nf nf-fa-download"></i>Download all</a
+            >
+          </div>
+          <div
+            class="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+          >
+            <article
+              wf-map="a of s.assets"
+              class="Asset min-w-0 rounded-lg overflow-hidden bg-[#091017] border border-white/10 flex flex-col"
+            >
+              <div
+                wf-onattach="post('assets.watch', a, _1)"
+                wf-ondetach="post('assets.forget', a, _1)"
+                class="Asset-view group relative aspect-square overflow-hidden bg-radial from-[#16263a] to-[#080e15]"
+                wf-class="{{replaces relative aspect-square: state.assets.full === a.id ? 'fixed inset-0 z-50 w-full h-dvh' : 'relative aspect-square'}}"
+              >
+                <canvas
+                  class="absolute inset-0 w-full h-full select-none"
+                  wf-class="{{a.sound || a.fixed ? '' : 'cursor-grab active:cursor-grabbing'}} {{state.assets.full === a.id ? 'touch-none' : 'touch-pan-y'}}"
+                ></canvas>
+                <p
+                  wf-if="a.status === 'loading' || a.playing === 'loading'"
+                  class="absolute text-xs text-neutral-300 pointer-events-none inset-0 flex items-center justify-center"
+                >
+                  Loading…
+                </p>
+                <div
+                  wf-if="a.status === 'failed'"
+                  class="absolute inset-0 flex flex-col items-center justify-center gap-3 text-sm text-neutral-300"
+                >
+                  This asset didn't load.
+                  <button
+                    type="button"
+                    wf-onclick="a.sound ? post('assets.play', a) : post('assets.again', a)"
+                    class="h-9 px-4 rounded bg-white/10 hover:bg-white/20 outline-none focus-visible:ring-2 ring-white"
+                    value=""
+                  >
+                    Try again
+                  </button>
+                </div>
+                <div
+                  class="absolute bottom-2 inset-x-2 flex items-center gap-1"
+                >
+                  <button
+                    type="button"
+                    wf-if="!a.sound &amp;&amp; !a.fixed"
+                    wf-onclick="post('assets.turn', a, 1)"
+                    title="Turn clockwise"
+                    aria-label="Turn clockwise"
+                    class="w-9 h-9 rounded bg-black/40 hover:bg-[#008ad9] outline-none focus-visible:ring-2 ring-white"
+                    value=""
+                  >
+                    <i class="nf nf-fa-rotate_right"></i>
+                  </button>
+                  <button
+                    type="button"
+                    wf-if="!a.sound &amp;&amp; !a.fixed"
+                    wf-onclick="post('assets.turn', a, -1)"
+                    title="Turn the other way"
+                    aria-label="Turn the other way"
+                    class="w-9 h-9 rounded bg-black/40 hover:bg-[#008ad9] outline-none focus-visible:ring-2 ring-white"
+                    value=""
+                  >
+                    <i class="nf nf-fa-rotate_left"></i>
+                  </button>
+                  <button
+                    type="button"
+                    wf-if="a.sound &amp;&amp; !a.playing"
+                    wf-onclick="post('assets.play', a)"
+                    class="h-9 px-4 inline-flex items-center gap-2 rounded bg-[#0071b2] hover:bg-[#008ad9] text-sm font-semibold outline-none focus-visible:ring-2 ring-white"
+                    value=""
+                  >
+                    <i class="nf nf-fa-play"></i>Play
+                  </button>
+                  <button
+                    type="button"
+                    wf-if="a.sound &amp;&amp; a.playing"
+                    wf-onclick="post('assets.stop', a)"
+                    class="h-9 px-4 inline-flex items-center gap-2 rounded bg-white/15 hover:bg-white/25 text-sm font-semibold outline-none focus-visible:ring-2 ring-white"
+                    value=""
+                  >
+                    <i class="nf nf-fa-stop"></i>Stop
+                  </button>
+                  <a
+                    wf-href="a.url"
+                    download=""
+                    title="Download"
+                    aria-label="Download"
+                    class="ml-auto w-9 h-9 inline-flex items-center justify-center rounded bg-black/40 hover:bg-[#008ad9] outline-none focus-visible:ring-2 ring-white"
+                    ><i class="nf nf-fa-download"></i></a
+                  ><button
+                    type="button"
+                    wf-onclick="post('assets.fill', a)"
+                    title="Fullscreen"
+                    aria-label="Fullscreen"
+                    class="w-9 h-9 rounded bg-black/40 hover:bg-[#008ad9] outline-none focus-visible:ring-2 ring-white"
+                    value=""
+                  >
+                    <i
+                      class="nf"
+                      wf-class="{{state.assets.full === a.id ? 'nf-fa-compress' : 'nf-fa-expand'}}"
+                    ></i>
+                  </button>
+                </div>
+              </div>
+              <div class="p-3 flex gap-3 items-baseline">
+                <h3
+                  class="flex-1 min-w-0 text-sm font-semibold line-clamp-2 wrap-break-word"
+                  wf-title="a.name"
+                >
+                  {{a.name}}
+                </h3>
+                <span
+                  class="shrink-0 max-w-20 truncate text-xs text-neutral-400"
+                  >{{a.bytes}}</span
+                >
+              </div>
+            </article>
+          </div>
+        </section>
+      </main>
+      <footer class="border-t border-white/10">
+        <div
+          class="mx-auto px-5 py-8 flex flex-wrap items-center gap-4 text-sm text-neutral-500 max-w-6xl"
+        >
+          <img
+            src="../media/logo_light.png"
+            class="h-7 w-auto opacity-70"
+            alt=""
+          />
+          <p>
+            © 2025-2026 Vessel Software. The assets on this page are under CC
+            BY-SA 4.0.
+          </p>
+        </div>
+      </footer>
+    </div>
+  </body>
+</html>

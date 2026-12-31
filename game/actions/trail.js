@@ -1,4 +1,5 @@
-export default async s => {
+export default async event => {
+  let s = event.detail;
   s.set('trail_found');
   s.sfx('open');
   s.state('Trail', 'Found');

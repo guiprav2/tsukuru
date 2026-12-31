@@ -1,4 +1,5 @@
-export default async s => {
+export default async event => {
+  let s = event.detail;
   if (s.flags.festival_begun) return;
   s.set('festival_begun');
   await s.say(null, 'The Festival of Harvest! Lanterns, pies, music, and more strangers than Kael has seen in his whole life.');

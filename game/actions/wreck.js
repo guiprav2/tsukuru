@@ -1,5 +1,6 @@
 // Waking up at the wreck: the wolves, and Siona
-export default async s => {
+export default async event => {
+  let s = event.detail;
   if (s.flags.wolves_gone) return;
   s.change('hero', { lying: true });
   await s.wait(900);

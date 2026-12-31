@@ -1,4 +1,5 @@
-export default async s => {
+export default async event => {
+  let s = event.detail;
   if (s.flags.at_sprint) return;
   s.set('at_sprint');
   await s.say('siona', "Lights! There, up the hill. Those are the warding stones. They can't follow us past them.");

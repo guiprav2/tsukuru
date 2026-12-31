@@ -2,7 +2,8 @@
 //   { sides: 4, 6 or 8 walls, radius: px from a room's middle to its walls, wide: px of an opening on the plan, look: one of LOOKS,
 //     ground: the painting around it all, types: [...], rooms: [...], start: { room, yaw } }
 // A type is a subroom, and whatever it has is in every room of it. It has all that other rooms of the builder have:
-//   { id, name, color, ground: a painting for its floor, or '' for its own colors, walls: [{ open, closed }], one a side: the 3D models that stand
+//   { id, name, color, ground: a painting for its floor, or '' for its own colors,
+//     footstep: what its ground is for how steps sound (helpers/footsteps.js), walls: [{ open, closed }], one a side: the 3D models that stand
 //     there while the way is open and while it's closed, or '' for none, layers, layer, images, sprites, effects }
 //   The models of walls stand on y 0 with their front, y+, toward the room, and get as wide as the wall is.
 // A room is one placed on the grid. It only has what's its own, which are states:
@@ -10,6 +11,8 @@
 //     portals: { [side]: where one goes on through it instead (helpers/portals.js) } }
 // x goes east, y south, and z up. Side 0 is the north one, and the others go around clockwise. Doors go by the maze's sides, and walls
 // by the type's own, which turn with the room. The doors of two rooms side by side are one, except across corners (8 walls).
+import { isModelName } from './model.js';
+import { cleanStep } from './footsteps.js';
 import { cleanPortals } from './portals.js';
 export let SIDES = [4, 6, 8], OPEN = 'open', CLOSED = 'closed', DEEP = 150; // px that walls take of a room
 export let LOOKS = { plain: 'Daylight', emerald: 'Emerald woods', dusk: 'Amber dusk', azure: 'Moonlit', cavern: 'Underground' };
@@ -146,7 +149,7 @@ export let sideOf = (d, yaw) => { let step = 360 / d.sides; return ((Math.round(
 
 // --- Checks for what comes from files
 let text = (x, or, long = 60) => (typeof x === 'string' && x.trim() ? x.trim().slice(0, long) : or), num = (x, a, b, or) => (Number.isFinite(Number(x)) && x !== null && x !== '' ? clamp(Number(x), a, b) : or), oneOf = (x, list, or) => (Object.hasOwn(list, x) ? x : or), round = n => Math.round(n * 100) / 100;
-let model = x => (typeof x === 'string' && /^[\w-]{1,60}$/.test(x) ? x : ''), painting = x => (typeof x === 'string' && /^[\w-]+\/[\w-]+$/.test(x) ? x : '');
+let model = x => (isModelName(x) ? x : ''), painting = x => (typeof x === 'string' && /^[\w-]+\/[\w-]+$/.test(x) ? x : '');
 // frame: { sides, radius } of the room. content(type) gives what's checked of a subroom's layers and all, if they're to be
 // How a ground's painting is recolored: hue in degrees, color and light in percent. Not there if it's as painted
 export let TONES = { hue: [-180, 180, 0], color: [0, 200, 100], light: [20, 200, 100] };
@@ -157,7 +160,7 @@ export function cleanMaze(x, { sides: n, radius }, content = ({ layers, layer, i
   for (let [i, t] of x.types.slice(0, 60).entries()) {
     let id = typeof t?.id === 'string' && /^[\w-]{1,20}$/.test(t.id) ? t.id : `s${i + 1}`;
     if (types.some(o => o.id === id)) fail(`two of its subrooms are named "${id}"`);
-    types.push({ id, name: text(t.name, `Subroom ${i + 1}`), color: /^#[0-9a-f]{6}$/i.test(t.color) ? t.color : COLORS[i % COLORS.length], ground: painting(t.ground), ...(cleanTone(t.tone) && { tone: cleanTone(t.tone) }), walls: Array.from({ length: n }, (_, k) => ({ open: model(t.walls?.[k]?.open), closed: model(t.walls?.[k]?.closed) })), ...content(t) });
+    types.push({ id, name: text(t.name, `Subroom ${i + 1}`), color: /^#[0-9a-f]{6}$/i.test(t.color) ? t.color : COLORS[i % COLORS.length], ground: painting(t.ground), ...(cleanTone(t.tone) && { tone: cleanTone(t.tone) }), ...(cleanStep(t.footstep) && { footstep: cleanStep(t.footstep) }), walls: Array.from({ length: n }, (_, k) => ({ open: model(t.walls?.[k]?.open), closed: model(t.walls?.[k]?.closed) })), ...content(t) });
   }
   let rooms = [], ids = new Set(), spots = new Set();
   for (let r of x.rooms.slice(0, 600)) {

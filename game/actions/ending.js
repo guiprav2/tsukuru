@@ -1,4 +1,5 @@
-export default async s => {
+export default async event => {
+  let s = event.detail;
   let { x, y } = s.hero, dark = { like: 'tessa', dir: 'up', filter: 'brightness(0.12) blur(1px)', alpha: 0.8, height: 128, float: 10 };
   s.look({ x: 850, y: 230 });
   for (let i = 0; i < 3; i++) await s.add({ name: 'phantom_' + i, x: 700 + i * 90, y: 420 - i * 30, ...dark });

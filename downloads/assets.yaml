@@ -1,0 +1,1598 @@
+sections:
+  - id: characters
+    name: Characters
+    assets:
+      - id: archer
+        name: Archer
+        kind: model
+        file: models/characters/archer.yaml
+        zip: characters/archer.zip
+        version: e02770a0
+        size: 228444
+      - id: assassin
+        name: Assassin
+        kind: model
+        file: models/characters/assassin.yaml
+        zip: characters/assassin.zip
+        version: "1b272649"
+        size: 198803
+      - id: barbarian
+        name: Barbarian
+        kind: model
+        file: models/characters/barbarian.yaml
+        zip: characters/barbarian.zip
+        version: "70488ee6"
+        size: 323284
+      - id: bard
+        name: Bard
+        kind: model
+        file: models/characters/bard.yaml
+        zip: characters/bard.zip
+        version: "2479582a"
+        size: 282487
+      - id: beast_warrior
+        name: Beast Warrior
+        kind: model
+        file: models/characters/beast_warrior.yaml
+        zip: characters/beast_warrior.zip
+        version: "528a23c9"
+        size: 437091
+      - id: blademaster
+        name: Blademaster
+        kind: model
+        file: models/characters/blademaster.yaml
+        zip: characters/blademaster.zip
+        version: "779a6d43"
+        size: 251932
+      - id: knight
+        name: Knight
+        kind: model
+        file: models/characters/knight.yaml
+        zip: characters/knight.zip
+        version: "7efd4f74"
+        size: 269896
+      - id: ninja
+        name: Ninja
+        kind: model
+        file: models/characters/ninja.yaml
+        zip: characters/ninja.zip
+        version: "017ec25c"
+        size: 167995
+      - id: priestess
+        name: Priestess
+        kind: model
+        file: models/characters/priestess.yaml
+        zip: characters/priestess.zip
+        version: "45f41639"
+        size: 267079
+      - id: princess
+        name: Princess
+        kind: model
+        file: models/characters/princess.yaml
+        zip: characters/princess.zip
+        version: "24274606"
+        size: 282417
+      - id: rifle_knight
+        name: Rifle Knight
+        kind: model
+        file: models/characters/rifle_knight.yaml
+        zip: characters/rifle_knight.zip
+        version: "96d6a5e5"
+        size: 244656
+      - id: sage
+        name: Sage
+        kind: model
+        file: models/characters/sage.yaml
+        zip: characters/sage.zip
+        version: c7b8d638
+        size: 244932
+      - id: scholar
+        name: Scholar
+        kind: model
+        file: models/characters/scholar.yaml
+        zip: characters/scholar.zip
+        version: df6a44bc
+        size: 207924
+      - id: sorceress
+        name: Sorceress
+        kind: model
+        file: models/characters/sorceress.yaml
+        zip: characters/sorceress.zip
+        version: "6cc8314a"
+        size: 228984
+      - id: swordsman
+        name: Swordsman
+        kind: model
+        file: models/characters/swordsman.yaml
+        zip: characters/swordsman.zip
+        version: c7e90115
+        size: 260537
+      - id: wizard
+        name: Wizard
+        kind: model
+        file: models/characters/wizard.yaml
+        zip: characters/wizard.zip
+        version: "90e4cd63"
+        size: 220756
+      - id: wolf
+        name: Wolf
+        kind: model
+        file: models/characters/wolf.yaml
+        zip: characters/wolf.zip
+        version: "68ad6b34"
+        size: 143198
+  - id: forest_maze
+    name: Forest Maze
+    assets:
+      - id: map_forest_maze_mossy_path
+        name: Mossy Path
+        kind: maze
+        file: rooms/mossy_path.yaml
+        zip: forest_maze/map_forest_maze_mossy_path.zip
+        version: "77a24ef0"
+        size: 1774681
+      - id: map_forest_maze_elder_tree
+        name: Elder Tree
+        kind: maze
+        file: rooms/elder_tree.yaml
+        zip: forest_maze/map_forest_maze_elder_tree.zip
+        version: "17953aeb"
+        size: 2317320
+      - id: map_forest_maze_treasure_hollow
+        name: Treasure Hollow
+        kind: maze
+        file: rooms/treasure_hollow.yaml
+        zip: forest_maze/map_forest_maze_treasure_hollow.zip
+        version: "8f8989b4"
+        size: 2882071
+      - id: map_forest_maze_way_underground
+        name: Way Underground
+        kind: maze
+        file: rooms/way_underground.yaml
+        zip: forest_maze/map_forest_maze_way_underground.zip
+        version: "50908a17"
+        size: 2092882
+      - id: arch_wall
+        name: Arch wall
+        kind: model
+        file: models/forest_maze/arch_wall.yaml
+        zip: forest_maze/arch_wall.zip
+        version: "7fd4a857"
+        size: 1236912
+      - id: fallen_log
+        name: Fallen log
+        kind: model
+        file: models/forest_maze/fallen_log.yaml
+        zip: forest_maze/fallen_log.zip
+        version: eccfdf0b
+        size: 857993
+      - id: fern_clump
+        name: Fern clump
+        kind: model
+        file: models/forest_maze/fern_clump.yaml
+        zip: forest_maze/fern_clump.zip
+        version: bf29b410
+        size: 317871
+      - id: forest_arch
+        name: Forest arch
+        kind: model
+        file: models/forest_maze/forest_arch.yaml
+        zip: forest_maze/forest_arch.zip
+        version: "43b08521"
+        size: 255398
+      - id: forest_boughs
+        name: Hanging boughs
+        kind: model
+        file: models/forest_maze/forest_boughs.yaml
+        zip: forest_maze/forest_boughs.zip
+        version: "49405c37"
+        size: 149697
+      - id: forest_boulder
+        name: Mossy rock
+        kind: model
+        file: models/forest_maze/forest_boulder.yaml
+        zip: forest_maze/forest_boulder.zip
+        version: "084429dc"
+        size: 69121
+      - id: forest_bush
+        name: Bush
+        kind: model
+        file: models/forest_maze/forest_bush.yaml
+        zip: forest_maze/forest_bush.zip
+        version: dc6676ba
+        size: 66594
+      - id: forest_chest
+        name: Forest chest
+        kind: model
+        file: models/forest_maze/forest_chest.yaml
+        zip: forest_maze/forest_chest.zip
+        version: "989b8df4"
+        size: 586012
+      - id: forest_fern
+        name: Fern
+        kind: model
+        file: models/forest_maze/forest_fern.yaml
+        zip: forest_maze/forest_fern.zip
+        version: aba822d2
+        size: 33873
+      - id: forest_flowers
+        name: Flowers
+        kind: model
+        file: models/forest_maze/forest_flowers.yaml
+        zip: forest_maze/forest_flowers.zip
+        version: "185f2d7f"
+        size: 185455
+      - id: forest_grass
+        name: Tall grass
+        kind: model
+        file: models/forest_maze/forest_grass.yaml
+        zip: forest_maze/forest_grass.zip
+        version: e5675a3a
+        size: 42754
+      - id: forest_great_tree
+        name: Great tree
+        kind: model
+        file: models/forest_maze/forest_great_tree.yaml
+        zip: forest_maze/forest_great_tree.zip
+        version: "991bf877"
+        size: 334532
+      - id: forest_greens
+        name: Forest greens
+        kind: model
+        file: models/forest_maze/forest_greens.yaml
+        zip: forest_maze/forest_greens.zip
+        version: "3fedd25a"
+        size: 317441
+      - id: forest_light
+        name: Shaft of light
+        kind: model
+        file: models/forest_maze/forest_light.yaml
+        zip: forest_maze/forest_light.zip
+        version: dcce6e9f
+        size: 980
+      - id: forest_log
+        name: Fallen trunk
+        kind: model
+        file: models/forest_maze/forest_log.yaml
+        zip: forest_maze/forest_log.zip
+        version: d9106c15
+        size: 180575
+      - id: forest_pond
+        name: Pond
+        kind: model
+        file: models/forest_maze/forest_pond.yaml
+        zip: forest_maze/forest_pond.zip
+        version: b8bb51e1
+        size: 218324
+      - id: forest_ruin
+        name: Way underground
+        kind: model
+        file: models/forest_maze/forest_ruin.yaml
+        zip: forest_maze/forest_ruin.zip
+        version: "29ad11cd"
+        size: 540283
+      - id: forest_stone
+        name: Small stone
+        kind: model
+        file: models/forest_maze/forest_stone.yaml
+        zip: forest_maze/forest_stone.zip
+        version: "1bd5201f"
+        size: 69033
+      - id: forest_stump
+        name: Stump
+        kind: model
+        file: models/forest_maze/forest_stump.yaml
+        zip: forest_maze/forest_stump.zip
+        version: "9555d895"
+        size: 147777
+      - id: forest_tree
+        name: Tree
+        kind: model
+        file: models/forest_maze/forest_tree.yaml
+        zip: forest_maze/forest_tree.zip
+        version: "05a097f9"
+        size: 238094
+      - id: forest_trunk
+        name: Tall trunk
+        kind: model
+        file: models/forest_maze/forest_trunk.yaml
+        zip: forest_maze/forest_trunk.zip
+        version: "1b337685"
+        size: 106793
+      - id: forest_wall_arch
+        name: Opening under an arch of roots
+        kind: model
+        file: models/forest_maze/forest_wall_arch.yaml
+        zip: forest_maze/forest_wall_arch.zip
+        version: "635f54c4"
+        size: 1072025
+      - id: forest_wall_gap
+        name: Plain opening
+        kind: model
+        file: models/forest_maze/forest_wall_gap.yaml
+        zip: forest_maze/forest_wall_gap.zip
+        version: "69b352d4"
+        size: 1275920
+      - id: forest_wall_rocks
+        name: Wall of mossy rocks
+        kind: model
+        file: models/forest_maze/forest_wall_rocks.yaml
+        zip: forest_maze/forest_wall_rocks.zip
+        version: "07f6abc7"
+        size: 1223915
+      - id: forest_wall_row
+        name: Row of trunks
+        kind: model
+        file: models/forest_maze/forest_wall_row.yaml
+        zip: forest_maze/forest_wall_row.zip
+        version: c9325ac9
+        size: 1282679
+      - id: forest_wall_thicket
+        name: Thicket
+        kind: model
+        file: models/forest_maze/forest_wall_thicket.yaml
+        zip: forest_maze/forest_wall_thicket.zip
+        version: "09c3ba16"
+        size: 1124519
+      - id: forest_wall_trunks
+        name: Opening between two great trunks
+        kind: model
+        file: models/forest_maze/forest_wall_trunks.yaml
+        zip: forest_maze/forest_wall_trunks.zip
+        version: ba6bfbb6
+        size: 975759
+      - id: gap_wall
+        name: Gap wall
+        kind: model
+        file: models/forest_maze/gap_wall.yaml
+        zip: forest_maze/gap_wall.zip
+        version: "15817323"
+        size: 981579
+      - id: grass_clump
+        name: Grass clump
+        kind: model
+        file: models/forest_maze/grass_clump.yaml
+        zip: forest_maze/grass_clump.zip
+        version: "8794fcea"
+        size: 317873
+      - id: my_bush
+        name: My bush
+        kind: model
+        file: models/forest_maze/my_bush.yaml
+        zip: forest_maze/my_bush.zip
+        version: "415ee38c"
+        size: 182945
+      - id: old_trunk
+        name: Old trunk
+        kind: model
+        file: models/forest_maze/old_trunk.yaml
+        zip: forest_maze/old_trunk.zip
+        version: d5a11b6d
+        size: 479876
+      - id: temple_gate
+        name: Temple gate
+        kind: model
+        file: models/forest_maze/temple_gate.yaml
+        zip: forest_maze/temple_gate.zip
+        version: e0450e63
+        size: 999086
+      - id: trunk_wall
+        name: Trunk wall
+        kind: model
+        file: models/forest_maze/trunk_wall.yaml
+        zip: forest_maze/trunk_wall.zip
+        version: "3a31125a"
+        size: 981949
+      - id: trunk_wall_2
+        name: Trunk wall 2
+        kind: model
+        file: models/forest_maze/trunk_wall_2.yaml
+        zip: forest_maze/trunk_wall_2.zip
+        version: "0f3e055f"
+        size: 981982
+      - id: trunk_wall_3
+        name: Trunk wall 3
+        kind: model
+        file: models/forest_maze/trunk_wall_3.yaml
+        zip: forest_maze/trunk_wall_3.zip
+        version: "13aca895"
+        size: 981866
+  - id: mossy_dungeon
+    name: Mossy Dungeon
+    assets:
+      - id: map_mossy_dungeon_floor_1_mossy_passage
+        name: Mossy Passage
+        kind: maze
+        file: rooms/mossy_passage.yaml
+        zip: mossy_dungeon/map_mossy_dungeon_floor_1_mossy_passage.zip
+        version: "7a1cca0b"
+        size: 2500572
+      - id: map_mossy_dungeon_floor_1_hall_of_columns
+        name: Hall of Columns
+        kind: maze
+        file: rooms/hall_of_columns.yaml
+        zip: mossy_dungeon/map_mossy_dungeon_floor_1_hall_of_columns.zip
+        version: "98668a9c"
+        size: 3429166
+      - id: map_mossy_dungeon_floor_1_flooded_cistern
+        name: Flooded Cistern
+        kind: maze
+        file: rooms/flooded_cistern.yaml
+        zip: mossy_dungeon/map_mossy_dungeon_floor_1_flooded_cistern.zip
+        version: "556e0548"
+        size: 2984739
+      - id: map_mossy_dungeon_floor_1_crypt
+        name: Crypt
+        kind: maze
+        file: rooms/crypt.yaml
+        zip: mossy_dungeon/map_mossy_dungeon_floor_1_crypt.zip
+        version: "81e390b9"
+        size: 2975335
+      - id: map_mossy_dungeon_floor_1_crystal_shrine
+        name: Crystal Shrine
+        kind: maze
+        file: rooms/crystal_shrine.yaml
+        zip: mossy_dungeon/map_mossy_dungeon_floor_1_crystal_shrine.zip
+        version: be64b241
+        size: 2956580
+      - id: map_mossy_dungeon_floor_1_entrance
+        name: Entrance
+        kind: maze
+        file: rooms/entrance.yaml
+        zip: mossy_dungeon/map_mossy_dungeon_floor_1_entrance.zip
+        version: "5c9237c0"
+        size: 3944418
+      - id: map_mossy_dungeon_floor_1_way_down
+        name: Way Down
+        kind: maze
+        file: rooms/way_down.yaml
+        zip: mossy_dungeon/map_mossy_dungeon_floor_1_way_down.zip
+        version: "5e9dde96"
+        size: 2978773
+      - id: map_mossy_dungeon_floor_1_treasure_vault
+        name: Treasure Vault
+        kind: maze
+        file: rooms/treasure_vault.yaml
+        zip: mossy_dungeon/map_mossy_dungeon_floor_1_treasure_vault.zip
+        version: "949a0f52"
+        size: 3542064
+      - id: crystal_lamp
+        name: Crystal lamp
+        kind: model
+        file: models/mossy_dungeon/crystal_lamp.yaml
+        zip: mossy_dungeon/crystal_lamp.zip
+        version: "35de8a1a"
+        size: 491064
+      - id: dungeon_bones
+        name: Mossy skull and bones
+        kind: model
+        file: models/mossy_dungeon/dungeon_bones.yaml
+        zip: mossy_dungeon/dungeon_bones.zip
+        version: "628b2848"
+        size: 268172
+      - id: dungeon_crystals
+        name: Crystals on a rock
+        kind: model
+        file: models/mossy_dungeon/dungeon_crystals.yaml
+        zip: mossy_dungeon/dungeon_crystals.zip
+        version: "90571113"
+        size: 268288
+      - id: dungeon_fern
+        name: Dark fern
+        kind: model
+        file: models/mossy_dungeon/dungeon_fern.yaml
+        zip: mossy_dungeon/dungeon_fern.zip
+        version: b1f73946
+        size: 268160
+      - id: dungeon_mushrooms
+        name: Glowing mushrooms
+        kind: model
+        file: models/mossy_dungeon/dungeon_mushrooms.yaml
+        zip: mossy_dungeon/dungeon_mushrooms.zip
+        version: bf275684
+        size: 268288
+      - id: dungeon_pillar
+        name: Dungeon pillar
+        kind: model
+        file: models/mossy_dungeon/dungeon_pillar.yaml
+        zip: mossy_dungeon/dungeon_pillar.zip
+        version: "6470080c"
+        size: 13164
+      - id: dungeon_rubble
+        name: Mossy fallen blocks
+        kind: model
+        file: models/mossy_dungeon/dungeon_rubble.yaml
+        zip: mossy_dungeon/dungeon_rubble.zip
+        version: ae16d8d4
+        size: 268174
+      - id: dungeon_urns
+        name: Mossy urns
+        kind: model
+        file: models/mossy_dungeon/dungeon_urns.yaml
+        zip: mossy_dungeon/dungeon_urns.zip
+        version: "70a76cae"
+        size: 268152
+      - id: dungeon_wall
+        name: Dungeon wall
+        kind: model
+        file: models/mossy_dungeon/dungeon_wall.yaml
+        zip: mossy_dungeon/dungeon_wall.zip
+        version: "4e3f97df"
+        size: 13231
+      - id: dungeon_wall_double
+        name: "Dungeon wall, double"
+        kind: model
+        file: models/mossy_dungeon/dungeon_wall_double.yaml
+        zip: mossy_dungeon/dungeon_wall_double.zip
+        version: "6d11e6d9"
+        size: 13258
+      - id: maze_pool
+        name: "Mossy pool, glowing"
+        kind: model
+        file: models/mossy_dungeon/maze_pool.yaml
+        zip: mossy_dungeon/maze_pool.zip
+        version: "17fd6dd2"
+        size: 502354
+      - id: maze_star_floor
+        name: "Mossy maze floor, with the star"
+        kind: model
+        file: models/mossy_dungeon/maze_star_floor.yaml
+        zip: mossy_dungeon/maze_star_floor.zip
+        version: b2a8f402
+        size: 454675
+      - id: maze_stone_arch
+        name: Mossy maze archway
+        kind: model
+        file: models/mossy_dungeon/maze_stone_arch.yaml
+        zip: mossy_dungeon/maze_stone_arch.zip
+        version: "020b4122"
+        size: 1554382
+      - id: maze_stone_arch_roots
+        name: "Mossy maze archway, under roots"
+        kind: model
+        file: models/mossy_dungeon/maze_stone_arch_roots.yaml
+        zip: mossy_dungeon/maze_stone_arch_roots.zip
+        version: "9b25d847"
+        size: 1570745
+      - id: maze_stone_column
+        name: Mossy maze column
+        kind: model
+        file: models/mossy_dungeon/maze_stone_column.yaml
+        zip: mossy_dungeon/maze_stone_column.zip
+        version: "831cc18e"
+        size: 491964
+      - id: maze_stone_floor
+        name: Mossy maze floor
+        kind: model
+        file: models/mossy_dungeon/maze_stone_floor.yaml
+        zip: mossy_dungeon/maze_stone_floor.zip
+        version: "445902d0"
+        size: 462902
+      - id: maze_stone_wall
+        name: Mossy maze wall
+        kind: model
+        file: models/mossy_dungeon/maze_stone_wall.yaml
+        zip: mossy_dungeon/maze_stone_wall.zip
+        version: "4f5ea9b1"
+        size: 1551878
+      - id: maze_stone_wall_carved
+        name: "Mossy maze wall, with the guardian"
+        kind: model
+        file: models/mossy_dungeon/maze_stone_wall_carved.yaml
+        zip: mossy_dungeon/maze_stone_wall_carved.zip
+        version: "71ad941f"
+        size: 1299900
+      - id: maze_stone_wall_ivy
+        name: "Mossy maze wall, overgrown"
+        kind: model
+        file: models/mossy_dungeon/maze_stone_wall_ivy.yaml
+        zip: mossy_dungeon/maze_stone_wall_ivy.zip
+        version: "0eecbbe2"
+        size: 493487
+      - id: maze_stone_wall_niches
+        name: "Mossy maze wall, with a spring"
+        kind: model
+        file: models/mossy_dungeon/maze_stone_wall_niches.yaml
+        zip: mossy_dungeon/maze_stone_wall_niches.zip
+        version: "5e25fa8c"
+        size: 1577450
+      - id: maze_stone_wall_roots
+        name: "Mossy maze wall, broken by roots"
+        kind: model
+        file: models/mossy_dungeon/maze_stone_wall_roots.yaml
+        zip: mossy_dungeon/maze_stone_wall_roots.zip
+        version: "238c32f1"
+        size: 1567885
+      - id: maze_way_down
+        name: Way down
+        kind: model
+        file: models/mossy_dungeon/maze_way_down.yaml
+        zip: mossy_dungeon/maze_way_down.zip
+        version: d35cd344
+        size: 1555569
+      - id: maze_way_down_sealed
+        name: "Way down, sealed"
+        kind: model
+        file: models/mossy_dungeon/maze_way_down_sealed.yaml
+        zip: mossy_dungeon/maze_way_down_sealed.zip
+        version: "96cb2088"
+        size: 2009233
+      - id: maze_way_out
+        name: Way out of the dungeon
+        kind: model
+        file: models/mossy_dungeon/maze_way_out.yaml
+        zip: mossy_dungeon/maze_way_out.zip
+        version: "0bbbccc1"
+        size: 2076405
+      - id: stone_coffin
+        name: Stone coffin
+        kind: model
+        file: models/mossy_dungeon/stone_coffin.yaml
+        zip: mossy_dungeon/stone_coffin.zip
+        version: "0495bdac"
+        size: 492059
+  - id: prison_dungeon
+    name: Prison Dungeon
+    assets:
+      - id: map_prison_dungeon_3d
+        name: Prison Dungeon 3D
+        kind: room
+        file: rooms/prison_dungeon_3d.yaml
+        zip: prison_dungeon/map_prison_dungeon_3d.zip
+        version: "1ec71c5c"
+        size: 4715395
+      - id: map_prison_dungeon
+        name: Prison Dungeon
+        kind: room
+        file: rooms/prison_dungeon.yaml
+        fixed: true
+        zip: prison_dungeon/map_prison_dungeon.zip
+        version: "6bc21fff"
+        size: 1533039
+      - id: cell_door
+        name: Cell door
+        kind: model
+        file: models/prison_dungeon/cell_door.yaml
+        zip: prison_dungeon/cell_door.zip
+        version: b08bd9ac
+        size: 14834
+      - id: crates
+        name: Crates
+        kind: model
+        file: models/prison_dungeon/crates.yaml
+        zip: prison_dungeon/crates.zip
+        version: "6f939c59"
+        size: 8261
+      - id: floor_lever
+        name: Floor lever
+        kind: model
+        file: models/prison_dungeon/floor_lever.yaml
+        zip: prison_dungeon/floor_lever.zip
+        version: "73a7a925"
+        size: 1485
+      - id: guard_table
+        name: Guard table
+        kind: model
+        file: models/prison_dungeon/guard_table.yaml
+        zip: prison_dungeon/guard_table.zip
+        version: c49ad461
+        size: 1399
+      - id: long_dungeon_wall
+        name: Long dungeon wall
+        kind: model
+        file: models/prison_dungeon/long_dungeon_wall.yaml
+        zip: prison_dungeon/long_dungeon_wall.zip
+        version: f8f4c8d4
+        size: 13253
+      - id: prison_bed
+        name: Prison bed
+        kind: model
+        file: models/prison_dungeon/prison_bed.yaml
+        zip: prison_dungeon/prison_bed.zip
+        version: aae78a43
+        size: 7104
+      - id: stone_basin
+        name: Stone basin
+        kind: model
+        file: models/prison_dungeon/stone_basin.yaml
+        zip: prison_dungeon/stone_basin.zip
+        version: d0d95b5d
+        size: 29726
+      - id: treasure_chest
+        name: Treasure chest
+        kind: model
+        file: models/prison_dungeon/treasure_chest.yaml
+        zip: prison_dungeon/treasure_chest.zip
+        version: "4c9edd11"
+        size: 5850
+      - id: wall_torch
+        name: Wall torch
+        kind: model
+        file: models/prison_dungeon/wall_torch.yaml
+        zip: prison_dungeon/wall_torch.zip
+        version: fc6f6ae4
+        size: 1286
+      - id: wooden_barrels
+        name: Wooden barrels
+        kind: model
+        file: models/prison_dungeon/wooden_barrels.yaml
+        zip: prison_dungeon/wooden_barrels.zip
+        version: a5eb24bc
+        size: 1676
+  - id: twin_forts
+    name: Twin Forts
+    assets:
+      - id: map_twin_forts_97
+        name: Twin Forts 97
+        kind: zone
+        file: zones/twin_forts_97.yaml
+        zip: twin_forts/map_twin_forts_97.zip
+        version: "5730a7e7"
+        size: 437200
+      - id: map_twin_forts
+        name: Twin Forts Strait
+        kind: zone
+        file: zones/twin_forts.yaml
+        zip: twin_forts/map_twin_forts.zip
+        version: "84029f13"
+        size: 517422
+      - id: arch_hangar
+        name: Hardened shelter
+        kind: model
+        file: models/twin_forts/arch_hangar.yaml
+        zip: twin_forts/arch_hangar.zip
+        version: "78ef40d4"
+        size: 17641
+      - id: barracks
+        name: Barracks
+        kind: model
+        file: models/twin_forts/barracks.yaml
+        zip: twin_forts/barracks.zip
+        version: b2e31ec9
+        size: 8565
+      - id: bunker
+        name: Command bunker
+        kind: model
+        file: models/twin_forts/bunker.yaml
+        zip: twin_forts/bunker.zip
+        version: d1b594ed
+        size: 8534
+      - id: buoy
+        name: Buoy
+        kind: model
+        file: models/twin_forts/buoy.yaml
+        zip: twin_forts/buoy.zip
+        version: f454f242
+        size: 2312
+      - id: containers
+        name: Containers
+        kind: model
+        file: models/twin_forts/containers.yaml
+        zip: twin_forts/containers.zip
+        version: "363d4c79"
+        size: 9473
+      - id: control_tower
+        name: Control tower
+        kind: model
+        file: models/twin_forts/control_tower.yaml
+        zip: twin_forts/control_tower.zip
+        version: e8fd2d10
+        size: 18598
+      - id: destroyer
+        name: Destroyer
+        kind: model
+        file: models/twin_forts/destroyer.yaml
+        zip: twin_forts/destroyer.zip
+        version: dc569192
+        size: 34683
+      - id: flak_gun
+        name: Twin flak gun
+        kind: model
+        file: models/twin_forts/flak_gun.yaml
+        zip: twin_forts/flak_gun.zip
+        version: d40f9b10
+        size: 11250
+      - id: floodlight
+        name: Floodlight
+        kind: model
+        file: models/twin_forts/floodlight.yaml
+        zip: twin_forts/floodlight.zip
+        version: "55d2e37b"
+        size: 3323
+      - id: freighter
+        name: Freighter
+        kind: model
+        file: models/twin_forts/freighter.yaml
+        zip: twin_forts/freighter.zip
+        version: "660da852"
+        size: 27066
+      - id: fuel_tanks
+        name: Fuel tanks
+        kind: model
+        file: models/twin_forts/fuel_tanks.yaml
+        zip: twin_forts/fuel_tanks.zip
+        version: "5381e743"
+        size: 21855
+      - id: hangar
+        name: Large hangar
+        kind: model
+        file: models/twin_forts/hangar.yaml
+        zip: twin_forts/hangar.zip
+        version: eb3fcb9a
+        size: 17897
+      - id: house
+        name: House
+        kind: model
+        file: models/twin_forts/house.yaml
+        zip: twin_forts/house.zip
+        version: af1cbc7a
+        size: 7567
+      - id: lighthouse
+        name: Lighthouse
+        kind: model
+        file: models/twin_forts/lighthouse.yaml
+        zip: twin_forts/lighthouse.zip
+        version: b72688f0
+        size: 22846
+      - id: mig_31
+        name: MiG-31
+        kind: model
+        file: models/twin_forts/mig_31.yaml
+        zip: twin_forts/mig_31.zip
+        version: "1fbdcb4e"
+        size: 120633
+      - id: missile_launcher
+        name: Missile launcher
+        kind: model
+        file: models/twin_forts/missile_launcher.yaml
+        zip: twin_forts/missile_launcher.zip
+        version: "472496a4"
+        size: 13458
+      - id: nightjar
+        name: Nightjar
+        kind: model
+        file: models/twin_forts/nightjar.yaml
+        zip: twin_forts/nightjar.zip
+        version: f93d857f
+        size: 24314
+      - id: office_block
+        name: Low office block
+        kind: model
+        file: models/twin_forts/office_block.yaml
+        zip: twin_forts/office_block.zip
+        version: "1d438d38"
+        size: 5028
+      - id: oil_rig
+        name: Oil rig
+        kind: model
+        file: models/twin_forts/oil_rig.yaml
+        zip: twin_forts/oil_rig.zip
+        version: "7e24632e"
+        size: 21833
+      - id: patrol_boat
+        name: Patrol boat
+        kind: model
+        file: models/twin_forts/patrol_boat.yaml
+        zip: twin_forts/patrol_boat.zip
+        version: "38d885eb"
+        size: 12753
+      - id: phased_radar
+        name: Early-warning radar
+        kind: model
+        file: models/twin_forts/phased_radar.yaml
+        zip: twin_forts/phased_radar.zip
+        version: ada3517c
+        size: 14003
+      - id: pier
+        name: Pier
+        kind: model
+        file: models/twin_forts/pier.yaml
+        zip: twin_forts/pier.zip
+        version: df68858b
+        size: 8115
+      - id: radar_dish
+        name: Search radar
+        kind: model
+        file: models/twin_forts/radar_dish.yaml
+        zip: twin_forts/radar_dish.zip
+        version: "7ba51abd"
+        size: 10024
+      - id: radio_mast
+        name: Radio mast
+        kind: model
+        file: models/twin_forts/radio_mast.yaml
+        zip: twin_forts/radio_mast.zip
+        version: "1456da56"
+        size: 17383
+      - id: radome
+        name: Radome
+        kind: model
+        file: models/twin_forts/radome.yaml
+        zip: twin_forts/radome.zip
+        version: a0d3b2f8
+        size: 18127
+      - id: sentry
+        name: Gatling sentry
+        kind: model
+        file: models/twin_forts/sentry.yaml
+        zip: twin_forts/sentry.zip
+        version: "939ffead"
+        size: 14113
+      - id: small_radome
+        name: Small radome
+        kind: model
+        file: models/twin_forts/small_radome.yaml
+        zip: twin_forts/small_radome.zip
+        version: "690ab340"
+        size: 17768
+      - id: tall_house
+        name: House
+        kind: model
+        file: models/twin_forts/tall_house.yaml
+        zip: twin_forts/tall_house.zip
+        version: "3bc97db7"
+        size: 7686
+      - id: tower_dark
+        name: Dark office block
+        kind: model
+        file: models/twin_forts/tower_dark.yaml
+        zip: twin_forts/tower_dark.zip
+        version: a923606e
+        size: 5004
+      - id: tower_slab
+        name: Tall tower
+        kind: model
+        file: models/twin_forts/tower_slab.yaml
+        zip: twin_forts/tower_slab.zip
+        version: "2ee7e5ca"
+        size: 5181
+      - id: tower_steps
+        name: Stepped tower
+        kind: model
+        file: models/twin_forts/tower_steps.yaml
+        zip: twin_forts/tower_steps.zip
+        version: "8eb77b95"
+        size: 5318
+      - id: truck
+        name: Army truck
+        kind: model
+        file: models/twin_forts/truck.yaml
+        zip: twin_forts/truck.zip
+        version: "40ae7bc7"
+        size: 7495
+      - id: water_tower
+        name: Water tower
+        kind: model
+        file: models/twin_forts/water_tower.yaml
+        zip: twin_forts/water_tower.zip
+        version: a4f746ba
+        size: 10169
+      - id: wind_turbine
+        name: Wind turbine
+        kind: model
+        file: models/twin_forts/wind_turbine.yaml
+        zip: twin_forts/wind_turbine.zip
+        version: ea00a57e
+        size: 10776
+      - id: windsock
+        name: Windsock
+        kind: model
+        file: models/twin_forts/windsock.yaml
+        zip: twin_forts/windsock.zip
+        version: f1c9d131
+        size: 2710
+  - id: chapel
+    name: Chapel
+    assets:
+      - id: map_small_chapel
+        name: Small Chapel
+        kind: room
+        file: rooms/small_chapel.yaml
+        fixed: true
+        zip: chapel/map_small_chapel.zip
+        version: "0e913197"
+        size: 3837221
+      - id: map_chapel_bridge
+        name: Chapel Bridge
+        kind: room
+        file: rooms/chapel_bridge.yaml
+        fixed: true
+        zip: chapel/map_chapel_bridge.zip
+        version: "3a970988"
+        size: 4561219
+  - id: reactor_tower
+    name: Reactor Tower
+    assets:
+      - id: map_reactor_tower
+        name: Reactor Tower
+        kind: room
+        file: rooms/reactor_tower.yaml
+        zip: reactor_tower/map_reactor_tower.zip
+        version: "6c02caf5"
+        size: 1789829
+      - id: barrels
+        name: Oil barrels
+        kind: model
+        file: models/reactor_tower/barrels.yaml
+        zip: reactor_tower/barrels.zip
+        version: "9622b746"
+        size: 1899
+      - id: cabinets
+        name: Server cabinets
+        kind: model
+        file: models/reactor_tower/cabinets.yaml
+        zip: reactor_tower/cabinets.zip
+        version: "9dda0927"
+        size: 8337
+      - id: console
+        name: Console bank
+        kind: model
+        file: models/reactor_tower/console.yaml
+        zip: reactor_tower/console.zip
+        version: "25a3abb9"
+        size: 3816
+      - id: control_desk
+        name: Control desk
+        kind: model
+        file: models/reactor_tower/control_desk.yaml
+        zip: reactor_tower/control_desk.zip
+        version: "87db6215"
+        size: 5716
+      - id: crane_arm
+        name: Crane arm
+        kind: model
+        file: models/reactor_tower/crane_arm.yaml
+        zip: reactor_tower/crane_arm.zip
+        version: "15be1ed4"
+        size: 2269
+      - id: crane_cable
+        name: Crane cable
+        kind: model
+        file: models/reactor_tower/crane_cable.yaml
+        zip: reactor_tower/crane_cable.zip
+        version: "312e3045"
+        size: 653
+      - id: crane_hook
+        name: Crane hook
+        kind: model
+        file: models/reactor_tower/crane_hook.yaml
+        zip: reactor_tower/crane_hook.zip
+        version: f5a82077
+        size: 2439
+      - id: crane_mast
+        name: Crane mast
+        kind: model
+        file: models/reactor_tower/crane_mast.yaml
+        zip: reactor_tower/crane_mast.zip
+        version: cc139fd6
+        size: 8335
+      - id: crane_weight
+        name: Counterweight
+        kind: model
+        file: models/reactor_tower/crane_weight.yaml
+        zip: reactor_tower/crane_weight.zip
+        version: "6c499eac"
+        size: 1265
+      - id: generator
+        name: Generator
+        kind: model
+        file: models/reactor_tower/generator.yaml
+        zip: reactor_tower/generator.zip
+        version: "87e86e1f"
+        size: 15161
+      - id: girders
+        name: Steel girders
+        kind: model
+        file: models/reactor_tower/girders.yaml
+        zip: reactor_tower/girders.zip
+        version: "5fb5aa2a"
+        size: 12608
+      - id: pillar
+        name: Pillar
+        kind: model
+        file: models/reactor_tower/pillar.yaml
+        zip: reactor_tower/pillar.zip
+        version: "5eaaf16d"
+        size: 1429
+      - id: portable_generator
+        name: Portable generator
+        kind: model
+        file: models/reactor_tower/portable_generator.yaml
+        zip: reactor_tower/portable_generator.zip
+        version: f3578bb2
+        size: 4145
+      - id: pump
+        name: Coolant pump
+        kind: model
+        file: models/reactor_tower/pump.yaml
+        zip: reactor_tower/pump.zip
+        version: a133f4f7
+        size: 6683
+      - id: pump_outlets
+        name: Pump outlets
+        kind: model
+        file: models/reactor_tower/pump_outlets.yaml
+        zip: reactor_tower/pump_outlets.zip
+        version: "364bee7d"
+        size: 1124
+      - id: ramp_narrow
+        name: Narrow ramp
+        kind: model
+        file: models/reactor_tower/ramp_narrow.yaml
+        zip: reactor_tower/ramp_narrow.zip
+        version: "79f137ac"
+        size: 3738
+      - id: ramp_wide
+        name: Wide ramp
+        kind: model
+        file: models/reactor_tower/ramp_wide.yaml
+        zip: reactor_tower/ramp_wide.zip
+        version: db76dbed
+        size: 3879
+      - id: reactor_core
+        name: Reactor core
+        kind: model
+        file: models/reactor_tower/reactor_core.yaml
+        zip: reactor_tower/reactor_core.zip
+        version: "4376ca64"
+        size: 8728
+      - id: spool
+        name: Cable spool
+        kind: model
+        file: models/reactor_tower/spool.yaml
+        zip: reactor_tower/spool.zip
+        version: bfc39a80
+        size: 2431
+      - id: tool_cart
+        name: Tool cart
+        kind: model
+        file: models/reactor_tower/tool_cart.yaml
+        zip: reactor_tower/tool_cart.zip
+        version: "29ec17f3"
+        size: 3923
+      - id: tool_chest
+        name: Tool chest
+        kind: model
+        file: models/reactor_tower/tool_chest.yaml
+        zip: reactor_tower/tool_chest.zip
+        version: ee708255
+        size: 3086
+      - id: transformer
+        name: Transformer
+        kind: model
+        file: models/reactor_tower/transformer.yaml
+        zip: reactor_tower/transformer.zip
+        version: d34a4e12
+        size: 4174
+  - id: boudoir
+    name: Boudoir
+    assets:
+      - id: map_pink_boudoir
+        name: Pink Boudoir
+        kind: room
+        file: rooms/pink_boudoir.yaml
+        zip: boudoir/map_pink_boudoir.zip
+        version: "9b982bbc"
+        size: 561291
+      - id: boudoir_bed
+        name: Princess bed
+        kind: model
+        file: models/boudoir/boudoir_bed.yaml
+        zip: boudoir/boudoir_bed.zip
+        version: "9d1fe8ee"
+        size: 16584
+      - id: boudoir_chair
+        name: Round velvet chair
+        kind: model
+        file: models/boudoir/boudoir_chair.yaml
+        zip: boudoir/boudoir_chair.zip
+        version: "74c9217e"
+        size: 4006
+      - id: boudoir_nightstand
+        name: Nightstand
+        kind: model
+        file: models/boudoir/boudoir_nightstand.yaml
+        zip: boudoir/boudoir_nightstand.zip
+        version: "6aed0eca"
+        size: 4311
+      - id: boudoir_vanity
+        name: Vanity with a heart mirror
+        kind: model
+        file: models/boudoir/boudoir_vanity.yaml
+        zip: boudoir/boudoir_vanity.zip
+        version: "47e980d4"
+        size: 22288
+      - id: boudoir_wall_bed
+        name: Wall with pictures
+        kind: model
+        file: models/boudoir/boudoir_wall_bed.yaml
+        zip: boudoir/boudoir_wall_bed.zip
+        version: "1372272a"
+        size: 20765
+      - id: boudoir_wall_door
+        name: Wall with a door
+        kind: model
+        file: models/boudoir/boudoir_wall_door.yaml
+        zip: boudoir/boudoir_wall_door.zip
+        version: "39273161"
+        size: 15102
+      - id: boudoir_wall_vanity
+        name: Wall with a window
+        kind: model
+        file: models/boudoir/boudoir_wall_vanity.yaml
+        zip: boudoir/boudoir_wall_vanity.zip
+        version: "78439372"
+        size: 17594
+      - id: boudoir_wall_windows
+        name: Wall with two windows
+        kind: model
+        file: models/boudoir/boudoir_wall_windows.yaml
+        zip: boudoir/boudoir_wall_windows.zip
+        version: "3ef75b69"
+        size: 19072
+      - id: boudoir_wardrobe
+        name: "Corner wardrobe, wing with open shelves"
+        kind: model
+        file: models/boudoir/boudoir_wardrobe.yaml
+        zip: boudoir/boudoir_wardrobe.zip
+        version: b807b9a7
+        size: 12662
+      - id: boudoir_wardrobe_corner
+        name: "Corner wardrobe, diagonal middle"
+        kind: model
+        file: models/boudoir/boudoir_wardrobe_corner.yaml
+        zip: boudoir/boudoir_wardrobe_corner.zip
+        version: "601792d2"
+        size: 21246
+      - id: boudoir_wardrobe_side
+        name: "Corner wardrobe, wing with drawers"
+        kind: model
+        file: models/boudoir/boudoir_wardrobe_side.yaml
+        zip: boudoir/boudoir_wardrobe_side.zip
+        version: f7b3ad96
+        size: 11710
+      - id: heart_rug
+        name: Heart rug
+        kind: model
+        file: models/boudoir/heart_rug.yaml
+        zip: boudoir/heart_rug.zip
+        version: dfa35380
+        size: 4999
+      - id: pampas_vase
+        name: Vase with pampas grass
+        kind: model
+        file: models/boudoir/pampas_vase.yaml
+        zip: boudoir/pampas_vase.zip
+        version: "7b3d1c04"
+        size: 4105
+      - id: plush_bear
+        name: Teddy bear
+        kind: model
+        file: models/boudoir/plush_bear.yaml
+        zip: boudoir/plush_bear.zip
+        version: "7f8b1c05"
+        size: 4320
+      - id: plush_bunny
+        name: Plush bunny
+        kind: model
+        file: models/boudoir/plush_bunny.yaml
+        zip: boudoir/plush_bunny.zip
+        version: "516b1d64"
+        size: 4591
+      - id: plush_cat
+        name: Plush kitty
+        kind: model
+        file: models/boudoir/plush_cat.yaml
+        zip: boudoir/plush_cat.zip
+        version: "0f366861"
+        size: 4235
+      - id: rocking_horse
+        name: Rocking horse
+        kind: model
+        file: models/boudoir/rocking_horse.yaml
+        zip: boudoir/rocking_horse.zip
+        version: deac83ff
+        size: 4766
+      - id: toy_ball
+        name: Ball
+        kind: model
+        file: models/boudoir/toy_ball.yaml
+        zip: boudoir/toy_ball.zip
+        version: ef656af7
+        size: 1004
+      - id: toy_blocks
+        name: Toy blocks
+        kind: model
+        file: models/boudoir/toy_blocks.yaml
+        zip: boudoir/toy_blocks.zip
+        version: "2ce3655b"
+        size: 3439
+      - id: toy_chest
+        name: Toy chest
+        kind: model
+        file: models/boudoir/toy_chest.yaml
+        zip: boudoir/toy_chest.zip
+        version: f4ea7cc9
+        size: 3552
+      - id: toy_rings
+        name: Stacking rings
+        kind: model
+        file: models/boudoir/toy_rings.yaml
+        zip: boudoir/toy_rings.zip
+        version: e4358ce6
+        size: 1724
+  - id: music
+    name: Music
+    assets:
+      - id: music_above_the_clouds
+        name: Above the Clouds
+        kind: music
+        file: media/sound/bgm/Above the Clouds.ogg
+        zip: music/music_above_the_clouds.zip
+        version: a932d888
+        size: 884778
+      - id: music_clock_tower
+        name: Clock Tower
+        kind: music
+        file: media/sound/bgm/Clock Tower.ogg
+        zip: music/music_clock_tower.zip
+        version: "7f8b8ecc"
+        size: 1032117
+      - id: music_clockwork_constructs
+        name: Clockwork Constructs
+        kind: music
+        file: media/sound/bgm/Clockwork Constructs.ogg
+        zip: music/music_clockwork_constructs.zip
+        version: dc122b0b
+        size: 702160
+      - id: music_drifters_lilt
+        name: "Drifter's Lilt"
+        kind: music
+        file: "media/sound/bgm/Drifter's Lilt.ogg"
+        zip: music/music_drifters_lilt.zip
+        version: c910d5dc
+        size: 1578013
+      - id: music_elders_shrine
+        name: "Elder's Shrine"
+        kind: music
+        file: "media/sound/bgm/Elder's Shrine.ogg"
+        zip: music/music_elders_shrine.zip
+        version: "328682cf"
+        size: 1046228
+      - id: music_forest_maze
+        name: Forest Maze
+        kind: music
+        file: media/sound/bgm/Forest Maze.ogg
+        zip: music/music_forest_maze.zip
+        version: "463036f2"
+        size: 1797479
+      - id: music_gilded_horizon
+        name: Gilded Horizon
+        kind: music
+        file: media/sound/bgm/Gilded Horizon.ogg
+        zip: music/music_gilded_horizon.zip
+        version: c7e58c1c
+        size: 5158664
+      - id: music_home
+        name: Home
+        kind: music
+        file: media/sound/bgm/Home.ogg
+        zip: music/music_home.zip
+        version: "695c7e6b"
+        size: 819875
+      - id: music_hypnotic_spiral
+        name: Hypnotic Spiral
+        kind: music
+        file: media/sound/bgm/Hypnotic Spiral.ogg
+        zip: music/music_hypnotic_spiral.zip
+        version: "3a785579"
+        size: 2697351
+      - id: music_meadow_at_night
+        name: Meadow at Night
+        kind: music
+        file: media/sound/bgm/Meadow at Night.ogg
+        zip: music/music_meadow_at_night.zip
+        version: a69342fd
+        size: 995125
+      - id: music_neon_and_velvet
+        name: Neon and Velvet
+        kind: music
+        file: media/sound/bgm/Neon and Velvet.ogg
+        zip: music/music_neon_and_velvet.zip
+        version: "83193dc5"
+        size: 2257481
+      - id: music_racing_heartbeats
+        name: Racing Heartbeats
+        kind: music
+        file: media/sound/bgm/Racing Heartbeats.ogg
+        zip: music/music_racing_heartbeats.zip
+        version: d7f4b119
+        size: 2173634
+      - id: music_slow_circles
+        name: Slow Circles
+        kind: music
+        file: media/sound/bgm/Slow Circles.ogg
+        zip: music/music_slow_circles.zip
+        version: "23144e21"
+        size: 2345032
+      - id: music_take_a_bow
+        name: Take a Bow
+        kind: music
+        file: media/sound/bgm/Take a Bow.ogg
+        zip: music/music_take_a_bow.zip
+        version: df232fc3
+        size: 490722
+      - id: music_the_inn
+        name: The Inn
+        kind: music
+        file: media/sound/bgm/The Inn.ogg
+        zip: music/music_the_inn.zip
+        version: "3ffe9541"
+        size: 886727
+      - id: music_tocks_waltz
+        name: "Tock's Waltz"
+        kind: music
+        file: "media/sound/bgm/Tock's Waltz.ogg"
+        zip: music/music_tocks_waltz.zip
+        version: "65232acd"
+        size: 454702
+      - id: music_where_the_walls_still_sing
+        name: Where the Walls Still Sing
+        kind: music
+        file: media/sound/bgm/Where the Walls Still Sing.ogg
+        zip: music/music_where_the_walls_still_sing.zip
+        version: fae76da4
+        size: 2795411
+      - id: music_why_did_they_stop
+        name: "Why Did They Stop?"
+        kind: music
+        file: media/sound/bgm/Why Did They Stop_.ogg
+        zip: music/music_why_did_they_stop.zip
+        version: "2929fa05"
+        size: 528283
+  - id: footsteps
+    name: Footsteps
+    zip: footsteps/footsteps.zip
+    version: "7d22cb84"
+    size: 134218
+    assets:
+      - id: sound_bare_feet
+        name: Bare feet
+        kind: sound
+        file: media/sound/footstep/bare_feet.ogg
+        zip: footsteps/sound_bare_feet.zip
+        version: b2aedc53
+        size: 6072
+      - id: sound_boots
+        name: Boots
+        kind: sound
+        file: media/sound/footstep/boots.ogg
+        zip: footsteps/sound_boots.zip
+        version: "3e0d6ada"
+        size: 5965
+      - id: sound_carpet
+        name: Carpet
+        kind: sound
+        file: media/sound/footstep/carpet.ogg
+        zip: footsteps/sound_carpet.zip
+        version: "0a33a724"
+        size: 6116
+      - id: sound_concrete
+        name: Concrete
+        kind: sound
+        file: media/sound/footstep/concrete.ogg
+        zip: footsteps/sound_concrete.zip
+        version: "35a2a889"
+        size: 6279
+      - id: sound_dirt
+        name: Dirt
+        kind: sound
+        file: media/sound/footstep/dirt.ogg
+        zip: footsteps/sound_dirt.zip
+        version: "8853ae2d"
+        size: 6220
+      - id: sound_grass
+        name: Grass
+        kind: sound
+        file: media/sound/footstep/grass.ogg
+        zip: footsteps/sound_grass.zip
+        version: "70d015fb"
+        size: 6884
+      - id: sound_grating
+        name: Grating
+        kind: sound
+        file: media/sound/footstep/grating.ogg
+        zip: footsteps/sound_grating.zip
+        version: f6d4f7a7
+        size: 7365
+      - id: sound_gravel
+        name: Gravel
+        kind: sound
+        file: media/sound/footstep/gravel.ogg
+        zip: footsteps/sound_gravel.zip
+        version: "553cfbac"
+        size: 7753
+      - id: sound_leaves
+        name: Leaves
+        kind: sound
+        file: media/sound/footstep/leaves.ogg
+        zip: footsteps/sound_leaves.zip
+        version: cad90aed
+        size: 7504
+      - id: sound_marble
+        name: Marble
+        kind: sound
+        file: media/sound/footstep/marble.ogg
+        zip: footsteps/sound_marble.zip
+        version: "5d0429eb"
+        size: 6579
+      - id: sound_metal
+        name: Metal
+        kind: sound
+        file: media/sound/footstep/metal.ogg
+        zip: footsteps/sound_metal.zip
+        version: "2b21e582"
+        size: 7776
+      - id: sound_mud
+        name: Mud
+        kind: sound
+        file: media/sound/footstep/mud.ogg
+        zip: footsteps/sound_mud.zip
+        version: "724a9705"
+        size: 6998
+      - id: sound_stone
+        name: Stone
+        kind: sound
+        file: media/sound/footstep/stone.ogg
+        zip: footsteps/sound_stone.zip
+        version: b8b4b2e8
+        size: 6259
+      - id: sound_straw
+        name: Straw
+        kind: sound
+        file: media/sound/footstep/straw.ogg
+        zip: footsteps/sound_straw.zip
+        version: "6a253065"
+        size: 7547
+      - id: sound_tall_grass
+        name: Tall grass
+        kind: sound
+        file: media/sound/footstep/tall_grass.ogg
+        zip: footsteps/sound_tall_grass.zip
+        version: d6454da6
+        size: 8402
+      - id: sound_water
+        name: Water
+        kind: sound
+        file: media/sound/footstep/water.ogg
+        zip: footsteps/sound_water.zip
+        version: "242051d0"
+        size: 7888
+      - id: sound_web
+        name: Web
+        kind: sound
+        file: media/sound/footstep/web.ogg
+        zip: footsteps/sound_web.zip
+        version: "24c141ad"
+        size: 7485
+      - id: sound_wet_stone
+        name: Wet stone
+        kind: sound
+        file: media/sound/footstep/wet_stone.ogg
+        zip: footsteps/sound_wet_stone.zip
+        version: "0192a8fa"
+        size: 6974
+      - id: sound_wood
+        name: Wood
+        kind: sound
+        file: media/sound/footstep/wood.ogg
+        zip: footsteps/sound_wood.zip
+        version: df087332
+        size: 6780
+      - id: sound_wooden_bridge
+        name: Wooden bridge
+        kind: sound
+        file: media/sound/footstep/wooden_bridge.ogg
+        zip: footsteps/sound_wooden_bridge.zip
+        version: "4a9c6473"
+        size: 6863

@@ -1,0 +1,16 @@
+# The sections of pages/assets.html, for bin/assets.mjs. A model that several have is in the first one.
+#   maps      rooms, mazes and zones, each with all the models in it. Mazes get a ZIP for each kind of room in them, and none for the whole maze
+#   without   models that make no sense alone. They're only in the ZIPs of what uses them
+#   models    more models, by id. forest_maze/* is all in that folder
+#   sounds    folders of OGGs. kind: music, or sound for effects. together: whether there's a ZIP with all of them, too
+sections:
+  - {name: Characters, without: [characters/parts/*], models: [characters/*]}
+  - {name: Forest Maze, maps: [rooms/forest_maze], models: [forest_maze/*]}
+  - {name: Mossy Dungeon, maps: [rooms/mossy_dungeon_floor_1], models: [mossy_dungeon/*]}
+  - {name: Prison Dungeon, maps: [rooms/prison_dungeon_3d, rooms/prison_dungeon], models: [prison_dungeon/*]}
+  - {name: Twin Forts, maps: [zones/twin_forts_97, zones/twin_forts], models: [twin_forts/*]}
+  - {name: Chapel, maps: [rooms/small_chapel, rooms/chapel_bridge]}
+  - {name: Reactor Tower, maps: [rooms/reactor_tower], models: [reactor_tower/*]}
+  - {name: Boudoir, maps: [rooms/pink_boudoir], without: [boudoir/boudoir_base], models: [boudoir/*]}
+  - {name: Music, kind: music, sounds: [media/sound/bgm/]}
+  - {name: Footsteps, kind: sound, sounds: [media/sound/footstep/], together: true}

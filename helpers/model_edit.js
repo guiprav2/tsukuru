@@ -77,7 +77,7 @@ export function onPicture([x, y, z], yaw) {
 // The path of the part that shows at a place on the picture, in a state of the model, or null
 export function pick(model, yaw, [px, py], state) {
   let best = -Infinity, hit = null;
-  for (let [i, top] of model.parts.entries()) for (let { triangles, part, owner = part } of piecesOf(top)) for (let t of triangles) {
+  for (let [i, top] of model.parts.entries()) if (!top.when || top.when === state) for (let { triangles, part, owner = part } of piecesOf(top)) for (let t of triangles) {
     let [[ax, ay, an], [bx, by, bn], [cx, cy, cn]] = t.map(v => onPicture(v.at, yaw)), size = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
     if (Math.abs(size) < 1e-9) continue;
     let v = ((px - ax) * (cy - ay) - (py - ay) * (cx - ax)) / size, w = ((bx - ax) * (py - ay) - (by - ay) * (px - ax)) / size, near = an + v * (bn - an) + w * (cn - an);

@@ -48,10 +48,13 @@
 // `soft`: 0 to 1, how much light reaches its dark sides, for clean and cozy places (0), and
 // `solid`: how many px around its middle block those who walk in a maze (0 is nothing, and half its smaller side if not given), and
 // `cutaway`: 1, for walls that only show while their front, the y+ side, faces the viewer, as in a dollhouse.
-// `animations`: [{ name, states: [...], fps }, ...], each a list of its states that show one after the other, over and over, fps of them a second (6).
+// `animations`: [{ name, states: [...], fps, footsteps: [...] }, ...], each a list of its states that show one after the other, over and over, fps of them a second (6).
+// footsteps has what steps in each of those frames, such as 'heavy_boots', or '' for no sound (helpers/footsteps.js). Not there if none has any.
 //     One can be in a list several times. inLook gives the model as it is in one, and looksOfModel what others can choose from.
+// `ownSteps`: 1, for one whose footsteps sound the same on any ground, such as heavy boots: the ground only counts if there's no sound for them.
 // Parts are never changed in place: what's been worked out for one is kept by the object.
 import { rounds } from './ambience.js';
+import { cleanStep } from './footsteps.js';
 export let RISE = Math.sqrt(3 / 2);
 export let TYPES = ['box', 'turned', 'tube', 'cut', 'beam', 'skin', 'card', 'glow', 'group', 'model'];
 // A model's id, which is its file's path in models/, without the ending
@@ -291,11 +294,20 @@ export function piecesOf(part) {
   if (!pieces.has(part)) pieces.set(part, makePieces(part));
   return pieces.get(part);
 }
+// The same for making meshes, which are kept themselves: shapes only for a second, since a limb is in many frames, and never what groups and models make
+// of them. With joints in joints, every level would have all triangles once more for each frame, which is hundreds of MB for a character
+let brief = new Map(), clearing = null;
+let passing = part => {
+  if (pieces.has(part)) return pieces.get(part);
+  if (part.type === 'group' || part.type === 'model') return makePieces(part);
+  if (!brief.has(part)) brief.set(part, makePieces(part)), clearing ||= setTimeout(() => { brief.clear(), (clearing = null); }, 1000);
+  return brief.get(part);
+};
 
 function makePieces(part) {
   let { type, at = [0, 0, 0], rotate, repeat = [], hidden } = part;
   if (hidden) return [];
-  let list = type === 'group' ? part.parts.flatMap(piecesOf) : type === 'model' ? map((part.parts || []).flatMap(piecesOf), p => times(p, part.size ?? 1), n => n).map(x => ({ ...x, part: x.part.type === 'glow' && (part.size ?? 1) !== 1 ? { ...x.part, radius: x.part.radius * part.size, height: (x.part.height ?? x.part.radius) * part.size } : x.part, owner: part })) : [{ triangles: SHAPES[type](part), part }];
+  let list = type === 'group' ? part.parts.flatMap(passing) : type === 'model' ? map((part.parts || []).flatMap(passing), p => times(p, part.size ?? 1), n => n).map(x => ({ ...x, part: x.part.type === 'glow' && (part.size ?? 1) !== 1 ? { ...x.part, radius: x.part.radius * part.size, height: (x.part.height ?? x.part.radius) * part.size } : x.part, owner: part })) : [{ triangles: SHAPES[type](part), part }];
   if (part.stretch) list = map(list, p => p.map((n, i) => n * part.stretch[i]), n => unit(n.map((v, i) => v / part.stretch[i]))); // only from posed
   if (rotate) list = map(list, turn(rotate));
   for (let { row, ring, radius = 0, ...more } of repeat) {
@@ -388,6 +400,8 @@ export let looksOfModel = model => { let list = model.animations || [], names = 
 export let gaitOf = ({ animations = [] }, moving) => animations.find(a => a.name.toLowerCase() === (moving ? 'walking' : 'standing')) || animations[0] || null;
 // How many frames that has. States that are gone are skipped, and one that's always the same needs no more than one.
 export let beatsOf = (model, animation) => { let there = statesOf(model), list = (animation?.states || []).filter(s => there.includes(s)); return new Set(list).size < 2 ? 1 : list.length; };
+// What steps in each frame of that: { list, fps }, for Beats in helpers/footsteps.js, with the same frames left out as in beatsOf
+export let stepsOf = (model, a) => { let there = a?.footsteps && statesOf(model); return { list: there ? a.footsteps.filter((_, i) => there.includes(a.states[i])) : [], fps: a?.fps || 6, ...(model.ownSteps && { own: true }) }; };
 // How far a model is turned, as an angle, for its front (y+) to face a direction on the floor
 export let headingOf = ([x, y]) => Math.atan2(-x, y);
 // All names that inLook knows
@@ -418,7 +432,8 @@ export function isThere(blink, t = 0) {
   return from <= to ? share >= from && share < to : share >= from || share < to;
 }
 // Its glows: { at, part }, one for each copy
-export let glowsOf = model => model.parts.flatMap(piecesOf).filter(p => p.part.type === 'glow').map(({ triangles, part }) => ({ at: triangles[0][0].at, part }));
+let shines = p => p.type === 'glow' || !!p.parts?.some(shines);
+export let glowsOf = model => model.parts.filter(shines).flatMap(passing).filter(p => p.part.type === 'glow').map(({ triangles, part }) => ({ at: triangles[0][0].at, part }));
 
 // How a mesh stands in a rectangle on a room's floor: in its middle, on what's under it, turned by `facing` quarters and as big as
 // fits. Changes the places to the room's, and normals with them.
@@ -456,7 +471,7 @@ function meshOfPart(part, swatches) {
   let known = meshes.get(part);
   if (known?.swatches === swatches) return known.data;
   let out = [];
-  for (let { triangles, part: { swatch = '', faces, scale = 1, shift: [right, down] = [0, 0], quarter = 0, bright = 1, on } } of piecesOf(part)) {
+  for (let { triangles, part: { swatch = '', faces, scale = 1, shift: [right, down] = [0, 0], quarter = 0, bright = 1, on } } of passing(part)) {
     let key = p => p.map(n => Math.round(n * 50)).join(), outward = new Map(); // what sides meet at a place point, on average
     for (let t of triangles) for (let v of t) { let k = key(v.at), list = outward.get(k) || outward.set(k, []).get(k); if (!list.some(n => dot(n, v.normal) > 0.999)) list.push(v.normal); }
     let area = new Map(); // of each side that shows an area of a painting: what its spots go from and to
@@ -591,7 +606,7 @@ export function cleanModel(x) {
     return out;
   };
   ok(x && typeof x === 'object' && Array.isArray(x.parts), 'This model');
-  let out = { name: label(x.name || 'Model', 'Its name'), size: numbers(x.size, 3, 'Its size', 1), ...(x.outline !== undefined && { outline: number(x.outline, 'Its outline', 0, 4) }), ...(x.light !== undefined && { light: number(x.light, 'Its light', 0.2, 3) }), ...(x.soft && { soft: number(x.soft, 'Its soft light', 0, 1) }), ...(Number(x.cutaway) && { cutaway: 1 }), ...(x.solid !== undefined && x.solid !== null && { solid: number(x.solid, 'How much it blocks', 0, 1000) }), parts: x.parts.map(p => part(p, 0)) };
+  let out = { name: label(x.name || 'Model', 'Its name'), size: numbers(x.size, 3, 'Its size', 1), ...(x.outline !== undefined && { outline: number(x.outline, 'Its outline', 0, 4) }), ...(x.light !== undefined && { light: number(x.light, 'Its light', 0.2, 3) }), ...(x.soft && { soft: number(x.soft, 'Its soft light', 0, 1) }), ...(Number(x.cutaway) && { cutaway: 1 }), ...(Number(x.ownSteps) && { ownSteps: 1 }), ...(x.solid !== undefined && x.solid !== null && { solid: number(x.solid, 'How much it blocks', 0, 1000) }), parts: x.parts.map(p => part(p, 0)) };
   if (x.animations !== undefined && x.animations !== null) {
     ok(Array.isArray(x.animations), 'Its animations');
     let names = new Set(), list = x.animations.map(a => {
@@ -599,7 +614,8 @@ export function cleanModel(x) {
       ok(name && !names.has(name), `Its animations, which all need a name of their own: ${name || 'one has none'}. That`);
       names.add(name);
       ok(Array.isArray(a.states), `The states of ${name}`);
-      return { name, states: a.states.map(s => label(s, `The states of ${name}`)), fps: number(a.fps ?? 6, `How fast ${name} is`, 0.1, 12) };
+      let footsteps = a.states.map((_, i) => cleanStep(a.footsteps?.[i]));
+      return { name, states: a.states.map(s => label(s, `The states of ${name}`)), fps: number(a.fps ?? 6, `How fast ${name} is`, 0.1, 12), ...(footsteps.some(Boolean) && { footsteps }) };
     });
     if (list.length) { let { parts, ...rest } = out; out = { ...rest, animations: list, parts }; }
   }

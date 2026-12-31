@@ -18,3 +18,14 @@ test('new rooms, models and zones open as they were set', async () => {
   assert.deepEqual(cleanModel(await read('models/chair.yaml')).size, [48, 48, 48]); set.model.w = 0; await assert.rejects(newFile('models/x.yaml', set), /at least 1 px/);
   set.zone.size = 64; assert.equal((await unpackZone(await read('zones/bay.yaml', set))).size, 64); assert.equal(await newFile('notes.md'), '');
 });
+test("songs from Sin are only in media/sound/, and what's rendered goes beside them", async () => {
+  let song = 'media/sound/bgm/night.sin.json', { renderedFiles, sinUrl } = await import('../helpers/sin.js');
+  assert.equal(await newFile(song), ''), await files.writeFile(song, '{}');
+  for (let path of ['night.sin.json', 'media/night.sin.json', 'rooms/night.sin.json', 'media/sounds/a.SIN.json']) { assert.match(files.problemWith(files.withEnding(path)), /media\/sound\//); await assert.rejects(files.writeFile(path, '{}'), /media\/sound\//); }
+  await assert.rejects(files.moveFile(song, 'night.sin.json'), /media\/sound\//), await assert.rejects(files.moveFile('media/sound/bgm/', 'bgm/'), /media\/sound\//);
+  assert.equal(files.problemWith('media/other.json'), ''), assert.equal(await files.freePath(song), 'media/sound/bgm/night_2.sin.json');
+  let blob = new Blob(['OggS1']), made = await renderedFiles(song, [{ section: 'Verse A', blob }, { section: 'Verse  a', blob }, { section: '../x', blob }]);
+  assert.deepEqual(made.map(([p]) => p), ['night_verse_a', 'night_verse_a_2', 'night_x'].map(n => `media/sound/bgm/${n}.ogg`));
+  assert.equal((await renderedFiles(song, [{ section: null, blob }]))[0][0], 'media/sound/bgm/night.ogg'), await assert.rejects(renderedFiles(song, [{ section: null, blob: new Blob(['x']) }]), /isn't an OGG/);
+  assert.match(sinUrl(''), /^https:\/\/sin-music\.netlify\.app\/app\.html\?embed&bars=4&case=091017/), assert.match(sinUrl('?sinPort=8780'), /^http:\/\/localhost:8780\/app/), assert.match(sinUrl('?sinPort=1@x'), /^https/);
+});

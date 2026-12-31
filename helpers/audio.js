@@ -10,13 +10,21 @@ function context() {
   return ctx;
 }
 
+// A file's sound. Works before any click
+export let decode = bytes => new OfflineAudioContext(2, 1, 44100).decodeAudioData(bytes);
+// Plays such a sound once
+export function playBuffer(buffer, { volume = 0.6, rate = 1, kind = 'sfx' } = {}) {
+  let node = source(buffer, output(volume, kind));
+  node.playbackRate.value = rate;
+  node.start();
+}
 // Downloads and decodes a project sound once (e.g. 'media/sfx/menu_open.ogg'). Works before any click.
 export function loadSound(path) {
   if (!sounds.has(path)) {
     let load = async () => {
       let res = await fetch((globalThis.rootPrefix || '/').replace(/\/$/, '') + '/' + path);
       if (!res.ok) throw new Error(`${path}: ${res.status}`);
-      return new OfflineAudioContext(2, 1, 44100).decodeAudioData(await res.arrayBuffer());
+      return decode(await res.arrayBuffer());
     };
     sounds.set(path, load());
     sounds.get(path).catch(err => {
@@ -45,6 +53,9 @@ function output(volume, kind) {
   gain.connect(masters[kind]);
   return gain;
 }
+
+// Where another player's music goes, so that the volume below counts for it: { context, destination }
+export let musicOutput = () => { let destination = output(1, 'music'); return { context: ctx, destination }; };
 
 // The player's volume, from 0 to 1, for all 'music' or 'sfx'
 export function setVolume(kind, volume) {

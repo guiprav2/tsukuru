@@ -36,7 +36,7 @@ layers:
         state: 0
         states: [{name: Counter, image: 2, solid: 56}]
         name: Counter
-        onaction: game/actions/shops.js
+        onprimary: game/actions/shops.js
         params: {shop: weapons, who: smith}
       - {x: 495, y: 155, w: 95, h: 91, color: orange-600, state: 0, states: [{name: Grindstone, image: 2, solid: 34}]}
       - x: 51
@@ -47,7 +47,7 @@ layers:
         state: 0
         states: [{name: Dummy, image: 2, solid: 82}]
         name: Dummy
-        onaction: core/actions/talk.js
+        onprimary: core/actions/talk.js
         params:
           pages:
             - when: sword
@@ -77,7 +77,7 @@ layers:
         w: 190
         h: 90
         color: sky-400
-        onaction: core/actions/talk.js
+        onprimary: core/actions/talk.js
         params: {pages: [{who: null, text: [Empty hooks. Even the dust has the shape of swords.]}]}
         name: Empty racks
 layer: 1

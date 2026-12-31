@@ -2,7 +2,9 @@
 // the lever right under them.
 let ORDER = ['heart', 'north', 'south'];
 
-export default async s => {
+export default async event => {
+  event.preventDefault(); // it changes states by itself
+  let s = event.detail;
   let { which } = s.params, pulled = (s.vars.levers ||= []);
   if (s.flags.gate_2) return s.say(null, 'The lever has done its work.');
   if (pulled.includes(which)) return s.say(null, 'It is down already, and humming.');

@@ -1,5 +1,6 @@
 // The night the old couple finds a sleeping boy
-export default async s => {
+export default async event => {
+  let s = event.detail;
   if (s.flags.opening) return;
   s.look({ x: 400, y: 290 });
   s.change('hero', { x: 374, y: 292, height: 62, lying: true, dir: 'down' });

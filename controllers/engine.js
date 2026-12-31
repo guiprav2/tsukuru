@@ -7,6 +7,7 @@ import { dropPictures } from '../helpers/pictures.js';
 import { dropFonts, fontClass, loadFont, setDefaultFont } from '../helpers/fonts.js';
 import { get, set } from '../helpers/db.js';
 import { playMusic, playSfx, setVolume, stopMusic } from '../helpers/audio.js';
+import { roomMusic } from '../core/room_music.js';
 
 // Gives what a project's module exports by default, such as 'core/tsu_title.js' or 'game/actions/door.js'.
 let loadModule = async path => {
@@ -220,13 +221,22 @@ export default class Engine {
   hasSfx(name) { return !!this._audio.sfx?.[name]; }
 
   // Loops a song from the project's audio.yaml, or with null, stops the one playing. The same one just goes on.
-  music(name, { fade = 0.8 } = {}) {
+  // It also takes the place of a room's own, which fades out as that room says, or over `fade`.
+  music(name, { fade: over } = {}) {
+    let fade = over ?? 0.8;
+    if (roomMusic.now) roomMusic.stop(over);
     if ((name || null) === this._song) return;
     this._song = name || null;
     let song = name && this._audio.music?.[name];
     stopMusic(fade);
     if (name && !song) return console.warn(`There's no song "${name}" in the audio file`);
     if (song) playMusic(song.file || name, { length: song.length, volume: song.volume, fadeIn: fade / 2 });
+  }
+
+  // A room's own music, { file, fadeIn, fadeOut }, in place of what plays. The same file just goes on
+  roomMusic(music) {
+    if (this._song) stopMusic(0.8), (this._song = null);
+    roomMusic.play(music).catch(err => console.warn(`${music.file} can't be played`, err));
   }
 
   get song() { return this._song; }

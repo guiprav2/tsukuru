@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 Object.assign(globalThis, { window: globalThis, d: { update() {} }, location: { search: '', pathname: '/zone_editor.html' }, document: { activeElement: null }, addEventListener() {}, removeEventListener() {}, BroadcastChannel: class { addEventListener() {} postMessage() {} } });
 let { default: ZoneEditor } = await import('../controllers/zone_editor.js');
 let { ZoneView } = await import('../helpers/zone_view.js');
-let { TILE, landAt, newZone, pieceOf } = await import('../helpers/zone.js');
+let { PLANTS, TILE, landAt, newZone, pieceOf } = await import('../helpers/zone.js');
+PLANTS.push('tree', 'shrub');
 
 // Looks straight down at the middle, with a canvas of 1000 x 1000
 function setup() {
@@ -34,7 +35,7 @@ test('a stroke of the land brush is one step to undo, and undo brings back what 
 test('objects are selected, dragged with the mouse, turned and deleted', async () => {
   let { app, state, at, drag, middle } = setup();
   app._models.set('sentry', { parts: [] });
-  for (let id of ['palm', 'pine', 'bush', 'boulder']) app._models.set(id, { parts: [] });
+  for (let id of PLANTS) app._models.set(id, { parts: [] });
   let made = await app.actions.place({ model: 'sentry', x: middle, y: middle, turn: 0 });
   drag([500, 500], [500, 500]);
   assert.equal(state.selected, made.id);
@@ -64,7 +65,7 @@ test('dragging where nothing is looks around, and changes nothing', () => {
 test('a runway goes where it was dragged, on level ground, and clears its plants', () => {
   let { app, state, drag, middle } = setup();
   app.actions.island({ x: middle, y: middle, radius: 25 * TILE, height: 600, kind: 'hills', seed: 2 });
-  app.actions.sow({ kind: 'palm', x: middle, y: middle, radius: 20 * TILE, thick: 1, seed: 1 });
+  app.actions.sow({ kind: 'tree', x: middle, y: middle, radius: 20 * TILE, thick: 1, seed: 1 });
   let palms = state.zone.plants.length;
   app.actions.setTool('piece'), app.actions.pick('pieceMode', 'runway');
   drag([200, 500], [800, 500]);
@@ -78,7 +79,7 @@ test('a runway goes where it was dragged, on level ground, and clears its plants
 
 test('things are blown up and repaired, one step each', async () => {
   let { app, state, middle } = setup(), hut = { size: [9, 9, 9], parts: [{ type: 'box', size: [9, 9, 9] }, { type: 'group', when: 'Destroyed', alone: 1, parts: [] }] };
-  for (let id of ['palm', 'pine', 'bush', 'boulder', 'plain']) app._models.set(id, { parts: [] });
+  for (let id of [...PLANTS, 'plain']) app._models.set(id, { parts: [] });
   app._models.set('hut', hut), state.live = false;
   let a = await app.actions.place({ model: 'hut', x: middle, y: middle }), b = await app.actions.place({ model: 'plain', x: 500, y: 500 }), steps = state.canUndo;
   app.actions.select(a.id);
@@ -109,4 +110,38 @@ test('Space flies and stops, WASD and the arrows are the stick meanwhile, and un
   app._keyUp({ code: 'ArrowUp' }), key('Space');
   assert.ok(!state.flying && !app._flight && app._camera.roll === 0 && state.canUndo === 0);
   clearTimeout(app._telling);
+});
+
+test('music is one step to undo, and follows a file that gets another name', () => {
+  let { app, state } = setup(), file = 'media/sound/sky.ogg', to = 'media/sound/bgm/sky.ogg';
+  app.actions.pickMusic(file), app.actions.setMusicFade('fadeIn', '2.5');
+  assert.deepEqual(state.zone.music, { file, fadeIn: 2.5, fadeOut: 1 });
+  assert.deepEqual([state.tune.file, state.tune.fadeIn, state.canUndo], [file, 2.5, 2]);
+  app.actions.setMusicFade('fadeOut', '99'), app.actions.setMusicFade('fadeOut', '');
+  assert.equal(state.canUndo, 2);
+  app.actions.undo();
+  assert.deepEqual([state.zone.music.fadeIn, state.tune.fadeIn], [0, 0]);
+  app._moveMusic(m => (m?.file === file ? { ...m, file: to } : m));
+  assert.equal(state.tune.file, to);
+  app.actions.redo();
+  assert.deepEqual(state.zone.music, { file: to, fadeIn: 2.5, fadeOut: 1 });
+  app.actions.pickMusic('');
+  assert.ok(!('music' in state.zone));
+  assert.equal(state.tune.file, '');
+  app.actions.undo(), app.actions.undo(), app.actions.undo();
+  assert.equal(state.music, null);
+});
+
+test('flying plays the music and landing stops it, unless it was on before', async () => {
+  let { app, state } = setup(), { player } = await import('../helpers/music_edit.js'), log = [], { play, stop } = player;
+  Object.assign(player, { play: async m => (log.push(m?.file || 'none'), true), stop: () => log.push('stop') });
+  try {
+    app._need = async () => {}, app.actions.pickMusic('media/sound/sky.ogg');
+    app.actions.toggleFlight(), assert.equal(state.tune.on, true), app.actions.toggleFlight();
+    assert.deepEqual([log.splice(0), state.tune.on], [['media/sound/sky.ogg', 'stop'], false]);
+    app.actions.toggleMusic(), app.actions.toggleFlight(), app.actions.toggleFlight();
+    assert.deepEqual([log.splice(0), state.tune.on], [['media/sound/sky.ogg'], true]);
+    app.actions.toggleMusic(), app.actions.toggleFlight(), app.actions.toggleMusic(), log.splice(0), app.actions.toggleFlight(); // turned off on the way
+    assert.deepEqual([log, state.tune.on], [[], false]);
+  } finally { Object.assign(player, { play, stop }); }
 });

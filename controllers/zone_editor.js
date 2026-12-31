@@ -9,6 +9,7 @@ import { CELL, CELLS, cellAt, foldLand, layCells, newCells, raiseCorner } from '
 import { cameraOf, fly, jetOf, takeOff } from '../helpers/flight.js';
 import { DESTROYED, inState, jointsOf, sliderOf, statesOf } from '../helpers/model.js';
 import { listModels, loadModel, loadSwatches, modelIdOf, modelPath, touchModels } from '../helpers/models.js';
+import { musicActions, musicParts, musicState } from '../helpers/music_edit.js';
 import * as z from '../helpers/zone.js';
 import { ZoneView } from '../helpers/zone_view.js';
 import { deleteZone, listZones, loadGround, loadZone, newZoneId, saveZone, zoneIdOf, zonePath } from '../helpers/zones.js';
@@ -17,7 +18,7 @@ import { zoneHarness } from '../helpers/zone_harness.js';
 let { TILE } = z, clamp = (n, a, b) => Math.max(a, Math.min(b, n)), round = n => Math.round(n * 100) / 100;
 let isTyping = ev => ev.target.closest?.('input:not([type=range]), textarea, select');
 let KEYS = { KeyW: 'ahead', KeyS: 'back', KeyA: 'left', KeyD: 'right', KeyE: 'up', KeyQ: 'down', ArrowUp: 'lookUp', ArrowDown: 'lookDown', ArrowLeft: 'lookLeft', ArrowRight: 'lookRight', KeyZ: 'rollLeft', KeyC: 'rollRight', KeyJ: 'fast' };
-let GROUPS = { Guns: ['sentry', 'flak_gun', 'missile_launcher'], Base: ['hangar', 'arch_hangar', 'control_tower', 'barracks', 'bunker', 'fuel_tanks', 'water_tower', 'containers', 'truck', 'windsock', 'floodlight'], Radar: ['radar_dish', 'radome', 'small_radome', 'phased_radar', 'radio_mast'], Sea: ['destroyer', 'patrol_boat', 'freighter', 'oil_rig', 'pier', 'buoy', 'lighthouse'], Land: ['house', 'tall_house', 'wind_turbine', 'palm', 'pine', 'bush', 'boulder'], Planes: ['mig_31'] };
+let GROUPS = { Guns: ['sentry', 'flak_gun', 'missile_launcher'], Base: ['hangar', 'arch_hangar', 'control_tower', 'barracks', 'bunker', 'fuel_tanks', 'water_tower', 'containers', 'truck', 'windsock', 'floodlight'], Radar: ['radar_dish', 'radome', 'small_radome', 'phased_radar', 'radio_mast'], Sea: ['destroyer', 'patrol_boat', 'freighter', 'oil_rig', 'pier', 'buoy', 'lighthouse'], Land: ['house', 'tall_house', 'wind_turbine'], Planes: ['mig_31', 'nightjar'] }, inGroup = (group, id) => !!GROUPS[group]?.includes(id.split('/').at(-1)); // by their names, whatever folders they're in
 
 export default class ZoneEditor {
   state = {
@@ -26,7 +27,7 @@ export default class ZoneEditor {
     zone: null, // helpers/zone.js
     setup: { name: '', size: 512, cells: true },
     tool: 'select', // place, cell, shape, ground, piece or plant
-    tools: [['select', 'Select and move things. Drag anywhere else to look around', 'nf-fa-mouse_pointer'], ['place', 'Place buildings, guns and ships', 'nf-fa-building'], ['cell', 'Lay cells of land, and raise their corners', 'nf-fa-th_large'], ['shape', 'Shape the land', 'nf-fa-area_chart'], ['ground', 'Paint the ground', 'nf-fa-paint_brush'], ['piece', 'Lay runways, roads and concrete', 'nf-fa-road'], ['plant', 'Sow plants and rocks', 'nf-fa-leaf']],
+    tools: [['select', 'Select and move things. Drag anywhere else to look around', 'nf-fa-mouse_pointer'], ['place', 'Place buildings, guns and ships', 'nf-fa-building'], ['cell', 'Lay cells of land, and raise their corners', 'nf-fa-th_large'], ['shape', 'Shape the land', 'nf-fa-area_chart'], ['ground', 'Paint the ground', 'nf-fa-paint_brush'], ['piece', 'Lay runways, roads and concrete', 'nf-fa-road'], ['plant', 'Sow plants and rocks', 'nf-fa-leaf']].filter(([id]) => id !== 'plant' || z.PLANTS.length),
     get shownTools() { let not = this.zone?.cells ? ['shape', 'ground', 'plant'] : ['cell']; return this.tools.filter(t => !not.includes(t[0])); },
     cell: 'grass', cellKinds: CELLS,
     cellMode: 'lay', cellModes: [['lay', 'Lay', 'Drag over the cells'], ['sea', 'Sea', 'Turns cells back into sea'], ['raise', 'Raise', 'Raises the nearest corner'], ['lower', 'Lower', 'Lowers the nearest corner']],
@@ -35,8 +36,10 @@ export default class ZoneEditor {
     group: 'Guns',
     groups: Object.keys(GROUPS).concat('All'),
     models: [], // { id, own, project }
+    get music() { return this.zone?.music || null; }, set music(m) {}, // changes go through _setMusic
+    tune: structuredClone(musicState.tune), // helpers/music_edit.js
     get jet() { return this.zone?.jet || z.JET; }, set jet(id) {}, // the model that flies here. Changes go through setZone
-    model: 'sentry',
+    model: 'twin_forts/sentry',
     turn: 0, // of what's placed next
     brush: { kind: 'raise', radius: 6, much: 0.5 }, // radius in tiles
     brushes: [...z.BRUSHES, 'island'],
@@ -47,7 +50,7 @@ export default class ZoneEditor {
     piece: 'concrete', pieces: z.PIECES.filter(p => !p.startsWith('road ')),
     pieceMode: 'paint', pieceModes: [['paint', 'Paint'], ['fill', 'Rectangle'], ['road', 'Road'], ['runway', 'Runway'], ['erase', 'Erase']],
     quarter: 0,
-    plant: 'palm', plants: z.PLANTS, thick: 0.4, sows: true,
+    plant: z.PLANTS[0], plants: z.PLANTS, thick: 0.4, sows: true,
     skies: z.SKIES,
     acts: [['still', 'Still', 'Stays as the sliders say'], ['idle', 'Idle', 'Looks around by itself'], ['track', 'Follow', 'Follows the camera'], ['fire', 'Fire', 'Follows the camera and shoots at it']],
     grain: 1, // canvas px are that many screen px. 'ps1': as many as make about 240 lines, as on the first PlayStation
@@ -59,7 +62,7 @@ export default class ZoneEditor {
     stats: '',
     canUndo: 0, canRedo: 0, saving: false, error: '', loading: '',
     get object() { return this.zone?.objects.find(o => o.id === this.selected); },
-    get shownModels() { return this.group === 'All' ? this.models.map(m => m.id) : (GROUPS[this.group] || []).filter(id => this.models.some(m => m.id === id)); },
+    get shownModels() { return this.models.map(m => m.id).filter(id => this.group === 'All' || inGroup(this.group, id)); },
     looks: [], // the states that the selected object's model has
     get look() { return this.object?.state || this.looks[0] || ''; },
     get wrecked() { return this.object?.state === DESTROYED; },
@@ -123,7 +126,17 @@ export default class ZoneEditor {
       // The same objects as long as they're for the same joints, or whoever drags a slider would lose it
       if (list.map(j => j.name).join() === state.joints.map(j => j.name).join()) list.forEach((j, i) => Object.assign(state.joints[i], j)); else state.joints = list;
     } else state.joints = [], state.looks = [];
+    if (this._tuned !== state.music) this._tuned = state.music, this._refreshMusic();
     this._dirty = true;
+  }
+
+  // --- Music (helpers/music_edit.js), with what's different here
+  _hasMusic() { return !!this.state.zone; }
+  _setMusic(music) { this._change(zone => { if (music) zone.music = music; else delete zone.music; }); }
+  _moveMusic(next) {
+    let renamed = zone => (zone?.music && next(zone.music) !== zone.music ? { ...zone, music: next(zone.music) } : zone), { zone } = this.state;
+    for (let step of [...this._undo, ...this._redo]) step.zone = renamed(step.zone);
+    if (renamed(zone) !== zone) this.state.zone = renamed(zone), this._changed(false, false);
   }
 
   _save() {
@@ -157,6 +170,7 @@ export default class ZoneEditor {
 
   async _open(id, zone) {
     let { state } = this;
+    if (id !== state.id) this._listen(false); else this._modeMusic(false);
     state.loading = 'Loading…', state.error = '';
     d.update();
     try {
@@ -330,7 +344,7 @@ export default class ZoneEditor {
     map.width = map.height = size;
     let ctx = map.getContext('2d');
     ctx.putImageData(out, 0, 0);
-    for (let o of objects) ctx.fillStyle = GROUPS.Guns.includes(o.model) ? '#ff5340' : '#ffffff', ctx.fillRect(Math.round(o.x / TILE) - 1, Math.round(o.y / TILE) - 1, 2, 2);
+    for (let o of objects) ctx.fillStyle = inGroup('Guns', o.model) ? '#ff5340' : '#ffffff', ctx.fillRect(Math.round(o.x / TILE) - 1, Math.round(o.y / TILE) - 1, 2, 2);
     this._marked = '';
   }
   _drawMark() {
@@ -495,6 +509,7 @@ export default class ZoneEditor {
   }
 
   actions = {
+    ...musicActions(this),
     init: async () => {
       let here = (this._here = {});
       if (!(await guard()) || this._here !== here) return; // or it was left meanwhile
@@ -505,6 +520,7 @@ export default class ZoneEditor {
         d.update();
       }), hearFiles(async ({ files = [] }) => { if (!touchModels(files)) return; for (let p of files) this._models.delete(modelIdOf(p)); if (this.state.zone) this._swatches = await loadSwatches(), await this._need(); d.update(); }, { own: true }), listenToShell('zone_editor', { open: file => this._goToFile(file), flush: async () => { await this._saveNow(); if (this.state.saving) throw new Error(this.state.error); } })];
       for (let [on, fn, more] of [['pointermove', this._moveOn], ['pointerup', this._up], ['pointercancel', this._up], ['keydown', this._key], ['keyup', this._keyUp], ['blur', this._blur], ['wheel', this._wheel, { passive: false }]]) window.addEventListener(on, fn, more), this._stops.push(() => window.removeEventListener(on, fn, more));
+      this._stops.push(this._hearMusicFiles());
       this._harness = zoneHarness(this);
       startBridge(this._harness);
       this._loop = requestAnimationFrame(this._frame);
@@ -514,6 +530,7 @@ export default class ZoneEditor {
       this._here = null;
       stopBridge(this._harness);
       cancelAnimationFrame(this._loop);
+      this._listen(false);
       this._stops?.forEach(stop => stop());
       this._saveNow();
       this._unmount();
@@ -536,7 +553,7 @@ export default class ZoneEditor {
       this._save();
     },
     open: id => this._open(id),
-    close: async () => { await this._saveNow(); this._unmount(); this._flight = null; Object.assign(this.state, { zone: null, id: '', selected: 0, menu: '', flying: false }); this.state.zones = await listZones(); sayOpen('zone_editor', ''); },
+    close: async () => { this._listen(false); await this._saveNow(); this._unmount(); this._flight = null; Object.assign(this.state, { zone: null, id: '', selected: 0, menu: '', flying: false }); this.state.zones = await listZones(); sayOpen('zone_editor', ''); },
     toRooms: async () => { await this._saveNow(); goTo('room_builder', { back: true }); },
     editModel: async id => { await this._saveNow(); goTo('model_editor', { file: modelPath(id) }); },
     // Gone for good, or back to how the project's file is
@@ -629,6 +646,7 @@ export default class ZoneEditor {
       let on = (this.state.flying = !this._flight), { yaw, pitch } = this._camera;
       this._flight = on ? takeOff({ ...this._camera, yaw, pitch }) : null;
       this._ghost = null, this._dirty = true;
+      this._modeMusic(on);
       if (!on) return void this._setCamera({ roll: 0 });
       this._setCamera({ roll: 0 }, true);
       return this._need();
@@ -638,3 +656,6 @@ export default class ZoneEditor {
     redo: () => this._travel(this._redo, this._undo),
   };
 }
+
+// Those that the class doesn't have itself
+for (let [key, part] of Object.entries(Object.getOwnPropertyDescriptors(musicParts))) if (!(key in ZoneEditor.prototype)) Object.defineProperty(ZoneEditor.prototype, key, part);

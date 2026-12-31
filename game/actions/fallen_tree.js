@@ -1,4 +1,6 @@
-export default async s => {
+export default async event => {
+  event.preventDefault(); // it changes states by itself
+  let s = event.detail;
   if (!s.flags.bandits_gone) return s.say(null, 'A great tree lies across the road. The cut at its foot is fresh.');
   let options = ['Push it together', ...(s.has('rope') ? ['Use the rope'] : []), 'Leave it'];
   let pick = options[await s.choose('siona', 'It is lying on a slope. It only needs persuading.', options)];

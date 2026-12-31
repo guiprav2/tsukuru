@@ -1,8 +1,9 @@
 // Characters that are 3D models: { model: its id } in place of a sheet. In 3D rooms they're drawn as they are (Space in
 // helpers/space.js). Anywhere else they're drawn from all four sides first, onto a sheet like those of helpers/characters.js, with
 // columns: how many frames are in a row, and stand and walk: { from, count, ms }, which of them play when.
+// steps: what's heard while walking (helpers/footsteps.js)
 import { DIRS, FEET, loadCharacter, stepOf } from './characters.js';
-import { beatsOf, gaitOf, headingOf } from './model.js';
+import { beatsOf, gaitOf, headingOf, stepsOf } from './model.js';
 import { loadModel, loadSwatches } from './models.js';
 import { Space } from './space.js';
 import { viewOf } from './view.js';
@@ -40,5 +41,5 @@ async function draw(model, swatches, iso) {
   img.src = url;
   await img.decode();
   let stand = { from: 0, count: counts[0], ms: ms(still, counts[0]) };
-  return { url, img, columns, stand, walk: same ? stand : { from: counts[0], count: counts[1], ms: ms(moving, counts[1]) } };
+  return { url, img, columns, steps: stepsOf(model, moving), stand, walk: same ? stand : { from: counts[0], count: counts[1], ms: ms(moving, counts[1]) } };
 }

@@ -57,6 +57,7 @@ layers:
         state: 0
         states: [{name: Hidden, image: 3, solid: null}, {name: Found, image: null, solid: 0}]
         name: Trail
+        fixed: true
       - x: 700
         y: 296
         w: 232
@@ -65,7 +66,7 @@ layers:
         state: 0
         states: [{name: Blocking, image: 2, solid: null}, {name: Burnt, image: null, solid: 0}]
         name: Cobweb
-        onaction: game/actions/web.js
+        onprimary: game/actions/web.js
         when: "!web_burnt"
   - id: 10
     name: Objects
@@ -81,7 +82,7 @@ layers:
         state: 0
         states: [{name: Stump, image: 2, solid: 34}]
         name: Stump
-        onaction: core/actions/talk.js
+        onprimary: core/actions/talk.js
         params:
           pages:
             - who: null
@@ -94,7 +95,7 @@ layers:
         state: 0
         states: [{name: Blocking, image: 2, solid: null}, {name: Burnt, image: null, solid: 0}]
         name: Cobweb
-        onaction: game/actions/web.js
+        onprimary: game/actions/web.js
         when: "!web_burnt"
       - x: 932
         y: 296
@@ -104,7 +105,7 @@ layers:
         state: 0
         states: [{name: Blocking, image: 2, solid: null}, {name: Burnt, image: null, solid: 0}]
         name: Cobweb
-        onaction: game/actions/web.js
+        onprimary: game/actions/web.js
         when: "!web_burnt"
   - id: 11
     name: Objects 2

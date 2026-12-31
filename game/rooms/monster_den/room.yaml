@@ -57,7 +57,7 @@ layers:
         state: 0
         states: [{name: Closed, image: 2, solid: 34}, {name: Open, image: 3, solid: 34}]
         name: Chest
-        onaction: game/actions/den_chest.js
+        onprimary: game/actions/den_chest.js
       - {x: 334, y: 302, w: 64, h: 79, color: indigo-500, state: 0, states: [{name: Stalagmites, image: 2, solid: 30}]}
       - {x: 616, y: 276, w: 42, h: 68, color: indigo-500, state: 0, states: [{name: Stalagmites, image: 2, solid: 30}]}
   - id: 9
@@ -89,7 +89,7 @@ layers:
         w: 180
         h: 80
         color: sky-400
-        onaction: core/actions/talk.js
+        onprimary: core/actions/talk.js
         params:
           pages: [{who: null, text: ["A tunnel choked with silk. Something in there is breathing, slowly."]}]
         name: Silk tunnel
@@ -98,7 +98,7 @@ layers:
         w: 140
         h: 90
         color: sky-400
-        onaction: core/actions/talk.js
+        onprimary: core/actions/talk.js
         params:
           pages: [{who: null, text: ["What's left of a camp. Whoever slept here left in a hurry, or didn't."]}]
         name: Old camp

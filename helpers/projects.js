@@ -3,6 +3,7 @@
 //   rooms/, zones/, models/   always there, with only .yaml files in them, in any folders: what the editors make
 //   media/                    always there too, with files of any kind: textures, pictures, sounds, music. Rooms' images are in media/rooms/<room>/,
 //                             and models' paintings in media/models/ (helpers/models.js)
+//                             Songs made in Sin (helpers/sin.js) are media/sound/<any folders>/<name>.sin.json, and can't be anywhere else
 //   anything else             up to whoever makes the game
 import { dump, load } from './yaml.js';
 
@@ -16,6 +17,9 @@ export let nameOf = path => path.replace(/\/$/, '').split('/').at(-1);
 export let folderOf = path => path.replace(/\/$/, '').split('/').slice(0, -1).join('/');
 export let extOf = path => (/\.([^./]+)$/.exec(path)?.[1] || '').toLowerCase();
 
+export let SOUND = 'media/sound', isSong = path => /[^/]\.sin\.json$/i.test(path); // a song made in Sin
+export let inSound = folder => folder === SOUND || folder.startsWith(SOUND + '/');
+
 // What's wrong with a file's path, for users to read, or ''
 export function problemWith(path) {
   if (typeof path !== 'string' || !path) return 'Give it a name.';
@@ -23,12 +27,13 @@ export function problemWith(path) {
   if (/[\\:*?"<>|\x00-\x1f]/.test(path)) return 'Names can\'t have \\ : * ? " < > | in them.';
   if (path.split('/').some(p => !p.trim() || p !== p.trim() || p === '.' || p === '..')) return "That isn't a path in the project.";
   if (FIXED.includes(path)) return `${path} is a folder.`;
+  if (/\.sin\.json$/i.test(path) && !inSound(folderOf(path))) return `Sin's songs (.sin.json) only go in ${SOUND}/.`;
   if (YAML.includes(topOf(path)) && !/\.yaml$/.test(path) && nameOf(path) !== '.keep') return `Only .yaml files go in ${topOf(path)}/. Put other files in another folder, such as media/.`;
   return '';
 }
 let fine = path => { let wrong = problemWith(path); if (wrong) throw new Error(wrong); return path; };
 // With the ending that files there must have
-export let withEnding = path => (isYaml(path) && !/\.yaml$/i.test(path) && nameOf(path) !== '.keep' ? path.replace(/\.(json|yml)$/i, '') + '.yaml' : path.replace(/\.yaml$/i, '.yaml'));
+export let withEnding = path => (isSong(path) ? path : isYaml(path) && !/\.yaml$/i.test(path) && nameOf(path) !== '.keep' ? path.replace(/\.(json|yml)$/i, '') + '.yaml' : path.replace(/\.yaml$/i, '.yaml'));
 // A name for a file, from what something is called
 export let slug = (name, or = 'untitled') => name.toLowerCase().normalize('NFKD').replace(/['’\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '').slice(0, 60) || or;
 
@@ -122,7 +127,7 @@ export async function readFile(path, { project } = {}) { let id = project || (aw
 export let hasFile = async (path, opts) => !!(await readFile(path, opts));
 // Several at once, all or nothing: { [path]: Blob or text, or null to delete it }
 export async function writeFiles(files, { project } = {}) {
-  let id = project || (await currentProject()), list = Object.entries(files).map(([path, data]) => [fine(path), data === null ? null : blobOf(data, path)]);
+  let id = project || (await currentProject()), list = Object.entries(files).map(([path, data]) => (data === null ? [path, null] : [fine(path), blobOf(data, path)])); // what's in a wrong place can still go
   await transact(['files'], 'readwrite', s => { for (let [path, blob] of list) blob ? s('files').put(blob, keyOf(id, path)) : s('files').delete(keyOf(id, path)); });
   tell({ project: id, files: list.map(([path]) => path) });
 }
@@ -130,7 +135,7 @@ export let writeFile = (path, data, opts) => writeFiles({ [path]: data }, opts);
 
 // A path that isn't taken: village.yaml, village-2.yaml, ... taken: more that are
 export async function freePath(path, { taken = [], ...opts } = {}) {
-  let all = new Set([...(await listFiles(folderOf(path), opts)), ...taken]), [, base, end] = /^(.*?)(\.[^./]+)?$/.exec(path), out = path;
+  let all = new Set([...(await listFiles(folderOf(path), opts)), ...taken]), [, base, end] = /^(.*?)(\.sin\.json|\.[^./]+)?$/i.exec(path), out = path;
   for (let n = 2; all.has(out); n++) out = `${base}_${n}${end || ''}`;
   return out;
 }

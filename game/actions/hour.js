@@ -2,7 +2,8 @@
 let ORDER = ['V', 'XII', 'VIII', 'II'];
 let ALL = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 
-export default async s => {
+export default async event => {
+  let s = event.detail;
   let { hour } = s.params, done = (s.vars.hours ||= []);
   if (done.includes(hour)) return;
   s.sfx('plate');

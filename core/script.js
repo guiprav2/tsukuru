@@ -1,6 +1,15 @@
-// What a room's scripts get: the functions of what rectangles, characters and rooms do, `export default async s => {...}`.
+// What a room's scripts can do. Those are the functions of what rectangles, characters and rooms do, which get an event (helpers/room_events.js)
+// with this as its detail:
+//   export default async event => {
+//     let s = event.detail;
+//     if (s.has('key')) return;                                          // what usually happens: the door opens, or the portal takes them through
+//     event.preventDefault();                                            // not this time
+//     event.target.setState('Rattling');                                 // any state it has, or none
+//     await s.say(null, "It's locked.");
+//   }
 // Kits add more of their own (kits/<name>/index.js).
 //   s.params, s.from, s.button       as set in the room, the rectangle or character it belongs to, and what was pressed
+//   s.event, s.target                the event, and what it happened to
 //   s.play, s.flags, s.vars          the game's state, all of it saved
 //   await s.say(who, text, ...)      someone says it. More texts are more pages. who can be null
 //                                    Whatever shows text takes { font: 'Pirata One' } last, instead of the game's font
@@ -18,16 +27,16 @@
 //                                    they are: x, y, up (their ground's height, to put them under a bridge: 0), dir, height, lying, float (px up), filter (CSS), alpha, z (depth), solid
 //   await s.wait(ms), s.fade(dark, ms), s.toast(text, { font }), s.sfx(name), s.music(name), s.look(who or {x, y} or null)
 //   s.join(who), s.part(who)         someone follows the hero, or stops
-//   await s.run(path, params)        another script
+//   await s.run(path, params)        another script, for the same event and target. If it prevents the default, so does this one
 
-export function makeScript(room, { from = null, params = {}, button = null } = {}) {
+export function makeScript(room, { from = null, target = null, params = {}, button = null } = {}) {
   let { engine } = room, light = () => room.dark && room.fade(false);
   let person = who => (who === 'hero' ? room.hero : typeof who === 'string' ? room.scene.person(who) : who) || (() => { throw new Error(`there's nobody called "${who}" in ${room.scene.id}`); })();
   let talk = (lines, more) => engine.run('core/tsu_dialog.js', { lines, ...more });
   // Splits what follows the texts, like { font }, off them
   let split = texts => (typeof texts.at(-1) === 'object' && texts.at(-1) ? [texts.slice(0, -1), texts.at(-1)] : [texts, {}]);
   let s = {
-    engine, room, from, params, button,
+    engine, room, from, target, params, button, event: null,
     get play() { return engine.play; },
     get flags() { return engine.play.flags; },
     get vars() { return engine.play.vars; },
@@ -87,7 +96,7 @@ export function makeScript(room, { from = null, params = {}, button = null } = {
       room.followers = room.followers.filter(x => x !== p);
       if (p) room.scene.leave(p);
     },
-    run: (path, params) => room.script(path, { from, params, button }),
+    run: async (path, params = {}) => { if (!(await room.script(path, { type: s.event.type, from, target, params, button }))) s.event.preventDefault(); },
   };
   for (let kit of engine.kits) kit.script?.(s);
   return s;

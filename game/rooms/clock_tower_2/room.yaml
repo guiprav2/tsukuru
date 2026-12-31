@@ -110,7 +110,7 @@ layers:
         states: [{name: Up, image: 6, solid: 28}, {name: Pulled, image: 7, solid: 28}]
         state: 0
         name: Lever north
-        onaction: game/actions/lever.js
+        onprimary: game/actions/lever.js
         params: {which: north}
       - x: 62
         y: 475
@@ -120,7 +120,7 @@ layers:
         states: [{name: Up, image: 6, solid: 28}, {name: Pulled, image: 7, solid: 28}]
         state: 0
         name: Lever south
-        onaction: game/actions/lever.js
+        onprimary: game/actions/lever.js
         params: {which: south}
       - x: 410
         y: 298
@@ -130,7 +130,7 @@ layers:
         states: [{name: Up, image: 6, solid: 28}, {name: Pulled, image: 7, solid: 28}]
         state: 0
         name: Lever heart
-        onaction: game/actions/lever.js
+        onprimary: game/actions/lever.js
         params: {which: heart}
       - x: 738
         y: 158
@@ -140,7 +140,7 @@ layers:
         states: [{name: Closed, image: 8, solid: null}, {name: Open, image: null, solid: 0}]
         state: 0
         name: Gate
-        onaction: core/actions/talk.js
+        onprimary: core/actions/talk.js
         when: "!gate_2"
         params: {pages: [{who: null, text: ["Locked. Behind the bars, something counts to three and waits."]}]}
       - {x: 155, y: 135, w: 48, h: 116, color: indigo-500, states: [{name: Pillar, image: 11, solid: 28}], state: 0}
@@ -172,7 +172,7 @@ layers:
         w: 74
         h: 60
         color: sky-400
-        onaction: core/actions/talk.js
+        onprimary: core/actions/talk.js
         params:
           pages:
             - {who: null, text: ["A faded diagram. Under the clock face: “FIRST, the lever that beats at the heart.”"]}
@@ -182,7 +182,7 @@ layers:
         w: 74
         h: 60
         color: sky-400
-        onaction: core/actions/talk.js
+        onprimary: core/actions/talk.js
         params:
           pages: [{who: null, text: ["A faded diagram: “SECOND, the lever that sleeps beneath the green stairs.”"]}]
         name: Diagram 2
@@ -191,7 +191,7 @@ layers:
         w: 74
         h: 60
         color: sky-400
-        onaction: core/actions/talk.js
+        onprimary: core/actions/talk.js
         params:
           pages:
             - who: null

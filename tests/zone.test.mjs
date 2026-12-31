@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import * as z from '../helpers/zone.js';
 import { bonesOf, cleanModel, meshOf, posed, STRIDE } from '../helpers/model.js';
 
+z.PLANTS.push('tree');
 let small = () => z.newZone({ size: 64 }), T = z.TILE;
 
 test('a zone goes on over its edges', () => {
@@ -24,7 +25,8 @@ test('files come back the same', async () => {
   zone.camera = z.cleanCamera(zone.camera, 64);
   assert.deepEqual(await z.unpackZone(JSON.parse(JSON.stringify(await z.packZone(zone)))), zone);
   let file = await z.packZone(zone);
-  for (let bad of [{ size: 63 }, { version: 9 }, { heights: 'AAAA' }, { objects: [{ id: 1, model: '../x', x: 0, y: 0 }] }, { plants: [[99, 0, 0, 0, 1]] }]) await assert.rejects(z.unpackZone({ ...file, ...bad }));
+  for (let bad of [{ size: 63 }, { version: 9 }, { heights: 'AAAA' }, { objects: [{ id: 1, model: '../x', x: 0, y: 0 }] }, { plants: [[0, 0, 0, 0]] }]) await assert.rejects(z.unpackZone({ ...file, ...bad }));
+  assert.deepEqual((await z.unpackZone({ ...file, plants: [[0, 5, 6, 7, 1], [3, 5, 6, 7, 1]] })).plants, [[0, 5, 6, 7, 1]]); // one that there's no model for any more
 });
 
 test('roads join, and runways are readable from both ends', () => {
@@ -58,7 +60,7 @@ test('joints turn what is in them, and bones do the same', () => {
 
 test('guns turn to their target at their own speed, then fire', async () => {
   let { stepJoints, framesOf, placeOf, through } = await import('../helpers/turrets.js'), fs = await import('node:fs');
-  let bones = bonesOf(cleanModel(load(fs.readFileSync(new URL('../library/models/sentry.yaml', import.meta.url), 'utf8')))), target = [3000, -1500, 2200], gun = { act: 'fire', turn: 30 }, now;
+  let bones = bonesOf(cleanModel(load(fs.readFileSync(new URL('../library/models/twin_forts/sentry.yaml', import.meta.url), 'utf8')))), target = [3000, -1500, 2200], gun = { act: 'fire', turn: 30 }, now;
   now = stepJoints(gun, bones, now, { dt: 0.1, target });
   assert.ok(Math.abs(now.pose.Turn) <= 9.01 && !now.firing);
   for (let i = 0; i < 60; i++) now = stepJoints(gun, bones, now, { t: i / 10, dt: 0.1, target });

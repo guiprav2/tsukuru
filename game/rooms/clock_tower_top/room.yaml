@@ -49,7 +49,7 @@ layers:
         state: 0
         states: [{name: Sword, image: 2, solid: 56}, {name: Taken, image: 3, solid: 56}]
         name: Sword
-        onaction: game/actions/sword.js
+        onprimary: game/actions/sword.js
         when: "!sword"
       - x: 580
         y: 258
@@ -59,7 +59,7 @@ layers:
         state: 0
         states: [{name: Bell, image: 2, solid: 77}]
         name: Bell
-        onaction: core/actions/talk.js
+        onprimary: core/actions/talk.js
         params:
           pages:
             - {when: clock_fixed, who: null, text: [The bell still trembles a little.]}
@@ -75,7 +75,7 @@ layers:
         state: 0
         states: [{name: Up, image: null, solid: null}, {name: Pulled, image: 4, solid: null}]
         name: Lever
-        onaction: game/actions/great_lever.js
+        onprimary: game/actions/great_lever.js
   - id: 11
     name: Actions
     visible: false
@@ -93,7 +93,7 @@ layers:
         w: 240
         h: 170
         color: sky-400
-        onaction: core/actions/talk.js
+        onprimary: core/actions/talk.js
         params:
           pages:
             - who: null
@@ -113,7 +113,7 @@ sprites:
     dir: down
     when: clock_fixed
     stays: true
-    onaction: core/actions/talk.js
+    onprimary: core/actions/talk.js
     params:
       pages:
         - who: null

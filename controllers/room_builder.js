@@ -5,7 +5,7 @@ import { slide, solidMap, standAt } from '../helpers/collision.js';
 import { emit, startBridge, stopBridge } from '../helpers/bridge.js';
 import { DIRS, FEET, HEIGHT, SHEETS, frameOf as spriteFrame, keyOf, loadCharacter, showCharacter, stepOf } from '../helpers/characters.js';
 import { loadFigure } from '../helpers/figures.js';
-import { hearFiles } from '../helpers/projects.js';
+import { hearFiles, readFile } from '../helpers/projects.js';
 import { guard } from '../helpers/license.js';
 import { goTo, isFront, listenToShell, paneFile, paneFolder, sayOpen } from '../helpers/pane.js';
 import { deleteImage, getImage, putImage } from '../helpers/image_store.js';
@@ -14,6 +14,9 @@ import { cleanRoom, fileName, packRoom, unpackRoom } from '../helpers/room_file.
 import { HEADROOM, MAX, RADIUS, TILE, VERSION, WALLS, frameOf, isIso, isTile, mostTiles, sizeOf, wrongFrame } from '../helpers/room_format.js';
 import { newMaze, roomOf } from '../helpers/maze.js';
 import { mazeActions, mazeParts, mazeState } from '../helpers/maze_edit.js';
+import { actionActions, actionParts, actionState } from '../helpers/action_edit.js';
+import { keepSound, musicActions, musicParts, musicState } from '../helpers/music_edit.js';
+import { footstepActions, footstepParts, footstepState } from '../helpers/footstep_edit.js';
 import { portalActions, portalParts, portalState } from '../helpers/portal_edit.js';
 import { harness } from '../helpers/room_harness.js';
 import { beatsOf, gaitOf, headingOf, RISE, inLook, looksOfModel, namesOf } from '../helpers/model.js';
@@ -287,6 +290,10 @@ export default class RoomBuilder {
     layer: 0, // id of the one being drawn on
     ...mazeState,
     ...portalState,
+    ...structuredClone(footstepState),
+    ...structuredClone(musicState),
+    ...structuredClone(actionState),
+    acts: () => this._seeActions(),
     get spriteLocal() { return !!this.sprites.find(x => x.id === this.sprite)?.local; },
     set spriteLocal(on) {}, // the checkbox does it with setSprite
     erasing: false,
@@ -839,6 +846,7 @@ export default class RoomBuilder {
     if (leg && ((leg[1] -= ahead) < 0.01 || (!tiny && !walk.moving))) goal.legs.shift();
     this._putSprite(sprite, { x: Math.round(walk.x), y: Math.round(walk.y), up: walk.up });
     this._showSprite(sprite);
+    this._stepSounds(walk, now);
     if (sprite === this._sprite && this._followed) this._camera.track(this._followed);
     if (this._checkPortals(walk, [ux, uy], !tiny && ahead < far / 2)) return;
     walk.frame = requestAnimationFrame(this._step);
@@ -905,6 +913,8 @@ export default class RoomBuilder {
   async _list() {
     this.state.rooms = await listRooms();
     this._refreshPortals();
+    this._refreshFootsteps();
+    this._refreshActions();
     d.update();
   }
 
@@ -971,7 +981,7 @@ export default class RoomBuilder {
 
   async _pack({ id }) {
     let saved = await this._read(id);
-    return saved && packRoom({ ...saved, ...saved.room });
+    return saved && packRoom({ ...saved, ...saved.room, ...(saved.music && { sound: await readFile(saved.music.file) }) });
   }
 
   _saved = ''; // the open room as last saved
@@ -1001,7 +1011,7 @@ export default class RoomBuilder {
     let { room, layers, layer, images, sprites, selected } = this.state;
     return {
       name: room.name, layers: layers.map(x => ({ ...x })), layer, images: images.map(x => ({ from: undefined, side: undefined, at: undefined, ...x })),
-      portals: this.state.portals, sprites: sprites.map(x => ({ up: undefined, sheet: undefined, model: undefined, local: undefined, ...x })), // those too, so that undo takes them away again
+      portals: this.state.portals, footstep: this.state.footstep, music: this.state.music, sprites: sprites.map(x => ({ up: undefined, sheet: undefined, model: undefined, local: undefined, ...x })), // those too, so that undo takes them away again
       solid: this.state.solid, effects: this.state.effects,
       maze: this.state.maze, mazeStep: this._mazeStep || 0, subroom: this.state.subroom, mazeRoom: this.state.mazeRoom,
       selected, under: this._under, by: this._byHarness ? 'harness' : 'user',
@@ -1011,7 +1021,7 @@ export default class RoomBuilder {
   _record(group) {
     let same = (a, b) => a.length === b.length && a.every((x, i) => Object.keys(x).every(k => x[k] === b[i][k]));
     let was = this._now, now = this._copy();
-    if (now.name === was.name && now.mazeStep === was.mazeStep && same(now.layers, was.layers) && same(now.images, was.images) && same(now.sprites, was.sprites) && now.solid === was.solid && now.portals === was.portals && now.effects === was.effects) return;
+    if (now.name === was.name && now.mazeStep === was.mazeStep && same(now.layers, was.layers) && same(now.images, was.images) && same(now.sprites, was.sprites) && now.solid === was.solid && now.portals === was.portals && now.footstep === was.footstep && now.music === was.music && now.effects === was.effects) return;
     if (!group || group !== this._group) {
       this._undo.push(was);
       if (this._undo.length > STEPS) this._undo.shift();
@@ -1023,7 +1033,10 @@ export default class RoomBuilder {
   }
 
   _showSteps() {
+    this._refreshMusic();
     this._refreshPortals();
+    this._refreshFootsteps();
+    this._refreshActions();
     this.state.canUndo = this._undo.length > 0;
     this.state.canRedo = this._redo.length > 0;
     this._showFigures();
@@ -1056,6 +1069,8 @@ export default class RoomBuilder {
     this.state.solid = copy.solid;
     this.state.effects = copy.effects;
     this.state.portals = copy.portals;
+    this.state.footstep = copy.footstep;
+    this.state.music = copy.music;
     for (let x of this.state.sprites) this._showSprite(x);
     if (!copy.images.length) this.state.hideTiles = false;
     if (this.state.iso) this._showFloor();
@@ -1093,8 +1108,8 @@ export default class RoomBuilder {
     let { room, layers, layer, sprites, solid, effects } = this.state;
     let images = this.state.images.map(({ id, name, visible, key, from, side, at }) => ({ id, name, visible, key, from, side, at }));
     let { id, name } = room;
-    let inside = this.state.maze ? this._mazeSaved() : { layers, layer, images, sprites, effects, ...(this.state.portals && { portals: this.state.portals }) };
-    let json = JSON.stringify({ version: VERSION, ...inside, solid, look: this._look() });
+    let inside = this.state.maze ? this._mazeSaved() : { layers, layer, images, sprites, effects, ...(this.state.portals && { portals: this.state.portals }), ...(this.state.footstep && { footstep: this.state.footstep }) };
+    let json = JSON.stringify({ version: VERSION, ...inside, ...(this.state.music && { music: this.state.music }), solid, look: this._look() });
     if (json + name === this._saved && !blobs.length) return;
     this._saved = json + name;
     this._writes++;
@@ -1125,8 +1140,8 @@ export default class RoomBuilder {
     return { zoom, space, tilesHidden: hideTiles, camera: homeCamera };
   }
 
-  _open(room, { layers, layer, images = [], sprites = [], solid = [], effects = [], look = {}, maze, subroom, mazeRoom, portals }) {
-    if (this.state.walking) this.state.walking = false;
+  _open(room, { layers, layer, images = [], sprites = [], solid = [], effects = [], look = {}, maze, subroom, mazeRoom, portals, footstep, music }) {
+    if (this.state.walking) { this.state.walking = false; if (!this._passing) this._modeMusic(false); }
     for (let uri of this._uris.splice(0)) URL.revokeObjectURL(uri);
     this._ahead.clear();
     this._loaded.clear();
@@ -1139,7 +1154,7 @@ export default class RoomBuilder {
     } else images = images.map(x => this._withUri(x));
     this._mazeSynced = null;
     this._landed = [];
-    Object.assign(this.state, { portals: portals || null, maze: maze || null, subroom: subroom || '', mazeRoom: mazeRoom || 0 });
+    Object.assign(this.state, { portals: portals || null, footstep: footstep || '', music: music || null, maze: maze || null, subroom: subroom || '', mazeRoom: mazeRoom || 0 });
     layers = layers.map(x => ({ ...x, autotile: !!x.autotile })); // rooms from before it don't say
     sayOpen('room_builder', roomPath(room.id));
     Object.assign(this.state, { room, layers, layer, images, sprites, solid, effects, sprite: 0, placing: '', fitting: 0, lighting: null, hideTiles: !!look.tilesHidden, menu: '', error: '', zoom: look.zoom === 2 ? 2 : 1, space: isIso(room.view) && !!look.space, homeCamera: cleanCamera(look.camera, room) });
@@ -1162,6 +1177,7 @@ export default class RoomBuilder {
     this._redo = [];
     this._group = null;
     this._now = this._copy();
+    this._refreshMusic();
     this._showSteps();
     if (maze) this._refreshMaze();
   }
@@ -1222,6 +1238,8 @@ export default class RoomBuilder {
     this._under = new Map();
     this._nudges = null;
     this._refreshPortals();
+    this._refreshFootsteps();
+    this._refreshActions();
     if (this._now) Object.assign(this._now, { selected: rects, under: this._under }); // to select them again on undo
   }
 
@@ -1758,7 +1776,7 @@ export default class RoomBuilder {
   _onKeyDown = ev => {
     if (!isFront('room_builder')) return;
     if (this.state.maze && this._mazeKey(ev)) return;
-    if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && this.state.room && !ev.target.closest?.('input')) {
+    if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && this.state.room && !ev.target.closest?.('input, textarea')) {
       let key = ev.key.toLowerCase(), undo = key === 'z' && !ev.shiftKey;
       if (undo || key === 'z' || (key === 'y' && !ev.shiftKey)) {
         ev.preventDefault();
@@ -1768,12 +1786,12 @@ export default class RoomBuilder {
         return;
       }
     }
-    if (this.state.space && ['q', 'e'].includes(ev.key.toLowerCase()) && !ev.repeat && !ev.target.closest?.('input, select') && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
+    if (this.state.space && ['q', 'e'].includes(ev.key.toLowerCase()) && !ev.repeat && !ev.target.closest?.('input, select, textarea') && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
       this.actions.turnBy(ev.key.toLowerCase() === 'q' ? 1 : -1);
       d.update();
       return;
     }
-    if (this.state.tool === 'sprite' && this._sprite && !this._carry && !ev.target.closest?.('input') && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
+    if (this.state.tool === 'sprite' && this._sprite && !this._carry && !ev.target.closest?.('input, textarea') && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
       if (['PageUp', 'PageDown'].includes(ev.key) && this.state.iso) {
         ev.preventDefault();
         this.actions.changeFloor(ev.key === 'PageUp' ? 1 : -1);
@@ -1790,6 +1808,12 @@ export default class RoomBuilder {
         if (!this._walk) this._startWalk(this._sprite);
         return;
       }
+      // The primary button. Enter presses a button that has the focus, though
+      if ((ev.code === 'KeyK' || (ev.key === 'Enter' && !ev.target.closest?.('button'))) && !ev.target.closest?.('select') && !ev.repeat && this.actions.primary()) {
+        ev.preventDefault();
+        d.update();
+        return;
+      }
       if (ev.key === 'Delete' || ev.key === 'Backspace') {
         ev.preventDefault();
         this.actions.removeSprite();
@@ -1797,12 +1821,12 @@ export default class RoomBuilder {
         return;
       }
     }
-    if (ev.key === 'Enter' && !ev.repeat && !ev.target.closest?.('input, button, select') && !ev.ctrlKey && !ev.altKey && !ev.metaKey && this._nextState()) {
+    if (ev.key === 'Enter' && !ev.repeat && !ev.target.closest?.('input, button, select, textarea') && !ev.ctrlKey && !ev.altKey && !ev.metaKey && this._nextState()) {
       ev.preventDefault();
       d.update();
       return;
     }
-    if (this.state.selected.length && !ev.target.closest?.('input, select') && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
+    if (this.state.selected.length && !ev.target.closest?.('input, select, textarea') && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
       let step = ev.shiftKey ? this.state.room.tile : 1;
       let move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[ev.key];
       if (move || ev.key === 'Delete' || ev.key === 'Backspace') {
@@ -1892,6 +1916,7 @@ export default class RoomBuilder {
       });
       this._deafToModels ||= hearFiles(what => { if (what.files && touchModels(what.files)) this._spaceFrom = null, this._redrawFigures(), this._listModels(); }, { own: true }); // a 3D model changed, here or in another tab
       startBridge((this._bridge = harness(this)));
+      this._musicDeaf ||= this._hearMusicFiles();
       this._shell?.();
       this._shell = listenToShell('room_builder', { open: file => this._goTo(file), flush: async () => { this._stopWalk(); this._save(); await this._written; if (this._unsaved) throw new Error(this.state.error); } });
       this._spaceFrom = null; // models may have changed in their editor
@@ -1905,6 +1930,7 @@ export default class RoomBuilder {
       stopBridge(this._bridge);
       this._deaf?.();
       this._deaf = null;
+      this._musicDeaf?.(), (this._musicDeaf = null), this._listen(false);
       this._deafToModels?.(), (this._deafToModels = null);
       this._shell?.(), (this._shell = null);
       this._drag = this._carry = null;
@@ -1950,7 +1976,7 @@ export default class RoomBuilder {
       this.state.error = '';
       let id, notes, images = [];
       try {
-        let { name, cols, rows, tile, view, walls, headroom, footroom, radius, images: files, ...saved } = await unpackRoom(file, this.state.palette.flatMap(hue => hue.colors));
+        let { name, cols, rows, tile, view, walls, headroom, footroom, radius, images: files, sound, ...saved } = await unpackRoom(file, this.state.palette.flatMap(hue => hue.colors));
         notes = saved.notes;
         id = await newRoomId(name, paneFolder('rooms'));
         let kept = new Map(), keep = async files => { // several subrooms of a maze can have the same file
@@ -1967,6 +1993,7 @@ export default class RoomBuilder {
         };
         images = await keep(files);
         if (saved.maze) for (let t of saved.maze.types) t.images = await keep(t.images);
+        if (saved.music) saved.music = await keepSound(saved.music, sound, notes);
         if (this.state.room) throw new Error('another room was opened meanwhile');
         let names = (await listRooms()).map(x => x.name), free = name;
         for (let n = 2; names.includes(free); n++) free = `${name} (${n})`;
@@ -1996,6 +2023,7 @@ export default class RoomBuilder {
       this._showCursor(null);
       this._select([]);
       sayOpen('room_builder', '');
+      if (!this._passing) this._listen(false); // through a portal, the next room's takes over
       Object.assign(this.state, { room: null, images: [], sprites: [], sprite: 0, menu: '', error: '', maze: null, walking: false });
     },
 
@@ -2506,6 +2534,9 @@ export default class RoomBuilder {
 
     ...mazeActions(this),
     ...portalActions(this),
+    ...footstepActions(this),
+    ...musicActions(this),
+    ...actionActions(this),
 
     mountSpace: async el => {
       this._space?.close();
@@ -2620,3 +2651,6 @@ export default class RoomBuilder {
 
 Object.defineProperties(RoomBuilder.prototype, Object.getOwnPropertyDescriptors(mazeParts));
 Object.defineProperties(RoomBuilder.prototype, Object.getOwnPropertyDescriptors(portalParts));
+Object.defineProperties(RoomBuilder.prototype, Object.getOwnPropertyDescriptors(footstepParts));
+Object.defineProperties(RoomBuilder.prototype, Object.getOwnPropertyDescriptors(musicParts));
+Object.defineProperties(RoomBuilder.prototype, Object.getOwnPropertyDescriptors(actionParts));

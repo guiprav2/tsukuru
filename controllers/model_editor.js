@@ -3,7 +3,9 @@
 import { slug } from '../helpers/tips.js';
 import { startBridge, stopBridge } from '../helpers/bridge.js';
 import { DIRS, loadCharacter } from '../helpers/characters.js';
-import { RISE, animationOf, cleanModel, frameOf, inAnimation, inState, isPainting, jointsOf, posed, statesOf, sliderOf, bare, insideOf, looksOf } from '../helpers/model.js';
+import { Beats, cleanStep } from '../helpers/footsteps.js';
+import { footstepNames, hearFootstep } from '../helpers/footstep_edit.js';
+import { RISE, animationOf, cleanModel, frameOf, inAnimation, inState, isPainting, jointsOf, posed, statesOf, stepsOf, sliderOf, bare, insideOf, looksOf } from '../helpers/model.js';
 import * as edit from '../helpers/model_edit.js';
 import { modelHarness } from '../helpers/model_harness.js';
 import { SWATCH, deleteModel, deleteSwatch, listModels, loadModel, newModelId, loadPictures, loadSwatches, savePainting, saveModel, savePictures, saveSwatch, hasInside, loadInside, modelIdOf, modelPath, touchModels } from '../helpers/models.js';
@@ -39,7 +41,9 @@ export default class ModelEditor {
     mode: 'move', // or 'size'
     shown: '', // the state that the model shows in, if it has any
     playing: '', // the name of the animation that plays, if one does
-    animations: [], // for the page: { index, name, fps, frames: [{ at, state, gone: whether the model has no such state }] }
+    footsteps: [], // the names that there are sounds for
+    ownSteps: false, // whether the model's own footsteps come before the ground's, for the page
+    animations: [], // for the page: { index, name, fps, frames: [{ at, state, footstep, gone: whether the model has no such state }] }
     pose: {}, // how its joints are now, only while looking at it: { [name]: degrees or px }
     joints: [], // for the sliders of that: { name, least, most, value, unit }
     guide: true, // whether the box that it should fit in shows
@@ -158,8 +162,9 @@ export default class ModelEditor {
     if (!states.includes(state.shown)) state.shown = states[0] || '';
     if (!animationOf(model, state.playing)) state.playing = '';
     // As with the fields below, whatever stays the same keeps its object
-    state.animations = (model.animations || []).map(({ name, fps, states: list }, index) => {
-      let was = state.animations[index], frames = list.map((s, at) => ({ at, state: s, gone: !states.includes(s) }));
+    state.ownSteps = !!model.ownSteps;
+    state.animations = (model.animations || []).map(({ name, fps, states: list, footsteps = [] }, index) => {
+      let was = state.animations[index], frames = list.map((s, at) => ({ at, state: s, footstep: footsteps[at] || '', gone: !states.includes(s) }));
       return Object.assign(was || {}, { index, name, fps, frames: was && JSON.stringify(was.frames) === JSON.stringify(frames) ? was.frames : frames });
     });
     state.canUndo = this._undo.length;
@@ -270,6 +275,7 @@ export default class ModelEditor {
     // What blinks or flickers does here too, without touching the handles over it
     // An animation that someone plays starts with its first state, and plays even with less motion
     let { playing } = this.state, t = playing ? Math.floor(((now - (this._playedAt ??= now)) / 1000) * BEAT) / BEAT : matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : Math.floor((now / 1000) * BEAT) / BEAT, phase = this._space.view && this._space.phase(t), moved = phase !== this._phase;
+    if (playing) { let step = this._beats?.at(stepsOf(model, animationOf(model, playing)), (now - this._playedAt) / 1000); if (step) hearFootstep([step]).catch(console.error); }
     this._phase = phase;
     if (!this._dirty) return void (moved && this._space.view && this._space.draw({ ...this._look(this._yaw), t }));
     this._dirty = false;
@@ -511,6 +517,8 @@ export default class ModelEditor {
       if (!(await guard()) || this._here !== here) return; // or it was left meanwhile
       window.addEventListener('keydown', this._keys);
       this._deaf ||= hearFiles(what => what.files && this._elsewhere(what.files).catch(console.error));
+      // Swatches and paintings that the bridge or another editor in this tab wrote
+      this._deafToPaint ||= hearFiles(({ files = [] }) => { if (files.some(p => touchModels([p]) && !modelIdOf(p))) this._readSwatches().then(() => { this._dirty = this._drawn = true; d.update(); }).catch(console.error); }, { own: true });
       startBridge((this._bridge = modelHarness(this)));
       this._shell?.();
       this._begun = null;
@@ -653,7 +661,7 @@ export default class ModelEditor {
     toggleAlone: () => this._set(({ alone, ...p }) => (alone ? p : { ...p, alone: 1 })),
     showState: state => { Object.assign(this.state, { shown: state, playing: '' }); this._refresh(); },
     // Animations: lists of states, one after the other (helpers/model.js). index: which one. Plays one, or stops it if it's playing
-    play: name => { this.state.playing = name && this.state.playing !== name && animationOf(this.state.model, name) ? name : ''; this._playedAt = undefined; this._refresh(); },
+    play: name => { this.state.playing = name && this.state.playing !== name && animationOf(this.state.model, name) ? name : ''; this._playedAt = undefined, this._beats = new Beats(); this._refresh(); },
     addAnimation: (states = [this.state.shown], more) => {
       let list = this.state.model.animations || [], name = 'Animation';
       for (let i = 2; list.some(a => a.name === name); i++) name = `Animation ${i}`;
@@ -663,15 +671,20 @@ export default class ModelEditor {
       let list = this.state.model.animations, was = list[index].name, plays = this.state.playing === was;
       if (this._animate(list.with(index, { ...list[index], ...change })) && plays) this.state.playing = this.state.model.animations[index].name, this._refresh();
     },
+    // Whether its footsteps count before the ground's (`ownSteps` in helpers/model.js)
+    setOwnSteps: on => { let { ownSteps, animations, parts, ...rest } = this.state.model; this._change({ ...rest, ...(on && { ownSteps: 1 }), ...(animations && { animations }), parts }); },
     removeAnimation: index => { this._animate(this.state.model.animations.toSpliced(index, 1)); },
     addFrame: (index, state) => { if (state) this.actions.setAnimation(index, { states: [...this.state.model.animations[index].states, state] }); },
     // All states that no animation has yet, in their order
     addUnused: index => { let list = this.state.model.animations, used = new Set(list.flatMap(a => a.states)); this.actions.setAnimation(index, { states: [...list[index].states, ...this.state.states().filter(s => !used.has(s))] }); },
     moveFrame: (index, at, by) => {
-      let { states } = this.state.model.animations[index], to = at + by;
-      if (to >= 0 && to < states.length) this.actions.setAnimation(index, { states: states.toSpliced(at, 1).toSpliced(to, 0, states[at]) });
+      let { states, footsteps = [] } = this.state.model.animations[index], to = at + by, move = list => list.toSpliced(at, 1).toSpliced(to, 0, list[at]);
+      if (to >= 0 && to < states.length) this.actions.setAnimation(index, { states: move(states), footsteps: move(states.map((_, i) => footsteps[i] || '')) });
     },
-    removeFrame: (index, at) => { this.actions.setAnimation(index, { states: this.state.model.animations[index].states.toSpliced(at, 1) }); },
+    removeFrame: (index, at) => { let { states, footsteps = [] } = this.state.model.animations[index]; this.actions.setAnimation(index, { states: states.toSpliced(at, 1), footsteps: footsteps.toSpliced(at, 1) }); },
+    // What steps in a frame, or '' for no sound (helpers/footsteps.js)
+    setFootstep: (index, at, name) => { let { states, footsteps = [] } = this.state.model.animations[index]; this.actions.setAnimation(index, { footsteps: states.map((_, i) => (i === at ? cleanStep(name) : footsteps[i] || '')) }); },
+    listFootsteps: async () => { let { names } = await footstepNames(); if (names.join() !== this.state.footsteps.join()) this.state.footsteps = names; },
     setAxis: axis => this._set(p => ({ ...p, axis })),
     toggleClosed: () => this._set(({ closed, ...p }) => (closed ? p : { ...p, closed: true })),
     turnPart: axis => this._set(p => ({ ...p, rotate: (p.rotate || [0, 0, 0]).map((n, i) => (AXES[i] === axis ? (n + 90) % 360 : n)) })),

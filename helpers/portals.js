@@ -2,11 +2,13 @@
 // and a room of a maze by side, as `portals: { 2: portal }` (helpers/maze.js). A portal is:
 //   { to: the room's id, x, y: where one comes out on its floor, up: how high, where there's a bridge, dir: where one looks then, height: how tall one is there, if not as before }
 //   { to, room: a room of the maze, toward: the side that one looks to }, if `to` is a maze. Those are walked in first person, so whoever goes in waits where they were
+// Those of edges can have `ontouch`, a script's path, and `params` for it (helpers/room_events.js), which can keep the hero from going through. Rectangles have their own.
 // Characters with `local: true` only walk in their own room, and portals do nothing to them.
 import { CLIMB, footOf, standAt } from './collision.js';
 import { DIRS } from './characters.js';
 import { listFiles, readYaml, writeFiles, yamlBlob } from './projects.js';
 import { MAX } from './room_format.js';
+import { isPath, plain } from './room_extras.js';
 import { roomIdOf } from './room_store.js';
 
 export let EDGES = ['y-', 'x+', 'y+', 'x-'];
@@ -20,9 +22,10 @@ export function cleanPortal(x) {
   if (!whole(x.x, 0, MAX) || !whole(x.y, 0, MAX)) return;
   return { to: x.to, x: x.x, y: x.y, ...(whole(x.up, 0, MAX) && { up: x.up }), dir: DIRS.includes(x.dir) ? x.dir : 'down', ...(whole(x.height, 24, 160) && { height: x.height }) };
 }
+let scriptOf = x => (isPath(x.ontouch) ? { ontouch: x.ontouch, ...(plain(x.params) && { params: x.params }) } : {});
 // Those of a room's edges, or with a number of sides, of a maze's room. undefined if there are none
 export function cleanPortals(x, sides) {
-  let keys = sides ? Array.from({ length: sides }, (_, i) => String(i)) : EDGES, out = Object.fromEntries(keys.map(k => [k, cleanPortal(x?.[k])]).filter(([, p]) => p));
+  let keys = sides ? Array.from({ length: sides }, (_, i) => String(i)) : EDGES, out = Object.fromEntries(keys.map(k => [k, cleanPortal(x?.[k])]).filter(([, p]) => p).map(([k, p]) => [k, sides ? p : { ...p, ...scriptOf(x[k]) }]));
   return Object.keys(out).length ? out : undefined;
 }
 

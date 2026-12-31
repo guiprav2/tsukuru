@@ -1,0 +1,282 @@
+name: Temple gate
+size: [460, 480, 384]
+outline: 0
+soft: 0.5
+solid: 205
+parts:
+  - name: Worn step
+    type: box
+    size: [250, 110, 16]
+    faces:
+      "z+": sheets/temple_gate
+      y-: sheets/temple_gate
+      "y+": sheets/temple_gate
+      x-: sheets/temple_gate
+      "x+": sheets/temple_gate
+    "on":
+      "z+": [0.434, 0.385, 0.227, 0.133]
+      y-: [0.531, 0.891, 0.229, 0.021]
+      "y+": [0.531, 0.891, 0.229, 0.021]
+      x-: [0.783, 0.891, 0.102, 0.021]
+      "x+": [0.783, 0.891, 0.102, 0.021]
+    at: [0, 185, 0]
+    swatch: stone
+    repeat: [{row: [3, [0, -40, 16]]}]
+  - name: Worn step
+    type: box
+    size: [250, 110, 16]
+    faces: {"z+": sheets/temple_gate, y-: sheets/temple_gate, "y+": sheets/temple_gate}
+    "on": {"z+": [0.434, 0.385, 0.227, 0.133], y-: [0.531, 0.891, 0.229, 0.021], "y+": [0.531, 0.891, 0.229, 0.021]}
+    at: [0, 30, 20]
+    swatch: stone
+    bright: 0.55
+  - name: Worn step
+    type: box
+    size: [250, 110, 16]
+    faces: {"z+": sheets/temple_gate, y-: sheets/temple_gate, "y+": sheets/temple_gate}
+    "on": {"z+": [0.434, 0.385, 0.227, 0.133], y-: [0.531, 0.891, 0.229, 0.021], "y+": [0.531, 0.891, 0.229, 0.021]}
+    at: [0, -20, 8]
+    swatch: stone
+    bright: 0.35
+  - name: Worn step
+    type: box
+    size: [250, 110, 16]
+    faces: {"z+": sheets/temple_gate, y-: sheets/temple_gate, "y+": sheets/temple_gate}
+    "on": {"z+": [0.434, 0.385, 0.227, 0.133], y-: [0.531, 0.891, 0.229, 0.021], "y+": [0.531, 0.891, 0.229, 0.021]}
+    at: [0, -70, -4]
+    swatch: stone
+    bright: 0.18
+  - name: Old temple wall
+    type: box
+    size: [88, 270, 262]
+    faces: {"x+": sheets/temple_gate}
+    "on": {"x+": [0.434, 0.034, 0.243, 0.317]}
+    at: [162, -10, 0]
+    swatch: stone
+    repeat: [{mirror: x}]
+  - name: Old temple wall
+    type: box
+    size: [4, 270, 262]
+    faces: {x-: sheets/temple_gate}
+    "on": {x-: [0.434, 0.034, 0.243, 0.317]}
+    at: [116, -10, 0]
+    swatch: stone
+    bright: 0.4
+    repeat: [{mirror: x}]
+  - name: Old temple wall
+    type: box
+    size: [270, 6, 262]
+    faces: {y-: sheets/temple_gate, "y+": sheets/temple_gate}
+    "on": {y-: [0.434, 0.034, 0.243, 0.317], "y+": [0.434, 0.034, 0.243, 0.317]}
+    at: [0, -104, 0]
+    swatch: stone
+    bright: 0.05
+  - name: Old temple wall
+    type: box
+    size: [270, 16, 262]
+    faces: {y-: sheets/temple_gate, "y+": sheets/temple_gate, x-: sheets/temple_gate, "x+": sheets/temple_gate}
+    "on":
+      y-: [0.434, 0.034, 0.243, 0.317]
+      "y+": [0.434, 0.034, 0.243, 0.317]
+      x-: [0.703, 0.034, 0.017, 0.317]
+      "x+": [0.703, 0.034, 0.017, 0.317]
+    at: [-70, -150, 0]
+    swatch: stone
+  - name: Old temple wall
+    type: box
+    size: [270, 16, 262]
+    faces: {y-: sheets/temple_gate, "y+": sheets/temple_gate, "x+": sheets/temple_gate, x-: sheets/temple_gate}
+    "on":
+      y-: [0.434, 0.034, 0.243, 0.317]
+      "y+": [0.434, 0.034, 0.243, 0.317]
+      "x+": [0.703, 0.034, 0.017, 0.317]
+      x-: [0.703, 0.034, 0.017, 0.317]
+    at: [70, -151, 0]
+    swatch: stone
+  - name: Mossy roof slab
+    type: box
+    size: [424, 286, 22]
+    faces:
+      z-: sheets/temple_gate
+      "z+": sheets/temple_gate
+      y-: sheets/temple_gate
+      x-: sheets/temple_gate
+      "x+": sheets/temple_gate
+    "on":
+      z-: [0.026, 0.034, 0.382, 0.345]
+      "z+": [0.026, 0.034, 0.382, 0.345]
+      y-: [0.121, 0.891, 0.385, 0.029]
+      x-: [0.026, 0.723, 0.258, 0.028]
+      "x+": [0.026, 0.723, 0.258, 0.028]
+    at: [0, -22, 262]
+    swatch: stone
+  - name: Carved pier
+    type: box
+    size: [92, 60, 260]
+    faces: {"y+": sheets/temple_gate, x-: sheets/temple_gate, "x+": sheets/temple_gate}
+    "on": {"y+": [0.745, 0.035, 0.084, 0.314], x-: [0.854, 0.034, 0.055, 0.315], "x+": [0.854, 0.034, 0.055, 0.315]}
+    at: [160, 150, 0]
+    swatch: stone
+    repeat: [{mirror: x}]
+  - name: Moulding
+    type: box
+    size: [110, 78, 24]
+    faces:
+      "z+": sheets/temple_gate
+      y-: sheets/temple_gate
+      "y+": sheets/temple_gate
+      "x+": sheets/temple_gate
+      x-: sheets/temple_gate
+    "on":
+      "z+": [0.854, 0.549, 0.1, 0.093]
+      y-: [0.827, 0.678, 0.1, 0.03]
+      "y+": [0.827, 0.678, 0.1, 0.03]
+      "x+": [0.026, 0.891, 0.07, 0.03]
+      x-: [0.026, 0.891, 0.07, 0.03]
+    at: [160, 150, 0]
+    swatch: stone
+    repeat: [{mirror: x}]
+  - name: Moulding
+    type: box
+    size: [110, 78, 24]
+    faces:
+      z-: sheets/temple_gate
+      "z+": sheets/temple_gate
+      "y+": sheets/temple_gate
+      y-: sheets/temple_gate
+      "x+": sheets/temple_gate
+      x-: sheets/temple_gate
+    "on":
+      z-: [0.854, 0.549, 0.1, 0.093]
+      "z+": [0.854, 0.549, 0.1, 0.093]
+      "y+": [0.827, 0.678, 0.1, 0.03]
+      y-: [0.827, 0.678, 0.1, 0.03]
+      "x+": [0.026, 0.891, 0.07, 0.03]
+      x-: [0.026, 0.891, 0.07, 0.03]
+    at: [160, 150, 260]
+    swatch: stone
+    repeat: [{mirror: x}]
+  - name: Lintel with a carved frieze
+    type: box
+    size: [232, 66, 70]
+    faces: {y-: sheets/temple_gate, "y+": sheets/temple_gate, z-: sheets/temple_gate, "z+": sheets/temple_gate}
+    "on":
+      y-: [0.406, 0.552, 0.21, 0.083]
+      "y+": [0.406, 0.552, 0.21, 0.083]
+      z-: [0.406, 0.669, 0.21, 0.082]
+      "z+": [0.406, 0.669, 0.21, 0.082]
+    at: [0, 150, 214]
+    swatch: stone
+  - name: Stepped gable with a carved sun and leaves
+    type: cut
+    outline:
+      - [-196, -30]
+      - [-138, -30]
+      - [-138, -58]
+      - [-84, -58]
+      - [-84, -84]
+      - [-40, -100]
+      - [40, -100]
+      - [84, -84]
+      - [84, -58]
+      - [138, -58]
+      - [138, -30]
+      - [196, -30]
+      - [196, 0]
+      - [-196, 0]
+    thick: 60
+    faces: {start: sheets/temple_gate, end: sheets/temple_gate, edge: sheets/temple_gate}
+    "on": {start: [0.026, 0.569, 0.355, 0.122], end: [0.026, 0.413, 0.354, 0.122], edge: [0.026, 0.785, 0.866, 0.072]}
+    at: [0, 182, 284]
+    rotate: [-90, 0, 0]
+    swatch: stone
+  - name: Carved round column
+    type: turned
+    outline: [[27, 0], [27, 12], [21, 20], [18, 100], [20, 176], [27, 186], [29, 198]]
+    sides: 20
+    faces: {around: sheets/temple_gate}
+    "on": {around: [0.745, 0.382, 0.082, 0.247]}
+    at: [96, 196, 16]
+    swatch: stone
+    repeat: [{mirror: x}]
+  - name: Stone pedestal
+    type: turned
+    outline: [[20, 0], [20, 8], [12, 16], [11, 44], [19, 56], [19, 62]]
+    sides: 14
+    faces: {around: sheets/temple_gate}
+    "on": {around: [0.642, 0.552, 0.056, 0.083]}
+    at: [196, 214, 0]
+    swatch: stone
+    repeat: [{mirror: x}]
+  - name: Glowing teal crystal
+    type: turned
+    outline: [[3, 0], [10, 12], [8, 34], [0, 50]]
+    sides: 6
+    faces: {around: sheets/temple_gate}
+    "on": {around: [0.934, 0.034, 0.03, 0.064]}
+    at: [196, 214, 60]
+    swatch: green glow
+    bright: 1.5
+    repeat: [{mirror: x}]
+  - name: Crystal light
+    type: glow
+    radius: 64
+    color: "#7ff0dc"
+    strength: 0.55
+    flicker: 0.15
+    at: [196, 214, 86]
+    repeat: [{mirror: x}]
+  - name: Light from below
+    type: glow
+    radius: 120
+    color: "#5fd8d0"
+    height: 90
+    strength: 0.5
+    flicker: 0.2
+    at: [0, -20, 50]
+  - name: Fallen block
+    type: box
+    size: [46, 36, 28]
+    bevel: 3
+    faces: {y-: sheets/temple_gate, "x+": sheets/temple_gate}
+    "on": {y-: [0.641, 0.67, 0.042, 0.032], "x+": [0.935, 0.134, 0.033, 0.035]}
+    at: [-196, 160, 0]
+    swatch: stone
+    repeat: [{scatter: 3, size: [70, 60, 0], scale: [0.6, 1], turn: 360, tilt: 14, apart: 34, seed: 4}]
+  - name: Hanging ivy and moss
+    type: card
+    faces: {cutout: sheets/temple_gate}
+    "on": {cutout: [0.854, 0.383, 0.113, 0.132]}
+    size: [96, 84]
+    count: 1
+    sway: 2
+    hang: 1
+    at: [0, 187, 292]
+    swatch: leaves
+    repeat: [{scatter: 7, size: [380, 6, 20], scale: [0.6, 1.1], turn: 16, tilt: 4, apart: 50, seed: 6}]
+  - name: Moss and tiny ferns on stone
+    type: card
+    faces: {cutout: sheets/temple_gate}
+    "on": {cutout: [0.725, 0.661, 0.075, 0.053]}
+    size: [64, 34]
+    count: 2
+    sway: 1
+    at: [0, 150, 284]
+    swatch: leaves
+    repeat: [{scatter: 9, size: [380, 70, 0], scale: [0.6, 1.1], turn: 360, tilt: 5, apart: 34, seed: 3}]
+  - name: Bushes on the roof
+    type: model
+    at: [0, -20, 284]
+    model: forest_maze/my_bush
+    repeat: [{scatter: 6, size: [340, 220, 0], scale: [0.6, 1.2], turn: 360, apart: 80, seed: 2}]
+  - name: Young trees on the roof
+    type: model
+    at: [0, -30, 284]
+    model: forest_maze/forest_greens
+    state: Young tree
+    repeat: [{scatter: 3, size: [320, 140, 0], scale: [0.8, 1.1], turn: 360, tilt: 6, apart: 110, seed: 5}]
+  - name: Ferns at its foot
+    type: model
+    at: [176, 206, 0]
+    model: forest_maze/fern_clump
+    repeat: [{scatter: 3, size: [56, 60, 0], scale: [0.7, 1.1], turn: 360, apart: 30, seed: 3}, {mirror: x}]

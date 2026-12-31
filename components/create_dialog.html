@@ -49,11 +49,12 @@
               value="file"
             >
               <option value="file" selected="">File</option>
+              <option value="song">Sin song</option>
               <option value="folder">Folder</option></select
             ><span
               class="flex-1 min-w-0 truncate text-right text-neutral-400"
-              wf-if="state.editor.making.folder"
-              >in {{state.editor.making.folder}}/</span
+              wf-if="state.editor.making.where()"
+              >in {{state.editor.making.where()}}/</span
             >
           </div>
           <label class="flex flex-col gap-2"

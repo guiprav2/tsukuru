@@ -1,4 +1,5 @@
-export default async s => {
+export default async event => {
+  let s = event.detail;
   if (!s.flags.siona_joined) {
     await s.say('siona', 'You would leave without me? Rude. Come and talk first.');
     return s.walk('hero', ['left', 40]);

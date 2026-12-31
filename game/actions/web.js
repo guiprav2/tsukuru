@@ -1,4 +1,6 @@
-export default async s => {
+export default async event => {
+  event.preventDefault(); // it changes states by itself
+  let s = event.detail;
   let flint = s.has('firestarter'), oil = s.has('lamp_oil');
   if (!flint) {
     await s.say(null, 'The threads are as thick as fingers, and the clock hand only sticks to them.');

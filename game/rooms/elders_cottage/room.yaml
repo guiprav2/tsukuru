@@ -71,7 +71,7 @@ layers:
         state: 0
         states: [{name: Table, image: 2, solid: 72}]
         name: Table
-        onaction: core/actions/talk.js
+        onprimary: core/actions/talk.js
         params: {pages: [{who: null, text: ["Tea for two, and a chess game that somebody is losing on purpose."]}]}
       - {x: 42, y: 250, w: 78, h: 142, color: sky-500, state: 0, states: [{name: Bed, image: 2, solid: 118}]}
       - {x: 158, y: 325, w: 70, h: 67, color: teal-600, state: 0, states: [{name: Firewood, image: 2, solid: 36}]}
@@ -83,7 +83,7 @@ layers:
         state: 0
         states: [{name: Amulet, image: 2, solid: 32}, {name: Taken, image: 3, solid: 32}]
         name: Amulet
-        onaction: game/actions/amulet.js
+        onprimary: game/actions/amulet.js
   - id: 12
     name: Actions
     visible: false
@@ -101,7 +101,7 @@ layers:
         w: 100
         h: 110
         color: sky-400
-        onaction: core/actions/talk.js
+        onprimary: core/actions/talk.js
         params:
           pages:
             - who: null
@@ -125,7 +125,7 @@ solid:
   - white
 sprites:
   - {id: 1, sheet: hero, x: 316, y: 440, dir: up, height: 88, above: 1, name: hero}
-  - {id: 2, above: 1, name: elder, sheet: elder, height: 88, x: 430, y: 350, dir: left, onaction: game/actions/elder.js}
+  - {id: 2, above: 1, name: elder, sheet: elder, height: 88, x: 430, y: 350, dir: left, onprimary: game/actions/elder.js}
 effects:
   - {kind: glow, x: 111, y: 85, w: 150, h: 130, color: "#ff9a3c", strength: 0.3}
   - {kind: glow, x: 387, y: 76, w: 54, h: 54, color: "#ffc46a", strength: 0.38}

@@ -62,5 +62,12 @@ test('every model and zone that comes with Tsukuru is there', async () => {
   let { cleanModel } = await import('../helpers/model.js'), list = load(fs.readFileSync('library/models.yaml', 'utf8'));
   assert.deepEqual(list.filter(id => !fs.existsSync(`library/models/${id}.yaml`)), []);
   for (let id of Object.keys(load(fs.readFileSync('library/zones.yaml', 'utf8')))) assert.ok(fs.existsSync(`library/zones/${id}.yaml`));
-  assert.ok(cleanModel(load(fs.readFileSync('library/models/pump.yaml', 'utf8'))).parts.length);
+  assert.ok(cleanModel(load(fs.readFileSync('library/models/reactor_tower/pump.yaml', 'utf8'))).parts.length);
+});
+test('models of the library are found by the names they had before they were in folders, and zones and mazes take ids with folders', async () => {
+  let { nowAt } = await import('../helpers/models.js'), { modelsIn } = await import('../helpers/model.js'), list = load(fs.readFileSync('library/models.yaml', 'utf8'));
+  assert.deepEqual(['pump', 'mig-31', 'forest_maze/arch_wall', 'nothing_like_it'].map(id => nowAt(id, list)), ['reactor_tower/pump', 'twin_forts/mig_31', 'forest_maze/arch_wall', 'nothing_like_it']);
+  assert.equal(new Set(list.map(id => id.split('/').at(-1))).size, list.length); // or an old name could mean two
+  for (let id of list) for (let x of modelsIn(load(fs.readFileSync(`library/models/${id}.yaml`, 'utf8')))) assert.ok(list.includes(x), `${id} has ${x} in it`);
+  let { JET } = await import('../helpers/zone.js'); assert.ok(list.includes(JET));
 });

@@ -321,6 +321,8 @@ export class Space {
   }
 
   _free(list) { let { gl } = this; for (let m of list) gl.deleteVertexArray(m.array), gl.deleteBuffer(m.buffer); }
+  // Lets go of pictures that won't be shown again: images or canvases
+  forget(pictures) { for (let x of pictures) for (let had of [this.paintings, this.textures]) if (had.has(x)) this.gl.deleteTexture(had.get(x)), had.delete(x); }
 
   // Makes what characters show, ahead, so that nothing stops for it when they start to walk.
   _ready(models, swatches) {
@@ -363,6 +365,8 @@ export class Space {
     let coats = meshes.flatMap((m, i) => coatsOf(m, swatches.names).map(c => ({ ...c, blink: split[i].blink })));
     let pieces = coats.map(({ mesh, ...c }) => { let from = corners; corners += mesh.length / STRIDE; return { ...c, from, count: mesh.length / STRIDE }; }), mesh = new Float32Array(corners * STRIDE);
     coats.forEach((c, i) => mesh.set(c.mesh, pieces[i].from * STRIDE));
+    let reach = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]]; // from where to where it goes, which can be more than its size
+    for (let i = 0; i < mesh.length; i += STRIDE) for (let k = 0; k < 3; k++) reach[0][k] = Math.min(reach[0][k], mesh[i + k]), reach[1][k] = Math.max(reach[1][k], mesh[i + k]);
     let array = gl.createVertexArray(), buffer = gl.createBuffer();
     gl.bindVertexArray(array);
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -376,7 +380,7 @@ export class Space {
       let [a, b] = [0, 1].map(j => [...spots.subarray((i * 2 + j) * STRIDE, (i * 2 + j) * STRIDE + 3)]), by = Math.hypot(b[0] - a[0], b[1] - a[1]);
       return { at: a, radius: radius * by, height: height * by, light: [...[1, 3, 5].map(n => (parseInt(color.slice(n, n + 2), 16) / 255) * strength), strength * 0.5], flicker, lying, blink, seed: rect.x * 0.37 + rect.y * 0.71 }; // all of a lamp's together
     });
-    return { glows, outline: model.outline ?? 1.1, light: model.light ?? 1, soft: model.soft || 0, array, buffer, pieces };
+    return { glows, outline: model.outline ?? 1.1, light: model.light ?? 1, soft: model.soft || 0, reach: corners ? reach : null, array, buffer, pieces };
   }
 
   _models(lens, t) {
@@ -403,7 +407,7 @@ export class Space {
     gl.cullFace(gl.BACK);
     // After what they fall on, which can be other models, and without getting in the way of what's drawn later
     gl.depthMask(false);
-    this._quads(shadows, lens);
+    if (lens.up > 0) this._quads(shadows, lens); // from below, they'd be over everything
     gl.depthMask(true);
   }
 
@@ -539,8 +543,9 @@ export class Space {
   // yaw: in quarter turns. cut: from how high up everything is off, or undefined. painted: whether paintings show, with
   // tint from 0 to 1 of the colors over them. figures: { x, y, up, height, sheet: an image, column, row, chosen }, or
   // for 3D models { x, y, up, height, model: one of load's actors, walks, beat: its frame, angle: as from headingOf, chosen }.
+  // frame: { x, y, w, h }, the part of the picture's plane to draw, if not as much as the camera needs.
   // whole: walls with a cutaway show from behind too. t: seconds, for what flickers and blinks, or none for it to be still. now: ms, for fading, or Infinity to be done with it. Says whether it's still fading.
-  draw({ camera, yaw = 0, cut, painted, tint = 0, lines = false, figures = [], whole, now, t }) {
+  draw({ camera, yaw = 0, cut, painted, tint = 0, lines = false, figures = [], whole, now, t, frame }) {
     let { gl } = this, lens = lensOf(this.view, camera || { yaw: yaw * 90 }), passed = Math.min(1, (now - (this.last ?? now)) / FADE), busy = false;
     if (now === Infinity) passed = 1;
     else this.last = now;
@@ -557,7 +562,7 @@ export class Space {
       if (m.alpha !== to) busy = true;
     }
     if (!busy) this.last = undefined;
-    if (!camera) lens.window = { x: 0, y: 0, w: this.view.width, h: this.view.height };
+    if (frame || !camera) lens.window = frame || { x: 0, y: 0, w: this.view.width, h: this.view.height };
     this._window(lens.window);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(0, 0, 0, 0);

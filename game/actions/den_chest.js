@@ -1,4 +1,6 @@
-export default async s => {
+export default async event => {
+  event.preventDefault(); // it changes states by itself
+  let s = event.detail;
   if (s.flags.den_chest) return s.say(null, 'Empty. It still smells of old coins.');
   if (!s.has('lockpick')) return s.say(null, "Locked, and far too sturdy to break. Something thin and patient might open it.");
   if (await s.choose(null, 'The lock is old. Try the lockpick?', ['Try it', 'Leave it']) !== 0) return;

@@ -10,7 +10,9 @@ let LOOT = {
   grass_2: { text: 'You part the grass carefully.', items: ['healing_herb'], empty: 'Nothing else but crickets.' },
 };
 
-export default async s => {
+export default async event => {
+  event.preventDefault(); // it changes states by itself
+  let s = event.detail;
   let { what } = s.params, x = LOOT[what];
   if (s.flags[what]) return s.say(null, x.empty || 'Nothing else here.');
   s.set(what);

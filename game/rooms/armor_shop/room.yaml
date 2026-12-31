@@ -42,7 +42,7 @@ layers:
         state: 0
         states: [{name: Counter, image: 2, solid: 54}]
         name: Counter
-        onaction: game/actions/shops.js
+        onprimary: game/actions/shops.js
         params: {shop: armor, who: armorer}
       - {x: 462, y: 130, w: 58, h: 82, color: pink-400, state: 0, states: [{name: Padded gloves, image: 2, solid: 18}]}
       - x: 530
@@ -60,7 +60,7 @@ layers:
         state: 0
         states: [{name: Mirror, image: 2, solid: 46}]
         name: Mirror
-        onaction: core/actions/talk.js
+        onprimary: core/actions/talk.js
         params: {pages: [{who: null, text: [You practice looking heroic. The scarf helps.]}]}
       - {x: 48, y: 236, w: 107, h: 100, color: teal-600, state: 0, states: [{name: Worktable, image: 2, solid: 62}]}
       - {x: 52, y: 348, w: 70, h: 62, color: yellow-400, state: 0, states: [{name: Buckles, image: 2, solid: 38}]}

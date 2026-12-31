@@ -100,6 +100,7 @@ export let mazeParts = {
     if (state.mazeWall !== 'all' && state.mazeWall >= maze.sides) state.mazeWall = 0;
     this._mazePlanned = false;
     this._refreshPortals();
+    this._refreshFootsteps();
     for (let el of this._mazePickers || []) this._showPicker(el);
     if (state.walking) this._loadWalk().catch(this._walkFailed);
   },
@@ -180,11 +181,13 @@ export let mazeParts = {
   _mazeMove(dt) {
     let s = this._mazeGlide, c = this._mazeEye;
     if (!s) return false;
+    let before = s.at;
     s.at = Math.min(1, s.at + dt / s.long);
     let k = s.at * s.at * (3 - 2 * s.at), hop = Math.sin(s.at * Math.PI), far = Math.hypot(s.to.x - s.from.x, s.to.y - s.from.y);
     for (let key of ['x', 'y', 'yaw', 'pitch']) c[key] = s.from[key] + (s.to[key] - s.from[key]) * k;
     if (s.bump) c.x += s.bump[0] * hop, c.y += s.bump[1] * hop;
     c.z = EYE + (far > 100 ? Math.abs(Math.sin(s.at * Math.PI * 2)) * -5 : 0), c.yaw = wrap(c.yaw, 360);
+    if (far > 100 && [0.25, 0.75].some(low => before < low && s.at >= low)) this._mazeStepSound(); // where that's lowest
     if (s.at === 1 && s.portal) { this._mazeGlide = this._mazeNext = null; this._leaveMaze(s.portal); }
     else if (s.at === 1) { this._mazeGlide = null; let next = this._mazeNext; this._mazeNext = null; if (next) this._mazeGo(next); }
     return true;
@@ -343,8 +346,8 @@ export let mazeActions = app => {
       let { maze, walking } = state;
       if (!maze) return;
       app._stopWalk();
-      if (!walking) { app._syncMaze(), app._walkTo(state.mazeRoom || maze.start.room, app._mazeEye?.yaw ?? maze.start.yaw), Object.assign(state, { walking: true, menu: '' }); return; }
-      state.walking = false;
+      if (!walking) { app._syncMaze(), app._walkTo(state.mazeRoom || maze.start.room, app._mazeEye?.yaw ?? maze.start.yaw), Object.assign(state, { walking: true, menu: '' }), app._modeMusic(true); return; }
+      state.walking = false, app._modeMusic(false);
       let at = g.roomAt(state.maze, ...g.spotAt(state.maze, app._mazeEye.x, app._mazeEye.y));
       if (at) app.actions.pickMazeRoom(at.id);
     },
@@ -356,7 +359,7 @@ export let mazeActions = app => {
       el.addEventListener('pointermove', ev => { let c = app._mazeEye; if (!from || app._mazeGlide) return; c.yaw = wrap(c.yaw - (ev.clientX - from[0]) * 0.16, 360), c.pitch = clamp(c.pitch + (ev.clientY - from[1]) * 0.16, -60, 60); from = [ev.clientX, ev.clientY], (app._walkDirty = true), (app._mazePlanned = false); });
       for (let on of ['pointerup', 'pointercancel']) el.addEventListener(on, () => (from = null));
       app._runMaze();
-      try { await app._loadWalk(); } catch (err) { console.error(err), Object.assign(state, { walking: false, error: `It couldn't be shown: ${err.message}` }), d.update(); }
+      try { await app._loadWalk(); } catch (err) { console.error(err), Object.assign(state, { walking: false, error: `It couldn't be shown: ${err.message}` }), app._modeMusic(false), d.update(); }
     },
     unmountWalk: el => { if (app._walkHost !== el) return; let view = app._walkView; app._walkHost = app._walkView = null, app._walkDrawn = 0, app._walkTurn = {}, view?.close(); },
     mountPlan: el => {

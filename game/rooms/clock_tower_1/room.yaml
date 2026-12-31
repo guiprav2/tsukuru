@@ -68,6 +68,7 @@ layers:
         state: 0
         states: [{name: Up, image: null, solid: 0}, {name: Pressed, image: 4, solid: 0}]
         name: Plate top
+        fixed: true
       - x: 172
         y: 500
         w: 65
@@ -76,6 +77,7 @@ layers:
         state: 0
         states: [{name: Up, image: null, solid: 0}, {name: Pressed, image: 4, solid: 0}]
         name: Plate left
+        fixed: true
       - x: 659
         y: 500
         w: 65
@@ -84,6 +86,7 @@ layers:
         state: 0
         states: [{name: Up, image: null, solid: 0}, {name: Pressed, image: 4, solid: 0}]
         name: Plate right
+        fixed: true
       - x: 378
         y: 168
         w: 140
@@ -92,7 +95,7 @@ layers:
         state: 0
         states: [{name: Closed, image: 3, solid: null}, {name: Open, image: null, solid: 0}]
         name: Gate
-        onaction: core/actions/talk.js
+        onprimary: core/actions/talk.js
         when: "!gate_1"
         params:
           pages:
@@ -112,6 +115,7 @@ layers:
         state: 0
         states: [{name: Spikes in, image: 4, solid: 0}, {name: Spikes out, image: null, solid: 0}]
         name: Spikes
+        fixed: true
       - x: 537
         y: 390
         w: 66
@@ -120,6 +124,7 @@ layers:
         state: 0
         states: [{name: Spikes in, image: 4, solid: 0}, {name: Spikes out, image: null, solid: 0}]
         name: Spikes
+        fixed: true
       - x: 73
         y: 259
         w: 90
@@ -128,6 +133,7 @@ layers:
         state: 0
         states: [{name: Slumped, image: 2, solid: 40}, {name: Gone, image: null, solid: 0}]
         name: Tock
+        fixed: true
       - x: 209
         y: 299
         w: 58
@@ -136,7 +142,7 @@ layers:
         state: 0
         states: [{name: Here, image: 2, solid: 34}, {name: Moved, image: null, solid: 0}]
         name: Weight left
-        onaction: game/actions/weight.js
+        onprimary: game/actions/weight.js
         when: "!weight_left"
         params: {which: left, push: down}
       - x: 629
@@ -147,7 +153,7 @@ layers:
         state: 0
         states: [{name: Here, image: 2, solid: 34}, {name: Moved, image: null, solid: 0}]
         name: Weight right
-        onaction: game/actions/weight.js
+        onprimary: game/actions/weight.js
         when: "!weight_right"
         params: {which: right, push: down}
       - x: 418
@@ -158,7 +164,7 @@ layers:
         state: 0
         states: [{name: Here, image: 2, solid: 34}, {name: Moved, image: null, solid: 0}]
         name: Weight top
-        onaction: game/actions/weight.js
+        onprimary: game/actions/weight.js
         when: "!weight_top"
         params: {which: top, push: up}
       - x: 419
@@ -169,6 +175,7 @@ layers:
         state: 0
         states: [{name: No weight, image: null, solid: 0}, {name: Weight, image: 5, solid: 34}]
         name: Placed top
+        fixed: true
       - x: 176
         y: 441
         w: 58
@@ -177,6 +184,7 @@ layers:
         state: 0
         states: [{name: No weight, image: null, solid: 0}, {name: Weight, image: 5, solid: 34}]
         name: Placed left
+        fixed: true
       - x: 662
         y: 441
         w: 58
@@ -185,6 +193,7 @@ layers:
         state: 0
         states: [{name: No weight, image: null, solid: 0}, {name: Weight, image: 5, solid: 34}]
         name: Placed right
+        fixed: true
       - {x: 43, y: 357, w: 54, h: 142, color: indigo-500, state: 0, states: [{name: Pillar, image: 2, solid: 28}]}
       - {x: 799, y: 357, w: 54, h: 142, color: indigo-500, state: 0, states: [{name: Pillar, image: 2, solid: 28}]}
       - {x: 287, y: 457, w: 55, h: 139, color: indigo-500, state: 0, states: [{name: Pillar, image: 2, solid: 28}]}
@@ -216,7 +225,7 @@ layers:
         w: 140
         h: 115
         color: sky-400
-        onaction: core/actions/talk.js
+        onprimary: core/actions/talk.js
         params:
           pages:
             - {who: null, text: ["A little puppet theater, its curtains in rags. The last show was never finished."]}

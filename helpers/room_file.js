@@ -1,4 +1,4 @@
-// Rooms as ZIP files: room.yaml, and the images as they're stored, in images/. Those from before have a room.json, which is read too.
+// Rooms as ZIP files: room.yaml, the images as they're stored, in images/, and its music in sound/. Those from before have a room.json, which is read too.
 import { cleanEffect } from './ambience.js';
 import { DIRS, SHEETS } from './characters.js';
 import { cleanCamera } from './lens.js';
@@ -7,6 +7,8 @@ import { cleanMaze } from './maze.js';
 import { isModelName } from './model.js';
 import { RISES, heightsOf, isPlace, viewOf } from './view.js';
 import { cleanPortals } from './portals.js';
+import { cleanStep } from './footsteps.js';
+import { cleanMusic } from './room_music.js';
 import { cleanExtras } from './room_extras.js';
 import { unzip, zip } from './zip.js';
 import { dump, load } from './yaml.js';
@@ -17,9 +19,11 @@ export let fileName = name => name.replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').trim(
 
 // room: { name, cols, rows, tile, view, headroom, layers, layer, solid, sprites, effects, look, images: [{ id, name, visible, blob }] }
 // look: { zoom: 1 or 2, space: whether it opens in 3D, tilesHidden, camera (helpers/lens.js) }
+// music: helpers/room_music.js, and sound: its file as a Blob
 // A maze's `maze` has the same for each of its subrooms (helpers/maze.js), and then there's no more than that and `solid` outside of it.
-export async function packRoom({ name, layers, layer, solid = [], sprites = [], effects = [], images, look, maze, portals, ...room }) {
+export async function packRoom({ name, layers, layer, solid = [], sprites = [], effects = [], images, look, maze, portals, footstep, music, sound, ...room }) {
   let files = [], list = [], packed = new Map();
+  if (music && sound) files.push([`sound/${music.file.split('/').at(-1)}`, new Uint8Array(await sound.arrayBuffer())]);
   if (maze) {
     let types = [];
     for (let { images, layers, layer, sprites, effects, ...t } of maze.types) {
@@ -30,7 +34,7 @@ export async function packRoom({ name, layers, layer, solid = [], sprites = [], 
       }
       types.push({ ...t, layers, layer, sprites, effects, images: its });
     }
-    let { sides, radius, ...rest } = maze, json = { format: 'tsukuru-room', version: VERSION, name, ...frameOf(room), solid, ...(look && { look }), maze: { ...rest, types } };
+    let { sides, radius, ...rest } = maze, json = { format: 'tsukuru-room', version: VERSION, name, ...frameOf(room), solid, ...(music && { music }), ...(look && { look }), maze: { ...rest, types } };
     return zip([['room.yaml', dump(json)], ...files]);
   }
   for (let [i, { id, name, visible, from, side, at, blob }] of images.entries()) {
@@ -39,11 +43,11 @@ export async function packRoom({ name, layers, layer, solid = [], sprites = [], 
     files.push([file, new Uint8Array(await blob.arrayBuffer())]);
     list.push({ id, name, visible, ...(from && { from }), ...(side && { side }), ...(at && { at }), file });
   }
-  let json = { format: 'tsukuru-room', version: VERSION, name, ...frameOf(room), layers, layer, solid, sprites, effects, ...(portals && { portals }), ...(look && { look }), images: list };
+  let json = { format: 'tsukuru-room', version: VERSION, name, ...frameOf(room), layers, layer, solid, sprites, effects, ...(portals && { portals }), ...(footstep && { footstep }), ...(music && { music }), ...(look && { look }), images: list };
   return zip([['room.yaml', dump(json)], ...files]);
 }
 
-// Gives the same as packRoom takes, with a File for each image in place of its blob, and `notes` on what was left out.
+// Gives the same as packRoom takes, with a File for each image in place of its blob, `sound` only if it's in there, and `notes` on what was left out.
 // Anyone can have made the file, so everything in it is checked. Errors are for users to read.
 export async function unpackRoom(blob, colors) {
   let files = await unzip(blob);
@@ -54,7 +58,9 @@ export async function unpackRoom(blob, colors) {
   try {
     json = load(text);
   } catch {}
-  return cleanRoom(json, colors, async file => { let read = files.get(folder + file), type = TYPES[String(file).split('.').at(-1).toLowerCase()]; return read && type && new File([await read()], file, { type }); });
+  let room = await cleanRoom(json, colors, async file => { let read = files.get(folder + file), type = TYPES[String(file).split('.').at(-1).toLowerCase()]; return read && type && new File([await read()], file, { type }); });
+  let name = room.music?.file.split('/').at(-1), read = name && files.get(`${folder}sound/${name}`);
+  return { ...room, ...(read && { sound: new File([await read()], name, { type: 'audio/ogg' }) }) };
 }
 
 // What's in a room's file, checked. image(file) gives an image's blob, if it's there. Images come with it as `file`, and with where it was as `path`.
@@ -148,7 +154,7 @@ export async function cleanRoom(json, colors, image) {
   let { zoom, space, tilesHidden, camera } = Object(json.look); // how it opens
   return {
     look: { zoom: zoom === 2 ? 2 : 1, space: space === true, tilesHidden: tilesHidden === true, camera: cleanCamera(camera, frame) },
-    name: label(json.name, 'Room'), ...frame, ...content, ...(!maze && cleanPortals(json.portals) && { portals: cleanPortals(json.portals) }), ...(maze && { maze, subroom: json.subroom, mazeRoom: json.mazeRoom }),
+    name: label(json.name, 'Room'), ...frame, ...content, ...(!maze && cleanPortals(json.portals) && { portals: cleanPortals(json.portals) }), ...(!maze && cleanStep(json.footstep) && { footstep: cleanStep(json.footstep) }), ...(cleanMusic(json.music) && { music: cleanMusic(json.music) }), ...(maze && { maze, subroom: json.subroom, mazeRoom: json.mazeRoom }),
     solid: colors.filter(c => Array.isArray(json.solid) && json.solid.includes(c)), notes: [...new Set(notes)],
   };
 }

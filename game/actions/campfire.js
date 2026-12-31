@@ -1,4 +1,6 @@
-export default async s => {
+export default async event => {
+  event.preventDefault(); // it changes states by itself
+  let s = event.detail;
   if (s.state('Campfire') === 'Out') return s.say(null, 'Cold ashes.');
   if (!s.flags.bandits_gone) return s.say(null, 'A campfire, still burning. Whoever lit it is close.');
   let pick = await s.choose(null, "The bandits' fire is still burning.", ['Rest a while', 'Put it out', 'Leave it']);

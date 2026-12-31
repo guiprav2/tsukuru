@@ -54,7 +54,7 @@ layers:
         state: 0
         states: [{name: Warning sign, image: 2, solid: 12}]
         name: Warning sign
-        onaction: core/actions/talk.js
+        onprimary: core/actions/talk.js
         params:
           pages:
             - who: null
@@ -72,7 +72,7 @@ layers:
         state: 0
         states: [{name: Ajar, image: null, solid: 66}, {name: Open, image: 3, solid: 0}]
         name: Tower door
-        onaction: game/actions/tower_door.js
+        onprimary: game/actions/tower_door.js
   - id: 6
     name: Free ground beside trunks
     visible: true

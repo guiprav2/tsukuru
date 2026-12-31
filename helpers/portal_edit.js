@@ -6,6 +6,8 @@ import { drawMaze, fitMaze, spotOn } from './maze_plan.js';
 import { openFile } from './pane.js';
 import { EDGES, cleanPortal, cleanPortals, edgeAt, edgeName, portalsAt } from './portals.js';
 import { readFile, writeYaml } from './projects.js';
+import { isPath, plain } from './room_extras.js';
+import { dump, load } from './yaml.js';
 import { frameOf, sizeOf, upgradeRoom } from './room_format.js';
 import { readRoom, roomPath } from './room_store.js';
 import { groundAt, groundOf, outline, viewOf } from './view.js';
@@ -42,7 +44,7 @@ export let portalParts = {
   // Only one at a time. What goes wrong shows on the page, and nobody is lost
   _pass(fn) {
     return (this._passing ||= (async () => {
-      try { await fn(); } catch (err) { console.error(err), (this.state.error = `That portal doesn't work: ${err.message}.`); } finally { this._passing = null, d.update(); }
+      try { await fn(); } catch (err) { console.error(err), (this.state.error = `That portal doesn't work: ${err.message}.`); } finally { this._passing = null; if (!this.state.room) this._listen(false); else if (!this.state.walking) this._modeMusic(false); d.update(); }
     })());
   },
   async _targetOf(portal) {
@@ -127,10 +129,11 @@ export let portalParts = {
   },
   _setPortal(key, portal) {
     let { state } = this;
+    let script = portal && EDGES.includes(key) && portal.ontouch ? { ontouch: portal.ontouch, ...(portal.params && { params: portal.params }) } : {};
     portal &&= cleanPortal(portal) || fail("That portal can't be right");
     if (key === 'selected') this._replace(new Map(state.selected.map(r => { let { portal: _, ...rest } = r; return [r, portal ? { ...rest, portal } : rest]; }))), this._save();
     else if (state.maze) { let id = state.mazeRoom; this._changeMaze(m => g.setPortal(m, id, Number(key), portal)); }
-    else { let { [key]: _, ...rest } = state.portals || {}; state.portals = cleanPortals(portal ? { ...rest, [key]: portal } : rest) || null; this._save(); }
+    else { let { [key]: _, ...rest } = state.portals || {}; state.portals = cleanPortals(portal ? { ...rest, [key]: { ...portal, ...script } } : rest) || null; this._save(); }
     this._refreshPortals();
   },
   _portalText(p) {
@@ -216,7 +219,7 @@ export let portalActions = app => {
   return {
     editPortal: key => {
       let now = app._portalAt(key), row = state.portalRows.find(r => r.key === key);
-      state.portaling = { key, title: `Portal: ${row?.label || key}`, had: !!now, fresh: !now, to: now?.to || '', x: now?.x ?? 0, y: now?.y ?? 0, up: now?.up, dir: now?.dir || 'down', height: now?.height || '', room: now?.room ?? 0, toward: now?.toward ?? 0, looks: [], maze: false, wide: 0, deep: 0, wrong: '', rooms: state.rooms.map(({ id, name }) => ({ id, name })) };
+      state.portaling = { key, title: `Portal: ${row?.label || key}`, had: !!now, fresh: !now, to: now?.to || '', x: now?.x ?? 0, y: now?.y ?? 0, up: now?.up, dir: now?.dir || 'down', height: now?.height || '', room: now?.room ?? 0, toward: now?.toward ?? 0, looks: [], maze: false, edge: EDGES.includes(key), ontouch: now?.ontouch || '', params: now?.params ? dump(now.params).trim() : '', wide: 0, deep: 0, wrong: '', rooms: state.rooms.map(({ id, name }) => ({ id, name })) };
       let mine = state.portaling, gone = showModal('PortalDialog', {}), el = [...document.querySelectorAll('dialog')].at(-1);
       el.classList.add('m-auto', 'backdrop:bg-black/70'), (app._portalDialog = el);
       gone.then(() => { if (state.portaling === mine) state.portaling = null, app._place = app._placeEl = null; d.update(); });
@@ -240,7 +243,10 @@ export let portalActions = app => {
       if (!p.to || !app._place) fail('Pick a room first');
       let high = p.height === '' ? undefined : Math.round(Number(p.height));
       if (high !== undefined && !(high >= 24 && high <= 160)) fail('A character can be from 24 to 160 px high');
-      app._setPortal(p.key, p.maze ? { to: p.to, room: p.room, toward: p.toward } : { to: p.to, x: p.x, y: p.y, up: p.up, dir: p.dir, height: high });
+      let script = p.edge && p.ontouch.trim() ? { ontouch: p.ontouch.trim() } : {};
+      if (script.ontouch && !isPath(script.ontouch)) fail('A script is a path in the project, such as game/actions/door.js');
+      if (script.ontouch && p.params.trim()) { try { script.params = load(p.params); } catch (err) { fail(`The parameters aren't right: ${err.message.split('\n')[0]}`); } if (!plain(script.params)) fail('Parameters are lines such as "to: inn"'); }
+      app._setPortal(p.key, { ...(p.maze ? { to: p.to, room: p.room, toward: p.toward } : { to: p.to, x: p.x, y: p.y, up: p.up, dir: p.dir, height: high }), ...script });
       app._portalDialog?.close();
     }),
     clearPortal: () => { app._setPortal(state.portaling.key, null), app._portalDialog?.close(); },
@@ -263,12 +269,17 @@ export function portalOps(app, { fail, pick }) {
   let all = () => { open(); let where = r => ({ x: r.x, y: r.y, w: r.w, h: r.h }); return state.maze ? app._syncMaze().rooms.flatMap(r => Object.entries(r.portals || {}).map(([i, p]) => ({ room: r.id, side: sides()[i], portal: p }))) : [...Object.entries(state.portals || {}).map(([edge, portal]) => ({ edge, portal })), ...state.layers.flatMap(l => l.rects.filter(r => r.portal).map(r => ({ layer: l.name, ...where(r), portal: r.portal })))]; };
   return {
     'portal.list': ['() where the open room has portals, and where they lead', all],
-    'portal.set': [`{edge?: ${EDGES.join(' | ')}, or in a maze {side, room?}, to: a room, x, y, up?, dir = "down", height?} has the selected rectangles, or that edge, lead to a place in a room. Characters that walk onto it, or against it, come out there, looking to dir, height px high if given. If \`to\` is a maze, it's {to, at: a room of it, toward: a side} instead of x and y`, async ({ to, x, y, up, dir, height, at, toward, ...where }) => {
+    'portal.set': [`{edge?: ${EDGES.join(' | ')}, or in a maze {side, room?}, to: a room, x, y, up?, dir = "down", height?, ontouch?, params?} has the selected rectangles, or that edge, lead to a place in a room. Characters that walk onto it, or against it, come out there, looking to dir, height px high if given. If \`to\` is a maze, it's {to, at: a room of it, toward: a side} instead of x and y. ontouch, for an edge, is a script that can keep the hero from going through, with params (rectangles have theirs in game.set)`, async ({ to, x, y, up, dir, height, at, toward, ontouch, params, ...where }) => {
       let key = keyOf(where), id = pick(state.rooms, to, 'room').id, json = await readRoom(id), portal = { to: id, x, y, up, dir: dir ?? 'down', height };
       if (dir !== undefined && !DIRS.includes(dir)) fail(`dir is one of ${DIRS.join(', ')}`);
       if (json.view === 'maze') { let names = sidesOf(json.walls), i = names.indexOf(String(toward ?? 'N').toUpperCase()); if (i < 0) fail(`toward is one of ${names.join(', ')}`); if (!json.maze.rooms.some(r => r.id === at)) fail('at should be one of its rooms'); portal = { to: id, room: at, toward: i }; }
       else { let { width, height: deep } = sizeOf(json); if (!(x >= 0 && y >= 0 && x <= width && y <= deep)) fail(`x and y should be in that room, which is ${width} x ${deep} px`); }
       if (!cleanPortal(portal) || !same(JSON.parse(JSON.stringify(portal)), cleanPortal(portal)) && Object.entries(portal).some(([k, v]) => v !== undefined && cleanPortal(portal)[k] !== v)) fail("That can't be right. See ops");
+      if ((ontouch ?? null) !== null) {
+        if (!EDGES.includes(key)) fail('Only edges have ontouch here. For rectangles, use game.set');
+        if (!isPath(ontouch) || (params !== undefined && !plain(params))) fail('ontouch is a path like "game/actions/door.js", and params an object');
+        Object.assign(portal, { ontouch, ...(params && { params }) });
+      }
       app._setPortal(key, portal);
       return all();
     }],

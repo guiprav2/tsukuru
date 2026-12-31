@@ -1,4 +1,7 @@
 import { editorFileOps } from './files_harness.js';
+import { actionOps } from './action_edit.js';
+import { footstepOps } from './footstep_edit.js';
+import { musicOps } from './music_edit.js';
 import { portalOps } from './portal_edit.js';
 import { KINDS, LIVING, cleanEffect } from './ambience.js';
 import { DIRS, HEIGHT } from './characters.js';
@@ -9,7 +12,6 @@ import { HEADROOM, MAX, RADIUS, TILE, TILES, VERSION, frameOf, sizeOf, wrongFram
 import { LIMITS, cleanCamera } from './lens.js';
 import { RISES, groundAt, heightsOf, viewOf } from './view.js';
 import { loadModel } from './models.js';
-import { ACTIONS, cleanExtras } from './room_extras.js';
 import * as tips from './tips.js';
 import { mazeOps } from './maze_harness.js';
 
@@ -344,22 +346,6 @@ export function harness(app) {
       return about(app._layer);
     }],
 
-    'game.set': [`{layer?, name?, ${ACTIONS.map(x => x + '?').join(', ')}, params?, when?, about?} sets what the selected rectangles do in a game (or what a character does, with sprite: its id). The actions are paths of modules that export a function, like "game/actions/door.js": onaction runs on K in front of it, ontouch when the hero walks in, and onlook on J nearby. params is an object for them. when is a condition on the game's flags, like "sword & !festival". about describes what should be painted there. null removes one`, ({ sprite, ...a }) => {
-      room();
-      let extras = Object.fromEntries(Object.entries(a).filter(([, x]) => x !== null));
-      let wrong = Object.keys(extras).filter(k => !(k in cleanExtras(extras)));
-      if (wrong.length) fail(`This can't be right: ${wrong.join(', ')}. See ops`);
-      let change = x => { let next = { ...x, ...cleanExtras(extras) }; for (let [k, v] of Object.entries(a)) if (v === null) delete next[k]; return next; };
-      if (sprite !== undefined) {
-        if (!state.sprites.some(s => s.id === sprite)) fail(`There's no sprite ${sprite}`);
-        state.sprites = state.sprites.map(s => (s.id === sprite ? change(s) : s));
-      } else {
-        if (!state.selected.length) fail('Nothing is selected');
-        app._replace(new Map(state.selected.map(r => [r, change(r)])));
-      }
-      app._save();
-      return cleanExtras(extras);
-    }],
     'states.set': ['{states: [{name, image?, solid?, frames?, fps?}, ...], state?} gives the selected rectangles these states, or none with []. A state shows the part of its image that\'s under the rectangle. solid is how many px from its bottom can\'t be walked on (0: none), or by its color if not given. In an isometric room it\'s the side of a square in the middle of the rectangle instead. frames is a list of more images that follow the first in a loop, fps (6 if not given, up to 30) of them a second. state is the name of the current one, or else the first', a => {
       picked();
       let states = (Array.isArray(a.states) ? a.states : fail('states should be a list')).map(s => ({
@@ -558,7 +544,7 @@ export function harness(app) {
       return results;
     }],
   };
-  Object.assign(ops, editorFileOps(async () => { if (state.room) await actions.closeRoom(); }), mazeOps(app, { fail, pick, flag, text, file }), portalOps(app, { fail, pick }));
+  Object.assign(ops, editorFileOps(async () => { if (state.room) await actions.closeRoom(); }), mazeOps(app, { fail, pick, flag, text, file }), portalOps(app, { fail, pick }), actionOps(app, { fail }), footstepOps(app, { fail }), musicOps(app, { fail }));
 
   return async (op, args) => {
     if (op === 'ops') return Object.entries(ops).map(([name, [help]]) => `${name} ${help}`).join('\n');

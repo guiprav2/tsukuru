@@ -1,4 +1,5 @@
-export default async s => {
+export default async event => {
+  let s = event.detail;
   s.set('bandits_gone');
   s.look({ x: 560, y: 330 });
   await s.say('bandit', "Stop right there! This is a robbery. Coins, jewels, and… why's he carrying a clock?");

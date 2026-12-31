@@ -9,6 +9,7 @@ import { loadFigure } from '../helpers/figures.js';
 import { Living, mountLiving, mountRising, shakeAt, shakes, shownOn, sourceOf, trace } from '../helpers/living.js';
 import { keepPicture } from '../helpers/pictures.js';
 import { holds } from '../helpers/room_extras.js';
+import { Target, apart } from '../helpers/room_events.js';
 import { upgradeRoom } from '../helpers/room_format.js';
 import { areaOfPerson, areaOfThing, arrange, baseOf, bounds, cutOf, FADE, floorCut, groundOf, outline, pictureOf, placeOf, placesOf, settle, startOf, swell, viewOf } from '../helpers/view.js';
 import { slug } from '../helpers/tips.js';
@@ -16,7 +17,7 @@ import { slug } from '../helpers/tips.js';
 let COLORS = { glow: '#fbbf24', mist: '#cbd5e1', fireflies: '#d9f99d', embers: '#fb923c', smoke: '#94a3b8', leaves: '#a3a35a', eyes: '#fde047', glimmer: '#e0f2fe' }; // for effects without one
 
 export default class Scene {
-  // flags are the game's, and states what the player changed here: { [name of a rectangle]: name of its state }
+  // flags are the game's, and states what the player changed here: { [name of a rectangle, or its place without one]: name of its state }
   // root is the game's data folder (game/, or games/<id>/, …)
   static async load(id, { flags, states = {}, root = 'game' }) {
     let folder = `${root}/rooms/${id}`, scene = new Scene();
@@ -25,8 +26,8 @@ export default class Scene {
     Object.assign(scene, { id, room, flags, states, view: viewOf(room) });
     Object.assign(scene, { width: scene.view.width, height: scene.view.height, floor: scene.view.floor }); // of the picture, and of the floor, which rectangles and people are on
     scene.images = new Map(await Promise.all(room.images.map(async x => [x.id, await keepPicture(urlOf(`${folder}/${x.file}`))])));
-    scene.rects = room.layers.flatMap(l => l.rects.filter(r => r.states || r.name || r.onaction || r.ontouch || r.onlook).map(r => ({ ...r, from: r, px: { x: r.x, y: r.y, w: r.w, h: r.h }, shape: outline(scene.view, r), box: bounds(outline(scene.view, r)) })));
-    for (let r of scene.rects) if (r.states && r.name in states) r.state = Math.max(0, r.states.findIndex(s => s.name === states[r.name]));
+    scene.rects = room.layers.flatMap(l => l.rects.filter(r => r.states || r.name || r.onprimary || r.ontouch || r.onlook).map(r => ({ ...r, from: r, kept: r.name || `@${l.id}:${r.x},${r.y}`, px: { x: r.x, y: r.y, w: r.w, h: r.h }, shape: outline(scene.view, r), box: bounds(outline(scene.view, r)) })));
+    for (let r of scene.rects) if (r.states && r.kept in states) r.state = Math.max(0, r.states.findIndex(s => s.name === states[r.kept]));
     scene.now = new Map(scene.rects.map(r => [r.from, r])); // by the room's own rectangles, which stay as they were saved
     scene.build();
     await scene.cast();
@@ -159,6 +160,14 @@ export default class Scene {
     this.refresh();
   }
 
+  // What an event of a rectangle or a character has as its target (helpers/room_events.js)
+  targetOf(it) {
+    return new Target(it, state => {
+      if (it.name) return this.setState(it.name, state);
+      it.state = it.states.findIndex(s => s.name === state), (this.states[it.kept] = state), this.refresh();
+    });
+  }
+
   // Brings in the characters whose conditions hold, and takes the others away. Those there already stay as they are.
   async cast() {
     for (let s of this.room.sprites) {
@@ -197,12 +206,7 @@ export default class Scene {
   }
 
   // Whether a bridge is between someone and a rectangle, or someone else, at the place where that is
-  apart(p, x) {
-    if (!this.high?.bridges) return false;
-    let up = x.el?.classList.contains('Room-person') ? x.up || 0 : x.states ? this.places.get(x.from)?.bottom || 0 : x.tall || 0;
-    let at = x.w ? [Math.min(x.x + x.w - 1, Math.max(x.x, p.x)), Math.min(x.y + x.h - 1, Math.max(x.y, p.y))] : [x.x, x.y];
-    return this.high.apart(p.x, p.y, p.up || 0, up) || this.high.apart(...at, p.up || 0, up);
-  }
+  apart(p, x) { return apart(this.high, this.places, p, x.from || x, x.figure ? x.up || 0 : undefined); }
 
   show(p) {
     if (this.high) p.up = this.heightAt(p.x, p.y, p.up);

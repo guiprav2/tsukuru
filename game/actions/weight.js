@@ -1,5 +1,7 @@
 // A brass weight goes onto its plate only when it's pushed from the right side.
-export default async s => {
+export default async event => {
+  event.preventDefault(); // it changes states by itself
+  let s = event.detail;
   let { which, push } = s.params, { dir } = s.hero;
   if (dir !== push) {
     await s.say(null, 'It must weigh more than a cow. It rocks, but it won\'t go that way.');

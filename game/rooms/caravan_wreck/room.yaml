@@ -49,7 +49,7 @@ layers:
         state: 0
         states: [{name: Wagon, image: 2, solid: 72}]
         name: Wagon
-        onaction: core/actions/talk.js
+        onprimary: core/actions/talk.js
         params:
           pages: [{who: null, text: [The caravan won't be going anywhere again. Whoever was in it is long gone.]}]
       - {x: 556, y: 83, w: 159, h: 252, color: lime-700, state: 0, states: [{name: Tree, image: 2, solid: 186}]}
@@ -66,7 +66,7 @@ layers:
         state: 0
         states: [{name: Barrel, image: 2, solid: 34}]
         name: Barrel
-        onaction: game/actions/loot.js
+        onprimary: game/actions/loot.js
         params: {what: wreck_barrel}
       - x: 300
         y: 424
@@ -76,7 +76,7 @@ layers:
         state: 0
         states: [{name: Closed, image: 3, solid: 32}, {name: Open, image: 2, solid: 32}]
         name: Chest
-        onaction: game/actions/loot.js
+        onprimary: game/actions/loot.js
         params: {what: wreck_chest}
       - x: 586
         y: 425
@@ -86,7 +86,7 @@ layers:
         state: 0
         states: [{name: There, image: 2, solid: 14}, {name: Taken, image: null, solid: 0}]
         name: Satchel
-        onaction: game/actions/loot.js
+        onprimary: game/actions/loot.js
         params: {what: wreck_satchel}
         when: "!wreck_satchel"
   - id: 7
@@ -122,7 +122,7 @@ sprites:
     x: 520
     y: 400
     dir: left
-    onaction: game/actions/siona_joins.js
+    onprimary: game/actions/siona_joins.js
     when: "wolves_gone & !siona_joined"
 effects:
   - {kind: mist, x: 0, y: 370, w: 520, h: 90, color: "#7fa8e0", strength: 0.25}

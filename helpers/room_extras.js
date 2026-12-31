@@ -1,8 +1,9 @@
 // What rectangles and characters in a room can have for games, besides how they look:
 //   name      for scripts to find it by. Several can share one, and then change together
-//   onaction  the path of a module that exports a function, run on K in front of it. ontouch: when the hero walks in.
-//             onlook: on J, anywhere inside of it
+//   onprimary the path of a module that exports a function, run on K or Enter in front of it. ontouch: when the hero walks in, or against
+//             a portal. onlook: on J, anywhere inside of it. Each gets one event (helpers/room_events.js). It was called onaction once
 //   params    an object for those
+//   fixed     true if K doesn't switch its states by itself, such as a gate that only the story opens
 //   when      a condition on the game's flags: "sword & !festival", with & | ! and parentheses. Without it holding,
 //             a rectangle does nothing, and a character isn't there
 //   key       a number that a maze's rooms keep its state by, since each has its own
@@ -10,27 +11,32 @@
 //   model     a 3D model's name, for a box in an isometric room to show as in 3D. facing: 1 to 3 quarters that it's turned,
 //             and spin: 1 to 359 degrees more, which only turn its looks
 //   portal    where whoever walks onto a rectangle, or against it, comes out (helpers/portals.js)
+//   footstep  what ground a rectangle is, such as grass, for how steps sound on it (helpers/footsteps.js)
 //   local     true for a character that portals do nothing to
+import { cleanStep } from './footsteps.js';
 import { isModelName } from './model.js';
 import { cleanPortal } from './portals.js';
 
-export let ACTIONS = ['onaction', 'ontouch', 'onlook'];
+export let ACTIONS = ['onprimary', 'ontouch', 'onlook'];
 
-let plain = x => {
+export let plain = x => {
   try { return x && typeof x === 'object' && !Array.isArray(x) && JSON.stringify(x).length < 20000; } catch { return false; }
 };
-let isPath = x => typeof x === 'string' && /^[\w-]+(\/[\w.-]+)*\.m?js$/.test(x) && !x.includes('..');
+export let isPath = x => typeof x === 'string' && /^[\w-]+(\/[\w.-]+)*\.m?js$/.test(x) && !x.includes('..');
 
 // Only what's right, in the same order each time. Files can come from anyone.
 export function cleanExtras(x) {
   let out = {};
   if (typeof x.name === 'string' && x.name.trim()) out.name = x.name.trim().slice(0, 100);
+  if (x.onaction) x = { onprimary: x.onaction, ...x };
   for (let key of ACTIONS) if (isPath(x[key])) out[key] = x[key];
   if (isModelName(x.model)) out.model = x.model, [1, 2, 3].includes(x.facing) && (out.facing = x.facing), Number.isInteger(x.spin) && x.spin > 0 && x.spin < 360 && (out.spin = x.spin);
   if (Number.isInteger(x.key) && x.key > 0) out.key = x.key;
   if (plain(x.params)) out.params = x.params;
   if (cleanPortal(x.portal)) out.portal = cleanPortal(x.portal);
+  if (cleanStep(x.footstep)) out.footstep = cleanStep(x.footstep);
   if (x.local === true) out.local = true;
+  if (x.fixed === true) out.fixed = true;
   if (typeof x.when === 'string' && parse(x.when)) out.when = x.when;
   if (typeof x.about === 'string' && x.about.trim()) out.about = x.about.trim().slice(0, 2000);
   return out;

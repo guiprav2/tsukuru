@@ -982,7 +982,82 @@
                       {{m.id}}
                     </option>
                   </select></label
-                ><label
+                >
+                <div class="Music mt-3">
+                  <div class="flex items-center gap-2">
+                    <label
+                      class="flex min-w-0 flex-1 items-center gap-2"
+                      title="What plays in this zone: any OGG file in media/sound/"
+                      ><span class="w-16 shrink-0">Music</span
+                      ><select
+                        class="Music-file h-10 min-w-0 flex-1 rounded border border-white/10 bg-black/50 px-2 text-neutral-100 outline-none focus:border-[#0071b2]"
+                        wf-onattach="post('zoneEditor.mountMusic', _1)"
+                        wf-onchange="post('zoneEditor.pickMusic', event.target.value)"
+                        value=""
+                      ></select></label
+                    ><button
+                      type="button"
+                      title="Play it, or stop"
+                      aria-label="Play or stop"
+                      class="Music-play size-10 shrink-0 rounded enabled:cursor-pointer disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                      wf-class="{{state.zoneEditor.tune.on ? 'bg-[#0071b2] hover:bg-[#008ad9]' : 'bg-white/5 enabled:hover:bg-white/15'}}"
+                      wf-disabled="!state.zoneEditor.tune.file &amp;&amp; !state.zoneEditor.tune.on"
+                      wf-onclick="post('zoneEditor.toggleMusic')"
+                      value=""
+                    >
+                      <i
+                        class="nf text-sm"
+                        wf-class="{{state.zoneEditor.tune.on ? 'nf-fa-stop' : 'nf-fa-play'}}"
+                      ></i>
+                    </button>
+                  </div>
+                  <div
+                    class="mt-1 flex items-center gap-2"
+                    wf-if="state.zoneEditor.tune.file"
+                  >
+                    <span class="w-16 shrink-0">Fade</span
+                    ><label
+                      class="flex min-w-0 flex-1 items-center gap-1"
+                      title="Seconds until it's at its full volume when this zone comes"
+                      ><span class="shrink-0 text-xs text-neutral-400">In</span
+                      ><input
+                        type="number"
+                        min="0"
+                        max="30"
+                        step="0.1"
+                        class="Music-fadeIn h-9 w-full min-w-0 rounded bg-black/40 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                        wf-value="state.zoneEditor.tune.fadeIn"
+                        wf-onchange="post('zoneEditor.setMusicFade', 'fadeIn', event.target.value)"
+                        value=""
+                      /><span class="shrink-0 text-xs text-neutral-400"
+                        >s</span
+                      ></label
+                    ><label
+                      class="flex min-w-0 flex-1 items-center gap-1"
+                      title="Seconds until it's silent on the way to where there's other music, or none"
+                      ><span class="shrink-0 text-xs text-neutral-400">Out</span
+                      ><input
+                        type="number"
+                        min="0"
+                        max="30"
+                        step="0.1"
+                        class="Music-fadeOut h-9 w-full min-w-0 rounded bg-black/40 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                        wf-value="state.zoneEditor.tune.fadeOut"
+                        wf-onchange="post('zoneEditor.setMusicFade', 'fadeOut', event.target.value)"
+                        value=""
+                      /><span class="shrink-0 text-xs text-neutral-400"
+                        >s</span
+                      ></label
+                    >
+                  </div>
+                  <p
+                    class="mt-1 text-sm leading-snug text-red-300 max-h-24 overflow-hidden"
+                    wf-if="state.zoneEditor.tune.wrong"
+                  >
+                    {{state.zoneEditor.tune.wrong}}
+                  </p>
+                </div>
+                <label
                   class="mt-3 flex items-center gap-2"
                   title="In tiles. Less is faster"
                   ><span class="w-16 shrink-0">See as far</span
@@ -3978,6 +4053,295 @@
                 </p>
               </div>
               <div
+                wf-if="state.roomBuilder.acts()"
+                class="Actions mt-3 shrink-0 border-t border-white/10 pt-4"
+              >
+                <h2 class="pb-2 pl-2 text-base font-semibold">Actions</h2>
+                <div class="flex flex-col gap-1">
+                  <p
+                    class="max-w-72 truncate px-3 pb-1 text-sm text-neutral-400"
+                  >
+                    {{state.roomBuilder.acting.label}}
+                  </p>
+                  <label
+                    class="flex min-w-0 items-center gap-3 pl-3 text-sm"
+                    title="What scripts call it. Things of the same name switch together"
+                    ><span class="w-24 max-w-24 shrink-0 truncate font-semibold"
+                      >Name</span
+                    ><input
+                      type="text"
+                      autocomplete="off"
+                      spellcheck="false"
+                      class="h-9 min-w-0 flex-1 rounded bg-black/40 px-2.5 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                      placeholder="None"
+                      wf-value="state.roomBuilder.acting.name"
+                      wf-onchange="post('roomBuilder.setAction', 'name', event.target.value)"
+                      value=""
+                  /></label>
+                  <label
+                    wf-if="state.roomBuilder.acting.several"
+                    class="flex cursor-pointer items-center gap-3 px-3 py-1.5 text-sm"
+                    title="Off for what only the story changes, such as a gate"
+                    ><input
+                      type="checkbox"
+                      class="Actions-switches size-4 shrink-0"
+                      wf-checked="state.roomBuilder.acting.switches"
+                      wf-onchange="post('roomBuilder.setAction', 'fixed', !event.target.checked)"
+                      value="on"
+                    />K or Enter switches it to its next state</label
+                  >
+                  <label
+                    class="flex min-w-0 items-center gap-3 pl-3 text-sm"
+                    title="The path of a script that runs on K or Enter in front of it. It can prevent the switch"
+                    ><span class="w-24 max-w-24 shrink-0 truncate font-semibold"
+                      >On K</span
+                    ><input
+                      type="text"
+                      autocomplete="off"
+                      spellcheck="false"
+                      class="h-9 min-w-0 flex-1 rounded bg-black/40 px-2.5 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                      placeholder="game/actions/…js"
+                      wf-value="state.roomBuilder.acting.onprimary"
+                      wf-onchange="post('roomBuilder.setAction', 'onprimary', event.target.value)"
+                      value=""
+                  /></label>
+                  <label
+                    class="flex min-w-0 items-center gap-3 pl-3 text-sm"
+                    title="The path of a script that runs when the hero walks onto it, or into its portal. It can keep them from going through"
+                    ><span class="w-24 max-w-24 shrink-0 truncate font-semibold"
+                      >On touch</span
+                    ><input
+                      type="text"
+                      autocomplete="off"
+                      spellcheck="false"
+                      class="h-9 min-w-0 flex-1 rounded bg-black/40 px-2.5 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                      placeholder="game/actions/…js"
+                      wf-value="state.roomBuilder.acting.ontouch"
+                      wf-onchange="post('roomBuilder.setAction', 'ontouch', event.target.value)"
+                      value=""
+                  /></label>
+                  <label
+                    class="flex min-w-0 items-center gap-3 pl-3 text-sm"
+                    title="The path of a script that runs when the hero looks around on it"
+                    ><span class="w-24 max-w-24 shrink-0 truncate font-semibold"
+                      >On J</span
+                    ><input
+                      type="text"
+                      autocomplete="off"
+                      spellcheck="false"
+                      class="h-9 min-w-0 flex-1 rounded bg-black/40 px-2.5 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                      placeholder="game/actions/…js"
+                      wf-value="state.roomBuilder.acting.onlook"
+                      wf-onchange="post('roomBuilder.setAction', 'onlook', event.target.value)"
+                      value=""
+                  /></label>
+                  <label
+                    class="flex min-w-0 items-center gap-3 pl-3 text-sm"
+                    title="A condition on the game's flags. While it doesn't hold, rectangles do nothing, and sprites aren't there"
+                    ><span class="w-24 max-w-24 shrink-0 truncate font-semibold"
+                      >Only if</span
+                    ><input
+                      type="text"
+                      autocomplete="off"
+                      spellcheck="false"
+                      class="h-9 min-w-0 flex-1 rounded bg-black/40 px-2.5 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                      placeholder="sword &amp; !festival"
+                      wf-value="state.roomBuilder.acting.when"
+                      wf-onchange="post('roomBuilder.setAction', 'when', event.target.value)"
+                      value=""
+                  /></label>
+                  <label
+                    class="flex min-w-0 items-start gap-3 pl-3 text-sm"
+                    title="What the scripts get as their parameters, as YAML"
+                    ><span
+                      class="w-24 max-w-24 shrink-0 truncate pt-2 font-semibold"
+                      >Parameters</span
+                    ><textarea
+                      rows="3"
+                      spellcheck="false"
+                      class="min-w-0 flex-1 resize-y rounded bg-black/40 px-2.5 py-2 font-mono text-xs focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                      placeholder="to: inn"
+                      wf-value="state.roomBuilder.acting.params"
+                      wf-onchange="post('roomBuilder.setAction', 'params', event.target.value)"
+                      value=""
+                    ></textarea>
+                  </label>
+                  <p
+                    wf-if="state.roomBuilder.acting.wrong"
+                    role="alert"
+                    class="px-3 pt-1 text-sm text-[#ff9d7a]"
+                  >
+                    {{state.roomBuilder.acting.wrong}}
+                  </p>
+                </div>
+                <p class="px-3 pt-2 text-sm leading-snug text-neutral-400">
+                  Scripts only run in games. Here, K switches what the selected
+                  sprite is in front of.
+                </p>
+              </div>
+              <div class="Music mt-3 shrink-0 border-t border-white/10 pt-4">
+                <h2 class="pb-2 pl-2 text-base font-semibold">Music</h2>
+                <div class="flex flex-col gap-1">
+                  <div class="flex items-center gap-2 pl-3">
+                    <label
+                      class="flex min-w-0 flex-1 items-center gap-3 text-sm"
+                      title="What plays in this room: any OGG file in media/sound/"
+                      ><span
+                        class="w-24 max-w-24 shrink-0 truncate font-semibold"
+                        >Plays</span
+                      ><select
+                        class="Music-file h-9 min-w-0 flex-1 rounded bg-black/40 px-2.5 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                        wf-onattach="post('roomBuilder.mountMusic', _1)"
+                        wf-onchange="post('roomBuilder.pickMusic', event.target.value)"
+                        value=""
+                      ></select></label
+                    ><button
+                      type="button"
+                      title="Play it, or stop"
+                      aria-label="Play or stop"
+                      class="Music-play size-9 shrink-0 rounded enabled:cursor-pointer disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                      wf-class="{{state.roomBuilder.tune.on ? 'bg-[#0071b2] hover:bg-[#008ad9]' : 'enabled:hover:bg-white/10'}}"
+                      wf-disabled="!state.roomBuilder.tune.file &amp;&amp; !state.roomBuilder.tune.on"
+                      wf-onclick="post('roomBuilder.toggleMusic')"
+                      value=""
+                    >
+                      <i
+                        class="nf text-sm"
+                        wf-class="{{state.roomBuilder.tune.on ? 'nf-fa-stop' : 'nf-fa-play'}}"
+                      ></i>
+                    </button>
+                  </div>
+                  <label
+                    class="flex items-center gap-3 pl-3 text-sm"
+                    wf-if="state.roomBuilder.tune.file"
+                    title="How long it takes to get to its full volume when this room comes"
+                    ><span class="w-24 max-w-24 shrink-0 truncate font-semibold"
+                      >Fade in</span
+                    ><input
+                      type="number"
+                      min="0"
+                      max="30"
+                      step="0.1"
+                      class="Music-fadeIn h-9 min-w-0 flex-1 rounded bg-black/40 px-2.5 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                      wf-value="state.roomBuilder.tune.fadeIn"
+                      wf-onchange="post('roomBuilder.setMusicFade', 'fadeIn', event.target.value)"
+                      value=""
+                    /><span class="w-9 shrink-0 text-neutral-400"
+                      >s</span
+                    ></label
+                  ><label
+                    class="flex items-center gap-3 pl-3 text-sm"
+                    wf-if="state.roomBuilder.tune.file"
+                    title="How long it takes to go silent on the way to a room with other music, or with none"
+                    ><span class="w-24 max-w-24 shrink-0 truncate font-semibold"
+                      >Fade out</span
+                    ><input
+                      type="number"
+                      min="0"
+                      max="30"
+                      step="0.1"
+                      class="Music-fadeOut h-9 min-w-0 flex-1 rounded bg-black/40 px-2.5 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                      wf-value="state.roomBuilder.tune.fadeOut"
+                      wf-onchange="post('roomBuilder.setMusicFade', 'fadeOut', event.target.value)"
+                      value=""
+                    /><span class="w-9 shrink-0 text-neutral-400"
+                      >s</span
+                    ></label
+                  >
+                </div>
+                <p
+                  class="px-3 pt-2 text-sm leading-snug text-red-300 max-h-24 overflow-hidden"
+                  wf-if="state.roomBuilder.tune.wrong"
+                >
+                  {{state.roomBuilder.tune.wrong}}
+                </p>
+                <p class="px-3 pt-2 text-sm leading-snug text-neutral-400">
+                  Put OGG files in media/sound/ to pick them here. Rooms with
+                  the same music just go on playing it.
+                </p>
+              </div>
+              <div
+                class="Footsteps mt-3 shrink-0 border-t border-white/10 pt-4"
+              >
+                <h2 class="pb-2 pl-2 text-base font-semibold">Footsteps</h2>
+                <div class="flex flex-col gap-1">
+                  <div class="flex items-center gap-2 pl-3">
+                    <label
+                      class="flex min-w-0 flex-1 items-center gap-3 text-sm"
+                      title="What the ground usually is here, such as grass or stone"
+                      ><span
+                        class="w-24 max-w-24 shrink-0 truncate font-semibold"
+                        >{{state.roomBuilder.maze ? 'Subroom' : 'Room'}}</span
+                      ><input
+                        type="text"
+                        maxlength="40"
+                        list="footstep-grounds"
+                        autocomplete="off"
+                        class="h-9 min-w-0 flex-1 rounded bg-black/40 px-2.5 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                        placeholder="None"
+                        wf-value="state.roomBuilder.footing.room"
+                        wf-onfocus="post('roomBuilder.listFootsteps')"
+                        wf-onchange="post('roomBuilder.setRoomFootstep', event.target.value)"
+                        value="" /></label
+                    ><button
+                      type="button"
+                      title="Hear it"
+                      aria-label="Hear it"
+                      class="size-9 shrink-0 rounded enabled:hover:bg-white/10 enabled:cursor-pointer disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                      wf-disabled="!state.roomBuilder.footing.room"
+                      wf-onclick="post('roomBuilder.hearFootstep', state.roomBuilder.footing.room)"
+                      value=""
+                    >
+                      <i class="nf nf-fa-volume_up text-sm"></i>
+                    </button>
+                  </div>
+                  <div
+                    class="flex items-center gap-2 pl-3"
+                    wf-if="state.roomBuilder.selected.length"
+                  >
+                    <label
+                      class="flex min-w-0 flex-1 items-center gap-3 text-sm"
+                      title="What ground the selected rectangles are, if not the usual one"
+                      ><span
+                        class="w-24 max-w-24 shrink-0 truncate font-semibold"
+                        >{{state.roomBuilder.selected.length &gt; 1 ? state.roomBuilder.selected.length + ' rectangles' : 'Rectangle'}}</span
+                      ><input
+                        type="text"
+                        maxlength="40"
+                        list="footstep-grounds"
+                        autocomplete="off"
+                        class="h-9 min-w-0 flex-1 rounded bg-black/40 px-2.5 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                        wf-placeholder="state.roomBuilder.footing.mixed ? 'Several' : 'As the room'"
+                        wf-value="state.roomBuilder.footing.ground"
+                        wf-onfocus="post('roomBuilder.listFootsteps')"
+                        wf-onchange="post('roomBuilder.setFootstep', event.target.value)"
+                        value="" /></label
+                    ><button
+                      type="button"
+                      title="Hear it"
+                      aria-label="Hear it"
+                      class="size-9 shrink-0 rounded enabled:hover:bg-white/10 enabled:cursor-pointer disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                      wf-disabled="!state.roomBuilder.footing.ground"
+                      wf-onclick="post('roomBuilder.hearFootstep', state.roomBuilder.footing.ground)"
+                      value=""
+                    >
+                      <i class="nf nf-fa-volume_up text-sm"></i>
+                    </button>
+                  </div>
+                  <datalist id="footstep-grounds">
+                    <option
+                      wf-map="n of state.roomBuilder.footing.names"
+                      value="{{n}}"
+                    ></option>
+                  </datalist>
+                </div>
+                <p class="px-3 pt-2 text-sm leading-snug text-neutral-400">
+                  What the ground is, such as grass. Sounds are in
+                  media/sound/footstep. Models say in their animations which
+                  frames step.
+                </p>
+              </div>
+              <div
                 wf-if="state.roomBuilder.stateful"
                 class="mt-3 shrink-0 border-t border-white/10 pt-4"
               >
@@ -5069,6 +5433,17 @@
                     New
                   </button>
                 </div>
+                <label
+                  class="Animation-ownSteps mt-1 flex cursor-pointer items-center gap-2"
+                  title="For such as heavy boots: their own sound plays wherever they walk, and the ground's only if there is none for them"
+                  ><input
+                    type="checkbox"
+                    class="size-4 shrink-0"
+                    wf-checked="state.modelEditor.ownSteps"
+                    wf-onchange="post('modelEditor.setOwnSteps', event.target.checked)"
+                    value="on"
+                  />Footsteps sound the same on any ground</label
+                >
                 <div
                   wf-map="a of state.modelEditor.animations"
                   class="Animation mt-2 rounded bg-white/5 p-2"
@@ -5141,8 +5516,21 @@
                         wf-onclick="post('modelEditor.showState', f.state)"
                         value=""
                       >
-                        {{f.state}}
-                      </button>
+                        {{f.state}}</button
+                      ><input
+                        type="text"
+                        maxlength="40"
+                        list="footstep-names"
+                        autocomplete="off"
+                        placeholder="Footstep"
+                        aria-label="Footstep"
+                        title="What steps in this frame, such as heavy_boots. Empty is no sound. On grass, the first there is of heavy_boots_on_grass, grass and heavy_boots plays"
+                        class="Animation-footstep h-7 w-28 shrink-0 rounded bg-black/40 px-2 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                        wf-value="f.footstep"
+                        wf-onfocus="post('modelEditor.listFootsteps')"
+                        wf-onchange="post('modelEditor.setFootstep', a.index, f.at, event.target.value)"
+                        value=""
+                      />
                       <button
                         type="button"
                         title="Earlier"
@@ -5204,6 +5592,12 @@
                     </button>
                   </div>
                 </div>
+                <datalist id="footstep-names">
+                  <option
+                    wf-map="n of state.modelEditor.footsteps"
+                    value="{{n}}"
+                  ></option>
+                </datalist>
               </div>
               <div wf-if="state.modelEditor.joints.length" class="Pose mt-3">
                 <div class="flex items-center justify-between">

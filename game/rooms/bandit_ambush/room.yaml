@@ -64,7 +64,7 @@ layers:
         states: [{name: Burning, image: 5, solid: 0, frames: [6, 7, 8], fps: 8}, {name: Out, image: 4, solid: 0}]
         state: 0
         name: Campfire
-        onaction: game/actions/campfire.js
+        onprimary: game/actions/campfire.js
   - id: 10
     name: Objects
     visible: true
@@ -81,7 +81,7 @@ layers:
         states: [{name: Lantern, image: 2, solid: 12}]
         state: 0
         name: Lantern
-        onaction: game/actions/loot.js
+        onprimary: game/actions/loot.js
         params: {what: lantern}
       - {x: 491, y: 427, w: 89, h: 66, color: stone-500, states: [{name: Boulder, image: 2, solid: 34}], state: 0}
       - x: 73
@@ -92,7 +92,7 @@ layers:
         states: [{name: Stump, image: 2, solid: 36}]
         state: 0
         name: Stump
-        onaction: game/actions/loot.js
+        onprimary: game/actions/loot.js
         params: {what: stump}
       - {x: 225, y: 555, w: 120, h: 44, color: amber-700, states: [{name: Log, image: 2, solid: 26}], state: 0}
       - x: 284
@@ -103,7 +103,7 @@ layers:
         states: [{name: There, image: 2, solid: 10}, {name: Taken, image: null, solid: 0}]
         state: 0
         name: Satchel
-        onaction: game/actions/loot.js
+        onprimary: game/actions/loot.js
         params: {what: log_satchel}
         when: "!log_satchel"
       - x: 853
@@ -114,7 +114,7 @@ layers:
         states: [{name: Blocking, image: 3, solid: null}, {name: Cleared, image: null, solid: 0}]
         state: 0
         name: Fallen tree
-        onaction: game/actions/fallen_tree.js
+        onprimary: game/actions/fallen_tree.js
         when: "!tree_cleared"
       - x: 844
         y: 183
@@ -124,7 +124,7 @@ layers:
         states: [{name: Blocking, image: 3, solid: null}, {name: Cleared, image: null, solid: 0}]
         state: 0
         name: Fallen tree
-        onaction: game/actions/fallen_tree.js
+        onprimary: game/actions/fallen_tree.js
         when: "!tree_cleared"
       - x: 827
         y: 217
@@ -134,7 +134,7 @@ layers:
         states: [{name: Blocking, image: 3, solid: null}, {name: Cleared, image: null, solid: 0}]
         state: 0
         name: Fallen tree
-        onaction: game/actions/fallen_tree.js
+        onprimary: game/actions/fallen_tree.js
         when: "!tree_cleared"
       - x: 802
         y: 251
@@ -144,7 +144,7 @@ layers:
         states: [{name: Blocking, image: 3, solid: null}, {name: Cleared, image: null, solid: 0}]
         state: 0
         name: Fallen tree
-        onaction: game/actions/fallen_tree.js
+        onprimary: game/actions/fallen_tree.js
         when: "!tree_cleared"
       - x: 780
         y: 285
@@ -154,7 +154,7 @@ layers:
         states: [{name: Blocking, image: 3, solid: null}, {name: Cleared, image: null, solid: 0}]
         state: 0
         name: Fallen tree
-        onaction: game/actions/fallen_tree.js
+        onprimary: game/actions/fallen_tree.js
         when: "!tree_cleared"
       - x: 760
         y: 319
@@ -164,7 +164,7 @@ layers:
         states: [{name: Blocking, image: 3, solid: null}, {name: Cleared, image: null, solid: 0}]
         state: 0
         name: Fallen tree
-        onaction: game/actions/fallen_tree.js
+        onprimary: game/actions/fallen_tree.js
         when: "!tree_cleared"
       - x: 739
         y: 353
@@ -174,7 +174,7 @@ layers:
         states: [{name: Blocking, image: 3, solid: null}, {name: Cleared, image: null, solid: 0}]
         state: 0
         name: Fallen tree
-        onaction: game/actions/fallen_tree.js
+        onprimary: game/actions/fallen_tree.js
         when: "!tree_cleared"
       - x: 716
         y: 387
@@ -184,7 +184,7 @@ layers:
         states: [{name: Blocking, image: 3, solid: null}, {name: Cleared, image: null, solid: 0}]
         state: 0
         name: Fallen tree
-        onaction: game/actions/fallen_tree.js
+        onprimary: game/actions/fallen_tree.js
         when: "!tree_cleared"
       - x: 695
         y: 421
@@ -194,7 +194,7 @@ layers:
         states: [{name: Blocking, image: 3, solid: null}, {name: Cleared, image: null, solid: 0}]
         state: 0
         name: Fallen tree
-        onaction: game/actions/fallen_tree.js
+        onprimary: game/actions/fallen_tree.js
         when: "!tree_cleared"
   - id: 8
     name: Free ground beside trunks
@@ -215,7 +215,7 @@ layers:
         h: 100
         color: sky-400
         name: Tall grass
-        onaction: game/actions/loot.js
+        onprimary: game/actions/loot.js
         onlook: game/actions/loot.js
         params: {what: grass}
       - x: 370
@@ -224,7 +224,7 @@ layers:
         h: 90
         color: sky-400
         name: Tall grass 2
-        onaction: game/actions/loot.js
+        onprimary: game/actions/loot.js
         onlook: game/actions/loot.js
         params: {what: grass_2}
       - {x: 400, y: 330, w: 60, h: 170, color: sky-400, ontouch: game/actions/bandits.js, when: "!bandits_gone"}

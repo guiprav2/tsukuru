@@ -8,7 +8,8 @@ let late = [
   ["You didn't hear it from me, but something's been following the caravans on the forest road. Quiet things. Tall."],
 ];
 
-export default async s => {
+export default async event => {
+  let s = event.detail;
   let who = 'innkeeper', pick = 0;
   await s.say(who, 'Welcome, welcome! For you, dear, everything is free. Always has been.');
   while (true) {

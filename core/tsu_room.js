@@ -1,10 +1,11 @@
 // Plays the rooms that the room builder makes, from game/rooms/<id>/room.yaml. Props: { room, at: [x, y, up], dir }.
 // up is only needed under a bridge, and is how high the hero is there (0 is the floor).
-// What rectangles and characters do is in their onaction, ontouch and onlook (helpers/room_extras.js): paths of modules
-// that export a function, called with a script (core/script.js). A room's `game` can have:
+// What rectangles and characters do is in their onprimary, ontouch and onlook (helpers/room_extras.js): paths of modules
+// that export a function, called with an event (helpers/room_events.js), whose detail is a script (core/script.js).
+// Unless they prevent it, K switches things with states, and portals take the hero through. A room's `game` can have:
 //   title     shown when the hero comes in
 //   font      the title's, if not the game's
-//   music     a name from the audio file
+//   music     a name from the audio file. Without one, the room's own `music` plays (helpers/room_music.js), or else the song goes on
 //   onenter   the path of a module, called each time the hero comes in, before the room fades in
 // Portals (helpers/portals.js) take the hero to other rooms, but not to mazes, which games can't show yet.
 // From the project's config (game/game.yaml): hero { name, sheet, height }, and view, how many px of a room fit in the
@@ -12,11 +13,13 @@
 import Module from './module.js';
 import Scene from './scene.js';
 import { makeScript } from './script.js';
+import { hearSteps } from './footsteps.js';
 import { edgeAt, portalsAt } from '../helpers/portals.js';
+import { REACH, Target, far, fire, reached, switches } from '../helpers/room_events.js';
 import { holds } from '../helpers/room_extras.js';
 
 let WALK = 128, RUN = 215; // px a second
-let REACH = 22, NEAR = 34; // px from the hero's feet to where they reach, and how close to that someone has to be
+let NEAR = 34; // px from where the hero reaches to someone's feet
 let GAP = 44; // px between those who follow
 let FADE = 260; // ms
 
@@ -75,7 +78,8 @@ export default class Room extends Module {
     this.landed = this.portals();
     this.stage.replaceChildren(scene.el);
     this.look();
-    this.engine.music(scene.room.game?.music ?? this.engine.song);
+    let { game, music } = scene.room;
+    if (music && game?.music === undefined) this.engine.roomMusic(music); else this.engine.music(game?.music ?? this.engine.song);
   }
 
   // who is a key of game/characters.yaml
@@ -99,7 +103,7 @@ export default class Room extends Module {
 
   async arrive() {
     let { onenter, title, font } = this.scene.room.game || {}, scene = this.scene;
-    if (onenter) await this.script(onenter);
+    if (onenter) await this.script(onenter, { type: 'enter' });
     if (this.gone || scene !== this.scene) return; // it led elsewhere
     if (this.dark) this.fade(false);
     if (title && title !== this.lastTitle) {
@@ -118,15 +122,18 @@ export default class Room extends Module {
     await this.wait(ms + 40);
   }
 
-  // Runs what a rectangle, a character or a room does. Until it's done, the player can't walk.
-  async script(path, { from, params = from?.params, button } = {}) {
+  // Runs what a rectangle, a character or a room does. Until it's done, the player can't walk. Gives whether what usually
+  // happens then should: not if the script prevented it, failed, or went to another room.
+  async script(path, { type, from, target = from ? this.scene.targetOf(from) : new Target({ name: this.scene.id }), params = target.params, button } = {}) {
+    let { scene } = this;
     this.busy++;
     this.stand();
     try {
       let fn = await this.engine.action(path);
-      return await fn(makeScript(this, { from, params: params || {}, button }));
+      return (await fire(type, target, fn, makeScript(this, { from, target, params: params || {}, button }))) && scene === this.scene && !this.gone;
     } catch (err) {
       this.engine._fail(new Error(`${path}: ${err.message}`, { cause: err }));
+      return false;
     } finally {
       this.busy--;
       if (!this.gone) await this.scene.cast();
@@ -157,40 +164,66 @@ export default class Room extends Module {
 
   // What the hero is in front of, and faces
   ahead() {
-    let { hero, scene } = this, [ux, uy] = scene.step(hero, hero.dir), x = hero.x + ux * REACH, y = hero.y + uy * REACH;
-    let people = scene.people.filter(p => p !== hero && this.runs(p, 'onaction') && !scene.apart(hero, p)).map(p => ({ it: p, far: Math.hypot(p.x - x, (p.y - y) * 1.2) })).filter(p => p.far < NEAR);
-    let things = scene.rects.filter(r => this.runs(r, 'onaction') && !scene.apart(hero, r)).map(r => ({ it: r, far: far(r.px, x, y) })).filter(r => r.far < 10);
+    let { hero, scene } = this, way = scene.step(hero, hero.dir), x = hero.x + way[0] * REACH, y = hero.y + way[1] * REACH;
+    let people = scene.people.filter(p => p !== hero && this.runs(p, 'onprimary') && !scene.apart(hero, p)).map(p => ({ it: p, far: Math.hypot(p.x - x, (p.y - y) * 1.2) })).filter(p => p.far < NEAR);
+    let things = reached(scene.rects, hero, way, r => (r.onprimary || switches(r)) && holds(r.when, this.flags) && !scene.apart(hero, r));
     return [...people, ...things].sort((a, b) => a.far - b.far)[0]?.it || null;
   }
 
   touching() {
     let { x, y } = this.hero;
-    return this.scene.rects.filter(r => r.ontouch && !far(r.px, x, y) && !this.scene.apart(this.hero, r));
+    return this.scene.rects.filter(r => r.ontouch && !r.portal && !far(r.px, x, y) && !this.scene.apart(this.hero, r));
   }
 
   // The rectangles with portals that the hero is on, or walks against
   portals(way, blocked) {
     return portalsAt(this.scene.room.layers, this.scene.solidsFor(this.hero), this.hero, way, blocked).filter(r => r.portal.room === undefined && holds(r.when, this.flags));
   }
-  // The portal that the hero goes through now, if any. One that they came out on does nothing until they've stepped off
+  // The portal that the hero goes through now, if any: { portal, from: its rectangle, or edge }. One that they came out on, or that a script
+  // kept them from, does nothing until they've stepped off
   portal(blocked) {
-    let { hero, scene } = this, way = scene.step(hero, hero.dir), on = this.portals(way, blocked), edge = scene.room.portals?.[edgeAt(scene.floor, hero, way)];
-    this.landed = this.landed.filter(r => on.includes(r));
-    return edge && edge.room === undefined ? edge : on.find(r => !this.landed.includes(r))?.portal;
+    let { hero, scene } = this, way = scene.step(hero, hero.dir), on = this.portals(way, blocked), name = edgeAt(scene.floor, hero, way), edge = scene.room.portals?.[name];
+    this.landed = this.landed.filter(r => on.includes(r) || r === name);
+    if (edge && edge.room === undefined && !this.landed.includes(name)) return { portal: edge, from: name };
+    let rect = on.find(r => !this.landed.includes(r));
+    return rect && { portal: rect.portal, from: rect };
+  }
+
+  // Its script can keep the hero from going through
+  async enterPortal({ portal, from }) {
+    let edge = typeof from === 'string', path = edge ? portal.ontouch : from.ontouch;
+    this.stand();
+    this.landed.push(from);
+    this.busy++;
+    try {
+      let how = edge ? { target: new Target({ name: from, portal, params: portal.params }) } : { from: this.scene.now.get(from) };
+      if (path && !(await this.script(path, { type: 'touch', ...how }))) return;
+      await this.go(portal.to, { at: [portal.x, portal.y, portal.up], dir: portal.dir, height: portal.height });
+    } catch (err) {
+      this.engine._fail(new Error(`The portal to ${portal.to}: ${err.message}`, { cause: err }));
+    } finally {
+      this.busy--;
+    }
   }
 
   async act() {
     let it = this.ahead();
     if (!it) return;
-    let { dir } = it, person = it.el.classList.contains('Room-person');
+    let { dir } = it, person = !!it.figure; // rectangles have none
     if (person && !it.stays) this.scene.show(Object.assign(it, { dir: { down: 'up', up: 'down', left: 'right', right: 'left' }[this.hero.dir] }));
-    await this.script(it.onaction, { from: it, button: 'k' });
+    this.busy++;
+    try {
+      let goes = !it.onprimary || (await this.script(it.onprimary, { type: 'primary', from: it, button: 'k' }));
+      if (goes && switches(it)) this.scene.targetOf(it).nextState();
+    } finally {
+      this.busy--;
+    }
     if (person && !it.stays && dir && this.scene.people.includes(it) && !it.moved) this.scene.show(Object.assign(it, { dir }));
   }
 
   async search() {
     let { x, y } = this.hero, found = this.scene.rects.filter(r => this.runs(r, 'onlook') && !far(r.px, x, y) && !this.scene.apart(this.hero, r));
-    if (found.length) await this.script(found[0].onlook, { from: found[0], button: 'j' });
+    if (found.length) await this.script(found[0].onlook, { type: 'look', from: found[0], button: 'j' });
     else this.say('Nothing catches your eye.');
   }
 
@@ -209,6 +242,7 @@ export default class Room extends Module {
     if (!this.paused) {
       this.play.seconds = (this.play.seconds || 0) + ms / 1000;
       if (!this.busy && !this.dark) this.steer(ms);
+      hearSteps(this.scene, this.hero, now);
     }
     this.look();
   };
@@ -217,7 +251,10 @@ export default class Room extends Module {
 
   steer(ms) {
     let { hero, scene, engine } = this, { dir } = engine.input;
-    if (!dir) return this.stand();
+    if (!dir) {
+      if (this.landed.length) this.landed = this.landed.filter(r => this.portals().includes(r)); // so that a locked door can be tried again
+      return this.stand();
+    }
     let want = ((engine.input.isHeld('l') ? RUN : WALK) * ms) / 1000, came = scene.move(hero, dir, want);
     let walking = came > want / 20 || ms < 2;
     hero.walking = walking;
@@ -225,11 +262,9 @@ export default class Room extends Module {
     this.lead(ms);
     let now = this.touching(), hit = now.find(r => !this.inside.has(r) && this.runs(r, 'ontouch'));
     this.inside = new Set(now);
-    if (hit) return this.script(hit.ontouch, { from: hit, button: null });
+    if (hit) return this.script(hit.ontouch, { type: 'touch', from: hit });
     let portal = this.portal(came < want / 2);
-    if (!portal) return;
-    this.stand();
-    this.go(portal.to, { at: [portal.x, portal.y, portal.up], dir: portal.dir, height: portal.height }).catch(err => this.engine._fail(new Error(`The portal to ${portal.to}: ${err.message}`, { cause: err })));
+    if (portal) this.enterPortal(portal);
   }
 
   // Those who follow take the hero's way, a bit behind.
@@ -259,6 +294,3 @@ export default class Room extends Module {
     el.style.transform = `translate(${left}px, ${top}px) scale(${zoom})`;
   }
 }
-
-// From a point to a rectangle, 0 inside of it
-let far = ({ x, y, w, h }, px, py) => Math.hypot(Math.max(x - px, 0, px - x - w), Math.max(y - py, 0, py - y - h));

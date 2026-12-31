@@ -58,6 +58,7 @@ layers:
         states: [{name: Up, image: null, solid: 0}, {name: Pressed, image: 4, solid: 0}]
         state: 0
         name: Hour XII
+        fixed: true
       - x: 507
         y: 231
         w: 44
@@ -66,6 +67,7 @@ layers:
         states: [{name: Up, image: null, solid: 0}, {name: Pressed, image: 4, solid: 0}]
         state: 0
         name: Hour I
+        fixed: true
       - x: 567
         y: 284
         w: 44
@@ -74,6 +76,7 @@ layers:
         states: [{name: Up, image: null, solid: 0}, {name: Pressed, image: 4, solid: 0}]
         state: 0
         name: Hour II
+        fixed: true
       - x: 590
         y: 356
         w: 43
@@ -82,6 +85,7 @@ layers:
         states: [{name: Up, image: null, solid: 0}, {name: Pressed, image: 4, solid: 0}]
         state: 0
         name: Hour III
+        fixed: true
       - x: 568
         y: 430
         w: 44
@@ -90,6 +94,7 @@ layers:
         states: [{name: Up, image: null, solid: 0}, {name: Pressed, image: 4, solid: 0}]
         state: 0
         name: Hour IV
+        fixed: true
       - x: 508
         y: 484
         w: 44
@@ -98,6 +103,7 @@ layers:
         states: [{name: Up, image: null, solid: 0}, {name: Pressed, image: 4, solid: 0}]
         state: 0
         name: Hour V
+        fixed: true
       - x: 426
         y: 513
         w: 43
@@ -106,6 +112,7 @@ layers:
         states: [{name: Up, image: null, solid: 0}, {name: Pressed, image: 4, solid: 0}]
         state: 0
         name: Hour VI
+        fixed: true
       - x: 343
         y: 484
         w: 44
@@ -114,6 +121,7 @@ layers:
         states: [{name: Up, image: null, solid: 0}, {name: Pressed, image: 4, solid: 0}]
         state: 0
         name: Hour VII
+        fixed: true
       - x: 283
         y: 430
         w: 44
@@ -122,6 +130,7 @@ layers:
         states: [{name: Up, image: null, solid: 0}, {name: Pressed, image: 4, solid: 0}]
         state: 0
         name: Hour VIII
+        fixed: true
       - x: 261
         y: 356
         w: 44
@@ -130,6 +139,7 @@ layers:
         states: [{name: Up, image: null, solid: 0}, {name: Pressed, image: 4, solid: 0}]
         state: 0
         name: Hour IX
+        fixed: true
       - x: 283
         y: 284
         w: 44
@@ -138,6 +148,7 @@ layers:
         states: [{name: Up, image: null, solid: 0}, {name: Pressed, image: 4, solid: 0}]
         state: 0
         name: Hour X
+        fixed: true
       - x: 344
         y: 231
         w: 43
@@ -146,6 +157,7 @@ layers:
         states: [{name: Up, image: null, solid: 0}, {name: Pressed, image: 4, solid: 0}]
         state: 0
         name: Hour XI
+        fixed: true
   - id: 6
     name: Gate
     visible: true
@@ -208,7 +220,7 @@ layers:
         states: [{name: Closed, image: 3, solid: null}, {name: Open, image: null, solid: 0}]
         state: 0
         name: Gate
-        onaction: core/actions/talk.js
+        onprimary: core/actions/talk.js
         when: "!gate_3"
         params:
           pages:
@@ -226,7 +238,7 @@ layers:
         states: [{name: Organ, image: 2, solid: 104}]
         state: 0
         name: Organ
-        onaction: game/actions/organ.js
+        onprimary: game/actions/organ.js
   - id: 11
     name: Actions
     visible: false
@@ -326,7 +338,7 @@ layers:
         w: 72
         h: 95
         color: sky-400
-        onaction: core/actions/talk.js
+        onprimary: core/actions/talk.js
         params:
           pages: [{who: null, text: ["A painting of the dawn. On the frame: “The baker rises in the FIFTH hour.”"]}]
         name: Dawn
@@ -335,7 +347,7 @@ layers:
         w: 72
         h: 95
         color: sky-400
-        onaction: core/actions/talk.js
+        onprimary: core/actions/talk.js
         params:
           pages: [{who: null, text: ["A painting of noon. On the frame: “High sun, both hands together.”"]}]
         name: Noon
@@ -344,7 +356,7 @@ layers:
         w: 72
         h: 95
         color: sky-400
-        onaction: core/actions/talk.js
+        onprimary: core/actions/talk.js
         params:
           pages: [{who: null, text: ["A painting of dusk. On the frame: “Lamps are lit in the EIGHTH hour.”"]}]
         name: Dusk
@@ -353,7 +365,7 @@ layers:
         w: 72
         h: 95
         color: sky-400
-        onaction: core/actions/talk.js
+        onprimary: core/actions/talk.js
         params:
           pages:
             - who: null

@@ -69,7 +69,7 @@ layers:
         state: 0
         states: [{name: Warding stone, image: 2, solid: 34}]
         name: Warding stone
-        onaction: core/actions/talk.js
+        onprimary: core/actions/talk.js
         params: {pages: [{who: null, text: ["The runes are warm, like something breathing in its sleep."]}]}
       - x: 909
         y: 98
@@ -79,7 +79,7 @@ layers:
         state: 0
         states: [{name: Warding stone, image: 2, solid: 34}]
         name: Warding stone
-        onaction: core/actions/talk.js
+        onprimary: core/actions/talk.js
         params: {pages: [{who: null, text: ["The runes are warm, like something breathing in its sleep."]}]}
       - {x: 816, y: 5, w: 26, h: 90, color: amber-900, state: 0, states: [{name: Gate post, image: 2, solid: 16}]}
       - {x: 923, y: 5, w: 27, h: 90, color: amber-900, state: 0, states: [{name: Gate post, image: 2, solid: 16}]}

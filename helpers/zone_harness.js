@@ -6,6 +6,7 @@ import { dump } from './yaml.js';
 import { jetOf } from './flight.js';
 import { CELL, CELLS, cellAt } from './cells.js';
 import { jointsOf } from './model.js';
+import { musicOps } from './music_edit.js';
 import * as tips from './tips.js';
 import * as z from './zone.js';
 
@@ -23,7 +24,7 @@ export function zoneHarness(app) {
   let find = x => { let list = zone().objects.filter(o => o.id === x || (typeof x === 'string' && o.name === x)); return list.length === 1 ? list[0] : fail(list.length ? `Several are named "${x}": ${list.map(o => o.id).join(', ')}` : `There's no object ${JSON.stringify(x)}. See object.list`); };
   let spot = a => ({ x: num(a.x, 'x'), y: num(a.y, 'y') }), wide = a => num(a.radius, 'radius', 0, 100 * z.TILE);
   let tiles = a => ({ x: Math.floor(num(a.x, 'x')), y: Math.floor(num(a.y, 'y')), w: num(a.w ?? 1, 'w', 1, 1024), h: num(a.h ?? 1, 'h', 1, 1024) });
-  let about = () => ({ id: state.id, name: zone().name, size: zone().size, tile: z.TILE, repeat: zone().repeat, sky: zone().sky, jet: app._jet, view: zone().view, objects: zone().objects.length, plants: zone().plants.length, start: zone().camera });
+  let about = () => ({ id: state.id, name: zone().name, size: zone().size, tile: z.TILE, repeat: zone().repeat, sky: zone().sky, jet: app._jet, music: state.music, view: zone().view, objects: zone().objects.length, plants: zone().plants.length, start: zone().camera });
   let extras = a => {
     let out = {};
     if (a.turn !== undefined) out.turn = num(a.turn, 'turn', -3600, 3600);
@@ -70,8 +71,10 @@ export function zoneHarness(app) {
     'piece.lay': [`{piece: ${z.PIECES.join(' | ')}, or null to take away, x, y, w = 1, h = 1, quarter = 0} in tiles`, a => { zone(); if (a.piece !== null) one(a.piece, z.PIECES, 'piece'); actions.lay({ ...tiles(a), piece: a.piece, quarter: one(a.quarter ?? 0, [0, 1, 2, 3], 'quarter') }); return {}; }],
     'road.lay': ['{x, y, x2, y2, erase = false} in tiles: along x first, then y. Roads join by themselves', a => { zone(); for (let k of ['x', 'y', 'x2', 'y2']) num(a[k], k); actions.road({ x: Math.floor(a.x), y: Math.floor(a.y), x2: Math.floor(a.x2), y2: Math.floor(a.y2), erase: !!a.erase }); return {}; }],
     'runway.lay': ['{x, y, long, along = "x" | "y"} in tiles, from its north-west corner. It is 3 tiles wide, and levels the ground', a => { zone(); actions.runway({ x: Math.floor(num(a.x, 'x')), y: Math.floor(num(a.y, 'y')), long: Math.round(num(a.long, 'long', 12, 400)), along: one(a.along ?? 'x', ['x', 'y'], 'along') }); return {}; }],
-    'plants.sow': [`{kind: ${z.PLANTS.join(' | ')}, x, y, radius, thick = 0.4, seed = 1} in px. Not on steep land, the beach, or what's built`, a => { free(); return { sown: actions.sow({ kind: one(a.kind, z.PLANTS, 'kind'), ...spot(a), radius: wide(a), thick: num(a.thick ?? 0.4, 'thick', 0, 2), seed: num(a.seed ?? 1, 'seed') }) }; }],
-    'plants.pull': ['{x, y, radius} takes them all away there', a => { zone(); return { gone: actions.pull({ ...spot(a), radius: wide(a) }) }; }],
+    ...(z.PLANTS.length && {
+      'plants.sow': [`{kind: ${z.PLANTS.join(' | ')}, x, y, radius, thick = 0.4, seed = 1} in px. Not on steep land, the beach, or what's built`, a => { free(); return { sown: actions.sow({ kind: one(a.kind, z.PLANTS, 'kind'), ...spot(a), radius: wide(a), thick: num(a.thick ?? 0.4, 'thick', 0, 2), seed: num(a.seed ?? 1, 'seed') }) }; }],
+      'plants.pull': ['{x, y, radius} takes them all away there', a => { zone(); return { gone: actions.pull({ ...spot(a), radius: wide(a) }) }; }],
+    }),
 
     'models.list': ['() what can be placed', () => state.models.map(m => m.id)],
     'object.list': ['{model?}', a => zone().objects.filter(o => !a.model || o.model === a.model)],
@@ -122,7 +125,7 @@ export function zoneHarness(app) {
     'history.redo': ['{steps = 1}', a => { zone(); return travel('redo', a); }],
   };
 
-  Object.assign(ops, editorFileOps(async () => { if (state.zone) await actions.close(); }));
+  Object.assign(ops, editorFileOps(async () => { if (state.zone) await actions.close(); }), musicOps(app, { fail, what: 'zone' }));
   return async (op, args) => {
     if (op === 'ops') return Object.entries(ops).map(([name, [help]]) => `${name} ${help}`).join('\n');
     if (!Object.hasOwn(ops, op)) fail(`There's no operation "${op}" in the zone editor. "ops" lists them`);

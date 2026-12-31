@@ -20,8 +20,10 @@ hearFiles(what => what.files && changed(what.files), { own: true }); // also wha
 // Whether some of these files change models or how they're painted
 export let touchModels = files => files.some(p => modelIdOf(p) || (p.startsWith(ART) && !p.startsWith(`${ART}guides/`)));
 
-// Its files had hyphens in their names once, and projects from then still say those
-let nowCalled = name => name.replaceAll('-', '_'), fromLibrary = id => libraryYaml(`models/${nowCalled(id)}.yaml`);
+// Its files had hyphens in their names once, and weren't in folders. Projects from then still say those names
+let nowCalled = name => name.replaceAll('-', '_');
+export let nowAt = (id, library) => { let name = nowCalled(id), last = `/${name}`; return library.includes(name) ? name : library.find(x => x.endsWith(last)) || name; };
+let fromLibrary = async id => libraryYaml(`models/${nowAt(id, await ofLibrary())}.yaml`);
 // The same for the paintings of a project's own models, unless it has one of that name
 let repaint = async model => {
   let mine, now = async name => { if (!isPainting(name) || !name.includes('-')) return name; mine ||= (await readYaml(PAINTINGS)) || {}; return mine[name] ? name : nowCalled(name); };
@@ -65,9 +67,10 @@ export async function deleteModel(id) { await removeFile(modelPath(id)); await s
 export async function followModels(pairs) {
   let ids = new Map(pairs.map(([a, b]) => [modelIdOf(a), modelIdOf(b)]).filter(([a, b]) => a && b)), out = {};
   if (!ids.size) return;
-  let look = x => { let hit = false; if (x && typeof x === 'object') for (let [k, v] of Object.entries(x)) { if (typeof v === 'string' && ids.has(v) && ['model', 'open', 'closed'].includes(k)) x[k] = ids.get(v), (hit = true); else if (typeof v === 'object' && look(v)) hit = true; } return hit; };
+  let look = x => { let hit = false; if (x && typeof x === 'object') for (let [k, v] of Object.entries(x)) { if (typeof v === 'string' && ids.has(v) && ['model', 'open', 'closed', 'jet'].includes(k)) x[k] = ids.get(v), (hit = true); else if (typeof v === 'object' && look(v)) hit = true; } return hit; };
   for (let path of [...(await listFiles('rooms')), ...(await listFiles('zones')), ...(await listFiles('models'))]) if (path.endsWith(END)) { let data = await readYaml(path).catch(() => null); if (look(data)) out[path] = yamlBlob(data); }
   if (Object.keys(out).length) await writeFiles(out);
+  for (let [a, b] of ids) { let pictures = await loadPictures(a).catch(() => ({})); if (a !== b && Object.keys(pictures).length) await savePictures(b, pictures), await savePictures(a, {}); }
 }
 
 // Paintings to work from: { [side]: { blob, x, y, w, h } }, on the picture from the middle of the floor under the model
@@ -112,6 +115,13 @@ export let loadSwatches = () => once('swatches', async () => {
   let ctx = canvasOf(SWATCH, SWATCH * about.names.length);
   ctx.drawImage(img, 0, 0);
   let painted = await libraryYaml(`${ART}paintings.yaml`).catch(() => ({})), mine = (await readYaml(PAINTINGS)) || {}, all = { ...painted, ...mine }, there = new Map();
+  // Swatches with a slash in their name, such as those in a folder, count as paintings everywhere, so they're loaded as such
+  let loose = new Set(own.filter(n => isPainting(n) && !all[n])), blobFor = async name => (loose.has(name) ? readFile(swatchFile(name)) : mine[name] && readFile(paintingFile(name)));
+  for (let name of loose) {
+    let data = await pixelsIn(await readFile(swatchFile(name))), sum = [0, 0, 0];
+    for (let j = 0; j < data.length; j++) if (j % 4 < 3) sum[j % 4] += data[j];
+    all[name] = ['#' + sum.map(n => Math.round((n * 4) / data.length).toString(16).padStart(2, '0')).join(''), 1];
+  }
   let names = ['', ...new Set([...about.names, ...own, ...Object.keys(all)])], pixels = new Uint8Array(names.length * SWATCH * SWATCH * 4), one = SWATCH * SWATCH * 4;
   for (let i = 0; i < one; i++) pixels[i] = i % 4 === 3 ? 255 : (Math.floor(i / 4 / 8) + Math.floor(i / 4 / SWATCH / 8)) % 2 ? 128 : 104;
   for (let [i, name] of names.entries()) {
@@ -123,12 +133,12 @@ export let loadSwatches = () => once('swatches', async () => {
   }
   names.high = Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v[1]])); // for how many times their width paintings are high
   let once = new Map(), painting = name => { // loads one, as an image
-    if (!once.has(name)) once.set(name, (async () => { let img = new Image(), blob = mine[name] && (await readFile(paintingFile(name))); img.src = blob ? URL.createObjectURL(blob) : urlOf(paintingFile(name)); await img.decode(); there.set(name, img); return img; })().catch(err => { once.delete(name); console.error(`${name}:`, err); }));
+    if (!once.has(name)) once.set(name, (async () => { let img = new Image(), blob = await blobFor(name); img.src = blob ? URL.createObjectURL(blob) : urlOf(paintingFile(name)); await img.decode(); there.set(name, img); return img; })().catch(err => { once.delete(name); console.error(`${name}:`, err); }));
     return once.get(name);
   };
   let of = models => { let out = new Set(), look = p => { for (let n of [p.swatch, ...Object.values(p.faces || {})]) if (isPainting(n) && all[n]) out.add(n); p.parts?.forEach(look); }; for (let m of models) m?.parts.forEach(look); return [...out]; };
   // paintings: those loaded so far, by name. ready(models): loads what those are painted with, and gives false if it all was there already
-  return { size: SWATCH, names, own: [...own, ...Object.keys(mine)], pixels, paintings: there, painting, ready: models => { let left = of(models).filter(n => !there.has(n)); return left.length ? Promise.all(left.map(painting)) : false; }, urlOf: async name => { let blob = mine[name] && (await readFile(paintingFile(name))); return blob ? URL.createObjectURL(blob) : urlOf(paintingFile(name)); } };
+  return { size: SWATCH, names, own: [...own, ...Object.keys(mine)], pixels, paintings: there, painting, ready: models => { let left = of(models).filter(n => !there.has(n)); return left.length ? Promise.all(left.map(painting)) : false; }, urlOf: async name => { let blob = await blobFor(name); return blob ? URL.createObjectURL(blob) : urlOf(paintingFile(name)); } };
 });
 // A painting to put on models, of any size: its file, '#rrggbb' for from far away, and how many times its width it's high. Its name has a slash.
 export async function savePainting(name, blob, color, high) { await writeFiles({ [paintingFile(name)]: blob, [PAINTINGS]: yamlBlob({ ...(await readYaml(PAINTINGS)), [name]: [color, high] }) }); kept.delete('swatches'); }

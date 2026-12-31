@@ -1,4 +1,5 @@
-export default async s => {
+export default async event => {
+  let s = event.detail;
   s.state('Spikes', 'Spikes out');
   s.sfx('spikes');
   let back = { up: 'down', down: 'up', left: 'right', right: 'left' }[s.hero.dir], facing = s.hero.dir;

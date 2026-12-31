@@ -1,4 +1,5 @@
-export default async s => {
+export default async event => {
+  let s = event.detail;
   if (s.flags.twins_done) return s.say('zib', "No hard feelings! You're no fun to rob. You look at people.");
   if (!s.flags.saw_twins) {
     s.set('saw_twins');

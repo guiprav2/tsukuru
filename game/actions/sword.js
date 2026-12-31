@@ -1,4 +1,6 @@
-export default async s => {
+export default async event => {
+  event.preventDefault(); // it changes states by itself
+  let s = event.detail;
   await s.say(null, 'The missing hand of the great clock stands in a block of stone, brown with rust.');
   if (await s.choose('kael', 'It looks almost like a sword.', ['Pull it out', 'Leave it']) !== 0) return;
   s.sfx('push');

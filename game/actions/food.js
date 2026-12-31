@@ -1,4 +1,5 @@
-export default async s => {
+export default async event => {
+  let s = event.detail;
   if (await s.choose(null, 'Warm pies! Three coins.', ['Buy one', 'No, thanks']) !== 0) return;
   if (!s.pay(3)) return s.say(null, "You haven't got three coins. How sad. They smell wonderful.");
   s.rest();

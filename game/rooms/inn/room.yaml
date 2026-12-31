@@ -60,7 +60,7 @@ layers:
         state: 0
         states: [{name: Counter, image: 2, solid: 52}]
         name: Counter
-        onaction: game/actions/inn.js
+        onprimary: game/actions/inn.js
       - {x: 54, y: 240, w: 114, h: 93, color: orange-600, state: 0, states: [{name: Table, image: 2, solid: 60}]}
       - {x: 190, y: 275, w: 117, h: 93, color: orange-600, state: 0, states: [{name: Table, image: 2, solid: 60}]}
       - {x: 42, y: 352, w: 85, h: 70, color: teal-600, state: 0, states: [{name: Barrels, image: 2, solid: 42}]}
@@ -87,7 +87,7 @@ layers:
         w: 60
         h: 62
         color: sky-400
-        onaction: core/actions/talk.js
+        onprimary: core/actions/talk.js
         params: {pages: [{who: null, text: [The fire crackles. It smells of pine and soup.]}]}
         name: Fireplace
       - x: 370
@@ -95,7 +95,7 @@ layers:
         w: 190
         h: 95
         color: sky-400
-        onaction: core/actions/talk.js
+        onprimary: core/actions/talk.js
         params:
           pages: [{who: null, text: ["A row of beds, made up so neatly that it would be a shame to lie down."]}]
         name: Beds
@@ -113,7 +113,7 @@ sprites:
     y: 250
     dir: down
     when: "!clock_fixed"
-    onaction: core/actions/talk.js
+    onprimary: core/actions/talk.js
     params: {pages: [{who: villager_man, text: ["I'm not avoiding work. I'm researching the inn."]}]}
 effects:
   - {kind: glow, x: 175, y: 70, w: 170, h: 140, color: "#ff9a3c", strength: 0.3}

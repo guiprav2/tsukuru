@@ -1,4 +1,5 @@
-export default async s => {
+export default async event => {
+  let s = event.detail;
   if (s.flags.clock_fixed && !s.flags.told_festival) {
     s.set('told_festival');
     await s.say(null, 'The tower bell rings out over the roofs. All over the village, doors are open, and people are hanging up lanterns.');

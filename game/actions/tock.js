@@ -1,5 +1,6 @@
 // Tock's entrance
-export default async s => {
+export default async event => {
+  let s = event.detail;
   s.set('met_tock');
   s.sfx('creak');
   await s.wait(700);

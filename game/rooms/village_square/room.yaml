@@ -86,7 +86,7 @@ layers:
         state: 0
         states: [{name: Closed, image: null, solid: null}, {name: Open, image: 3, solid: 0}]
         name: Inn door
-        onaction: core/actions/go.js
+        onprimary: core/actions/go.js
         params: {to: inn, at: [320, 420], dir: up, door: Inn door, sfx: door}
       - {x: 826, y: 84, w: 104, h: 190, color: orange-600, state: 0, states: [{name: House, image: 2, solid: 130}]}
       - {x: 930, y: 84, w: 65, h: 121, color: orange-600, state: 0, states: [{name: House, image: 2, solid: 61}]}
@@ -99,7 +99,7 @@ layers:
         state: 0
         states: [{name: Closed, image: null, solid: null}, {name: Open, image: 3, solid: 0}]
         name: Weapon shop door
-        onaction: core/actions/go.js
+        onprimary: core/actions/go.js
         params: {to: weapon_shop, at: [320, 420], dir: up, door: Weapon shop door, sfx: door}
       - {x: 45, y: 412, w: 102, h: 196, color: violet-600, state: 0, states: [{name: House, image: 2, solid: 130}]}
       - {x: 147, y: 412, w: 62, h: 126, color: violet-600, state: 0, states: [{name: House, image: 2, solid: 60}]}
@@ -112,7 +112,7 @@ layers:
         state: 0
         states: [{name: Closed, image: null, solid: null}, {name: Open, image: 3, solid: 0}]
         name: Elder door
-        onaction: core/actions/go.js
+        onprimary: core/actions/go.js
         params: {to: elders_cottage, at: [316, 420], dir: up, door: Elder door, sfx: door}
       - {x: 911, y: 418, w: 106, h: 189, color: sky-600, state: 0, states: [{name: House, image: 2, solid: 130}]}
       - {x: 1017, y: 418, w: 62, h: 120, color: sky-600, state: 0, states: [{name: House, image: 2, solid: 61}]}
@@ -125,7 +125,7 @@ layers:
         state: 0
         states: [{name: Closed, image: null, solid: null}, {name: Open, image: 3, solid: 0}]
         name: Armor shop door
-        onaction: core/actions/go.js
+        onprimary: core/actions/go.js
         params: {to: armor_shop, at: [320, 420], dir: up, door: Armor shop door, sfx: door}
       - {x: 847, y: 689, w: 109, h: 174, color: zinc-500, state: 0, states: [{name: House, image: 2, solid: 115}]}
       - {x: 956, y: 689, w: 60, h: 109, color: zinc-500, state: 0, states: [{name: House, image: 2, solid: 50}]}
@@ -138,7 +138,7 @@ layers:
         state: 0
         states: [{name: Closed, image: null, solid: null}, {name: Open, image: 3, solid: 0}]
         name: Home door
-        onaction: game/actions/home.js
+        onprimary: game/actions/home.js
       - {x: 415, y: 68, w: 167, h: 180, color: lime-700, state: 0, states: [{name: Tree, image: 2, solid: 114}]}
       - {x: 684, y: 72, w: 140, h: 170, color: lime-700, state: 0, states: [{name: Tree, image: 2, solid: 104}]}
       - {x: 438, y: 280, w: 35, h: 100, color: yellow-200, state: 0, states: [{name: Lamp, image: 2, solid: 14}]}
@@ -176,7 +176,7 @@ layers:
         w: 80
         h: 71
         color: sky-400
-        onaction: core/actions/talk.js
+        onprimary: core/actions/talk.js
         params:
           pages:
             - who: null
@@ -189,10 +189,10 @@ layers:
         w: 121
         h: 83
         color: sky-400
-        onaction: core/actions/talk.js
+        onprimary: core/actions/talk.js
         params: {pages: [{who: null, text: [The fountain has been running for longer than anyone remembers.]}]}
         name: Fountain
-      - {x: 304, y: 456, w: 110, h: 154, color: sky-400, name: Shrine, onaction: game/actions/shrine.js}
+      - {x: 304, y: 456, w: 110, h: 154, color: sky-400, name: Shrine, onprimary: game/actions/shrine.js}
       - x: 590
         y: 0
         w: 100
@@ -227,7 +227,7 @@ sprites:
     x: 780
     y: 706
     dir: right
-    onaction: core/actions/talk.js
+    onprimary: core/actions/talk.js
     params:
       pages:
         - when: clock_fixed
@@ -247,7 +247,7 @@ sprites:
     x: 596
     y: 850
     dir: right
-    onaction: core/actions/talk.js
+    onprimary: core/actions/talk.js
     params:
       pages:
         - when: clock_fixed
@@ -272,7 +272,7 @@ sprites:
     x: 470
     y: 650
     dir: right
-    onaction: core/actions/talk.js
+    onprimary: core/actions/talk.js
     params:
       pages:
         - when: clock_fixed
@@ -290,7 +290,7 @@ sprites:
     x: 700
     y: 400
     dir: left
-    onaction: core/actions/talk.js
+    onprimary: core/actions/talk.js
     params:
       pages:
         - when: clock_fixed

@@ -1,4 +1,5 @@
-export default async s => {
+export default async event => {
+  let s = event.detail;
   let looked = ['wreck_chest', 'wreck_satchel', 'wreck_barrel'].filter(x => s.flags[x]).length;
   if (looked < 3 && await s.choose('siona', "There may be more in the wreck. Are you ready to go?", ["Let's go", 'Let me look around']) !== 0) return;
   await s.say('kael', 'What were those things?');

@@ -1,4 +1,5 @@
-export default async s => {
+export default async event => {
+  let s = event.detail;
   let who = 'tessa';
   if (s.flags.saw_tessa) return s.say(who, 'I have nothing more to tell you. Please. Go and see the show.');
   await s.say(who, 'Do not tell me your name. Names are loud. Give me your hand.');

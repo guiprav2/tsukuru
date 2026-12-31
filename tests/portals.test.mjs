@@ -13,6 +13,11 @@ test('only right portals are kept', () => {
   assert.equal(cleanPortals({}), undefined);
   assert.deepEqual(cleanExtras({ local: true, portal: { to: 'a', x: 1, y: 2 } }), { portal: { to: 'a', x: 1, y: 2, dir: 'down' }, local: true });
 });
+test('only those of edges have scripts', () => {
+  let p = { to: 'a', x: 1, y: 1, dir: 'down' }, script = { ontouch: 'game/actions/gate.js', params: { a: 1 } };
+  assert.deepEqual(cleanPortals({ 'x+': { ...p, ...script }, 'x-': { ...p, ontouch: '../x.js', params: {} } }), { 'x+': { ...p, ...script }, 'x-': p });
+  assert.deepEqual(cleanPortals({ 1: { ...p, ...script } }, 4), { 1: p });
+});
 test('one hits a portal by standing on it, or against it', () => {
   let rect = { x: 100, y: 100, w: 32, h: 32, portal: { to: 'a', x: 0, y: 0, dir: 'up' } }, layers = [{ rects: [rect, { x: 0, y: 0, w: 400, h: 400 }] }], map = { iso: false, ground: null };
   let at = (x, y, way, blocked) => portalsAt(layers, map, { x, y, height: 56 }, way, blocked).length;

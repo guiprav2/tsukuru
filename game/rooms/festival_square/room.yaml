@@ -81,7 +81,7 @@ layers:
         state: 0
         states: [{name: Closed, image: null, solid: null}, {name: Open, image: 3, solid: 0}]
         name: Inn door
-        onaction: core/actions/go.js
+        onprimary: core/actions/go.js
         params:
           to: inn
           at: [320, 420]
@@ -100,7 +100,7 @@ layers:
         state: 0
         states: [{name: Closed, image: null, solid: null}, {name: Open, image: 3, solid: 0}]
         name: Weapon shop door
-        onaction: core/actions/go.js
+        onprimary: core/actions/go.js
         params:
           to: weapon_shop
           at: [320, 420]
@@ -119,7 +119,7 @@ layers:
         state: 0
         states: [{name: Closed, image: null, solid: null}, {name: Open, image: 3, solid: 0}]
         name: Elder door
-        onaction: core/actions/go.js
+        onprimary: core/actions/go.js
         params:
           to: elders_cottage
           at: [316, 420]
@@ -138,7 +138,7 @@ layers:
         state: 0
         states: [{name: Closed, image: null, solid: null}, {name: Open, image: 3, solid: 0}]
         name: Armor shop door
-        onaction: core/actions/go.js
+        onprimary: core/actions/go.js
         params:
           to: armor_shop
           at: [320, 420]
@@ -157,7 +157,7 @@ layers:
         state: 0
         states: [{name: Closed, image: null, solid: null}, {name: Open, image: 3, solid: 0}]
         name: Home door
-        onaction: game/actions/home.js
+        onprimary: game/actions/home.js
       - x: 422
         y: 87
         w: 162
@@ -166,6 +166,7 @@ layers:
         state: 0
         states: [{name: Parked, image: 2, solid: 72}, {name: Gone, image: null, solid: 0}]
         name: Wagons
+        fixed: true
       - x: 683
         y: 86
         w: 143
@@ -174,6 +175,7 @@ layers:
         state: 0
         states: [{name: Parked, image: 2, solid: 72}, {name: Gone, image: null, solid: 0}]
         name: Wagons
+        fixed: true
       - {x: 88, y: 204, w: 39, h: 70, color: teal-600, state: 0, states: [{name: Crates, image: 2, solid: 40}]}
       - {x: 1081, y: 211, w: 64, h: 63, color: teal-600, state: 0, states: [{name: Crates, image: 2, solid: 40}]}
       - x: 129
@@ -184,7 +186,7 @@ layers:
         state: 0
         states: [{name: Food stall, image: 2, solid: 46}]
         name: Food stall
-        onaction: game/actions/food.js
+        onprimary: game/actions/food.js
       - x: 828
         y: 280
         w: 113
@@ -193,7 +195,7 @@ layers:
         state: 0
         states: [{name: Food stall, image: 2, solid: 46}]
         name: Food stall
-        onaction: game/actions/food.js
+        onprimary: game/actions/food.js
       - x: 1106
         y: 278
         w: 120
@@ -202,7 +204,7 @@ layers:
         state: 0
         states: [{name: Food stall, image: 2, solid: 46}]
         name: Food stall
-        onaction: game/actions/food.js
+        onprimary: game/actions/food.js
       - {x: 434, y: 279, w: 36, h: 103, color: yellow-200, state: 0, states: [{name: Lamp, image: 2, solid: 14}]}
       - {x: 428, y: 442, w: 134, h: 166, color: lime-500, state: 0, states: [{name: Acrobats, image: 2, solid: 100}]}
       - x: 302
@@ -213,7 +215,7 @@ layers:
         state: 0
         states: [{name: Shrine, image: 2, solid: 90}]
         name: Shrine
-        onaction: core/actions/talk.js
+        onprimary: core/actions/talk.js
         params: {pages: [{who: null, text: [Somebody left the shrine a very small pie.]}]}
       - x: 706
         y: 428
@@ -248,7 +250,7 @@ layers:
         state: 0
         states: [{name: Stage, image: 2, solid: 133}]
         name: Stage
-        onaction: game/actions/show.js
+        onprimary: game/actions/show.js
         when: "!show"
   - id: 11
     name: Actions
@@ -260,7 +262,7 @@ layers:
         w: 150
         h: 80
         color: sky-400
-        onaction: core/actions/talk.js
+        onprimary: core/actions/talk.js
         params:
           pages: [{who: null, text: [A ring for friendly duels. The rope is mostly there for the look of it.]}]
         name: Dueling ring
@@ -295,7 +297,7 @@ sprites:
     x: 776
     y: 598
     dir: down
-    onaction: game/actions/brenvel.js
+    onprimary: game/actions/brenvel.js
     when: "!phantoms"
   - id: 3
     above: 1
@@ -305,7 +307,7 @@ sprites:
     x: 588
     y: 868
     dir: right
-    onaction: game/actions/tessa.js
+    onprimary: game/actions/tessa.js
     when: "!phantoms"
   - id: 4
     above: 1
@@ -315,7 +317,7 @@ sprites:
     x: 655
     y: 800
     dir: left
-    onaction: game/actions/roderic.js
+    onprimary: game/actions/roderic.js
     when: "!phantoms"
   - id: 5
     above: 1
@@ -325,7 +327,7 @@ sprites:
     x: 450
     y: 636
     dir: down
-    onaction: game/actions/twins.js
+    onprimary: game/actions/twins.js
     when: "!phantoms"
   - id: 6
     above: 1
@@ -335,7 +337,7 @@ sprites:
     x: 520
     y: 640
     dir: left
-    onaction: game/actions/twins.js
+    onprimary: game/actions/twins.js
     when: "!phantoms"
     filter: hue-rotate(60deg)
   - id: 7
@@ -347,7 +349,7 @@ sprites:
     y: 706
     dir: right
     when: "!phantoms"
-    onaction: core/actions/talk.js
+    onprimary: core/actions/talk.js
     params: {pages: [{who: grandma, text: ["Your first festival as a grown man! Here I go, crying again."]}]}
   - id: 8
     above: 1
@@ -358,7 +360,7 @@ sprites:
     y: 560
     dir: right
     when: "!phantoms"
-    onaction: core/actions/talk.js
+    onprimary: core/actions/talk.js
     params: {pages: [{who: grandpa, text: ["Watch your pockets around those twins, son."]}]}
   - id: 9
     above: 1
@@ -369,7 +371,7 @@ sprites:
     y: 650
     dir: right
     when: "!phantoms"
-    onaction: core/actions/talk.js
+    onprimary: core/actions/talk.js
     params:
       pages:
         - who: elder
@@ -383,7 +385,7 @@ sprites:
     y: 400
     dir: down
     when: "!phantoms"
-    onaction: core/actions/talk.js
+    onprimary: core/actions/talk.js
     params:
       pages:
         - who: smith
@@ -398,7 +400,7 @@ sprites:
     y: 430
     dir: up
     when: "!phantoms"
-    onaction: core/actions/talk.js
+    onprimary: core/actions/talk.js
     params:
       pages: [{who: villager_woman, text: [The illusionist's called Siona. I've saved this spot since noon.]}]
   - id: 12
@@ -410,7 +412,7 @@ sprites:
     y: 400
     dir: left
     when: "!phantoms"
-    onaction: core/actions/talk.js
+    onprimary: core/actions/talk.js
     params: {pages: [{who: villager_man, text: ["I've had four pies. Something finally happened here!"]}]}
 effects:
   - {kind: glow, x: 410, y: 263, w: 84, h: 84, color: "#ffc46a", strength: 0.38}

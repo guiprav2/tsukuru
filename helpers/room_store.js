@@ -27,7 +27,7 @@ export async function newRoomId(name, folder = '') { return roomIdOf(await freeP
 
 export function roomYaml({ id, name, ...frame }, { version, look, solid, maze, entry, ...saved }) {
   let plain = ({ key, ...i }) => ({ ...i, file: key });
-  let inside = maze ? withImages({ solid, look, subroom: saved.subroom, mazeRoom: saved.mazeRoom, maze }, plain) : withImages({ solid, look, ...saved }, plain);
+  let inside = maze ? withImages({ solid, look, ...(saved.music && { music: saved.music }), subroom: saved.subroom, mazeRoom: saved.mazeRoom, maze }, plain) : withImages({ solid, look, ...saved }, plain);
   return { format: 'tsukuru-room', version, name, ...Object.fromEntries(FRAME.filter(k => frame[k] !== undefined).map(k => [k, frame[k]])), ...inside };
 }
 

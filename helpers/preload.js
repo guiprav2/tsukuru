@@ -7,6 +7,10 @@ import { loadSound } from './audio.js';
 import { loadCharacter } from './characters.js';
 import { keep, load, urlOf } from './data.js';
 import { loadFigure } from './figures.js';
+import { groundsIn, soundsFor } from './footsteps.js';
+import { footsteps } from '../core/footsteps.js';
+import { roomMusic } from '../core/room_music.js';
+import { cleanMusic } from './room_music.js';
 import { loadFont } from './fonts.js';
 import { keepPicture } from './pictures.js';
 import { isIso } from './room_format.js';
@@ -50,6 +54,7 @@ export async function preload(configPath, onProgress = () => {}) {
       for (let id of value.rooms || []) add(`${root}/rooms/${id}/room.yaml`, true);
       for (let name of value.data || []) add(`${root}/${name}.yaml`, true);
       if (value.audio) audio = value.audio;
+      hero = value.hero;
       if (value.hero?.sheet) add(`media/char/${value.hero.sheet}.png`);
     }
     if (path === audio) {
@@ -59,11 +64,16 @@ export async function preload(configPath, onProgress = () => {}) {
     if (path.endsWith('/room.yaml')) {
       for (let x of (value.images || []).filter(i => !i.side)) add(path.replace('room.yaml', x.file));
       for (let x of portalsIn(value)) if (x.room === undefined) add(`${root}/rooms/${x.to}/room.yaml`);
+      for (let x of groundsIn(value)) grounds.add(x);
+      if (hero?.model) addModel(hero.model, value.view);
       for (let x of value.sprites || []) if (x.model) addModel(x.model, value.view); else add(`media/char/${x.sheet}.png`);
     }
+    // Rooms' music is only read here, and decoded when it plays, since that takes a lot of memory
+    let { file } = (path.endsWith('/room.yaml') && cleanMusic(value.music)) || {};
+    if (file && !seen.has(file)) seen.add(file), queue.push('music:' + file);
     for (let x of strings(value)) add(x);
   };
-  let audio = 'game/audio.yaml', root = 'game';
+  let audio = 'game/audio.yaml', root = 'game', hero = null, grounds = new Set(), steps = new Set();
 
   let script = async path => {
     let blob = await fetch(urlOf(path)).then(res => (res.ok ? res.text() : Promise.reject(new Error(`There's no ${path}`))));
@@ -73,7 +83,8 @@ export async function preload(configPath, onProgress = () => {}) {
   };
 
   let one = async path => {
-    if (path.startsWith('model:')) { let [, iso, model] = path.match(/^model:(\w*):(.*)$/); return loadFigure({ model }, iso); }
+    if (path.startsWith('model:')) { let [, iso, model] = path.match(/^model:(\w*):(.*)$/); return loadFigure({ model }, iso).then(look => look.steps.list.forEach(x => x && steps.add(x))); }
+    if (path.startsWith('music:')) return roomMusic.preload(path.slice(6));
     if (path.startsWith('font:')) return loadFont(path.slice(5));
     if (/\.(yaml|json)$/.test(path)) return read(path);
     if (path.endsWith('.js')) return script(path);
@@ -101,6 +112,8 @@ export async function preload(configPath, onProgress = () => {}) {
     };
     more();
   });
+  // How each steps on every ground. Not all of those have to exist
+  await Promise.all([...steps].flatMap(step => [step, ...grounds].flatMap(ground => soundsFor(step, ground, ''))).map(name => footsteps.sound(name)));
   await document.fonts?.ready;
   return failed;
 }

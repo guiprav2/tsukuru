@@ -37,7 +37,7 @@ import fs from 'node:fs';
 import { cleanModel, frameOf } from '../helpers/model.js';
 import * as edit from '../helpers/model_edit.js';
 
-let models = ['pump', 'barrels'].map(n => load(fs.readFileSync(`library/models/${n}.yaml`, 'utf8')));
+let models = ['pump', 'barrels'].map(n => load(fs.readFileSync(`library/models/reactor_tower/${n}.yaml`, 'utf8')));
 let snap = n => Math.round(n);
 
 test('models from files are checked', () => {

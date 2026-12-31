@@ -115,6 +115,36 @@
                 value=""
             /></label>
           </div>
+          <div
+            wf-if="state.roomBuilder.portaling.edge &amp;&amp; state.roomBuilder.portaling.to"
+            class="Portal-script flex flex-col gap-3 text-sm"
+          >
+            <label
+              class="flex items-center gap-3"
+              title="The path of a script that runs first, and can keep the hero from going through"
+              ><span class="w-20 shrink-0">Script</span
+              ><input
+                type="text"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="None"
+                class="min-w-0 flex-1 h-10 rounded border border-white/10 bg-black/50 px-2 text-base outline-none focus:border-[#0071b2]"
+                wf-value="state.roomBuilder.portaling.ontouch"
+                value="" /></label
+            ><label
+              wf-if="state.roomBuilder.portaling.ontouch"
+              class="flex items-start gap-3"
+              title="What the script gets as its parameters, as YAML"
+              ><span class="w-20 shrink-0 pt-2">Parameters</span
+              ><textarea
+                rows="3"
+                spellcheck="false"
+                class="min-w-0 flex-1 resize-y rounded border border-white/10 bg-black/50 p-2 font-mono outline-none focus:border-[#0071b2]"
+                wf-value="state.roomBuilder.portaling.params"
+                value=""
+              ></textarea>
+            </label>
+          </div>
           <p
             class="text-sm text-[#ff9d7a]"
             role="alert"

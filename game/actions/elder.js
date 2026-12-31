@@ -1,4 +1,5 @@
-export default async s => {
+export default async event => {
+  let s = event.detail;
   let who = 'elder';
   if (s.flags.clock_fixed) return s.say(who, 'I heard the bell, Kael. I had hoped not to hear it again in my lifetime.', 'Go to the festival. Laugh. There will be time for old stories later. I hope.');
   if (s.flags.sword) return s.say(who, 'That is no sword. That is the hour hand.', '…Whatever you do now, finish it.');

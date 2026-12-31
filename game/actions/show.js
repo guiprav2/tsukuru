@@ -7,7 +7,8 @@ let tricks = [
   ['“And for my last trick,” says Siona, “the stars.” She pulls them down like a curtain, and they hang among the lanterns.'],
 ];
 
-export default async s => {
+export default async event => {
+  let s = event.detail;
   let seen = ['saw_brenvel', 'saw_tessa', 'saw_roderic', 'saw_twins'].filter(x => s.flags[x]).length;
   let pick = await s.choose(null, seen < 4 ? 'The show is about to start. There is still more festival to see. Watch it now?' : 'The show is about to start. Find a good spot?', ['Watch the show', 'Not yet']);
   if (pick !== 0) return;

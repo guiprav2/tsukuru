@@ -1,4 +1,6 @@
-export default async s => {
+export default async event => {
+  event.preventDefault(); // it changes states by itself
+  let s = event.detail;
   if (s.flags.clock_fixed) return s.say(null, 'The great gears turn, steady as a heartbeat.');
   if (!s.flags.sword) return s.say(null, "The lever won't move. Something keeps the great wheel from turning, down where the clock hand is stuck.");
   if (await s.choose(null, 'With the hand out of the way, the great wheel hangs free. Pull the lever?', ['Pull it', 'Not yet']) !== 0) return;
