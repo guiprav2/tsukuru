@@ -5,6 +5,7 @@ import { assetUrl, fetchAsset, listAssets } from '../helpers/asset_files.js';
 import { AssetSounds } from '../helpers/asset_sound.js';
 import { Stage, panned } from '../helpers/asset_view.js';
 import { isMobile } from '../helpers/device.js';
+import { EFFECTS, beatAfter, namesIn } from '../helpers/footsteps.js';
 import { Spectrum } from '../helpers/spectrum.js';
 
 let NEAR = '500px 0px', KEPT = 10, AT_ONCE = 2; // cards that stay ready after they've gone out of reach, and ZIPs that load at once
@@ -18,9 +19,9 @@ export function tumbled({ yaw, pitch }, dx, dy, land) {
   let over = Math.abs(pitch) > 90 ? -1 : 1, to = pitch + dy * 0.4;
   return { yaw: yaw - dx * 0.5 * over, pitch: land ? limit(to, 4, 90) : to > 180 ? to - 360 : to <= -180 ? to + 360 : to };
 }
-// What steps in the frames of an animation that began since the last time: the names, and the frame that it's at now. seconds: how long it has played
-export function treads({ list, fps }, last, seconds) {
-  let now = Math.floor(seconds * fps + 1e-6), names = [];
+// What steps, or sounds otherwise, in the frames of an animation that began since the last time: the names, and the frame that it's at now. seconds: how long it has played
+export function treads(steps, last, seconds) {
+  let { list } = steps, now = beatAfter(steps, seconds), names = [];
   if (list.length) for (let i = Math.max(last === undefined ? now : last + 1, now - 2); i <= now; i++) if (list[i % list.length]) names.push(list[i % list.length]);
   return { names, now };
 }
@@ -114,11 +115,15 @@ export default class Assets {
   _hearing() { return (this._sounds ||= new AssetSounds(() => this._wake())); }
   // The footsteps of the sprite that walks: of the one that was clicked last, or whose animation was picked
   _tread(now) {
-    let { full } = this.state, [card] = [...this._cards.values()].filter(c => c.asset.heard && (c.asset.picked || !still()) && c.thing?.steps?.list.some(Boolean) && (full ? c.asset.id === full : c.seen)).sort((a, b) => b.asset.heard - a.asset.heard);
-    if (card !== this._walker) this._walker = card, (this._trod = undefined);
+    let { full } = this.state, [card] = [...this._cards.values()].filter(c => c.asset.heard && (c.asset.picked || !still()) && [c.thing?.steps, c.thing?.effects].some(x => x?.list.some(Boolean)) && (full ? c.asset.id === full : c.seen)).sort((a, b) => b.asset.heard - a.asset.heard);
+    if (card !== this._walker) this._walker = card, (this._trod = this._rang = undefined);
     if (!card) return;
     let { names, now: at } = treads(card.thing.steps, this._trod, now / 1000);
     this._trod = at;
+    // Sound effects are the same, but for their folder
+    let rings = treads(card.thing.effects, this._rang, now / 1000);
+    this._rang = rings.now;
+    for (let name of rings.names.flatMap(namesIn)) this._sounds?.tread(name, card.thing.files, EFFECTS).catch(err => console.warn(`The effect "${name}" can't be played`, err));
     for (let name of names) this._sounds?.tread(name, card.thing.files).catch(err => console.warn(`The footstep "${name}" can't be played`, err));
   }
 

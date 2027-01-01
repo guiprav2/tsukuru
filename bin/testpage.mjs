@@ -12,7 +12,7 @@ import { spawn, spawnSync } from 'node:child_process';
 let root = path.resolve(import.meta.dirname, '..'), port = process.env.TSUKURU_BRIDGE_PORT || '8831', children = [], room = process.argv.indexOf('--room');
 if (port === '8830') { console.error("ERROR 8830 is the user's"); process.exit(1); }
 if (await fetch(`http://127.0.0.1:${port}/health`).catch(() => null)) { console.error(`ERROR Something runs on ${port} already. Set TSUKURU_BRIDGE_PORT to another one`); process.exit(1); }
-let env = { ...process.env, TSUKURU_BRIDGE_PORT: port }, profile = fs.mkdtempSync(path.join(os.tmpdir(), 'tsukuru-test-'));
+let env = { ...process.env, TSUKURU_BRIDGE_PORT: port, TSUKURU_INSTANCE: '' }, profile = fs.mkdtempSync(path.join(os.tmpdir(), 'tsukuru-test-'));
 let stop = code => {
   for (let child of children) child.kill();
   setTimeout(() => { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); process.exit(code); }, 500);

@@ -7,7 +7,7 @@ import { roomIdOf } from './room_store.js';
 
 export let player = new RoomMusic(path => readFile(path));
 let open = new Set(); // functions that hear of [from, to] pairs of files that moved
-export async function musicFiles() { let steps = p => p.startsWith(`${SOUNDS}footstep/`); return (await listFiles(SOUNDS.slice(0, -1))).filter(isMusicFile).sort((a, b) => steps(a) - steps(b) || a.localeCompare(b)); }
+export async function musicFiles() { let steps = p => p.startsWith(`${SOUNDS}footstep/`) || p.startsWith(`${SOUNDS}effect/`); return (await listFiles(SOUNDS.slice(0, -1))).filter(isMusicFile).sort((a, b) => steps(a) - steps(b) || a.localeCompare(b)); }
 let nameOf = path => path.slice(SOUNDS.length, -4);
 
 // After files were renamed or moved, has rooms and zones play them still

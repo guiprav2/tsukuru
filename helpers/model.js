@@ -14,6 +14,7 @@
 //   when: 'On', the only state in which it's there. A room's rectangle says which one it's in, by the names of its own states.
 //     With alone: 1, all else in the model is gone in that state, as with wreckage. That's for parts of the model itself, not in groups.
 //     A model whose states are all like that is 'Intact' otherwise. DESTROYED is what things that can be blown up call that state.
+//   if: { 'Right Hand': ['Iron Sword'] }, only there while those of the model's `variables` have one of these values (helpers/variables.js)
 //   blink: [every, from, to], for parts that come and go: a round takes `every` seconds, and it's there between those shares of it
 //     (0 to 1). With [1, 0, 0.5] and [1, 0.5, 1], two parts take turns. From 0.75 to 0.25 goes on into the next round. Parts in a group go by the group's, without one of their own.
 //   joint: for a group that moves by itself, such as a gun's barrels: { name, axis: 'x' | 'y' | 'z', slide, range: [least, most], speed, idle, every, aim, fires }
@@ -35,12 +36,14 @@
 //   group: parts
 // turned and tube can be uneven: 0 to 1, how far they are from round, and a tube can have a taper: how thick its end is, as a share of its start.
 // Swatches with a slash in their name are paintings, such as 'forest/bark': pictures of any size, instead of squares of 64 px. At scale 1, one is 64 px wide too. '.../water' moves in mazes.
-// on: { 'y+': [x, y, w, h], ... } has sides of a box, beam, cut or skin show exactly that area of the painting that `faces` gives them, in shares of its
+// on: { 'y+': [x, y, w, h], ... } has sides of a box, beam, cut or skin show exactly that area of the painting that `faces` gives them, or else `swatch`, in shares of its
 //     width and height. scale, shift and quarter don't count there. See helpers/model_sheet.js, which paints all sides of a model on one sheet.
 // bright: 0 to 2, for a part that's darker or lighter than its light makes it, such as deep inside a cave.
 //     open: 1 leaves it open, as a sheet: the points go from one edge to the other, which a painting covers once, and it repeats along the sections.
 //   card: a cutout, which is a painting that's cut out along its edges, such as leaves, a banner or a chain: size [w, h]. count: how many stand across each other (3), hang: 1 if
 //     it's held at the top, lying: 1 if it lies on its `at`, sway: how many px its loose end moves in the wind. With a swatch that's no painting, it's a plain rectangle. `on` can have its `cutout`.
+//   arc: radius, wide, from, to, rise (0): how much higher its inner edge is, or it's only a line when seen along it. A flat piece of a ring, such as the trail of a sword: `wide` px inward from `radius`, and from one angle to another, in
+//     degrees: 0 is ahead (y+), 90 toward x+. A painting runs along it once, its left end at `from`, and its top at the outer edge. Seen from both sides.
 //   glow: light in the air, without a shape: radius, height (as radius if not given), color '#rrggbb', strength and flicker (0 to 1),
 //     lying: 1 if it lies on what's under it. It only lightens, and has no swatch. In flight zones, it can also burn:
 //     beam: 1 has it fall at a slant, as through leaves, `height` px up and down from its place.
@@ -48,19 +51,25 @@
 // A model can also have `outline`, how thick the dark lines around parts are (1.1), `light`, how bright it is (1),
 // `soft`: 0 to 1, how much light reaches its dark sides, for clean and cozy places (0), and
 // `solid`: how many px around its middle block those who walk in a maze (0 is nothing, and half its smaller side if not given), and
+// add: 1, for a cutout or arc with a painting whose colors are added to what's behind it, as light is: black in it is nothing, and `bright` is how strong.
+//   Only what draws with helpers/space.js shows those, and only there do they count (lightsOf).
 // `cutaway`: 1, for walls that only show while their front, the y+ side, faces the viewer, as in a dollhouse.
 // `animations`: [{ name, states: [...], fps, footsteps: [...] }, ...], each a list of its states that show one after the other, over and over, fps of them a second (6).
 // footsteps has what steps in each of those frames, such as 'heavy_boots', or '' for no sound (helpers/footsteps.js). Not there if none has any.
+// effects has the sound effect of each in the same way, such as 'sword_swing', which plays whenever that frame does, or several with commas between them.
 // gallery: 1 in the one that plays first on its card in the asset library (firstOf). Without it, that's the first one.
 //     One can be in a list several times. inLook gives the model as it is in one, and looksOfModel what others can choose from.
+// holds: how many ms longer each of those frames stays, such as [0, 0, 120], for the moment when a blow lands. Not there if none does.
 // `ownSteps`: 1, for one whose footsteps sound the same on any ground, such as heavy boots: the ground only counts if there's no sound for them.
+// `variables`: [{ name, values: [...], value }, ...], such as what's in each hand. inState and the others take the usual values, and withValues any.
 // Characters can have a body, whose proportions, poses and clothes can be changed: see helpers/mannequin.js, which also has the parts' `bone`, `slot`, `item` and `only`.
 // Parts are never changed in place: what's been worked out for one is kept by the object.
 import { rounds } from './ambience.js';
-import { cleanStep } from './footsteps.js';
+import { cleanEffect, cleanStep } from './footsteps.js';
 import { BONES, cleanBody } from './mannequin.js';
+import { cleanIf, cleanValues, cleanVariables, withValues } from './variables.js';
 export let RISE = Math.sqrt(3 / 2);
-export let TYPES = ['box', 'turned', 'tube', 'cut', 'beam', 'skin', 'card', 'glow', 'group', 'model'];
+export let TYPES = ['box', 'turned', 'tube', 'cut', 'beam', 'skin', 'card', 'arc', 'glow', 'group', 'model'];
 // A model's id, which is its file's path in models/, without the ending
 export let isModelName = x => typeof x === 'string' && x.length <= 200 && /^[^\s/\\:*?"<>|.][^\\:*?"<>|\x00-\x1f]*$/.test(x) && !x.split('/').some(p => !p.trim() || p === '..' || p === '.');
 export let STRIDE = 16; // numbers per corner: place 3, normal 3, outward 3 (for outlines), on the swatch 2, swatch, shine, bright, tint, how light its swatch is
@@ -78,7 +87,7 @@ vec3 tinted(vec3 c, vec2 tint) {
   return mix(c, l < 0.5 ? to * l * 2.0 : mix(to, vec3(1.0), l * 2.0 - 1.0), much);
 }
 `;
-export let CARD = 10, LYING = 50; // a card's shine is CARD and how much that corner sways, or LYING
+export let LIGHT = 100, CARD = 10, LYING = 50; // a card's shine is CARD and how much that corner sways, or LYING
 export let isPainting = name => !!name?.includes('/');
 // Says in the names of swatches what meshes have to know of their pixels (RGBA, one square under the other): light, how light each is, for tints, and sheer, those with holes.
 // Whatever gives names to meshOf has to do this first, or tints come out wrong
@@ -278,9 +287,16 @@ function card({ size: [w, h], count = 3, hang, lying, sway = 0 }) {
     return quad(...[[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]].map(([x, z], i) => ({ at: [c * x * w, s * x * w, hang ? (z - 1) * h : z * h], normal: unit(count > 1 && !hang ? [c * x * 1.6 - s * 0.5, s * x * 1.6 + c * 0.5, 0.9] : [-s, c, 0.8]), ...named, spot: at[i], uv: at[i], whole: true, shine: CARD + (z === (hang ? 0 : 1) ? sway : 0), bright: hang ? (z ? 0.75 : 1.1) : z ? 1.08 : 0.66 })));
   }).flat();
 }
+// A piece of a flat ring. Both of its sides show, as with cutouts
+function arc({ radius, wide, from = -90, to = 90, rise = 0 }) {
+  let n = Math.max(1, Math.ceil(Math.abs(to - from) / 6)), low = Math.max(0, radius - wide), out = [];
+  let at = (i, j) => { let a = ((from + ((to - from) * i) / n) * Math.PI) / 180, r = j ? low : radius, uv = [(i / n) * 64, j * 64]; return { at: [Math.sin(a) * r, Math.cos(a) * r, j * rise], normal: unit([(Math.sin(a) * rise) / wide, (Math.cos(a) * rise) / wide, 1]), side: 'cutout', spot: uv, uv, whole: true, shine: CARD, bright: 1 }; };
+  for (let i = 0; i < n; i++) out.push(...quad(at(i, 0), at(i + 1, 0), at(i + 1, 1), at(i, 1)));
+  return out;
+}
 // Only a place, which goes through turns and copies like any shape. See glowsOf.
 let glow = () => { let v = { at: [0, 0, 0], normal: [0, 0, 1], uv: [0, 0], shine: 0 }; return [[v, v, v]]; };
-let SHAPES = { box, turned, tube, cut, beam, skin, card, glow };
+let SHAPES = { box, turned, tube, cut, beam, skin, card, arc, glow };
 export let shapeOf = part => SHAPES[part.type](part); // its triangles where it has its own 0, 0, 0
 let map = (list, place, way = place) => list.map(({ triangles, ...x }) => ({ ...x, triangles: triangles.map(t => Object.assign(t.map(v => ({ ...v, at: place(v.at), normal: way(v.normal) })), { face: t.face })) }));
 
@@ -310,18 +326,19 @@ export function scattered({ scatter: n, size: [w, d, h] = [40, 40, 0], ball = 0,
 
 // A part's pieces: [{ triangles, part }], one for each thing that gets an outline of its own. part is the one it's a shape of.
 let pieces = new WeakMap(), meshes = new WeakMap();
-// Models in other models: a part { type: 'model', model: its id, state, size: 1 } has that one's parts, in one of its states and that many times
+// Models in other models: a part { type: 'model', model: its id, state, values, size: 1 } has that one's parts, in one of its states, with its variables' values, and that many times
 // as large. Only the id is kept in files. Whoever loads models says here what they are (helpers/models.js).
 let others = new Map(), insides = new WeakMap();
 export let know = (id, model) => void others.set(id, model);
-export function insideOf(id, state) {
-  let model = others.get(id);
+export function insideOf(id, state, values) {
+  let model = withValues(others.get(id), values);
   if (!model) return [];
-  let known = insides.get(model) || insides.set(model, new Map()).get(model), states = statesOf(model), look = states.includes(state) ? state : states[0], plain = ({ when, alone, joint, ...p }) => (p.parts ? { ...p, parts: p.parts.map(plain) } : p);
+  let known = insides.get(model) || insides.set(model, new Map()).get(model), states = statesOf(model), look = states.includes(state) ? state : states[0], plain = ({ when, alone, joint, if: _, ...p }) => (p.parts ? { ...p, parts: p.parts.map(plain) } : p);
   if (!known.has(look)) known.set(look, inState(model, look).parts.map(plain));
   return known.get(look);
 }
 export let looksOf = id => (others.has(id) ? statesOf(others.get(id)) : []);
+export let variablesOf = id => others.get(id)?.variables || [];
 export let modelsIn = model => { let out = new Set(), look = p => { if (p?.type === 'model') out.add(p.model); else if (Array.isArray(p?.parts)) p.parts.forEach(look); }; if (Array.isArray(model?.parts)) model.parts.forEach(look); return [...out]; };
 // As it's kept: without the parts of those inside
 export let bare = model => { let look = p => { if (p.type === 'model') { let { parts, ...rest } = p; return rest; } return p.parts ? { ...p, parts: p.parts.map(look) } : p; }; return { ...model, parts: model.parts.map(look) }; };
@@ -485,6 +502,7 @@ export function statesOf(model) {
 // The model with only what's there in a state: the first one, if none is given. Parts without a state are always there.
 let inStates = new WeakMap();
 export function inState(model, state = statesOf(model)[0]) {
+  model = withValues(model);
   let known = inStates.get(model) || inStates.set(model, new Map()).get(model);
   let only = parts => { let left = parts.filter(p => !p.when || p.when === state).map(p => { let inner = p.parts && only(p.parts); return inner === p.parts ? p : { ...p, parts: inner }; }); return left.length === parts.length && left.every((p, i) => p === parts[i]) ? parts : left; };
   if (!known.has(state)) { let parts = only(state && model.parts.some(p => p.alone && p.when === state) ? model.parts.filter(p => p.when === state) : model.parts); known.set(state, parts === model.parts ? model : { ...model, parts }); }
@@ -494,14 +512,15 @@ export function inState(model, state = statesOf(model)[0]) {
 // blink by themselves too. States that are gone are skipped. As with any blink, only views that go by blinksOf show it.
 let playing = new WeakMap();
 export let animationOf = (model, name) => model.animations?.find(a => a.name === name);
-export function inAnimation(model, { states, fps = 6 }) {
-  let there = statesOf(model), list = states.filter(s => there.includes(s)), known = playing.get(model) || playing.set(model, new Map()).get(model), key = JSON.stringify([list, fps]);
+export function inAnimation(model, { states, fps = 6, holds }) {
+  model = withValues(model);
+  let there = statesOf(model), list = states.filter(s => there.includes(s)), known = playing.get(model) || playing.set(model, new Map()).get(model), { every, starts } = timingOf(model, { states, fps, holds }), key = JSON.stringify([list, every, starts]);
   if (new Set(list).size < 2) return inState(model, list[0]);
   if (!known.has(key)) {
     // When something is there that's in these states: [from, to] in frames, with those beside each other as one
     let spans = fn => list.reduce((out, s, i) => { if (fn(s)) out.at(-1)?.[1] === i ? (out.at(-1)[1] = i + 1) : out.push([i, i + 1]); return out; }, []);
     let steady = p => { let { blink, ...rest } = p, parts = p.parts?.map(steady), same = !parts || parts.every((q, i) => q === p.parts[i]); return !blink && same ? p : parts ? { ...rest, parts } : rest; }; // whatever doesn't blink stays the same object, and keeps its mesh
-    let during = (p, all) => all.map(([from, to]) => (to - from === list.length ? p : { ...steady(p), blink: [list.length / fps, from / list.length, to / list.length] }));
+    let during = (p, all) => all.map(([from, to]) => (to - from === list.length ? p : { ...steady(p), blink: [every, starts[from] / every, (starts[to] ?? every) / every] }));
     let alone = new Set(model.parts.filter(p => p.alone).map(p => p.when));
     let hasWhen = p => !!p.when || !!p.parts?.some(hasWhen);
     // What's there in one state (or null, what's always there), as in inState: something in a group with a state can only have the same one.
@@ -530,10 +549,21 @@ export let gaitOf = ({ animations = [] }, moving, name) => {
 };
 // How many frames that has. States that are gone are skipped, and one that's always the same needs no more than one.
 export let beatsOf = (model, animation) => { let there = statesOf(model), list = (animation?.states || []).filter(s => there.includes(s)); return new Set(list).size < 2 ? 1 : list.length; };
+// When its frames begin, in seconds, with the same frames left out, and how long it is: { starts, every }
+export function timingOf(model, { states = [], fps = 6, holds } = {}) {
+  let there = statesOf(model), at = 0, starts = [];
+  states.forEach((s, i) => { if (there.includes(s)) starts.push(holds ? at : starts.length / fps), (at += 1 / fps + (holds?.[i] || 0) / 1000); });
+  return { starts, every: (holds ? at : starts.length / fps) || 1 / fps };
+}
+// Which of its frames shows after so many seconds, and a time at which a frame does
+export function beatAt(model, a, seconds) { if (beatsOf(model, a) < 2) return 0; let { starts, every } = timingOf(model, a), t = (((seconds + 1e-6) % every) + every) % every; return Math.max(0, starts.findLastIndex(s => s <= t)); }
+export function timeOfBeat(model, a, beat) { let { starts, every } = timingOf(model, a || {}), i = beat % (starts.length || 1); return ((starts[i] || 0) + (starts[i + 1] ?? every)) / 2; }
 // The animation that plays first in the asset library, or undefined
 export let firstOf = ({ animations = [] }) => animations.find(a => a.gallery) || animations[0];
 // What steps in each frame of that: { list, fps }, for Beats in helpers/footsteps.js, with the same frames left out as in beatsOf
-export let stepsOf = (model, a) => { let there = a?.footsteps && statesOf(model); return { list: there ? a.footsteps.filter((_, i) => there.includes(a.states[i])) : [], fps: a?.fps || 6, ...(model.ownSteps && { own: true }) }; };
+export let stepsOf = (model, a) => { let there = a?.footsteps && statesOf(model); return { list: there ? a.footsteps.filter((_, i) => there.includes(a.states[i])) : [], fps: a?.fps || 6, ...(there && a.holds && timingOf(model, a)), ...(model.ownSteps && { own: true }) }; };
+// The sound effects of those frames, in the same way. A single frame has its own only once
+export let effectsOf = (model, a) => { let there = a?.effects && statesOf(model), list = there ? a.effects.filter((_, i) => there.includes(a.states[i])) : []; return { list, fps: a?.fps || 6, ...(there && a.holds && timingOf(model, a)), ...(list.length === 1 && { once: true }) }; };
 // How far a model is turned, as an angle, for its front (y+) to face a direction on the floor
 export let headingOf = ([x, y]) => Math.atan2(-x, y);
 // All names that inLook knows
@@ -639,11 +669,11 @@ function meshOfPart(part, swatches) {
   if (known?.swatches === swatches) return known.data;
   if (part.rigid) { let data = rigidMesh(part, swatches); meshes.set(part, { swatches, data }); return data; }
   let out = [];
-  for (let { triangles, part: { swatch = '', faces, scale = 1, shift: [right, down] = [0, 0], quarter = 0, bright = 1, on, tint }, tints } of passing(withSheer(part, swatches.sheer))) {
+  for (let { triangles, part: { add: lit, swatch = '', faces, scale = 1, shift: [right, down] = [0, 0], quarter = 0, bright = 1, on, tint }, tints } of passing(withSheer(part, swatches.sheer))) {
     let key = p => p.map(n => Math.round(n * 50)).join(), outward = new Map(); // what sides meet at a place point, on average
     for (let t of triangles) for (let v of t) { let k = key(v.at), list = outward.get(k) || outward.set(k, []).get(k); if (!list.some(n => dot(n, v.normal) > 0.999)) list.push(v.normal); }
     let area = new Map(); // of each side that shows an area of a painting: what its spots go from and to
-    if (on) for (let v of triangles.flat()) if (on[v.side] && isPainting(faces?.[v.side])) { let [x, y] = v.spot, b = area.get(v.side) || area.set(v.side, [x, y, x, y]).get(v.side); b[0] = Math.min(b[0], x), b[1] = Math.min(b[1], y), b[2] = Math.max(b[2], x), b[3] = Math.max(b[3], y); }
+    if (on) for (let v of triangles.flat()) if (on[v.side] && isPainting(faces?.[v.side] || swatch)) { let [x, y] = v.spot, b = area.get(v.side) || area.set(v.side, [x, y, x, y]).get(v.side); b[0] = Math.min(b[0], x), b[1] = Math.min(b[1], y), b[2] = Math.max(b[2], x), b[3] = Math.max(b[3], y); }
     for (let whole of triangles) {
       let exact = area.get(whole[0].side), bare = whole[0].shine >= CARD && !isPainting(faces?.[whole[0].side] || swatch), side = exact ? whole[0].side : whole.face;
       let [a, b, c] = whole, t = whole, face = cross(sub(b.at, a.at), sub(c.at, a.at)), which = Math.max(0, swatches.indexOf(faces?.[side] || swatch));
@@ -653,9 +683,9 @@ function meshOfPart(part, swatches) {
       for (let v of t) {
         // A painting covers sheets and cards once, and goes around round things a whole number of times, so that there's no seam
         let around = painted && v.round ? Math.max(1, Math.round(v.round / scale / 64)) / (v.round / scale / 64) : 1, [x, y] = v.whole && painted ? (v.shine >= CARD ? v.uv : [(v.uv[0] * high) / scale, v.uv[1]]) : [(v.uv[0] / scale) * around, v.uv[1] / scale / high], [u, w] = [[x, y], [y, -x], [-x, -y], [-y, x]][quarter];
-        let spot = [u + right, w + down];
+        let spot = [u + right, w + down], light = lit && painted;
         if (exact) { let [x, y, w, h] = on[side], [x0, y0, x1, y1] = exact; spot = [(x + ((v.spot[0] - x0) / (x1 - x0 || 1)) * w) * 64, (y + ((v.spot[1] - y0) / (y1 - y0 || 1)) * h) * 64]; }
-        out.push(...v.at, ...v.normal, ...unit(outward.get(key(v.at)).reduce(add)), ...spot, which, bare ? 0 : v.shine, bright * (v.bright ?? 1), dye, painted ? -1 : swatches.light?.[which] ?? 0.5);
+        out.push(...v.at, ...v.normal, ...unit(outward.get(key(v.at)).reduce(add)), ...spot, which, bare ? 0 : light ? LIGHT : v.shine, bright * (light ? 1 : v.bright ?? 1), dye, painted ? -1 : swatches.light?.[which] ?? 0.5);
       }
       if (bare) { let last = out.slice(-3 * STRIDE); for (let i of [0, 2, 1]) out.push(...last.slice(i * STRIDE, (i + 1) * STRIDE)); } // its back
     }
@@ -665,9 +695,15 @@ function meshOfPart(part, swatches) {
   return data;
 }
 
+// What's in a mesh that adds light, or all but that
+let adds = p => !!p.add || !!p.parts?.some(adds);
+let kept = (mesh, light) => { let out = [], n = STRIDE * 3; for (let i = 0; i < mesh.length; i += n) if (mesh[i + 12] >= LIGHT === light) out.push(mesh.subarray(i, i + n)); let all = new Float32Array(out.length * n); out.forEach((t, i) => all.set(t, i * n)); return all; };
+// Its parts that add light, as triangles like meshOf's, which doesn't have them
+export let lightsOf = (model, swatches) => kept(joined(model.parts.filter(adds), swatches), true);
 // A model as triangles, for a graphics card: STRIDE numbers per corner, three corners each. swatches: their names in order.
-export function meshOf(model, swatches) {
-  let list = model.parts.map(p => meshOfPart(p, swatches)), out = new Float32Array(list.reduce((n, x) => n + x.length, 0)), at = 0;
+export let meshOf = (model, swatches) => joined(model.parts, swatches, true);
+function joined(parts, swatches, solid) {
+  let list = parts.map(p => (solid && adds(p) ? kept(meshOfPart(p, swatches), false) : meshOfPart(p, swatches))), out = new Float32Array(list.reduce((n, x) => n + x.length, 0)), at = 0;
   for (let x of list) out.set(x, at), at += x.length;
   return out;
 }
@@ -676,9 +712,9 @@ export function meshOf(model, swatches) {
 export function coatsOf(mesh, swatches) {
   let out = new Map();
   for (let i = 0; i < mesh.length; i += STRIDE * 3) {
-    let name = swatches[mesh[i + 11]], painting = isPainting(name) ? name : null, card = mesh[i + 12] >= CARD, lying = mesh[i + 12] >= LYING, key = `${painting} ${card} ${lying}`;
+    let name = swatches[mesh[i + 11]], painting = isPainting(name) ? name : null, add = mesh[i + 12] >= LIGHT, card = mesh[i + 12] >= CARD, lying = !add && mesh[i + 12] >= LYING, key = `${painting} ${card} ${lying} ${add}`;
     if (card && !painting) continue;
-    if (!out.has(key)) out.set(key, { painting, card, lying, at: [] });
+    if (!out.has(key)) out.set(key, { painting, card, lying, ...(add && { add }), at: [] });
     out.get(key).at.push(i);
   }
   return [...out.values()].map(({ at, ...more }) => { let part = new Float32Array(at.length * STRIDE * 3); at.forEach((from, i) => part.set(mesh.subarray(from, from + STRIDE * 3), i * STRIDE * 3)); return { ...more, mesh: part }; });
@@ -712,13 +748,15 @@ export function cleanModel(x) {
     if (['box', 'beam'].includes(p.type)) has('bevel', n => number(n, `The bevel of ${what}`, 0)), has('faces', f => { ok(typeof f === 'object', `The faces of ${what}`); return Object.fromEntries(Object.entries(f).filter(([k, v]) => /^[xyz][+-]$/.test(k) && v).map(([k, v]) => [k, label(v, 'A swatch')])); });
     if (p.type === 'cut') has('faces', f => { ok(typeof f === 'object', `The faces of ${what}`); return Object.fromEntries(Object.entries(f).filter(([k, v]) => /^(start|end|edge)$/.test(k) && v).map(([k, v]) => [k, label(v, 'A swatch')])); });
     if (['turned', 'tube'].includes(p.type) && p.faces) { let some = ['around', 'start', 'end'].filter(k => p.faces[k]); if (some.length) out.faces = Object.fromEntries(some.map(k => [k, label(p.faces[k], 'A swatch')])); }
-    if (p.type === 'card' && p.faces?.cutout) out.faces = { cutout: label(p.faces.cutout, 'A swatch') };
-    if (['box', 'beam', 'cut', 'skin', 'card', 'turned', 'tube'].includes(p.type)) has('on', f => { ok(typeof f === 'object', `The painted sides of ${what}`); return Object.fromEntries(Object.entries(f).filter(([k]) => out.faces?.[k]).map(([k, v]) => [k, numbers(v, 4, `The painted sides of ${what}`)])); });
+    if (['card', 'arc'].includes(p.type) && p.faces?.cutout) out.faces = { cutout: label(p.faces.cutout, 'A swatch') };
+    if (['box', 'beam', 'cut', 'skin', 'card', 'arc', 'turned', 'tube'].includes(p.type)) has('on', f => { ok(typeof f === 'object', `The painted sides of ${what}`); return Object.fromEntries(Object.entries(f).filter(([k]) => out.faces?.[k] || isPainting(p.swatch)).map(([k, v]) => [k, numbers(v, 4, `The painted sides of ${what}`)])); });
     if (p.type === 'card') {
       out.size = numbers(p.size, 2, `The size of ${what}`, 0.1);
       has('count', n => { ok(Number.isInteger(n) && n >= 1, `The number of ${what}`); return n; }), has('sway', n => number(n, `The swaying of ${what}`, 0, 30));
       if (Number(p.lying)) out.lying = 1; else if (Number(p.hang)) out.hang = 1;
     }
+    if (p.type === 'arc') out.radius = number(p.radius, `The radius of ${what}`, 0.1), out.wide = number(p.wide, `How wide ${what} is`, 0.1), has('rise', n => number(n, `How much ${what} rises`)), has('from', n => number(n, `Where ${what} begins`, -720, 720)), has('to', n => number(n, `Where ${what} ends`, -720, 720));
+    if (['card', 'arc'].includes(p.type) && Number(p.add)) out.add = 1;
     if (['turned', 'tube'].includes(p.type)) has('uneven', n => number(n, `How uneven ${what} is`, 0, 1));
     if (p.type === 'tube') has('taper', n => number(n, `The taper of ${what}`, 0, 3));
     if (p.type === 'glow') {
@@ -731,6 +769,7 @@ export function cleanModel(x) {
     has('blink', v => { ok(Array.isArray(v) && v.length === 3, `The blinking of ${what}`); return [number(v[0], `The blinking of ${what}`, 0.1, 600), ...v.slice(1).map(n => number(n, `The blinking of ${what}`, 0, 1))]; });
     if (p.when) out.when = label(p.when, `The state of ${what}`);
     if (p.when && Number(p.alone) && !deep) out.alone = 1;
+    if (p.if) { let only = cleanIf(p.if, what, { ok, label }); if (only) out.if = only; }
     if (p.bone) ok(p.type === 'group' && Object.hasOwn(BONES, p.bone), `Which part of the body ${what} is`), (out.bone = p.bone);
     if (p.slot) out.slot = label(p.slot, `The slot of ${what}`);
     if (p.slot && p.item) out.item = label(p.item, `What ${what} belongs to`);
@@ -740,7 +779,8 @@ export function cleanModel(x) {
     if (p.type === 'model') {
       ok(isModelName(p.model), `The model in ${what}`), (out.model = p.model);
       has('size', n => number(n, `The size of ${what}`, 0.02, 50)), p.state && (out.state = label(p.state, `The state of ${what}`));
-      out.parts = insideOf(out.model, out.state);
+      has('values', cleanValues), out.values || delete out.values;
+      out.parts = insideOf(out.model, out.state, out.values);
     }
     if (!['group', 'glow', 'model'].includes(p.type)) has('swatch', s => label(s, 'A swatch')), has('tint', s => { ok(isColor(s), `The color of ${what}`); return s.toLowerCase(); }), has('bright', n => number(n, `The brightness of ${what}`, 0, 2)), has('scale', n => number(n, `The swatch of ${what}`, 0.1, 60)), has('shift', v => numbers(v, 2, `The swatch of ${what}`)), has('quarter', n => { ok([0, 1, 2, 3].includes(n), `The swatch of ${what}`); return n; });
     has('repeat', list => {
@@ -779,6 +819,7 @@ export function cleanModel(x) {
   };
   ok(x && typeof x === 'object' && Array.isArray(x.parts), 'This model');
   let out = { name: label(x.name || 'Model', 'Its name'), size: numbers(x.size, 3, 'Its size', 1), ...(x.outline !== undefined && { outline: number(x.outline, 'Its outline', 0, 4) }), ...(x.light !== undefined && { light: number(x.light, 'Its light', 0.2, 3) }), ...(x.soft && { soft: number(x.soft, 'Its soft light', 0, 1) }), ...(Number(x.cutaway) && { cutaway: 1 }), ...(Number(x.ownSteps) && { ownSteps: 1 }), ...(x.solid !== undefined && x.solid !== null && { solid: number(x.solid, 'How much it blocks', 0, 1000) }), parts: x.parts.map(p => part(p, 0)) };
+  if (x.variables?.length) { let { parts, ...rest } = out; out = { ...rest, variables: cleanVariables(x.variables, { ok, label }), parts }; }
   let body = cleanBody(x, { ok, number, numbers, label });
   if (Object.keys(body).length) { let { parts, ...rest } = out; out = { ...rest, ...body, parts }; }
   if (x.animations !== undefined && x.animations !== null) {
@@ -788,8 +829,8 @@ export function cleanModel(x) {
       ok(name && !names.has(name), `Its animations, which all need a name of their own: ${name || 'one has none'}. That`);
       names.add(name);
       ok(Array.isArray(a.states), `The states of ${name}`);
-      let footsteps = a.states.map((_, i) => cleanStep(a.footsteps?.[i]));
-      return { name, states: a.states.map(s => label(s, `The states of ${name}`)), fps: number(a.fps ?? 6, `How fast ${name} is`, 0.1, 12), ...(footsteps.some(Boolean) && { footsteps }), ...(a.gallery && !chosen && (chosen = true) && { gallery: 1 }) };
+      let footsteps = a.states.map((_, i) => cleanStep(a.footsteps?.[i])), effects = a.states.map((_, i) => cleanEffect(a.effects?.[i])), holds = a.states.map((_, i) => Math.round(number(Number(a.holds?.[i] || 0), `How long the frames of ${name} are held`, 0, 10000)));
+      return { name, states: a.states.map(s => label(s, `The states of ${name}`)), fps: number(a.fps ?? 6, `How fast ${name} is`, 0.1, 12), ...(holds.some(Boolean) && { holds }), ...(footsteps.some(Boolean) && { footsteps }), ...(effects.some(Boolean) && { effects }), ...(a.gallery && !chosen && (chosen = true) && { gallery: 1 }) };
     });
     if (list.length) { let { parts, ...rest } = out; out = { ...rest, animations: list, parts }; }
   }

@@ -1,6 +1,7 @@
 // Rooms as ZIP files: room.yaml, the images as they're stored, in images/, and its music in sound/. Those from before have a room.json, which is read too.
 import { cleanEffect } from './ambience.js';
-import { DIRS, SHEETS } from './characters.js';
+import { SHEETS } from './characters.js';
+import { isWay } from './ways.js';
 import { cleanCamera } from './lens.js';
 import { MAX, VERSION, frameOf, sizeOf, unitOf, wrongFrame } from './room_format.js';
 import { cleanMaze } from './maze.js';
@@ -127,7 +128,7 @@ export async function cleanRoom(json, colors, image) {
 
     let sprites = [];
     for (let { id, sheet, model, x, y, up, dir, height, above, string, walk, stand, ...rest } of list(json.sprites ?? [], 'characters')) {
-      ok(whole(x) && whole(y) && x >= 0 && y >= 0 && x <= width && y <= deep && DIRS.includes(dir), 'characters');
+      ok(whole(x) && whole(y) && x >= 0 && y >= 0 && x <= width && y <= deep && isWay(dir), 'characters');
       ok(Number.isInteger(height) && height >= 24 && height <= 160, 'characters');
       ok(up === undefined || (whole(up) && up >= 0 && up <= MAX), 'characters');
       if (model !== undefined) ok(isModelName(model), 'characters');

@@ -2,6 +2,7 @@
 // apart as it's long, or further. Only sprites that are 3D models have ends. A sprite has at most one of its own, and can hold the ends
 // of others': string: { to: the other sprite's id, hand, toHand: 'left' | 'right' | 'neck' (collar), length: px of the floor }
 import { DIRS, FEET, stepOf } from './characters.js';
+import { eighthOf, offBy, wayOf } from './ways.js';
 import { handsOf } from './mannequin.js';
 import { RISE, gaitOf, headingOf, statesOf } from './model.js';
 import { viewOf } from './view.js';
@@ -74,7 +75,7 @@ let under = (from, to, ground) => { let top = Math.max(from.up, to.up), low = Ma
 // Where a string's two hands are in the room. In top-down ones, up is as on the picture, since models are drawn from a corner there too
 let endsOf = ({ string, from, to }, corner = true) => [[from, string.hand], [to, string.toHand]].map(([f, hand]) => { let [x, y, z] = handAt(f, hand); return corner ? [f.x + x, f.y + y, f.up + z] : [f.x + x - y, f.y + (x + y) / 2, z]; });
 let CORNER = viewOf({ view: 'isometric', cols: 10, rows: 10, tile: 32, headroom: 0, footroom: 0 }); // models are always drawn as seen from there
-let facing = (view, dir) => headingOf(view.iso ? stepOf(CORNER, '_iso', dir) : CORNER.step[dir]);
+let facing = (view, dir) => headingOf(stepOf(CORNER, view.iso ? '_iso' : 'flat', dir));
 
 // For 3D views: the places along each string, in the room. figures: by sprite id, as Space draws them. taut: a Set of the sprites
 // whose strings are pulling someone just now, as from Leash, which are straight however the arms swing
@@ -88,7 +89,7 @@ export function stringsIn(sprites, figures, ground, taut) {
 // For flat pictures, where models are on sheets (helpers/figures.js): { sprite, other, points: [x, y] on the room's picture }.
 // look(sprite): { sheet, walks, beat }. ground(x, y, up): in isometric rooms, how high it is there
 export function flatStrings(sprites, look, view, ground, taut) {
-  let figure = s => { let { sheet, walks, beat } = look(s) || {}; return sheet?.model && { ...s, up: ground ? ground(s.x, s.y, s.up) : 0, model: sheet.model, walks, beat, angle: facing(view, s.dir) }; };
+  let figure = s => { let { sheet, walks, beat } = look(s) || {}; return sheet?.model && { ...s, up: ground ? ground(s.x, s.y, s.up) : 0, model: sheet.model, walks, beat, angle: facing(view, eighthOf(s.dir)) }; };
   return [...tiesOf(sprites, figure)].map(tie => {
     let { sprite, other, string, from, to } = tie, [a, b] = endsOf(tie, view.iso), points = hang(a, b, taut?.has(sprite) ? 0 : string.length, { rise: view.iso ? RISE : 1, floor: view.iso ? under(from, to, ground) : () => 0 });
     return { sprite, other, points: points.map(([x, y, z]) => { let [left, top] = view.to(x, y); return [left, top - z]; }) };
@@ -122,8 +123,10 @@ export class Leash {
       if (now.far > string.length) {
         let its = on.body(end), reach = Math.sqrt(Math.max(0, string.length ** 2 - now.z ** 2)), more = Math.min(now.across - reach, far * 3); // quicker when it has to catch up
         let ux = now.x / (now.across || 1), uy = now.y / (now.across || 1);
-        let dot = dir => { let [x, y] = stepOf(on.view, undefined, dir); return (x * ux + y * uy) / (Math.hypot(x, y) || 1); }, best = DIRS.reduce((a, b) => (dot(b) > dot(a) ? b : a));
-        if (dot(best) > dot(end.dir) + 0.15) end.dir = best; // not back and forth between two
+        // Mazes only have four ways
+        if (!on.view.corners) { let { down, right } = on.view.tiles, to = wayOf((Math.atan2(ux * right[0] + uy * right[1], ux * down[0] + uy * down[1]) * 180) / Math.PI); if (offBy(to, end.dir) > 8) end.dir = to; }
+        else { let dot = dir => { let [x, y] = stepOf(on.view, undefined, dir); return (x * ux + y * uy) / (Math.hypot(x, y) || 1); }, best = DIRS.reduce((a, b) => (dot(b) > dot(a) ? b : a));
+        if (dot(best) > dot(end.dir) + 0.15) end.dir = best; } // not back and forth between two
         let next = new Leash(on, end, new Set([...this.before, end]));
         let { x, y } = its, follows = false;
         if (more > 0) on.go(end, its, ux, uy, more), (follows = !next.pull(far) && Math.hypot(its.x - x, its.y - y) > more * 0.9);

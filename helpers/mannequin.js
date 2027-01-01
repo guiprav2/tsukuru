@@ -16,6 +16,7 @@
 //   only: 'left' or 'right'. Limbs are made once, on the x+ side, which is the left one, and the other side is their mirror image.
 // What everyone else gets is dress(model): an ordinary model, whose states are its poses. Nothing but this file and the model editor knows of bodies.
 import { frameOf, isColor, piecesOf } from './model.js';
+import { wholeOf } from './variables.js';
 
 // Each bone, what it's in, and whether it's on both sides
 export let BONES = { hips: [null], torso: ['hips'], neck: ['torso'], head: ['neck'], upper_arm: ['torso', 1], forearm: ['upper_arm', 1], hand: ['forearm', 1], thigh: ['hips', 1], shin: ['thigh', 1], foot: ['shin', 1] };
@@ -287,6 +288,9 @@ function colored(parts, coats, tintsOf) {
   }
   return out;
 }
+// A part that stays in a pose other than its own (restsOf), without its state, or it would be gone again once only that pose shows. The same object each time
+let stayed = new WeakMap();
+function always(p) { if (!stayed.has(p)) { let { when, ...rest } = p; stayed.set(p, rest); } return stayed.get(p); }
 // What's on a bone, in its own space, with its proportions. The same object for all poses and both sides, since its mesh is kept by that (`rigid` in helpers/model.js)
 let fleshes = new WeakMap();
 function fleshOf(parts, bent, soft, key, coats, tintsOf, once) {
@@ -427,15 +431,18 @@ function restsOf(model, when) {
 }
 
 // What the body is made of in a pose: { model: an ordinary one without states, places: { [joint]: place(p), from a bone's own space, as it was made, to the model's } }
-function posedAs(model, pose, { shape = true, both = true, ground = true, when, draped = true } = {}) {
+function posedAs(model, pose, { shape = true, both = true, ground = true, when, draped = true, free = false } = {}) {
   let any = c => (c && Object.keys(c).length ? c : undefined), dyes = new Map((model.wardrobe || []).map(w => [`${w.slot}\n${w.name}`, any(w.colors)])), tintsOf = p => (p.item ? dyes.get(`${p.slot}\n${p.item}`) : any(model.colors));
   let rests = restsOf(model, when), there = wears(model), clothes = shape ? coatsOn(model) : {}, warp = shape ? warps(model) : { ...warps({ ...model, body: {}, worn: {} }) }, b = warp.b, places = {}, turns = pose?.turns || {};
-  let only = (parts, side) => { let left = parts.flatMap(p => { if (!there(p) || p.bone || (p.only && side && p.only !== side) || (p.when && when !== undefined && p.when !== when && rests(p) !== p.when)) return []; let inner = p.parts && p.type === 'group' ? only(p.parts, side) : p.parts; return [inner === p.parts ? p : regrouped(p, inner)]; }); return left.length === parts.length && left.every((p, i) => p === parts[i]) ? parts : left; };
-  let hips = draped && shape && bonesOf(model).hips, drape = null;
-  if (hips && ['left_thigh', 'right_thigh'].some(id => turns[id]?.[0] > 30)) {
+  let only = (parts, side) => { let left = parts.flatMap(p => { if (!there(p) || p.bone || (p.only && side && p.only !== side) || (p.when && when !== undefined && p.when !== when && rests(p) !== p.when)) return []; let inner = p.parts && p.type === 'group' ? only(p.parts, side) : p.parts; let its = inner === p.parts ? p : regrouped(p, inner); return [free && p.when && p.when !== when ? always(its) : its]; }); return left.length === parts.length && left.every((p, i) => p === parts[i]) ? parts : left; };
+  let hips = draped && shape && bonesOf(model).hips, drape;
+  // Only worked out once something needs it, since it takes long. What has a shape for this very pose stays as it was made
+  let draping = () => {
+    if (drape !== undefined) return drape; if (!hips || !['left_thigh', 'right_thigh'].some(id => turns[id]?.[0] > 30)) return (drape = null);
     let { place } = frameOf({ parts: [{ type: 'group', at: hips.at || [0, 0, 0], rotate: turnOf({ bone: 'hips' }, turns.hips), parts: [] }] }, [0]);
     drape = drapeOf(turns, warp, place, posedAs(model, pose, { shape, both, ground, when, draped: false }).up, bodyIn(model, turns, warp, parts => only(parts, 'left')));
-  }
+    return drape;
+  };
   let make = (group, side, parentWarp, before) => {
     let { bone } = group, id = side ? `${side}_${bone}` : bone, mirrored = side === 'right', fn = warp.of(bone);
     let at = parentWarp(group.at || [0, 0, 0]), turned = turns[id], rotate = turnOf({ bone, side }, bone === 'upper_arm' ? [turned?.[0] || 0, (turned?.[1] || 0) + armsOut(warp, turned), turned?.[2] || 0] : turned).map(n => n % 360);
@@ -443,7 +450,7 @@ function posedAs(model, pose, { shape = true, both = true, ground = true, when, 
     let frame = frameOf({ parts: [{ type: 'group', at, rotate, parts: [] }] }, [0]).place, place = p => before(frame(p));
     places[id] = p => place(mirrored ? flipped(fn(p)) : fn(p));
     let mine = (clothes[bone] || []).filter(c => !c.only || !side || c.only === side), clad = mine.length ? () => mine.map(c => ({ ...cloth({ ...COAT, ...c }, reach(group, bone, warp.size), !!side), tints: c.colors })) : null, on = only(group.parts, side);
-    let flesh = sorted(on).map(list => { let coats = list[0].item ? null : clad, fall = drape && hangs(bone, list) ? (bone === 'torso' ? drapeOn(drape, at, rotate) : layered(drape, list, fn)) : null; return fleshOf(list, fall ? p => fall.of(fn(p)) : warp.same ? undefined : fn, fall ? (p, far) => Math.min(fall.soft(p), warp.soft?.(bone)?.(p, far) ?? Infinity) : warp.soft?.(bone), warp.key(bone) + (fall?.key || '') + (coats ? JSON.stringify(mine) : '') + JSON.stringify([...new Set(list.map(tintsOf))]), coats, tintsOf, !!fall); });
+    let flesh = sorted(on).map(list => { let coats = list[0].item ? null : clad, fall = hips && !(when !== undefined && list.every(p => p.item && p.when === when)) && hangs(bone, list) && draping() ? (bone === 'torso' ? drapeOn(drape, at, rotate) : layered(drape, list, fn)) : null; return fleshOf(list, fall ? p => fall.of(fn(p)) : warp.same ? undefined : fn, fall ? (p, far) => Math.min(fall.soft(p), warp.soft?.(bone)?.(p, far) ?? Infinity) : warp.soft?.(bone), warp.key(bone) + (fall?.key || '') + (coats ? JSON.stringify(mine) : '') + JSON.stringify([...new Set(list.map(tintsOf))]), coats, tintsOf, !!fall); });
     let own = !flesh.length ? [] : mirrored ? [{ type: 'group', rigid: true, flip: true, parts: flesh }] : flesh;
     return { type: 'group', rigid: true, at, rotate, parts: [...own, ...group.parts.filter(p => p.bone).flatMap(p => (BONES[p.bone][1] && !side ? (both ? ['left', 'right'] : ['left']) : [side]).map(s => make(p, s, fn, place)))] };
   };
@@ -496,7 +503,7 @@ export function dress(model) {
     // Body part objects are reused; drop their baked cloth so new coats take effect
     fleshes = new WeakMap();
     let held = new Map(), made = (pose, name) => {
-      let { parts, places } = posedAs(model, pose, { when: name }), at = (id, p) => places[id]?.(p);
+      let { parts, places } = posedAs(model, pose, { when: name, free: true }), at = (id, p) => places[id]?.(p);
       // Palms, and the front of the neck for a collar leash (strings.js)
       held.set(name, { left: at('left_hand', [0, 0, -5]), right: at('right_hand', [0, 0, -5]), neck: at('neck', [0, 4, 2]) || at('head', [0, 3, -2]) });
       return parts;
@@ -507,9 +514,9 @@ export function dress(model) {
   return done.get(model).out;
 }
 // The one that a dressed one was made from, as in its file
-export let asMade = model => sources.get(model) || model;
+export let asMade = model => sources.get(wholeOf(model)) || model;
 // Where the palms and the front of the neck of a dressed one are in a state, in the model's px: { left, right, neck }, or undefined if it has no body
-export let handsOf = (model, state) => hands.get(model)?.get(state);
+export let handsOf = (model, state) => hands.get(wholeOf(model))?.get(state);
 // Only one state of it, without the others, for the editor. Its leaves are the same objects as in the model, so clicks find them
 let shownAs = new WeakMap();
 export function dressed(model, name) {
@@ -721,7 +728,7 @@ function framed(model, from, slot, name) {
     if (!own || new Set(a.states).size > 1 || !other || new Set(other.states).size < 2 || !other.states.every(s => whens.has(s)) || !still(other)) return a;
     if (other.states.some(s => s !== own.name && poses.some(p => p.name === s))) return a; // those are something else here
     for (let name of new Set(other.states)) if (name !== own.name) poses.push({ ...structuredClone(own), name });
-    let { footsteps, ...rest } = a;
+    let { footsteps, effects, holds, ...rest } = a; // those are for its own frame
     return { ...rest, states: [...other.states], fps: other.fps };
   });
   let gone = new Set((from.poses || []).map(p => p.name).filter(n => whens.has(n) && !poses.some(p => p.name === n)));

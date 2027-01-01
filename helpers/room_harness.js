@@ -4,7 +4,8 @@ import { footstepOps } from './footstep_edit.js';
 import { musicOps } from './music_edit.js';
 import { portalOps } from './portal_edit.js';
 import { KINDS, LIVING, cleanEffect } from './ambience.js';
-import { DIRS, HEIGHT } from './characters.js';
+import { HEIGHT } from './characters.js';
+import { WAYS, isWay } from './ways.js';
 import { keys, remove } from './db.js';
 import { setLoop } from './ambience.js';
 import { listRooms, readRoom } from './room_store.js';
@@ -13,6 +14,7 @@ import { LIMITS, cleanCamera } from './lens.js';
 import { RISES, groundAt, heightsOf, viewOf } from './view.js';
 import { loadModel } from './models.js';
 import * as tips from './tips.js';
+import { unusual } from './variables.js';
 import { mazeOps } from './maze_harness.js';
 import { HANDS, LENGTHS, USUAL as USUAL_STRING } from './strings.js';
 
@@ -146,19 +148,25 @@ export function harness(app) {
     let found = x === undefined ? app._sprite || (list.length === 1 ? list[0] : fail('No sprite is selected, so say which: { sprite }')) : pick(list, x, 'sprite');
     return state.sprites.find(s => s.id === found.id);
   };
-  let aboutSprite = s => ({ id: s.id, ...(s.model ? { model: s.model } : { sheet: s.sheet }), x: s.x, y: s.y, ...(app._heights().ground && { up: Math.round(app._groundAt(s.x, s.y, s.up)) }), dir: s.dir, height: s.height, ...(s.local && { local: true }), ...(s.walk && { walk: s.walk }), ...(s.stand && { stand: s.stand }), ...(s.string && { string: s.string }), above: state.images.find(i => i.id === s.above)?.name ?? null, selected: s.id === state.sprite });
+  let aboutSprite = s => ({ id: s.id, ...(s.model ? { model: s.model } : { sheet: s.sheet }), x: s.x, y: s.y, ...(app._heights().ground && { up: Math.round(app._groundAt(s.x, s.y, s.up)) }), dir: s.dir, height: s.height, ...(s.local && { local: true }), ...(s.walk && { walk: s.walk }), ...(s.stand && { stand: s.stand }), ...(s.string && { string: s.string }), ...(s.values && { values: s.values }), above: state.images.find(i => i.id === s.above)?.name ?? null, selected: s.id === state.sprite });
   // Who it is, if that's given
   let figure = ({ sheet, model }) => {
     if (sheet !== undefined && model !== undefined) fail('Give a sheet or a model, not both');
     if (model !== undefined) return state.models.some(m => m.id === model) ? { model } : fail(`There's no model "${model}"`);
     if (sheet !== undefined) return state.sheets.includes(sheet) ? { sheet } : fail(`sheet is one of ${state.sheets.join(', ')}`);
   };
+  // The values of a model's variables after changing some, without the usual ones
+  let variedWith = async (id, was, change) => {
+    let model = id ? await loadModel(id).catch(err => fail(err.message)) : fail('Only 3D models have variables');
+    for (let [name, value] of Object.entries(change)) { let v = (model.variables || []).find(v => v.name === name) || fail(`${id} has no variable "${name}", only: ${(model.variables || []).map(v => v.name).join(', ') || 'none'}`); if (!v.values.includes(value)) fail(`${name} is one of ${v.values.join(', ')}`); }
+    return unusual(model, { ...was, ...change });
+  };
   // The checked values among those given
   let looks = a => {
     let out = {}, room = size();
     for (let [k, max] of [['x', room.width], ['y', room.height]]) if (a[k] !== undefined) out[k] = Number.isInteger(a[k]) && a[k] >= 0 && a[k] <= max ? a[k] : fail(`${k} should be whole pixels in the room, from 0 to ${max}`);
     if (a.up !== undefined) out.up = height(a.up, 'up');
-    if (a.dir !== undefined) out.dir = DIRS.includes(a.dir) ? a.dir : fail(`dir is one of ${DIRS.join(', ')}`);
+    if (a.dir !== undefined) out.dir = isWay(a.dir) ? a.dir : fail(`dir is one of ${WAYS.join(', ')}, or whole degrees from down through right, 0 to 359`);
     if (a.height !== undefined) out.height = Number.isInteger(a.height) && a.height >= 24 && a.height <= 160 ? a.height : fail('height should be from 24 to 160');
     if (a.above !== undefined) out.above = a.above === null ? null : image(a.above).id;
     return out;
@@ -324,7 +332,8 @@ export function harness(app) {
       return selection();
     }],
     'select.raise': ['{tall?, low?, rises?, under?} makes the selected rectangles stand up from the floor of an isometric room, that many px high, or lie flat with 0. rises and low make ramps of them, and under bridges, as in tiles.fill. rises: "" and under: 0 undo that. A state shows what its image has over all of that box', a => { picked(); for (let r of state.selected) heights(a, r); let given = Object.fromEntries(['tall', 'low', 'rises', 'under'].filter(k => a[k] !== undefined).map(k => [k, a[k] || (k === 'rises' ? undefined : 0)])); app._raise(given); return selection(); }],
-    'select.model': ['{model, facing?: 0-3, spin?: 0-359} makes the selected boxes of an isometric room show as a 3D model, in 3D: one that was made in the model editor, or from media/models/. facing turns it by quarters, and spin by any angle on top of that, in degrees clockwise from above. model: null shows their own shape again. They still block characters as boxes. If the model has states, such as On and Off, the boxes get them (its animations count as states, in place of the ones in them), and states.set, states.next or Enter switch', async a => {
+    'variables.list': ['{model} what can be chosen for a 3D model, as values in sprite.set and select.model: its variables, with their values and the usual ones', async a => { let found = await loadModel(text(a.model, 'model')).catch(err => fail(err.message)); return (found?.variables || []).map(v => ({ ...v, value: v.value ?? v.values[0] })); }],
+    'select.model': ['{model, facing?: 0-3, spin?: 0-359, values?: {[variable]: value}} makes the selected boxes of an isometric room show as a 3D model, in 3D: one that was made in the model editor, or from media/models/. facing turns it by quarters, and spin by any angle on top of that, in degrees clockwise from above. model: null shows their own shape again. They still block characters as boxes. If the model has states, such as On and Off, the boxes get them (its animations count as states, in place of the ones in them), and states.set, states.next or Enter switch', async a => {
       picked();
       let list = state.selected.filter(r => r.tall);
       if (!list.length || !state.iso) fail('Only boxes in isometric rooms can have models');
@@ -332,6 +341,7 @@ export function harness(app) {
       if (![undefined, 0, 1, 2, 3].includes(a.facing)) fail('facing is from 0 to 3');
       await actions.setModel(a.model || '', a.facing ?? 0);
       if (a.spin !== undefined) { if (!Number.isFinite(a.spin)) fail('spin should be a number of degrees'); actions.setSpin(a.spin); }
+      if (a.values) { await variedWith(a.model, undefined, a.values); for (let [name, value] of Object.entries(a.values)) await actions.setBoxValue(name, value); }
       return { changed: list.length };
     }],
     'select.editModel': ['() opens the selected box\'s 3D model in the model editor, or makes a new one of its size, with the paintings around it to work from. The model editor then answers the bridge, with operations of its own: see ops. room.back there comes back', async () => {
@@ -443,10 +453,10 @@ export function harness(app) {
       if (state.tool !== 'sprite') actions.pickTool('sprite');
       return aboutSprite(app._addSprite({ ...who, ...values }));
     }],
-    'sprite.set': ['{sprite?, sheet? | model?, x?, y?, up?, dir?, height?, above?, local?: true | false, walk?, stand?} changes one without walking. local: true keeps it in this room: portals do nothing to it. With sheet or model, it becomes that one, where it is. above: null puts it under all images. walk / stand: animation names to play instead of Walking / Standing (null clears). up is as in sprite.add', a => {
-      let s = sprite(a.sprite), gait = {};
+    'sprite.set': ['{sprite?, sheet? | model?, x?, y?, up?, dir?, height?, above?, local?: true | false, walk?, stand?, values?} changes one without walking. values: {[variable]: value} sets variables of its 3D model, such as {"Right Hand": "Iron Sword"}, and leaves the others as they are (variables.list). local: true keeps it in this room: portals do nothing to it. With sheet or model, it becomes that one, where it is. above: null puts it under all images. walk / stand: animation names to play instead of Walking / Standing (null clears). up is as in sprite.add', async a => {
+      let s = sprite(a.sprite), gait = {}, now = a.values && (await variedWith(a.model ?? s.model, a.model ? undefined : s.values, a.values));
       for (let key of ['walk', 'stand']) if (a[key] !== undefined) gait[key] = a[key] === null || a[key] === '' ? undefined : (typeof a[key] === 'string' && a[key].trim() ? a[key].trim().slice(0, 60) : fail(`${key} is an animation name, or null to clear`));
-      actions.setSprite({ ...figure(a), ...looks(a), ...(a.local !== undefined && { local: flag(a.local, 'local') || undefined }), ...gait }, s);
+      actions.setSprite({ ...figure(a), ...looks(a), ...(a.local !== undefined && { local: flag(a.local, 'local') || undefined }), ...gait, ...(a.values && { values: now }) }, s);
       for (let key of ['walk', 'stand']) if (a[key] === null || a[key] === '') delete s[key];
       return aboutSprite(s);
     }],
@@ -476,11 +486,13 @@ export function harness(app) {
       app._followSprite();
       return aboutSprite(s);
     }],
-    'sprite.walk': ['{sprite?, dx = 0, dy = 0} walks it that many pixels across, then up or down, as directions on the screen (or along the tiles, for _iso sheets and 3D models in isometric rooms; a turned 3D view changes nothing about it) and pixels of the floor, sliding along solid colors, and answers where it got to', async ({ dx = 0, dy = 0, ...a }) => {
+    'sprite.walk': ['{sprite?, dx = 0, dy = 0} or {sprite?, dir, far} walks it that many pixels across, then up or down, or `far` in one way: down, right, up, left, down-right, up-right, up-left, down-left, or any whole degrees from down through right, as with a gamepad. They go as directions on the screen (or along the tiles, for _iso sheets and 3D models in isometric rooms; a turned 3D view changes nothing about it) and pixels of the floor, sliding along solid colors, and answers where it got to', async ({ dx = 0, dy = 0, dir, far, ...a }) => {
       let s = sprite(a.sprite);
       if (!Number.isInteger(dx) || !Number.isInteger(dy)) fail('dx and dy should be whole pixels');
+      if (dir !== undefined && (dx || dy || !Number.isInteger(far) || far < 1)) fail('With dir, give far in whole pixels, and no dx or dy');
+      if (dir !== undefined) { looks({ dir }); if (state.maze && !['down', 'right', 'up', 'left'].includes(dir)) fail('In mazes, characters only go down, right, up or left'); }
       if (document.hidden) fail('The page is in the background, where nothing moves. Use sprite.set');
-      let legs = [[dx > 0 ? 'right' : 'left', Math.abs(dx)], [dy > 0 ? 'down' : 'up', Math.abs(dy)]].filter(leg => leg[1]);
+      let legs = dir !== undefined ? [[dir, far]] : [[dx > 0 ? 'right' : 'left', Math.abs(dx)], [dy > 0 ? 'down' : 'up', Math.abs(dy)]].filter(leg => leg[1]);
       let from = state.room.id;
       await new Promise(done => app._startWalk(s, { legs, done }));
       if (state.walking) return { maze: state.room.id }; // it's seen from inside now, see view.walk

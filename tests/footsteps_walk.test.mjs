@@ -12,7 +12,7 @@ Object.assign(globalThis, {
 let { createProject, openProject, writeFiles, yamlBlob } = await import('../helpers/projects.js');
 let { footstepParts } = await import('../helpers/footstep_edit.js');
 let { mazeParts } = await import('../helpers/maze_edit.js');
-let { hearSteps, footsteps } = await import('../core/footsteps.js');
+let { effects, hearSteps, footsteps } = await import('../core/footsteps.js');
 let g = await import('../helpers/maze.js');
 let soon = () => new Promise(done => setTimeout(done, 100)), take = () => played.splice(0).join(' ');
 
@@ -59,5 +59,33 @@ test('in a game, for everyone who walks', async () => {
   for (let now = 0; now < 400; now += 20) hearSteps(scene, hero, now), await soon();
   assert.equal(take(), 'stone stone');
   hero.walking = false, hearSteps(scene, hero, 400), await soon();
+  assert.equal(take(), '');
+});
+test('sound effects play with their frame, walking or not, in the builder and in games', async () => {
+  let { cleanModel, effectsOf, inAnimation } = await import('../helpers/model.js'), { Beats } = await import('../helpers/footsteps.js');
+  let anim = (name, more) => ({ name, states: ['a', 'b', 'a'], fps: 10, ...more }), raw = { name: 'Fighter', size: [10, 10, 10], parts: ['a', 'b'].map(box), animations: [anim('Standing', { effects: ['', 'Shout!', ''], holds: [0, 300, 0] }), anim('Walking'), { name: 'Still', states: ['a'], fps: 10, effects: ['hum'] }] };
+  let model = cleanModel(raw), [stand, , still] = model.animations;
+  assert.deepEqual(stand.effects, ['', 'shout', '']), assert.equal('effects' in model.animations[1], false), assert.ok(inAnimation(model, stand));
+  let at = (a, until) => { let beats = new Beats(), out = []; for (let t = 0; t < until; t += 10) if (beats.at(effectsOf(model, a), t / 1000)) out.push(t); return out; };
+  assert.deepEqual(at(stand, 1100), [100, 700]); // once in a held frame, and again in the next round
+  assert.deepEqual(at(still, 1100), [0]); // a single frame, only once
+  await writeFiles({ 'media/sound/effect/shout.ogg': new Blob(['shout']) }), await soon();
+  let sprite = { id: 1, model: 'fighter' }, app = { state: { sprites: [sprite] }, ...footstepParts, _actorOf: () => model, _isWalking: () => !!app._walk, _walk: null };
+  app._effectSounds(0), await soon(), take();
+  for (let t = 0; t < 1200; t += 50) app._effectSounds(t), await soon();
+  assert.equal(take(), 'shout shout');
+  await writeFiles({ 'media/sound/effect/swing.ogg': new Blob(['swing']) }); let two = cleanModel({ ...raw, animations: [anim('Standing', { effects: [' Shout,swing , shout,', '', ''] })] }); assert.equal(two.animations[0].effects[0], 'shout, swing');
+  app._actorOf = () => two, app._effectSounds(0), await soon(), assert.equal(take(), 'shout swing'), (app._actorOf = () => model); // several at once
+  app._walk = { from: 1200 }; for (let t = 1200; t < 1600; t += 50) app._effectSounds(t), await soon();
+  assert.equal(take(), ''); // it walks, which has none
+  app._walk = null; let plays = { effects: ['', 'shout', ''] };
+  for (let beat of [0, 1, 1, 2, 0, 1]) app._effectSounds(0, () => ({ plays, beat })), await soon(); // the flat view says itself which frame shows
+  assert.equal(take(), 'shout shout');
+  effects.read = async path => new Blob([path.match(/([^/]+)\.ogg$/)[1]]);
+  let ms = 0, figure = { getAnimations: () => [{ currentTime: ms }] }, hero = { walking: false, x: 1, y: 1, figure, look: { steps: { list: [] }, stand: { count: 3, ms: 300, effects: ['', 'shout', ''] }, walk: { count: 3, ms: 300 } } }, scene = { people: [hero], flags: {}, room: { layers: [] } };
+  hearSteps(scene, hero, 0), await soon();
+  for (ms = 0; ms < 600; ms += 50) hearSteps(scene, hero, ms), await soon();
+  assert.equal(take(), 'shout shout');
+  hero.walking = true; for (ms = 0; ms < 300; ms += 50) hearSteps(scene, hero, ms), await soon();
   assert.equal(take(), '');
 });

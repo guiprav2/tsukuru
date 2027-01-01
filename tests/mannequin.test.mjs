@@ -234,3 +234,14 @@ test('skirts and capes follow the legs on hands and knees, outside of the body a
   let back = list => Math.max(...list.filter(p => Math.abs(p[0]) < 4 && p[2] > hips[2]).map(p => hips[1] - p[1])), bodyOnly = spots(body.wear(m, 'Legs', null), 'Crawl'); assert.ok(back(crawl) > back(bodyOnly));
   let stiff = body.dressed(m, 'Walk 1'), { place } = { place: stiff.places.hips }, walk = cloth('Walk 1'); for (let q of skirt.sections.flat()) { let p = place(q); assert.ok(walk.some(w => Math.hypot(...w.map((n, i) => n - p[i])) < 0.02)); }
 });
+test('something with a shape for some poses stays in its first one in all others, in animations too', () => {
+  let bell = (name, x) => ({ name, type: 'box', size: [4, 4, 4], at: [x, -14, 0], slot: 'Tail', item: 'Bell', when: name }), into = p => (p.bone === 'hips' ? { ...p, parts: [...p.parts, bell('Walk 1', 0), bell('Walk 2', 3)] } : p);
+  let m = cleanModel({ ...JSON.parse(JSON.stringify(bare(man))), wardrobe: [...(man.wardrobe || []), { slot: 'Tail', name: 'Bell', hides: {} }], worn: { ...man.worn, Tail: 'Bell' }, parts: man.parts.map(into) }), off = body.wear(m, 'Tail', null), d = body.dress(m), without = body.dress(off);
+  let long = (x, state) => meshOf(inState(x, state), names).length, more = long(d, 'Walk 1') - long(without, 'Walk 1'); assert.ok(more > 0);
+  assert.ok(long(d, 'Walk 2') > long(without, 'Walk 2')); for (let state of ['Walk 5', 'Standing']) assert.equal(long(d, state) - long(without, state), more, state);
+});
+test('cloth with a shape made for a pose is not draped once more in it', () => {
+  let ring = (r, z) => Array.from({ length: 24 }, (_, i) => [Math.cos((i / 12) * Math.PI) * r, Math.sin((i / 12) * Math.PI) * r * 0.9, z]), skirt = when => ({ type: 'skin', name: 'Skirt', swatch: 'cloth', slot: 'Legs', item: 'Skirt', sections: [ring(12, 11), ring(15, 3), ring(18, -15), ring(20, -33)], ...(when && { when }) });
+  let start = body.addPose(plain, 'Perched', 'Standing').model, of = list => { let m = { ...start, wardrobe: [...(plain.wardrobe || []), { slot: 'Legs', name: 'Skirt', hides: {} }], worn: { ...plain.worn, Legs: 'Skirt' }, parts: start.parts.map(p => (p.bone === 'hips' ? { ...p, parts: [...p.parts, ...list] } : p)) }; return body.setPose(m, 'Perched', { turns: { left_thigh: [70, 0, 0], right_thigh: [70, 0, 0] } }); };
+  let ahead = list => { let m = of(list); return ends(spots(m, 'Perched', 1), 1)[1] - body.dressed(m, 'Perched').places.hips([0, 0, 0])[1]; }; near(ahead([skirt('Standing'), skirt('Perched')]), 18, 1); assert.ok(ahead([skirt()]) > 22, 'others still are draped');
+});

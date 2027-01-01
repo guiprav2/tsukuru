@@ -1,12 +1,14 @@
 // Operations for an outside program, through the bridge: everything a user can do in the model editor (controllers/
 // model_editor.js). Each is [help, function(args)]. When you add a feature for users, add its operation here too.
 import { editorFileOps } from './files_harness.js';
+import { effectNames, effectsHeard, hearEffect } from './footstep_edit.js';
 import { dump } from './yaml.js';
 import { bare, cleanModel, jointsOf } from './model.js';
 import { hasInside, loadModel } from './models.js';
 import * as body from './mannequin.js';
 import * as edit from './model_edit.js';
 import * as tips from './tips.js';
+import { setVariable, valuesOf } from './variables.js';
 
 let fail = text => { throw new Error(text); };
 let text = (x, what) => (typeof x === 'string' && x.trim() ? x.trim() : fail(`${what} should be some text`));
@@ -40,6 +42,8 @@ export function modelHarness(app) {
   let swatch = x => (state.swatches.some(s => s.name === x) ? x : fail(`There's no swatch "${x}". There's: ${state.swatches.map(s => s.name).join(', ')}`));
   let known = list => (Array.isArray(list) ? list.map(s => one(s, state.states(), 'A state')) : fail('states should be a list'));
   let animation = name => (model().animations || []).findIndex(x => x.name === one(name, (model().animations || []).map(x => x.name), 'animation'));
+  let list = (x, what) => (Array.isArray(x) && x.length ? x.map(v => text(v, what)) : fail(`${what} should be a list of names`));
+  let variable = name => one(name, (model().variables || []).map(v => v.name), 'variable');
   let travel = (way, { steps = 1 }) => { let by = []; while (by.length < steps) { let who = actions[way](); if (!who) break; by.push(who); } return { [way === 'undo' ? 'undone' : 'redone']: by, canUndo: state.canUndo, canRedo: state.canRedo }; };
 
   let person = () => body.isPerson(model()) || fail('This model has no body. body.start gives it one'), worn = () => ({ wardrobe: state.model.wardrobe || [], worn: state.model.worn || {}, editing: state.editing });
@@ -110,7 +114,7 @@ export function modelHarness(app) {
       actions.addPart(type, more);
       return chosen();
     }],
-    'part.set': ['{part?, set: {...}} changes some of what it has, such as at, size, rotate, outline, path, sections, crease, repeat, scale, shift, quarter, tint (#rrggbb in place of the swatch’s own color), faces, when, alone, bone (which part of the body a group is), slot, item, only (left | right), blink, color, radius, strength, flicker, flames, smoke. null takes one away. For a model in this one, also model and state', async a => {
+    'part.set': ['{part?, set: {...}} changes some of what it has, such as at, size, rotate, outline, path, sections, crease, repeat, scale, shift, quarter, bright, add (1: a cutout or arc with a painting adds its colors as light, so that black is nothing), tint (#rrggbb in place of the swatch’s own color), faces, when, alone, bone (which part of the body a group is), slot, item, only (left | right), blink, color, radius, strength, flicker, flames, smoke. null takes one away. For a model in this one, also model, state and values: {[variable]: value}. if: {[variable]: [values]} has it only be there with those (variable.add)', async a => {
       if (a.set?.model) { await loadModel(one(a.set.model, state.models.map(m => m.id), 'model')); if (hasInside(a.set.model, state.id)) fail(`"${a.set.model}" has this model in it`); }
       let next = paths(a).reduce((m, p) => edit.changePart(m, p, was => Object.fromEntries(Object.entries({ ...was, ...a.set, type: was.type }).filter(([, v]) => v !== null))), model());
       app._change(cleanModel(next), { selected: paths(a) });
@@ -130,10 +134,23 @@ export function modelHarness(app) {
     'view.pose': ['{[joint]: degrees or px} tries how it moves, without changing the model. {} puts it back', a => { model(); let names = jointsOf(state.model).map(j => j.joint.name); actions.resetPose(); for (let [name, n] of Object.entries(a)) actions.setPose(one(name, names, 'joint'), n); return state.pose; }],
     'part.repeat': ['{part?, kind: row | ring | scatter | x | y | z, ...} adds a row, a ring, copies scattered unevenly, or a mirror image across an axis. part.set {repeat} has the numbers. For scatter, they can come along here: scatter (how many), size [w, d, h], ball: 1 or 2 for a dome, scale [from, to], turn, tilt, lean, apart, seed. See helpers/model.js', a => { choose(a); if (state.selected.length !== 1) fail('One at a time'); actions.addRepeat(one(a.kind, ['row', 'ring', 'scatter', 'x', 'y', 'z'], 'kind')); let { part, parts, kind, ...more } = a; if (kind === 'scatter' && Object.keys(more).length) actions.setScatter(state.part().repeat.length - 1, more), cleanModel(state.model); return chosen(); }],
 
-    'animation.add': ['{name, states: [...], fps = 6, footsteps?: [...]} a list of the model\'s states that show one after the other, over and over, fps (up to 12) of them a second. A state can be in it several times. footsteps has one for each of them, such as "heavy_boots", or "" for no sound: what steps in that frame of a sprite that walks (helpers/footsteps.js). In isometric rooms, boxes with this model get its animations as states, seen in 3D', a => { let states = known(a.states); actions.addAnimation(states, { name: text(a.name, 'name'), ...(a.fps !== undefined && { fps: a.fps }), ...(a.footsteps && { footsteps: a.footsteps }) }); ok(); return state.model.animations; }],
-    'animation.set': ['{animation, name?, states?, fps?, footsteps?: [one for each state], first?: true} changes one, by its name. first: it plays first on its card in the asset library, in place of the one that did (bin/assets.mjs)', a => { let i = animation(a.animation); actions.setAnimation(i, { ...(a.name !== undefined && { name: text(a.name, 'name') }), ...(a.states && { states: known(a.states) }), ...(a.fps !== undefined && { fps: a.fps }), ...(a.footsteps !== undefined && { footsteps: a.footsteps || [] }) }); if (a.first) ok(), actions.setFirst(i); ok(); return state.model.animations; }],
+    'variable.add': ['{name, values: [...], value?} such as {name: "Right Hand", values: ["Empty", "Iron Sword"]}: what the model can have in several ways at once, whatever its state. value is the usual one, the first if not given. part.set {if: {"Right Hand": ["Iron Sword"]}} has a part only be there with some. Sprites and boxes in rooms, and models in models, each have values of their own', a => { model(); actions.addVariable({ name: text(a.name, 'name'), values: list(a.values, 'values'), ...(a.value !== undefined && { value: text(a.value, 'value') }) }); ok(); return state.model.variables; }],
+    'variable.set': ['{variable, name?, values?, value?} changes one. rename: {from, to} gives one of its values another name, also in the parts that are there with it', a => {
+      let name = variable(a.variable);
+      if (a.values !== undefined || a.value !== undefined) app._vary(m => setVariable(m, name, { ...(a.values !== undefined && { values: list(a.values, 'values') }), ...(a.value !== undefined && { value: text(a.value, 'value') }) })), ok();
+      if (a.rename) actions.renameValue(name, text(a.rename.from, 'from'), text(a.rename.to, 'to')), ok();
+      if (a.name !== undefined) actions.renameVariable(name, text(a.name, 'name')), ok();
+      return state.model.variables;
+    }],
+    'variable.delete': ['{variable} what was only there with some of its values is always there then', a => { actions.removeVariable(variable(a.variable)); ok(); return state.model.variables || []; }],
+    'variable.show': ['{[variable]: value} how the model shows while editing, without changing it', a => { model(); for (let [name, value] of Object.entries(a)) actions.showValue(variable(name), one(value, state.model.variables.find(v => v.name === name).values, 'value')); return valuesOf(state.model, state.values); }],
+
+    'animation.add': ['{name, states: [...], fps = 6, footsteps?: [...], effects?: [...], holds?: [...]} a list of the model\'s states that show one after the other, over and over, fps (up to 12) of them a second. A state can be in it several times. footsteps has one for each of them, such as "heavy_boots", or "" for no sound: what steps in that frame of a sprite that walks (helpers/footsteps.js). effects has the sound effect of each, such as "sword_swing", or "" for none: media/sound/effect/<name>.ogg, which plays whenever that frame does, or up to 4 at once: "sword_swing, shout". holds has how many ms longer each frame stays, such as [0, 0, 120], to stress the one in which a blow lands. In isometric rooms, boxes with this model get its animations as states, seen in 3D', a => { let states = known(a.states); actions.addAnimation(states, { name: text(a.name, 'name'), ...(a.fps !== undefined && { fps: a.fps }), ...(a.footsteps && { footsteps: a.footsteps }), ...(a.effects && { effects: a.effects }), ...(a.holds && { holds: a.holds }) }); ok(); return state.model.animations; }],
+    'animation.set': ['{animation, name?, states?, fps?, footsteps?: [one for each state], effects?: [one for each state], holds?: [ms more for each state, or 0], first?: true} changes one, by its name. first: it plays first on its card in the asset library, in place of the one that did (bin/assets.mjs)', a => { let i = animation(a.animation); actions.setAnimation(i, { ...(a.name !== undefined && { name: text(a.name, 'name') }), ...(a.states && { states: known(a.states) }), ...(a.fps !== undefined && { fps: a.fps }), ...(a.footsteps !== undefined && { footsteps: a.footsteps || [] }), ...(a.effects !== undefined && { effects: a.effects || [] }), ...(a.holds !== undefined && { holds: a.holds || [] }) }); if (a.first) ok(), actions.setFirst(i); ok(); return state.model.animations; }],
     'animation.delete': ['{animation} the states stay', a => { actions.removeAnimation(animation(a.animation)); ok(); return state.model.animations || []; }],
-    'animation.play': ['{animation} plays it on the page, or stops with null', a => { model(); if (a.animation) animation(a.animation); actions.play(''); if (a.animation) actions.play(a.animation); return { playing: state.playing || null }; }],
+    'effect.list': ['() the project\'s sound effects, media/sound/effect/<name>.ogg, for animation.set, and which were heard last', async () => ({ effects: await effectNames(), heard: effectsHeard() })],
+    'effect.play': ['{effect: a name, or several with commas between them} plays it, and says which of those there are', async a => ({ played: await hearEffect(a.effect) })],
+    'animation.play': ['{animation} plays it on the page, or stops with null', async a => { model(); if (a.animation) animation(a.animation); actions.play(''); if (a.animation) await actions.play(a.animation); return { playing: state.playing || null }; }],
 
     'swatches.list': ['() own: whether it was added on this computer', () => ({ swatches: state.swatches.map(({ name, own }) => ({ name, own })), missing: state.missing() })],
     'swatch.paint': ["{part? | parts?, swatch, face?: x+ | x- | y+ | y- | z+ | z- | 2.5 | start | end} a group's parts all get it. face is for one side of a box or beam, or one piece of a skin: its section and point, both from 0", a => { let list = paths(a); if (a.face && !/^(\d+\.\d+|start|end)$/.test(a.face)) one(a.face, ['x+', 'x-', 'y+', 'y-', 'z+', 'z-'], 'face'); actions.paint(list, swatch(a.swatch), a.face); return list.map(about); }],

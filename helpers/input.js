@@ -1,6 +1,8 @@
 // Buttons from the keyboard and from gamepads, under the same names. Directions: up, left, down, right (WASD or the
 // arrow keys). Actions: i, j, k and l, laid out like a gamepad's: k at the bottom confirms or skips, l on the right
 // cancels. Shoulders: lb and ls (Q and E) on the left, rb and rs (O and U) on the right.
+import { Steer, stickOf, wayOf } from './ways.js';
+
 export let KEYS = {
   KeyW: 'up', KeyA: 'left', KeyS: 'down', KeyD: 'right', ArrowUp: 'up', ArrowLeft: 'left', ArrowDown: 'down', ArrowRight: 'right',
   KeyI: 'i', KeyJ: 'j', KeyK: 'k', KeyL: 'l', Enter: 'k', Space: 'k', Escape: 'l',
@@ -38,6 +40,16 @@ export default class Input {
 
   // The direction held now, the last pressed first, or null
   get dir() { return [...this.held.keys()].findLast(x => DIRS.includes(x)) ?? null; }
+
+  #steer = new Steer();
+  // The way held now, as in helpers/ways.js, for those who can go anywhere: where the left stick points, or what the directions mean
+  // together. tiles: whether directions are along the tiles of an isometric room, where the stick still points on the screen
+  way(tiles) {
+    let stick = stickOf(navigator.getGamepads?.());
+    if (stick !== null) return wayOf(stick + (tiles ? 45 : 0));
+    let held = [...this.held].filter(([, x]) => [...x.from].some(f => !f.startsWith('stick'))).map(([button]) => button); // not what it was before it was let go
+    return this.#steer.way(held, performance.now());
+  }
 
   // Forgets what's held, until it's pressed again: for when another module takes over.
   release() {
@@ -86,15 +98,17 @@ export default class Input {
   };
 
   readPad(pad) {
-    let from = 'pad' + pad.index, [x = 0, y = 0] = pad.axes, on = new Set();
+    let [x = 0, y = 0] = pad.axes, on = new Set(), pushed = new Set();
     pad.buttons.forEach((b, i) => { if (PAD[i] && (b.pressed || b.value > 0.5)) on.add(PAD[i]); });
-    if (Math.hypot(x, y) > DEAD) on.add(Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : y > 0 ? 'down' : 'up');
-    for (let button of on) {
-      if (this.held.get(button)?.from.has(from)) continue;
-      this.pad = pad.id;
-      this.any();
-      this.down(button, from);
+    if (Math.hypot(x, y) > DEAD) pushed.add(Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : y > 0 ? 'down' : 'up');
+    for (let [from, now] of [['pad' + pad.index, on], ['stick' + pad.index, pushed]]) {
+      for (let button of now) {
+        if (this.held.get(button)?.from.has(from)) continue;
+        this.pad = pad.id;
+        this.any();
+        this.down(button, from);
+      }
+      for (let button of new Set(PAD)) if (button && !now.has(button)) this.up(button, from);
     }
-    for (let button of new Set(PAD)) if (button && !on.has(button)) this.up(button, from);
   }
 }

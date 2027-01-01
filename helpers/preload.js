@@ -7,8 +7,8 @@ import { loadSound } from './audio.js';
 import { loadCharacter } from './characters.js';
 import { keep, load, urlOf } from './data.js';
 import { loadFigure } from './figures.js';
-import { groundsIn, soundsFor } from './footsteps.js';
-import { footsteps } from '../core/footsteps.js';
+import { groundsIn, namesIn, soundsFor } from './footsteps.js';
+import { effects, footsteps } from '../core/footsteps.js';
 import { roomMusic } from '../core/room_music.js';
 import { cleanMusic } from './room_music.js';
 import { loadFont } from './fonts.js';
@@ -83,7 +83,7 @@ export async function preload(configPath, onProgress = () => {}) {
   };
 
   let one = async path => {
-    if (path.startsWith('model:')) { let [, iso, model] = path.match(/^model:(\w*):(.*)$/); return loadFigure({ model }, iso).then(look => look.steps.list.forEach(x => x && steps.add(x))); }
+    if (path.startsWith('model:')) { let [, iso, model] = path.match(/^model:(\w*):(.*)$/); return loadFigure({ model }, iso).then(look => { look.steps.list.forEach(x => x && steps.add(x)); return Promise.all([look.stand, look.walk].flatMap(x => x.effects || []).flatMap(namesIn).map(x => effects.sound(x))); }); }
     if (path.startsWith('music:')) return roomMusic.preload(path.slice(6));
     if (path.startsWith('font:')) return loadFont(path.slice(5));
     if (/\.(yaml|json)$/.test(path)) return read(path);

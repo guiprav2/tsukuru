@@ -5,6 +5,8 @@ import { slide, solidMap, standAt } from '../helpers/collision.js';
 import { emit, startBridge, stopBridge } from '../helpers/bridge.js';
 import { DIRS, FEET, HEIGHT, SHEETS, frameOf as spriteFrame, keyOf, loadCharacter, showCharacter, stepOf } from '../helpers/characters.js';
 import { loadFigure } from '../helpers/figures.js';
+import { Steer, sideOf, stickOf, turnWalk, turnWay } from '../helpers/ways.js';
+import { unusual, valuesOf, withValues } from '../helpers/variables.js';
 import { hearFiles, readFile } from '../helpers/projects.js';
 import { guard } from '../helpers/license.js';
 import { goTo, isFront, listenToShell, paneFile, paneFolder, sayOpen } from '../helpers/pane.js';
@@ -19,7 +21,7 @@ import { keepSound, musicActions, musicParts, musicState } from '../helpers/musi
 import { footstepActions, footstepParts, footstepState } from '../helpers/footstep_edit.js';
 import { portalActions, portalParts, portalState } from '../helpers/portal_edit.js';
 import { harness } from '../helpers/room_harness.js';
-import { beatsOf, gaitOf, headingOf, RISE, inLook, looksOfModel, namesOf } from '../helpers/model.js';
+import { beatAt, beatsOf, gaitOf, headingOf, RISE, inLook, looksOfModel, namesOf } from '../helpers/model.js';
 import { stateFor, statesFor } from '../helpers/room_extras.js';
 import { listModels, loadModel, loadSwatches, modelPath, newModelId, saveModel, savePictures, touchModels } from '../helpers/models.js';
 import { LIMITS, USUAL, cleanCamera, hitOf, lensOf, middleOf, sameCamera, viewThrough } from '../helpers/lens.js';
@@ -194,6 +196,8 @@ function moved(list, item, by) {
 }
 
 // this._boxes() has copies, with what they stand on
+let NONE = []; // the same one each time, for the page
+let actorKey = ({ model, values }) => model + (values ? `\0${JSON.stringify(values)}` : '');
 let sameBox = (a, b) => ['x', 'y', 'w', 'h', 'tall', 'under', 'color'].every(k => a[k] === b[k]);
 
 export default class RoomBuilder {
@@ -308,9 +312,11 @@ export default class RoomBuilder {
     // Overrides for which animation a 3D model plays while still / moving (e.g. All fours / Crawling)
     get spriteWalk() { return this.sprites.find(x => x.id === this.sprite)?.walk || ''; }, set spriteWalk(x) {},
     get spriteStand() { return this.sprites.find(x => x.id === this.sprite)?.stand || ''; }, set spriteStand(x) {},
+    // The variables of a sprite's or a box's model, for the panel: [{ name, value, values, of: that one }]
+    variablesOf: x => this._variablesOf(x),
     spriteGaits: () => {
-      let s = this.state.sprites.find(x => x.id === this.state.sprite), model = s?.model && this._actors.get(s.model);
-      return model ? (model.animations || []).map(a => a.name) : [];
+      let s = this.state.sprites.find(x => x.id === this.state.sprite), model = s?.model && this._wholeOf(s.model); // in any view, and _actors only has those of the 3D one
+      return (model?.animations || []).map(a => a.name);
     },
     erasing: false,
     canUndo: false,
@@ -441,7 +447,7 @@ export default class RoomBuilder {
   }
 
   // Which way someone goes on the floor for a direction on the screen, or the other way around with by = -1
-  _dirOf = (dir, by = 1) => DIRS[(DIRS.indexOf(dir) + by * this.state.turn + 4) % 4];
+  _dirOf = (dir, by = 1) => turnWay(dir, by * this.state.turn * 90);
 
   _spaceFailed = err => { this.state.error = `The 3D view didn't work: ${err.message}`; this._spaceReady = false; console.error(err); d.update(); };
   _space = null; // the 3D view, while it shows
@@ -492,7 +498,11 @@ export default class RoomBuilder {
   }
 
   // The 3D models that characters here are
-  _actorIds() { return [...new Set(this.state.sprites.map(s => s.model).filter(Boolean))]; }
+  // The 3D models that are sprites, each with the values of its variables: [its key, { model, values }]
+  _actorList() { return [...new Map(this.state.sprites.filter(s => s.model).map(s => [actorKey(s), s]))]; }
+  _actorIds() { return this._actorList().map(([key]) => key); }
+  // While one with other values is made ready, it shows as before
+  _actorOf(s) { return this._actors.get(actorKey(s)) || this._actors.get([...this._actors.keys()].find(k => k.split('\0')[0] === s.model)); }
   _actors = new Map(); // those that are loaded, by id
 
   // The side whose paintings show: the nearest one while it turns
@@ -517,13 +527,13 @@ export default class RoomBuilder {
     };
     let under = baseOf(all), borrowed = baseOf(usual, { side: 0 }), big = room.tile * 2, isFloor = r => !r.rises && !r.states && !r.model && (r.under || (r.w >= big && r.h >= big));
     let models = new Map(await Promise.all([...new Set(list.map(r => r.model).filter(Boolean))].map(async name => [name, await loadModel(name).catch(err => void (this.state.error = err.message))])));
-    let actors = new Map(await Promise.all(this._actorIds().map(async id => [id, await loadModel(id).catch(err => void (this.state.error = err.message))])));
+    let actors = new Map(await Promise.all(this._actorList().map(async ([key, { model, values }]) => [key, withValues(await loadModel(model).catch(err => void (this.state.error = err.message)), values)])));
     let boxes = list.map(rect => {
       let now = !side && rect.states?.[rect.state], own = now ? images.find(i => i.id === now.image) : pictureOf(floors, rect), hex = hexColor(rect.color);
       // An upper floor that isn't painted from this side yet doesn't get the ground's picture.
       let bare = side && !own && pictureOf(images.filter(i => i.from && !i.side), rect);
       let picture = own ? pictureOn(own) : now || bare ? null : under, lent = side && !picture && isFloor(rect) && pictureOf(usual.filter(i => i.from), rect);
-      return { rect, floor: lent ? pictureOn(lent, { side: 0 }) : side && !picture && !bare && isFloor(rect) ? borrowed : null, rgb: [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), start: startOf(rect), model: models.get(rect.model)?.parts.length ? inLook(models.get(rect.model), stateFor(rect, namesOf(models.get(rect.model)))) : null, picture };
+      return { rect, floor: lent ? pictureOn(lent, { side: 0 }) : side && !picture && !bare && isFloor(rect) ? borrowed : null, rgb: [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), start: startOf(rect), model: models.get(rect.model)?.parts.length ? inLook(withValues(models.get(rect.model), rect.values), stateFor(rect, namesOf(models.get(rect.model)))) : null, picture };
     });
     let walls = await this._wallBoxes(), swatches = models.size || actors.size || walls.length || this.state.ground ? await loadSwatches() : null;
     await swatches?.ready([...models.values(), ...actors.values(), ...walls.map(b => b.model)]);
@@ -557,7 +567,7 @@ export default class RoomBuilder {
       let sheet = this._sheets.get(s.sheet);
       if (!sheet) return void this._loadSheet(s).catch(console.error) || [];
       let column = s.step ?? (walking ? (Math.floor((now - this._walk.from) / 120) + 1) % 4 : 2);
-      return { ...place, sheet: sheet.img, column, row: DIRS.indexOf(this._dirOf(s.dir, -1)) };
+      return { ...place, sheet: sheet.img, column, row: DIRS.indexOf(sideOf(this._dirOf(s.dir, -1))) };
     });
     let side = done ? this.state.turn : this._side, painted = (side && this._paintingsOf(side).length > 0) || pictured();
     return { camera: this._cameraOf(done ? this._eyeTo : this._eye), cut: this._cut(), painted, tint: painted && !hideTiles ? 0.4 : 0, lines, figures, strings: stringsIn(sprites, by, ground, this._walk?.taut), t };
@@ -567,7 +577,7 @@ export default class RoomBuilder {
 
   // How one of those shows: turned to where it goes, a little at a time unless it's done, in a frame of what it plays then
   _acting(s, place, walking, now, done, t) {
-    let model = this._actors.get(s.model), angle = headingOf(stepOf(this._view, s.sheet, s.dir)), walks = walking || s.step !== undefined;
+    let model = this._actorOf(s), angle = headingOf(stepOf(this._view, s.sheet, s.dir)), walks = walking || s.step !== undefined;
     if (!model) return [];
     if (!done) {
       let was = this._facing.get(s) || { angle, at: now }, left = Math.atan2(Math.sin(angle - was.angle), Math.cos(angle - was.angle));
@@ -575,7 +585,7 @@ export default class RoomBuilder {
       this._facing.set(s, { angle, at: now });
     }
     let plays = gaitOf(model, walks, walks ? s.walk : s.stand), beats = beatsOf(model, plays), seconds = walking ? Math.max(0, (done ? performance.now() : now) - this._walk.from) / 1000 : done ? t || 0 : this.state.paused ? 0 : now / 1000;
-    return [{ ...place, model, walks, beat: (s.step ?? Math.floor(seconds * (plays?.fps || 6))) % beats, angle, plays }];
+    return [{ ...place, model, walks, beat: (s.step ?? beatAt(model, plays, seconds)) % beats, angle, plays }];
   }
 
   // Without its `at` if that's the usual one, so that it can be the usual camera
@@ -739,12 +749,14 @@ export default class RoomBuilder {
     showCharacter(el.querySelector('[data-figure]'), sheet, sprite, this._isWalking(sprite));
   }
 
+  _figureOf = s => this._elements.get(s.id)?.querySelector('[data-figure]'); // what shows a sprite in the flat view, if it's there
+
   // Strings between hands, where it isn't drawn in 3D: on the page, and in pictures, which are still
   _strings = new Map(); // the elements of those that show, by sprite id
   _showStrings() {
-    let { sprites } = this.state, figureOf = s => this._elements.get(s.id)?.querySelector('[data-figure]');
+    let { sprites } = this.state;
     if (!this._strings.size && !sprites.some(s => s.string)) return;
-    showStrings(this._flatStrings(s => { let sheet = this._sheets.get(this._keyOf(s)), walks = this._isWalking(s), el = figureOf(s); return sheet?.model && el && { sheet, walks, beat: frameShown(el, sheet, walks) }; }), s => [this._elements.get(s.id), figureOf(s)], this._strings);
+    showStrings(this._flatStrings(s => { let sheet = this._sheets.get(this._keyOf(s)), walks = this._isWalking(s), el = this._figureOf(s); return sheet?.model && el && { sheet, walks, beat: frameShown(el, sheet, walks) }; }), s => [this._elements.get(s.id), this._figureOf(s)], this._strings);
   }
   _flatStrings(look) { return flatStrings(this.state.sprites, look, this._view, this._view.iso && ((x, y, up) => this._groundAt(x, y, up)), this._walk?.taut); }
 
@@ -762,8 +774,24 @@ export default class RoomBuilder {
     return this._sheets.get(key);
   }
 
+  _whole = new Map(); // models by id, for their variables. undefined while one loads
+  _varied = new Map(); // the lists of those, since the page needs the same objects each time
+  // A model as in its file, by id, or undefined until it's loaded
+  _wholeOf(id) {
+    if (!this._whole.has(id)) this._whole.set(id, undefined), loadModel(id).then(model => { this._whole.set(id, model), d.update(); }, () => {});
+    return this._whole.get(id);
+  }
+  _variablesOf(x) {
+    if (!x?.model) return NONE;
+    let model = this._wholeOf(x.model), key = `${x.id ?? 'box'} ${actorKey(x)}`;
+    if (!model?.variables) return NONE;
+    if (!this._varied.has(key)) { let now = valuesOf(model, x.values); this._varied.set(key, model.variables.map(({ name, values }) => ({ name, value: now[name], values }))); }
+    return this._varied.get(key);
+  }
+
   // Has those that are 3D models be drawn again, after some changed
   _redrawFigures() {
+    this._whole.clear(), this._varied.clear();
     for (let key of this._sheets.keys()) if (key.startsWith('model ')) this._sheets.delete(key);
     if (this.state.room) for (let s of this.state.sprites) if (s.model) this._showSprite(s);
   }
@@ -856,7 +884,7 @@ export default class RoomBuilder {
     let body = s => { if (s === walk.sprite) return walk; if (!walk.towed.has(s)) walk.towed.set(s, { x: s.x, y: s.y, up: this._groundAt(s.x, s.y, s.up) }); return walk.towed.get(s); };
     return new Leash({
       view: this._view, sprites: this.state.sprites, taut: walk.taut, body,
-      modelOf: s => s.model && (this._actors.get(s.model) || this._sheets.get(this._keyOf(s))?.model),
+      modelOf: s => s.model && (this._actorOf(s) || this._sheets.get(this._keyOf(s))?.model),
       go: (s, at, ux, uy, far) => {
         let { x, y } = at;
         slide(this._solids(), at, s.height, ux, uy, far), Object.assign(at, this._keepInRoom(at));
@@ -877,13 +905,35 @@ export default class RoomBuilder {
     this._walk.frame = requestAnimationFrame(this._step);
   }
 
+  _steer = new Steer();
+  _stick = null; // where a gamepad's left stick points, in degrees (stickOf in helpers/ways.js)
+  _padFrame = 0;
+
+  // Which way the arrow keys and the stick mean, on the floor. 3D models go in any, except in mazes, where there are four, as for drawn ones
+  _wayHeld(sprite, now) {
+    let { maze, space, camera } = this.state, keys = [...this._keys], stick = this._stick;
+    if (maze || !sprite.model) { let dir = stick !== null && !maze ? sideOf(stick) : keys.at(-1); return dir && this._dirOf(dir); }
+    if (stick !== null) return turnWay(stick, (this._view.iso ? 45 : 0) + (space ? camera.yaw : 0)); // on the screen, not along the tiles
+    let way = this._steer.way(keys, now);
+    return way && this._dirOf(way);
+  }
+
+  // Looks at the gamepads for as long as there are any
+  _watchPads = () => {
+    cancelAnimationFrame(this._padFrame);
+    let pads = [...(navigator.getGamepads?.() || [])].filter(p => p?.connected), { room, maze, tool, walking } = this.state;
+    if (pads.length) this._padFrame = requestAnimationFrame(this._watchPads);
+    this._stick = room && !maze && !walking && tool === 'sprite' && this._sprite && !this._carry && isFront('room_builder') ? stickOf(pads) : null;
+    if (this._stick !== null && !this._walk && !this._passing) this._startWalk(this._sprite);
+  };
+
   _step = now => {
-    let walk = this._walk, { sprite, goal } = walk, leg = goal?.legs[0], held = [...this._keys].at(-1), dir = goal ? leg?.[0] : held && this._dirOf(held);
+    let walk = this._walk, { sprite, goal } = walk, leg = goal?.legs[0], dir = goal ? leg?.[0] : this._wayHeld(sprite, now);
     if (!dir) return this._stopWalk();
     let far = (SPEED * clamp(now - walk.at, 0, 50)) / 1000;
     walk.at = now;
-    if (dir !== sprite.dir || !walk.dir) walk.side = walk.straight = 0;
-    sprite.dir = walk.dir = dir;
+    turnWalk(walk, dir);
+    sprite.dir = dir;
     let { x, y } = walk, [ux, uy] = stepOf(this._view, sprite.sheet, dir), leash = this._leash(walk);
     slide(this._solids(), walk, sprite.height, ux, uy, leg ? Math.min(far, leg[1]) : far);
     Object.assign(walk, this._keepInRoom(walk));
@@ -1532,6 +1582,7 @@ export default class RoomBuilder {
     let step = now => {
       if (!this.state.room) return;
       this._motion = requestAnimationFrame(step);
+      if (!still.matches && !this.state.paused && !this.state.maze && isFront('room_builder')) this._effectSounds(now, !this.state.space && (s => { let sheet = this._sheets.get(this._keyOf(s)), walks = this._isWalking(s), el = this._figureOf(s); return sheet?.model && el && { plays: walks ? sheet.walk : sheet.stand, beat: frameShown(el, sheet, walks) }; }));
       if (this.state.space) {
         if (still.matches) beat = 0;
         else if (this._space?.moves && !this.state.paused && pace.due(now)) beat = now / 1000;
@@ -1959,6 +2010,7 @@ export default class RoomBuilder {
     pagehide: this._onPageHide,
     beforeunload: this._onBeforeUnload,
     resize: this._onResize,
+    gamepadconnected: this._watchPads,
   };
 
   actions = {
@@ -1972,6 +2024,7 @@ export default class RoomBuilder {
         if (this.state.room && what.files?.includes(roomPath(this.state.room.id))) this._again().catch(console.error);
       });
       this._deafToModels ||= hearFiles(what => { if (what.files && touchModels(what.files)) this._spaceFrom = null, this._redrawFigures(), this._listModels(); }, { own: true }); // a 3D model changed, here or in another tab
+      this._watchPads();
       startBridge((this._bridge = harness(this)));
       this._musicDeaf ||= this._hearMusicFiles();
       this._shell?.();
@@ -1984,6 +2037,7 @@ export default class RoomBuilder {
     destroy: () => {
       this._here = null;
       for (let [type, fn] of Object.entries(this._listeners)) window.removeEventListener(type, fn);
+      cancelAnimationFrame(this._padFrame), (this._stick = null);
       stopBridge(this._bridge);
       this._deaf?.();
       this._deaf = null;
@@ -2311,8 +2365,8 @@ export default class RoomBuilder {
     setModel: async (model, facing) => {
       let list = this.state.selected.filter(r => r.tall), names = model ? await loadModel(model).then(looksOfModel, () => []) : [];
       this._replace(new Map(list.map(r => {
-        let { model: was, facing: way, spin, states, state, ...rest } = r, now = (facing ?? way ?? 0) % 4;
-        return [r, { ...rest, ...statesFor(r, model || undefined, names), ...(model && { model, ...(now && { facing: now }), ...(spin && { spin }) }) }];
+        let { model: was, facing: way, spin, states, state, values, ...rest } = r, now = (facing ?? way ?? 0) % 4;
+        return [r, { ...rest, ...statesFor(r, model || undefined, names), ...(model && { model, ...(now && { facing: now }), ...(spin && { spin }), ...(was === model && values && { values }) }) }];
       })));
       this._save();
     },
@@ -2492,13 +2546,22 @@ export default class RoomBuilder {
     // Has the selected character be another one, where it is: a sheet, or `model:` and a 3D model's id
     dressSprite: name => this.actions.setSprite(name.startsWith('model:') ? { model: name.slice(6) } : { sheet: name }),
 
-    // values: { above, height, sheet or model, walk, stand, ... }
+    // Sets a variable of the selected sprite's model, or of the selected boxes' (helpers/variables.js)
+    setSpriteValue: async (name, value, sprite = this._sprite) => { let values = unusual(await loadModel(sprite.model), { ...sprite.values, [name]: value }); this.actions.setSprite({ values }, sprite); },
+    setBoxValue: async (name, value) => {
+      let list = this.state.selected.filter(r => r.model), models = new Map(await Promise.all([...new Set(list.map(r => r.model))].map(async id => [id, await loadModel(id)])));
+      this._replace(new Map(list.map(r => { let { values, ...rest } = r, now = unusual(models.get(r.model), { ...values, [name]: value }); return [r, now ? { ...rest, values: now } : rest]; })));
+      this._save();
+    },
+
+    // values: { above, height, sheet or model, walk, stand, values: of its variables, ... }
     setSprite: (values, sprite = this._sprite) => {
       this._stopWalk();
       Object.assign(sprite, values);
       if (values.model) delete sprite.sheet;
       else if (values.sheet) delete sprite.model, this._untie(sprite); // drawn ones have no hands
-      for (let key of ['walk', 'stand']) if (key in values && !values[key]) delete sprite[key];
+      if (('model' in values || 'sheet' in values) && !('values' in values)) delete sprite.values; // another one has others
+      for (let key of ['walk', 'stand', 'values']) if (key in values && !values[key]) delete sprite[key];
       if ('x' in values || 'y' in values || 'up' in values) this._putSprite(sprite, { x: sprite.x, y: sprite.y, up: values.up });
       this._showSprite(sprite);
       this._save();

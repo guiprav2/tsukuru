@@ -1254,6 +1254,14 @@
                 <i class="nf nf-fa-leaf text-xs"></i>Cutout</button
               ><button
                 type="button"
+                title="Add a flat piece of a ring, such as the trail of a sword. With a painting, Adds light makes it shine"
+                class="Add-part--arc flex h-10 items-center justify-center gap-2 rounded px-3 font-semibold active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff] px-2.5 bg-white/10 hover:bg-white/10"
+                wf-onclick="post('modelEditor.addPart', 'arc')"
+                value=""
+              >
+                <i class="nf nf-fa-moon_o text-xs"></i>Arc</button
+              ><button
+                type="button"
                 title="Add light in the air, such as a lamp's"
                 class="Add-part--glow flex h-10 items-center justify-center gap-2 rounded px-3 font-semibold active:translate-y-px disabled:opacity-40 disabled:pointer-events-none cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff] px-2.5 bg-white/10 hover:bg-white/10"
                 wf-onclick="post('modelEditor.addPart', 'glow')"
@@ -4620,6 +4628,32 @@
                     >
                   </div>
                   <div
+                    class="Sprite-variables flex flex-col gap-2 pt-3 text-sm"
+                  >
+                    <label
+                      wf-map="v of state.roomBuilder.variablesOf(state.roomBuilder.sprites.find(x =&gt; x.id === state.roomBuilder.sprite))"
+                      class="Sprite-variable flex items-center gap-2.5"
+                      title="A variable of the 3D model, such as what it holds"
+                      ><span class="w-20 shrink-0 truncate font-semibold"
+                        >{{v.name}}</span
+                      ><select
+                        class="h-9 min-w-0 flex-1 cursor-pointer rounded bg-[#131c26] px-1 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                        wf-value="v.value"
+                        wf-onchange="post('roomBuilder.setSpriteValue', v.name, event.target.value)"
+                        value="{{x}}"
+                      >
+                        <option
+                          wf-map="x of v.values"
+                          wf-value="x"
+                          value="{{x}}"
+                          selected=""
+                        >
+                          {{x}}
+                        </option>
+                      </select></label
+                    >
+                  </div>
+                  <div
                     wf-if="state.roomBuilder.canTie()"
                     class="Sprite-string flex flex-col gap-2 pt-3 text-sm"
                   >
@@ -4702,8 +4736,10 @@
                     </div>
                   </div>
                   <p class="pt-4 text-sm leading-snug text-neutral-400">
-                    Arrow keys walk it. Drag to move it. Page Up and Down change
-                    its floor. Delete removes it.
+                    Arrow keys walk it, and so does a gamepad's left stick. 3D
+                    models also go diagonally with two arrow keys, and anywhere
+                    with the stick. Drag to move it. Page Up and Down change its
+                    floor. Delete removes it.
                   </p>
                 </div>
               </div>
@@ -4882,6 +4918,30 @@
                           wf-onchange="post('roomBuilder.setSpin', event.target.value)"
                           value=""
                         />°</label
+                      >
+                    </div>
+                    <div class="Model-variables mt-1.5 flex flex-col gap-1.5">
+                      <label
+                        wf-map="v of state.roomBuilder.variablesOf(rect)"
+                        class="Model-variable flex items-center gap-2.5"
+                        title="A variable of the 3D model, such as what it holds"
+                        ><span class="w-20 shrink-0 truncate font-semibold"
+                          >{{v.name}}</span
+                        ><select
+                          class="h-9 min-w-0 flex-1 cursor-pointer rounded bg-[#131c26] px-1 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                          wf-value="v.value"
+                          wf-onchange="post('roomBuilder.setBoxValue', v.name, event.target.value)"
+                          value="{{x}}"
+                        >
+                          <option
+                            wf-map="x of v.values"
+                            wf-value="x"
+                            value="{{x}}"
+                            selected=""
+                          >
+                            {{x}}
+                          </option>
+                        </select></label
                       >
                     </div>
                     <button
@@ -5541,6 +5601,108 @@
                   </button>
                 </div>
               </div>
+              <div class="Variables mb-3">
+                <div class="flex items-center justify-between">
+                  <span
+                    class="text-xs font-semibold uppercase tracking-wide text-neutral-400"
+                    >Variables</span
+                  >
+                  <button
+                    type="button"
+                    title="Something that the model can have in several ways, such as what's in its right hand. Parts say under &quot;Only with&quot; which of them they're there with"
+                    class="Variable-new shrink-0 rounded px-2 text-xs font-semibold hover:bg-white/15 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                    wf-onclick="post('modelEditor.addVariable')"
+                    value=""
+                  >
+                    New
+                  </button>
+                </div>
+                <div
+                  wf-map="v of state.modelEditor.variables"
+                  class="Variable mt-2 rounded bg-white/5 p-2"
+                >
+                  <div class="flex items-center gap-1">
+                    <input
+                      type="text"
+                      maxlength="60"
+                      title="The name of the variable, such as Right Hand"
+                      aria-label="The name of the variable"
+                      class="Variable-name h-8 min-w-0 flex-1 rounded bg-black/40 px-2 font-semibold focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                      wf-value="v.name"
+                      wf-onchange="post('modelEditor.renameVariable', v.was, event.target.value)"
+                      value=""
+                    />
+                    <button
+                      type="button"
+                      title="Add a value, such as the name of a sword"
+                      aria-label="Add a value"
+                      class="Variable-add size-8 shrink-0 rounded hover:bg-white/15 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                      wf-onclick="post('modelEditor.addValue', v.was)"
+                      value=""
+                    >
+                      <i class="nf nf-fa-plus"></i>
+                    </button>
+                    <button
+                      type="button"
+                      title="Delete this variable. Parts that depend on it are always there then"
+                      aria-label="Delete this variable"
+                      class="Variable-delete size-8 shrink-0 rounded hover:bg-white/15 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                      wf-onclick="post('modelEditor.removeVariable', v.was)"
+                      value=""
+                    >
+                      <i class="nf nf-fa-trash"></i>
+                    </button>
+                  </div>
+                  <div
+                    wf-map="x of v.list"
+                    class="Variable-value mt-1 flex items-center gap-1"
+                  >
+                    <button
+                      type="button"
+                      title="Show the model with this one"
+                      aria-label="Show the model with this one"
+                      class="Variable-show size-7 shrink-0 rounded cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                      wf-class="{{x.on ? 'bg-[#0071b2] hover:bg-[#008ad9]' : 'bg-white/5 hover:bg-white/15'}}"
+                      wf-onclick="post('modelEditor.showValue', x.of, x.was)"
+                      value=""
+                    >
+                      <i class="nf nf-fa-eye"></i>
+                    </button>
+                    <input
+                      type="text"
+                      maxlength="60"
+                      title="The name of this value"
+                      aria-label="The name of this value"
+                      class="Variable-valueName h-7 min-w-0 flex-1 rounded bg-black/40 px-2 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                      wf-value="x.name"
+                      wf-onchange="post('modelEditor.renameValue', x.of, x.was, event.target.value)"
+                      value=""
+                    />
+                    <button
+                      type="button"
+                      title="The model has this one unless a room or a game says otherwise"
+                      aria-label="The usual one"
+                      class="Variable-usual size-7 shrink-0 rounded cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                      wf-class="{{x.usual ? 'bg-[#0071b2] hover:bg-[#008ad9]' : 'bg-white/5 hover:bg-white/15'}}"
+                      wf-onclick="post('modelEditor.setUsual', x.of, x.was)"
+                      value=""
+                    >
+                      <i class="nf nf-fa-star"></i>
+                    </button>
+                    <button
+                      type="button"
+                      title="Delete this value"
+                      aria-label="Delete this value"
+                      class="Variable-remove size-7 shrink-0 rounded hover:bg-white/15 cursor-pointer disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                      wf-disabled="x.only"
+                      wf-onclick="post('modelEditor.removeValue', x.of, x.was)"
+                      value=""
+                    >
+                      <i class="nf nf-fa-times"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
               <div
                 wf-if="state.modelEditor.states().length"
                 class="Animations mb-3"
@@ -5640,7 +5802,7 @@
                   <div class="Animation-states mt-1">
                     <div
                       wf-map="f of a.frames"
-                      class="Animation-state flex items-center gap-1"
+                      class="Animation-state flex items-center gap-1 flex-wrap"
                     >
                       <span
                         class="w-6 max-w-6 shrink-0 truncate text-right tabular-nums text-neutral-400"
@@ -5655,21 +5817,8 @@
                         wf-onclick="post('modelEditor.showState', f.state)"
                         value=""
                       >
-                        {{f.state}}</button
-                      ><input
-                        type="text"
-                        maxlength="40"
-                        list="footstep-names"
-                        autocomplete="off"
-                        placeholder="Footstep"
-                        aria-label="Footstep"
-                        title="What steps in this frame, such as heavy_boots. Empty is no sound. On grass, the first there is of heavy_boots_on_grass, grass and heavy_boots plays"
-                        class="Animation-footstep h-7 w-28 shrink-0 rounded bg-black/40 px-2 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
-                        wf-value="f.footstep"
-                        wf-onfocus="post('modelEditor.listFootsteps')"
-                        wf-onchange="post('modelEditor.setFootstep', a.index, f.at, event.target.value)"
-                        value=""
-                      />
+                        {{f.state}}
+                      </button>
                       <button
                         type="button"
                         title="Earlier"
@@ -5702,6 +5851,47 @@
                       >
                         <i class="nf nf-fa-close"></i>
                       </button>
+                      <div class="Animation-more flex w-full gap-1 pl-7">
+                        <input
+                          type="text"
+                          maxlength="40"
+                          list="footstep-names"
+                          autocomplete="off"
+                          placeholder="Footstep"
+                          aria-label="Footstep"
+                          title="What steps in this frame, such as heavy_boots. Empty is no sound. On grass, the first there is of heavy_boots_on_grass, grass and heavy_boots plays"
+                          class="Animation-footstep min-w-0 flex-1 h-7 rounded bg-black/40 px-2 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                          wf-value="f.footstep"
+                          wf-onfocus="post('modelEditor.listFootsteps')"
+                          wf-onchange="post('modelEditor.setFootstep', a.index, f.at, event.target.value)"
+                          value=""
+                        /><input
+                          type="text"
+                          maxlength="170"
+                          list="effect-names"
+                          autocomplete="off"
+                          placeholder="Effect"
+                          aria-label="Sound effect"
+                          title="The sound effect of this frame, such as sword_swing, which is media/sound/effect/sword_swing.ogg. It plays whenever the frame does, walking or not. Several at once have commas between them. Empty is none"
+                          class="Animation-effect min-w-0 flex-1 h-7 rounded bg-black/40 px-2 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                          wf-value="f.effect"
+                          wf-onfocus="post('modelEditor.listEffects')"
+                          wf-onchange="post('modelEditor.setEffect', a.index, f.at, event.target.value)"
+                          value=""
+                        /><input
+                          type="number"
+                          min="0"
+                          max="10000"
+                          step="10"
+                          placeholder="Hold"
+                          aria-label="Hold, in ms"
+                          title="How many ms longer this frame stays, such as 120 where a blow lands. Empty is no longer than the others"
+                          class="Animation-hold w-16 shrink-0 h-7 rounded bg-black/40 px-2 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                          wf-value="f.hold"
+                          wf-onchange="post('modelEditor.setHold', a.index, f.at, event.target.value)"
+                          value=""
+                        />
+                      </div>
                     </div>
                   </div>
                   <div class="mt-1 flex items-center gap-1">
@@ -5734,6 +5924,11 @@
                 <datalist id="footstep-names">
                   <option
                     wf-map="n of state.modelEditor.footsteps"
+                    value="{{n}}"
+                  ></option></datalist
+                ><datalist id="effect-names">
+                  <option
+                    wf-map="n of state.modelEditor.effects"
                     value="{{n}}"
                   ></option>
                 </datalist>
@@ -5914,6 +6109,33 @@
                     >
                       {{l.name}}
                     </button>
+                  </div>
+                  <div
+                    wf-if="s.vars"
+                    class="Inner-variables flex flex-col gap-1.5"
+                  >
+                    <label
+                      wf-map="v of s.vars"
+                      class="Inner-variable flex items-center gap-2.5"
+                      title="A variable of the 3D model, such as what it holds"
+                      ><span class="w-20 shrink-0 truncate font-semibold"
+                        >{{v.name}}</span
+                      ><select
+                        class="h-9 min-w-0 flex-1 cursor-pointer rounded bg-[#131c26] px-1 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                        wf-value="v.value"
+                        wf-onchange="post('modelEditor.setInner', v.name, event.target.value)"
+                        value="{{x}}"
+                      >
+                        <option
+                          wf-map="x of v.values"
+                          wf-value="x"
+                          value="{{x}}"
+                          selected=""
+                        >
+                          {{x}}
+                        </option>
+                      </select></label
+                    >
                   </div>
                   <button
                     type="button"
@@ -6274,6 +6496,29 @@
                     ></i
                     >Only this shows then
                   </button>
+                </div>
+                <div
+                  wf-if="s.only"
+                  class="Part-only mt-1 flex flex-col gap-1.5"
+                >
+                  <div wf-map="v of s.only" class="Part-variable">
+                    <div class="max-w-full truncate text-xs text-neutral-300">
+                      {{v.name}}
+                    </div>
+                    <div class="mt-0.5 flex flex-wrap gap-1">
+                      <button
+                        type="button"
+                        wf-map="x of v.list"
+                        title="Whether the part is there with this one. With none of them on, it's there with all"
+                        class="Part-value h-7 max-w-40 truncate rounded px-2 font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                        wf-class="{{x.on ? 'bg-[#0071b2] text-white' : 'bg-white/5 hover:bg-white/15'}}"
+                        wf-onclick="post('modelEditor.toggleIf', x.of, x.name)"
+                        value=""
+                      >
+                        {{x.name}}
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
               <div

@@ -117,3 +117,8 @@ test('no facet of a painted tube or turned shape is smeared, whatever the number
     for (let i = 0; i < mesh.length; i += STRIDE * 3) if (mesh[i + 11] === 2) { let u = [0, 1, 2].map(k => mesh[i + k * STRIDE + 9] / 64); assert.ok(Math.max(...u) - Math.min(...u) > 1 / sides); }
   }
 });
+test('a side shows its area of the swatch too, if that is a painting and no other is named for the side', () => {
+  let on = { 'y+': [0.25, 0.5, 0.1, 0.2] }, box = more => cleanModel({ name: 'Trial', size: [60, 60, 60], parts: [{ type: 'box', size: [40, 30, 20], swatch: 'x/trial', on, ...more }] }), names = ['', 'x/trial', 'wood'];
+  let short = box({}), long = box({ faces: { 'y+': 'x/trial' } }); assert.deepEqual(short.parts[0].on, on); assert.deepEqual([...meshOf(short, names)], [...meshOf(long, names)]);
+  assert.ok(!Object.keys(box({ swatch: 'wood' }).parts[0].on || {}).length);
+});

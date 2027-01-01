@@ -4,10 +4,12 @@ import { OPEN, angleOf, centerOf, cornersOf, isCorner, leadsNowhere, longOf, ste
 import { CARD, RISE, STRIDE as LONG, TINTED, bonesOf, coatsOf, glowsOf, inState, meshOf, standing, statesOf } from './model.js';
 import { loopOf, wave } from './ambience.js';
 import { keyOf as sheetOf } from './characters.js';
+import { sideOf } from './ways.js';
 import { facesOf, flickerAt } from './space.js';
 import { settle } from './view.js';
 import { framesOf, placeOf, through } from './turrets.js';
 import { facingOf } from './zone.js';
+import { valuesOf, withValues } from './variables.js';
 
 // mist: near the ground and up high. sun: what falls through the leaves. shade: everywhere else. far: px until things fade
 let MOODS = {
@@ -179,11 +181,11 @@ export class MazeView {
     return this.paintings.get(key);
   }
   setModels(models) { this.models = models, this.made.clear(), this.rooms.clear(); }
-  _model(id, state) {
-    let from = this.models.get(id);
+  _model(id, state, values) {
+    let whole = this.models.get(id), from = withValues(whole, values);
     if (!from?.parts.length) return null;
     state = from.animations?.find(a => a.name === state)?.states[0] ?? state; // animations stand still here, at their first state
-    let states = statesOf(from), key = `${id} ${states.includes(state) ? state : states[0] || ''}`;
+    let states = statesOf(from), key = `${id} ${states.includes(state) ? state : states[0] || ''}${whole.variables && values ? ` ${JSON.stringify(valuesOf(whole, values))}` : ''}`;
     if (!this.made.has(key)) {
       let model = inState(from, states.includes(state) ? state : states[0]);
       this.made.set(key, bonesOf(model).map(bone => {
@@ -207,7 +209,7 @@ export class MazeView {
     let { size: [w, h], tiles, colorOf } = this.look, all = settle(type.layers.filter(l => l.visible).flatMap(l => l.rects)), plain = new Map(), models = [];
     for (let r of all) {
       let model = r.model && this.models.get(r.model);
-      if (model) { let s = standing(model.size, r); models.push({ model: r.model, x: s.x - w / 2, y: s.y - h / 2, up: s.z, turn: s.turn, scale: s.by, key: r.key, states: r.states }); continue; }
+      if (model) { let s = standing(model.size, r); models.push({ model: r.model, x: s.x - w / 2, y: s.y - h / 2, up: s.z, turn: s.turn, scale: s.by, key: r.key, states: r.states, values: r.values }); continue; }
       if (!tiles) continue;
       if (!plain.has(r.color)) plain.set(r.color, []);
       for (let { points: p, normal: [nx, ny] } of facesOf(r)) for (let i of [0, 1, 2, 0, 2, 3]) plain.get(r.color).push(p[i][0] - w / 2, p[i][1] - h / 2, p[i][2] / RISE, nx, ny, nx || ny ? 0 : 1, 0, 0, 0, 1);
@@ -227,8 +229,8 @@ export class MazeView {
     let { maze: d } = this, type = typeOf(d, room.type), lists = new Map(), shadows = [], water = [], glows = [], n = 0, c = centerOf(d, room), whole = angleOf(d, room.turn), long = longOf(d);
     let add = (shape, m, seed) => { if (!lists.has(shape)) lists.set(shape, []); lists.get(shape).push(...m, seed, 0, 0, 0); };
     let disc = (list, x, y, r, strong) => { for (let i = 0; i < 14; i++) { let [a, b] = [i, i + 1].map(k => (k / 14) * 2 * Math.PI); list.push(x, y, strong, x + Math.cos(a) * r, y + Math.sin(a) * r, 0, x + Math.cos(b) * r, y + Math.sin(b) * r, 0); } };
-    let put = ({ model: id, x, y, up = 0, turn, scale, state }, wall) => {
-      let bones = this._model(id, state), seed = (++n * 0.6180339) % 1;
+    let put = ({ model: id, x, y, up = 0, turn, scale, state, values }, wall) => {
+      let bones = this._model(id, state, values), seed = (++n * 0.6180339) % 1;
       if (!bones) return;
       let frames = framesOf(bones, {}, placeOf(x, y, up, turn, scale)), { size, solid } = this.models.get(id), some = false;
       bones.forEach((b, i) => {
@@ -251,7 +253,7 @@ export class MazeView {
     for (let o of models) { let [x, y] = toMaze(d, room, [o.x, o.y]); put({ ...o, x, y, turn: o.turn + whole, state: room.states[o.key] ?? o.states?.[0]?.name }); }
     let rim = cornersOf(d, c, d.radius + 60), core = cornersOf(d, c, d.radius - 90), edge = cornersOf(d, c), floor = [], own = [];
     for (let i = 0; i < d.sides; i++) { let j = (i + 1) % d.sides, v = ([x, y], e) => [x, y, e]; floor.push(...v(c, 1), ...v(core[i], 1), ...v(core[j], 1), ...v(core[i], 1), ...v(rim[i], 0), ...v(rim[j], 0), ...v(core[i], 1), ...v(rim[j], 0), ...v(core[j], 1)), own.push(...v(c, 1), ...v(edge[i], 1), ...v(edge[j], 1)); }
-    let people = type.sprites.map(s => { let [x, y] = toMaze(d, room, [s.x - this.look.size[0] / 2, s.y - this.look.size[1] / 2]); return { x, y, high: s.height, sheet: sheetOf(s, true), turn: whole + { down: 180, left: 270, up: 0, right: 90 }[s.dir] }; });
+    let people = type.sprites.map(s => { let [x, y] = toMaze(d, room, [s.x - this.look.size[0] / 2, s.y - this.look.size[1] / 2]); return { x, y, high: s.height, sheet: sheetOf(s, true), turn: whole + { down: 180, left: 270, up: 0, right: 90 }[sideOf(s.dir)] }; });
     for (let p of people) disc(shadows, p.x, p.y, p.high * 0.3, 0.8);
     let out = { lists: [...lists].map(([shape, l]) => [shape, new Float32Array(l)]), shadows, water, glows, floor: type.ground ? floor : own, ground: type.ground, tone: type.tone, type: type.id, turn: whole, people, c };
     this.rooms.set(room.id, out);
@@ -259,9 +261,9 @@ export class MazeView {
   }
   // A character stands as a picture that faces the viewer, from the side that they're seen from
   _person(sheet, row) {
-    let { img, columns = 4, stand, tall = 1 } = this.look.sheets?.get(sheet) || {}, column = (stand?.from ?? 2) + 0.5, key = `${sheet} ${row}`;
+    let { img, columns = 4, rows = 4, stand, tall = 1 } = this.look.sheets?.get(sheet) || {}, column = (stand?.from ?? 2) + 0.5, key = `${sheet} ${row}`;
     if (!img) return null;
-    if (!this.sheets.has(key)) { let out = [], w = (img.width / columns / (img.height / 4)) * tall; for (let [x, z] of [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 0], [0.5, 1], [-0.5, 1]]) out.push(x * w, 0, z * tall, 0, 0.3, 0.9, (column + x * 0.98) / columns, (row + 0.99 - z * 0.98) / 4, 0, 1.05); if (!this.paintings.has(sheet)) this.paintings.set(sheet, this._texture(img)); this.sheets.set(key, { painting: sheet, card: true, person: true, ...this._shape(out) }); }
+    if (!this.sheets.has(key)) { let out = [], w = (img.width / columns / (img.height / rows)) * tall; for (let [x, z] of [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 0], [0.5, 1], [-0.5, 1]]) out.push(x * w, 0, z * tall, 0, 0.3, 0.9, (column + x * 0.98) / columns, (row + 0.99 - z * 0.98) / rows, 0, 1.05); if (!this.paintings.has(sheet)) this.paintings.set(sheet, this._texture(img)); this.sheets.set(key, { painting: sheet, card: true, person: true, ...this._shape(out) }); }
     return this.sheets.get(key);
   }
 

@@ -17,6 +17,7 @@ import { hearSteps } from './footsteps.js';
 import { edgeAt, portalsAt } from '../helpers/portals.js';
 import { REACH, Target, far, fire, reached, switches } from '../helpers/room_events.js';
 import { holds } from '../helpers/room_extras.js';
+import { turnWay } from '../helpers/ways.js';
 
 let WALK = 128, RUN = 215; // px a second
 let NEAR = 34; // px from where the hero reaches to someone's feet
@@ -67,7 +68,7 @@ export default class Room extends Module {
 
   async load(id, { at, dir, height } = {}) {
     let states = ((this.play.rooms ||= {})[id] ||= {}), { hero } = this.engine.config;
-    let scene = await Scene.load(id, { flags: this.flags, states, root: this.engine.dataRoot });
+    let scene = await Scene.load(id, { flags: this.flags, states, values: (this.play.values ||= {}), root: this.engine.dataRoot });
     let start = scene.room.sprites.find(s => s.name === 'hero') || { x: scene.floor.width / 2, y: scene.floor.height / 2 };
     this.scene = scene;
     this.hero = await scene.add({ ...hero, ...(height && { height }), name: 'hero', x: at?.[0] ?? start.x, y: at?.[1] ?? start.y, up: at ? at[2] : start.up, dir: dir || start.dir || 'down' });
@@ -210,7 +211,7 @@ export default class Room extends Module {
     let it = this.ahead();
     if (!it) return;
     let { dir } = it, person = !!it.figure; // rectangles have none
-    if (person && !it.stays) this.scene.show(Object.assign(it, { dir: { down: 'up', up: 'down', left: 'right', right: 'left' }[this.hero.dir] }));
+    if (person && !it.stays) this.scene.show(Object.assign(it, { dir: turnWay(this.hero.dir, 180) }));
     this.busy++;
     try {
       let goes = !it.onprimary || (await this.script(it.onprimary, { type: 'primary', from: it, button: 'k' }));
@@ -250,7 +251,7 @@ export default class Room extends Module {
   walkers = []; // functions that move those whom scripts walk, called with ms. Done once they give true
 
   steer(ms) {
-    let { hero, scene, engine } = this, { dir } = engine.input;
+    let { hero, scene, engine } = this, dir = hero.model ? engine.input.way(scene.view.iso) : engine.input.dir; // drawn ones only have four sides
     if (!dir) {
       if (this.landed.length) this.landed = this.landed.filter(r => this.portals().includes(r)); // so that a locked door can be tried again
       return this.stand();

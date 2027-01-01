@@ -3,6 +3,7 @@
 import { LIVING, Pace, SCALE, drawAmbience, cleanEffect } from '../helpers/ambience.js';
 import { autotile } from '../helpers/autotile.js';
 import { stepOf, showCharacter } from '../helpers/characters.js';
+import { turnWalk } from '../helpers/ways.js';
 import { footOf, passes, slide, solidMap, standAt } from '../helpers/collision.js';
 import { load, urlOf } from '../helpers/data.js';
 import { loadFigure } from '../helpers/figures.js';
@@ -20,11 +21,11 @@ let COLORS = { glow: '#fbbf24', mist: '#cbd5e1', fireflies: '#d9f99d', embers: '
 export default class Scene {
   // flags are the game's, and states what the player changed here: { [name of a rectangle, or its place without one]: name of its state }
   // root is the game's data folder (game/, or games/<id>/, …)
-  static async load(id, { flags, states = {}, root = 'game' }) {
+  static async load(id, { flags, states = {}, values = {}, root = 'game' }) {
     let folder = `${root}/rooms/${id}`, scene = new Scene();
     let room = upgradeRoom(await load(`${folder}/room.yaml`));
     room.images = room.images.filter(i => !i.side); // the others are for the room in 3D, seen from other sides
-    Object.assign(scene, { id, room, flags, states, view: viewOf(room) });
+    Object.assign(scene, { id, room, flags, states, values, view: viewOf(room) });
     Object.assign(scene, { width: scene.view.width, height: scene.view.height, floor: scene.view.floor }); // of the picture, and of the floor, which rectangles and people are on
     scene.images = new Map(await Promise.all(room.images.map(async x => [x.id, await keepPicture(urlOf(`${folder}/${x.file}`))])));
     scene.rects = room.layers.flatMap(l => l.rects.filter(r => r.states || r.name || r.onprimary || r.ontouch || r.onlook).map(r => ({ ...r, from: r, kept: r.name || `@${l.id}:${r.x},${r.y}`, px: { x: r.x, y: r.y, w: r.w, h: r.h }, shape: outline(scene.view, r), box: bounds(outline(scene.view, r)) })));
@@ -179,7 +180,8 @@ export default class Scene {
   }
 
   async add({ sheet, model, x, y, dir = 'down', height = 88, ...rest }) {
-    let person = { ...rest, ...(model ? { model } : { sheet }), x, y, dir, height, walking: false, look: await loadFigure({ sheet, model }, this.view.iso) };
+    if (model && this.values[rest.name]) rest.values = { ...rest.values, ...this.values[rest.name] }; // what scripts changed, by name
+    let person = { ...rest, ...(model ? { model } : { sheet }), x, y, dir, height, walking: false, look: await loadFigure({ sheet, model, values: rest.values }, this.view.iso) };
     person.el = d.el('div', { class: `Room-person${person.name ? ` Room-person--${slug(person.name)}` : ''} absolute size-0` });
     person.figure = d.el('div', { class: 'absolute' });
     person.el.append(person.figure);
@@ -188,6 +190,14 @@ export default class Scene {
     this.show(person);
     this.solids = null;
     return person;
+  }
+
+  // Changes variables of someone's 3D model (helpers/variables.js), such as what they hold
+  async vary(person, values) {
+    let now = { ...person.values, ...values };
+    person.look = await loadFigure({ model: person.model, values: now }, this.view.iso);
+    person.values = now;
+    this.show(person);
   }
 
   leave(person) {
@@ -270,7 +280,7 @@ export default class Scene {
   // Moves someone up to `far` px, or less along what's in the way. Gives how far they came.
   move(p, dir, far, { through = false } = {}) {
     let [ux, uy] = this.step(p, dir), { x, y } = p;
-    if (dir !== p.dir) p.side = p.straight = 0;
+    turnWalk(p, dir);
     p.dir = dir;
     let leash = new Leash({
       view: this.view, sprites: this.people, taut: this.taut, body: q => q, modelOf: q => q.look?.model,

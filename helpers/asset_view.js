@@ -7,7 +7,7 @@ import { libraryBlob, libraryYaml } from './library.js';
 import { lensOf } from './lens.js';
 import { angleOf, longOf, typeOf, wallOf } from './maze.js';
 import { dress } from './mannequin.js';
-import { cleanModel, isPainting, know, measure, modelsIn, inLook, namesOf, RISE, stepsOf } from './model.js';
+import { cleanModel, effectsOf, isPainting, know, measure, modelsIn, inLook, namesOf, RISE, stepsOf } from './model.js';
 import { cleanRoom } from './room_file.js';
 import { stateFor } from './room_extras.js';
 import { isIso, sizeOf } from './room_format.js';
@@ -219,7 +219,7 @@ export class Stage {
   // In its animation that was picked, if any (asset.animation)
   _model3d(asset, files) {
     let model = modelsOf(files, asset.animation).get(asset.file.slice(7, -5)), look = model.animations?.some(a => a.name === asset.animation) ? asset.animation : undefined, made = this.models.make(inLook(model, look), this.shades.now), [w, d, h] = model.size, [a, b] = made.reach || [[0, 0, 0], [w, d, h * RISE]];
-    return { kind: 'model', made, files, steps: stepsOf(model, model.animations?.find(a => a.name === look) || model.animations?.[0]), size: [w, d], span: { across: Math.max(8, Math.hypot(b[0] - a[0], b[1] - a[1]) / 2), high: b[2] - a[2] }, home: { yaw: 0, pitch: 30, at: a.map((n, i) => (n + b[i]) / 2) }, moves: made.pieces.some(p => p.blink) || made.glows.some(g => g.flicker || g.blink) };
+    return { kind: 'model', made, files, ...(a => ({ steps: stepsOf(model, a), effects: effectsOf(model, a) }))(model.animations?.find(a => a.name === look) || model.animations?.[0]), size: [w, d], span: { across: Math.max(8, Math.hypot(b[0] - a[0], b[1] - a[1]) / 2), high: b[2] - a[2] }, home: { yaw: 0, pitch: 30, at: a.map((n, i) => (n + b[i]) / 2) }, moves: made.pieces.some(p => p.blink) || made.glows.some(g => g.flicker || g.blink) };
   }
   // What a card shows once another animation is picked, in place of what it showed. It only gets smaller if it wouldn't fit
   animate(asset, thing) {

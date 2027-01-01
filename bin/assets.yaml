@@ -3,6 +3,8 @@
 #   without   models that make no sense alone. They're only in the ZIPs of what uses them
 #   models    more models, by id. forest_maze/* is all in that folder
 #   sounds    folders of OGGs. kind: music, or sound for effects. together: whether there's a ZIP with all of them, too
+#   private   files that never get into a ZIP, because others own them. A * at the end is for all that begin like that
+private: [media/sound/effect/kael_*, media/sound/bgm/Against the Clock*]
 sections:
   - name: Sprites # one by one, so that a new sprite is only public once it's listed here
     without: [sprites/parts/*]

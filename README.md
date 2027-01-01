@@ -40,7 +40,7 @@ Projects and saved games are kept in your browser. Save projects as ZIP files, f
 
 | Keys | Gamepad | What they do |
 |---|---|---|
-| WASD or arrows | D-pad or left stick | Walk, choose |
+| WASD or arrows | D-pad or left stick | Walk, choose. 3D models also walk diagonally, and anywhere with the stick |
 | K, Enter or Space | Bottom button | Confirm, talk, use |
 | L or Escape | Right button | Cancel, or hold to run |
 | J | Left button | Look |
@@ -55,6 +55,13 @@ node bin/bridge.mjs                                # start the bridge, and leave
 node bin/tsukuru.mjs ops                           # in another terminal: list the operations
 node bin/tsukuru.mjs state.get                     # what's open
 node bin/tsukuru.mjs view.picture --out room.png   # see it
+```
+
+With several tabs open, say which one a command is for, by its id or the start of it:
+
+```sh
+node bin/tsukuru.mjs instances                     # each tab's id, project and file
+node bin/tsukuru.mjs --instance 3f2a state.get     # or set TSUKURU_INSTANCE=3f2a
 ```
 
 The bridge only accepts programs and pages on your own computer.

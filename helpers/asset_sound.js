@@ -62,15 +62,15 @@ export class AssetSounds {
 
   // Has sound allowed: browsers only do that while someone clicks
   ready() { this._open(); }
-  // One footstep of a sprite, by its name, such as boots, from its ZIP's files. Each is a bit different, as in games
-  async tread(name, files) {
-    let { ctx } = this, path = `${FOLDER}${name}.ogg`;
+  // One footstep of a sprite, by its name, such as boots, or a sound effect, from its ZIP's files. Each is a bit different, as in games
+  async tread(name, files, folder = FOLDER) {
+    let { ctx } = this, path = `${folder}${name}.ogg`, vary = folder === FOLDER ? 0.12 : 0.04;
     if (!ctx || ctx.state !== 'running' || !files.has(path)) return false;
-    if (!this.treads.has(name)) this.treads.set(name, ctx.decodeAudioData(files.get(path).slice().buffer));
-    let asked = performance.now(), buffer = await this.treads.get(name);
+    if (!this.treads.has(path)) this.treads.set(path, ctx.decodeAudioData(files.get(path).slice().buffer));
+    let asked = performance.now(), buffer = await this.treads.get(path);
     if (ctx !== this.ctx || performance.now() - asked > LATE) return false;
     let source = Object.assign(ctx.createBufferSource(), { buffer }), gain = ctx.createGain();
-    source.playbackRate.value = 0.94 + Math.random() * 0.12, gain.gain.value = 0.6 * (0.85 + Math.random() * 0.15);
+    source.playbackRate.value = 1 + (Math.random() - 0.5) * vary, gain.gain.value = 0.6 * (0.85 + Math.random() * 0.15);
     source.connect(gain).connect(ctx.destination), source.start();
     return true;
   }

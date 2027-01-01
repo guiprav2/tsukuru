@@ -1,15 +1,21 @@
 // Character sheets in media/char/: 4 rows (down, right, up, left) of 4 walking frames, on an even grid.
 import { loadSheet } from './spritesheet.js';
+import { DIRS, WAYS, degreesOf, eighthOf, sideOf } from './ways.js';
 
 // Pages can't list a folder, so new sheets go here.
 export let SHEETS = ['hero', 'hero_iso', 'grandpa', 'grandma', 'elder', 'innkeeper', 'smith', 'armorer', 'villager_man', 'villager_woman', 'brenvel', 'tessa', 'roderic', 'acrobat', 'bandit', 'siona', 'siona_iso', 'tock'];
-export let DIRS = ['down', 'right', 'up', 'left'];
+export { DIRS };
 
 // Sheets for isometric rooms have names that end in _iso. Their rows face the corners instead: down-left, down-right, up-right
 // and up-left. So whoever has one walks along the tiles, while others go straight down, right, up or left on the screen.
-// Gives the way that a direction goes on the floor, for a view of helpers/view.js.
+// Gives the way that a direction (helpers/ways.js) goes on the floor, for a view of helpers/view.js.
 // Those that are 3D models (helpers/figures.js) have no sheet, and walk along the tiles too.
-export let stepOf = (view, sheet, dir) => (!sheet || sheet.endsWith('_iso') ? view.tiles : view.step)[dir];
+export let stepOf = (view, sheet, dir) => {
+  let ways = !sheet || sheet.endsWith('_iso') ? view.tiles : view.step;
+  if (ways[dir]) return ways[dir];
+  let a = (degreesOf(dir) * Math.PI) / 180, { down, right } = ways;
+  return [0, 1].map(i => down[i] * Math.cos(a) + right[i] * Math.sin(a));
+};
 
 export let HEIGHT = 56; // px, a frame's usual height
 let ORIGIN = 10; // px from the bottom of a frame that high to the sprite's position, between its feet
@@ -19,7 +25,7 @@ let STAND = { from: 2, count: 1, ms: 0 }; // the one with the legs together
 
 // What a character's sheet goes by once it's loaded. Models are drawn onto one for each kind of view.
 // walk / stand: optional animation overrides baked into that sheet (helpers/figures.js).
-export let keyOf = ({ sheet, model, walk, stand }, iso) => (model ? `model ${iso ? 'iso' : 'flat'} ${model}\0${walk || ''}\0${stand || ''}` : sheet);
+export let keyOf = ({ sheet, model, walk, stand, values }, iso) => (model ? `model ${iso ? 'iso' : 'flat'} ${model}\0${walk || ''}\0${stand || ''}${values ? `\0${JSON.stringify(values)}` : ''}` : sheet);
 
 let sheets = new Map();
 
@@ -37,13 +43,15 @@ export function loadCharacter(name) {
 }
 
 // tall: how many times as high as usual its frames are, for models that reach above their size, with the feet where they always are.
+// rows: 8 for those that also have the corners, in the order of WAYS.
 // How to show a sprite { height, dir } from its sheet: a box around its position, and the sheet's scale and offsets in it.
+let rowOf = (sheet, dir) => (sheet.rows === 8 ? WAYS.indexOf(eighthOf(dir)) : DIRS.indexOf(sideOf(dir)));
 export function frameOf(sheet, { height: usual, dir }) {
-  let height = usual * (sheet.tall || 1), scale = height / (sheet.img.naturalHeight / 4), width = (sheet.img.naturalWidth / (sheet.columns || 4)) * scale;
+  let height = usual * (sheet.tall || 1), scale = height / (sheet.img.naturalHeight / (sheet.rows || 4)), width = (sheet.img.naturalWidth / (sheet.columns || 4)) * scale;
   return {
     x: -width / 2, y: (ORIGIN * usual) / HEIGHT - height, width, height, scale,
     offsetX: f => -f * width,
-    offsetY: -DIRS.indexOf(dir) * height,
+    offsetY: -rowOf(sheet, dir) * height,
     still: (sheet.stand || STAND).from,
   };
 }

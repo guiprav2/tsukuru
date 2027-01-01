@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // Packs what pages/assets.html offers: downloads/<section>/<id>.zip for each asset, and downloads/assets.yaml, the list that the page shows.
 //   node bin/assets.mjs [--from <folder with a project's files>]
-// Without --from, it reads the project that's open in the editor, over the bridge (bin/bridge.mjs). What's in library/ goes along.
+// Without --from, it reads the project that's open in the editor, over the bridge (bin/bridge.mjs). With
+// several pages open, TSUKURU_INSTANCE says which one (node bin/tsukuru.mjs instances). What's in library/ goes along.
 // bin/assets.yaml says which sections there are. Each ZIP has the files that a project needs for that asset, at their paths there. What
 // comes with Tsukuru anyway, such as its usual swatches, isn't in them.
+import { namesIn } from '../helpers/footsteps.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,9 +17,11 @@ let ROOT = path.resolve(import.meta.dirname, '..'), OUT = path.join(ROOT, 'downl
 let from = process.argv.includes('--from') ? path.resolve(process.argv[process.argv.indexOf('--from') + 1]) : '';
 let LICENSE = "By Vessel Software, made with Tsukuru.\nLicense: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)\nhttps://creativecommons.org/licenses/by-sa/4.0/\n";
 
+let instance = process.env.TSUKURU_INSTANCE; // from the first answer on, always the same one
 let rpc = async (op, args = {}) => {
-  let res = await fetch(`http://127.0.0.1:${process.env.TSUKURU_BRIDGE_PORT || 8830}/rpc`, { method: 'POST', body: JSON.stringify({ op, args, timeoutMs: 60000 }) }), { ok, result, error } = await res.json();
+  let res = await fetch(`http://127.0.0.1:${process.env.TSUKURU_BRIDGE_PORT || 8830}/rpc`, { method: 'POST', body: JSON.stringify({ op, args, instance, timeoutMs: 60000 }) }), { ok, result, error, instance: who } = await res.json();
   if (!ok) throw new Error(error);
+  instance = who;
   return result;
 };
 let walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
@@ -39,7 +43,7 @@ let paintings = { ...(await libraryArt('paintings.yaml')), ...((await yaml(`${AR
 // Models had hyphens in their names once, and no folders, and some zones still say those names (as nowAt in helpers/models.js)
 let everyModel = [...new Set([...listed].filter(f => /^models\/.+\.yaml$/.test(f)).map(f => f.slice(7, -5)).concat(load(fs.readFileSync(path.join(ROOT, 'library/models.yaml'), 'utf8'))))].sort();
 let modelName = async id => { if (await read(`models/${id}.yaml`)) return id; let name = id.replaceAll('-', '_'); return everyModel.includes(name) ? name : everyModel.find(x => x.endsWith(`/${name}`)) || name; };
-let notes = [];
+let notes = [], about = load(fs.readFileSync(path.join(ROOT, 'bin/assets.yaml'), 'utf8')), privates = about.private || [], isPrivate = file => privates.some(p => (p.endsWith('*') ? file.startsWith(p.slice(0, -1)) : file === p)); // private: files that never get into a ZIP
 // Whoever stands in a room stays out of its ZIP: sprites that are models are only public if a section lists them
 let isCast = s => !!s.model, emptied = x => (x.sprites?.some(isCast) ? { ...x, sprites: x.sprites.filter(s => !isCast(s)) } : x);
 function withoutCast(data) { let { maze } = data; return maze?.types?.some(t => t.sprites?.some(isCast)) ? emptied({ ...data, maze: { ...maze, types: maze.types.map(emptied) } }) : emptied(data); }
@@ -73,6 +77,12 @@ class Pack {
     for (let x of inside) await this.model(x);
     // The sounds of its footsteps, as far as there are any without a ground
     for (let a of about.animations || []) for (let step of new Set(a.footsteps || [])) if (step && listed.has(`media/sound/footstep/${step}.ogg`)) await this.put(`media/sound/footstep/${step}.ogg`);
+    // And its sound effects, but for those that aren't ours to give away
+    for (let x of new Set((about.animations || []).flatMap(a => a.effects || []).flatMap(namesIn))) {
+      let file = `media/sound/effect/${x}.ogg`;
+      if (x && isPrivate(file)) notes.push(`${id} has the sound ${file}, which is private, so it's left out`);
+      else if (x && listed.has(file)) await this.put(file);
+    }
     return id;
   }
   // A room, maze or zone: its models, pictures and music
@@ -120,7 +130,7 @@ async function save(id, pack) {
   return { zip: file, version, size: fs.statSync(to).size };
 }
 
-let about = load(fs.readFileSync(path.join(ROOT, 'bin/assets.yaml'), 'utf8')), sections = [], taken = new Set(), all = everyModel, ids = new Set();
+let sections = [], taken = new Set(), all = everyModel, ids = new Set();
 async function modelCard(file) { taken.add(file); let pack = new Pack(), id = file.split('/').at(-1); if (ids.has(id)) throw new Error(`Two models are called ${id}`); ids.add(id); await pack.model(file); let { name = id, animations = [] } = (await yaml(`models/${file}.yaml`)) || {}; return { id, name: name[0].toUpperCase() + name.slice(1), kind: 'model', file: `models/${file}.yaml`, ...(animations.length > 1 && { animations: animations.map(a => a.name), first: firstOf({ animations }).name }), ...(await save(id, pack)) }; }
 // A maze with only one of its subrooms, and a room of that kind, the one with the most ways out. Without portals, which lead to other files, and without music, which has a card of its own
 function onlyOne(data, type) {
@@ -149,7 +159,7 @@ for (let s of about.sections) {
   for (let m of s.models || []) for (let id of named(m)) models.add(id);
   for (let id of [...models].sort()) if (!taken.has(id) && all.includes(id)) assets.push(await modelCard(id));
   let whole = new Pack(), song = f => f.slice(f.lastIndexOf('/') + 1, -4);
-  for (let folder of s.sounds || []) for (let file of [...listed].filter(f => f.startsWith(folder) && f.endsWith('.ogg')).sort()) {
+  for (let folder of s.sounds || []) for (let file of [...listed].filter(f => f.startsWith(folder) && f.endsWith('.ogg') && !isPrivate(f)).sort()) {
     let pack = new Pack(), source = file.replace(/\.ogg$/, '.sin.json');
     await pack.put(file);
     if (listed.has(source)) await pack.put(source);
@@ -157,7 +167,7 @@ for (let s of about.sections) {
     let name = (listed.has(source) && JSON.parse((await read(source)).toString('utf8')).name) || song(file), id = `${s.kind}_${slug(name)}`;
     assets.push({ id, name: s.kind === 'music' ? name : name[0].toUpperCase() + name.slice(1).replaceAll('_', ' '), kind: s.kind, file, ...(await save(id, pack)) });
   }
-  for (let folder of s.sounds || []) if (s.kind === 'music') for (let f of [...listed].filter(f => f.startsWith(folder) && f.endsWith('.sin.json') && !listed.has(f.replace(/\.sin\.json$/, '.ogg')))) notes.push(`${song(f.replace(/\.sin\.json$/, '.ogg'))} isn't there, because it hasn't been rendered to an OGG yet`);
+  for (let folder of s.sounds || []) if (s.kind === 'music') for (let f of [...listed].filter(f => f.startsWith(folder) && f.endsWith('.sin.json') && !isPrivate(f) && !listed.has(f.replace(/\.sin\.json$/, '.ogg')))) notes.push(`${song(f.replace(/\.sin\.json$/, '.ogg'))} isn't there, because it hasn't been rendered to an OGG yet`);
   if (assets.length) sections.push({ id: slug(s.name), name: s.name, ...(s.about && { about: s.about }), ...(s.together && (await save(slug(s.name), whole))), assets });
 }
 for (let id of all) if (!taken.has(id)) notes.push(`${id} is in no section of bin/assets.yaml, so it isn't there`);

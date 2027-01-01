@@ -27,7 +27,7 @@ function isInside(p, { triangles, low, high }) {
 // swatch share one, and those that nobody can see are left out. leastShown: the share of it that has to show.
 export function sidesOf(model, { leastShown = 0.2, least = 2.5 } = {}) {
   let nameOf = path => [...path.keys()].map(i => partAt(model, path.slice(0, i + 1))).map(p => p.name || (p.type === 'card' ? 'cutout' : p.type)).join(' > ');
-  let out = new Map(), barely = [], person = isPerson(model), states = person ? [] : statesOf(model), leaves = rowsOf(model.parts, () => true).filter(r => ['box', 'beam', 'cut', 'card', 'turned', 'tube'].includes(r.part.type) && !r.part.hidden && (!person || isWorn(model, r.path))); // of someone with a body, only what they wear now
+  let out = new Map(), barely = [], person = isPerson(model), states = person ? [] : statesOf(model), leaves = rowsOf(model.parts, () => true).filter(r => ['box', 'beam', 'cut', 'card', 'turned', 'tube'].includes(r.part.type) && !r.part.hidden && !r.part.add && (!person || isWorn(model, r.path))); // of someone with a body, only what they wear now
   let solid = new Map((states.length ? states : ['']).map(s => [s, (s ? inState(model, s) : atRest(model)).parts.flatMap(piecesOf).filter(p => !['card', 'glow'].includes(p.part.type) && !p.part.open).map(p => { let triangles = p.triangles.map(t => t.map(v => v.at)), all = triangles.flat(), ends = f => [0, 1, 2].map(i => all.reduce((n, q) => f(n, q[i]), all[0]?.[i] ?? 0)); return { triangles, low: ends(Math.min), high: ends(Math.max) }; })]));
   for (let { part, path } of leaves) {
     if (part.type === 'card') { // all with the same name and shape look the same

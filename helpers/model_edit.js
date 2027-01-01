@@ -1,6 +1,7 @@
 // What the model editor does to models (helpers/model.js), without a page. Nothing changes in place: everything gives a new
 // model, which shares the parts that stayed the same. A part goes by its path: its number in `parts`, then in its group's.
 import { RISE, TYPES as ALL, frameOf, piecesOf } from './model.js';
+import { allows } from './variables.js';
 
 export let TYPES = ALL.filter(t => t !== 'group'); // those that can be added
 
@@ -17,10 +18,11 @@ export let NEW = {
   beam: { type: 'beam', from: [-20, 0, 4], to: [20, 0, 4], size: [6, 6], bevel: 0.8 },
   skin: { type: 'skin', sections: [[-24, 4], [-8, 10], [10, 10], [24, 3]].map(([y, r]) => Array.from({ length: 8 }, (_, i) => [round(Math.cos((i / 4) * Math.PI) * r), y, round(12 + Math.sin((i / 4) * Math.PI) * r)])) },
   card: { type: 'card', size: [40, 40], count: 1, swatch: 'leaves' },
+  arc: { type: 'arc', at: [0, 0, 20], radius: 50, wide: 24, from: -80, to: 80 },
   model: { type: 'model', size: 1 },
   glow: { type: 'glow', at: [0, 0, 20], radius: 20, color: '#ffd98a', strength: 0.6, flicker: 0 },
 };
-export let LABELS = { model: 'Model', box: 'Box', turned: 'Turned shape', tube: 'Tube', cut: 'Cut shape', beam: 'Beam', skin: 'Skin', card: 'Cutout', glow: 'Glow', group: 'Group' };
+export let LABELS = { model: 'Model', box: 'Box', turned: 'Turned shape', tube: 'Tube', cut: 'Cut shape', beam: 'Beam', skin: 'Skin', card: 'Cutout', arc: 'Arc', glow: 'Glow', group: 'Group' };
 
 export let partAt = (model, path) => path.reduce((at, i) => at?.parts?.[i], model);
 
@@ -76,15 +78,16 @@ export function onPicture([x, y, z], yaw) {
 
 // The path of the part that shows at a place on the picture, in a state of the model, or null. shown: the model as it's drawn, if that's
 // another one, made of the same parts (helpers/mannequin.js)
-export function pick(model, yaw, [px, py], state, shown = model) {
+// now: the values of the model's variables
+export function pick(model, yaw, [px, py], state, shown = model, now = {}) {
   let best = -Infinity, hit = null;
-  for (let [i, top] of shown.parts.entries()) if (!top.when || top.when === state) for (let { triangles, part, owner = part } of piecesOf(top)) for (let t of triangles) {
+  for (let [i, top] of shown.parts.entries()) if ((!top.when || top.when === state) && allows(top, now)) for (let { triangles, part, owner = part } of piecesOf(top)) for (let t of triangles) {
     let [[ax, ay, an], [bx, by, bn], [cx, cy, cn]] = t.map(v => onPicture(v.at, yaw)), size = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
     if (Math.abs(size) < 1e-9) continue;
     let v = ((px - ax) * (cy - ay) - (py - ay) * (cx - ax)) / size, w = ((bx - ax) * (py - ay) - (by - ay) * (px - ax)) / size, near = an + v * (bn - an) + w * (cn - an);
     if (v < 0 || w < 0 || v + w > 1 || near <= best) continue;
     let path = shown === model ? pathOf(model, i, owner) : model.parts.reduce((found, _, j) => found || pathOf(model, j, owner), null);
-    if (!path || !isIn(model, path, state)) continue;
+    if (!path || !isIn(model, path, state, now)) continue;
     best = near;
     hit = { path, face: t.face };
   }
@@ -93,7 +96,7 @@ export function pick(model, yaw, [px, py], state, shown = model) {
 
 // The state that a part is only there in, itself or what it's in, or undefined
 export let whenOf = (model, path) => path.map((_, i) => partAt(model, path.slice(0, i + 1)).when).findLast(Boolean);
-let isIn = (model, path, state) => path.every((_, i) => { let { when } = partAt(model, path.slice(0, i + 1)); return !when || when === state; });
+let isIn = (model, path, state, now) => path.every((_, i) => { let part = partAt(model, path.slice(0, i + 1)); return (!part.when || part.when === state) && allows(part, now); });
 
 // Not what's locked, or in something that is
 function pathOf(model, i, part) {
@@ -131,6 +134,7 @@ export function sizers(part) {
     ];
   }
   if (part.type === 'model') return to[2] > 0 ? [{ at: at(2, to[2]), way: AXIS.z, pull: (by, snap) => ({ ...part, size: Math.max(0.05, Math.round((part.size ?? 1) * ((to[2] + by) / to[2]) * 100) / 100) }) }] : [];
+  if (part.type === 'arc') return [{ at: at(1, to[1]), way: AXIS.y, pull: (by, snap) => ({ ...part, radius: least(snap(part.radius + by)) }) }];
   if (part.type === 'glow') return [{ at: at(0, to[0]), way: AXIS.x, pull: (by, snap) => ({ ...part, radius: least(snap(part.radius + by)) }) }];
   if (part.type === 'card') return [0, 1].map(i => { let up = i && !part.lying, end = up && part.hang ? from[2] : up ? to[2] : to[i], axis = up ? 2 : i, way = [0, 0, 0]; way[axis] = up && part.hang ? -1 : 1; return { at: at(axis, end), way, pull: (by, snap) => ({ ...part, size: part.size.with(i, least(snap(part.size[i] + by * (up ? 1 : 2)))) }) }; });
   if (part.type === 'tube') return [{ at: at(2, to[2]), way: AXIS.z, pull: (by, snap) => ({ ...part, radius: least(snap(part.radius + by)) }) }];

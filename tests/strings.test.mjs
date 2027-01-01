@@ -7,6 +7,7 @@ import { cleanModel } from '../helpers/model.js';
 import { Leash, cleanString, flatStrings, handAt, hang, stringsIn, untied } from '../helpers/strings.js';
 import { viewOf } from '../helpers/view.js';
 
+let { offBy } = await import('../helpers/ways.js');
 let long = (list, rise = 1) => list.slice(1).reduce((n, p, i) => n + Math.hypot(p[0] - list[i][0], p[1] - list[i][1], (p[2] - list[i][2]) / rise), 0), near = (a, b, by = 0.01) => assert.ok(Math.abs(a - b) <= by, `${a} and ${b}`);
 
 test('a string hangs by what it has left over, and is straight from its length on', () => {
@@ -70,7 +71,7 @@ test('a taut string pulls the other along, and holds whoever walks back if the o
     };
     let make = length => [{ id: 1, model: 'a', x: 100, y: 200, dir: 'right', height: 92, string: { to: 2, hand: 'right', toHand: 'left', length } }, { id: 2, model: 'a', x: 90, y: 200, dir: 'down', height: 92 }];
     let [a, b] = make(80), taut = walkEast([a, b], 1e9);
-    near(a.x, 300), assert.ok(b.x > 180 && b.x < 260, `${kind} ${b.x}`), assert.equal(b.dir, 'right'), assert.ok(taut.has(a));
+    near(a.x, 300), assert.ok(b.x > 180 && b.x < 260, `${kind} ${b.x}`), assert.ok(offBy(b.dir, 'right') < 15, `${kind} ${b.dir}`), assert.ok(taut.has(a));
     [a, b] = make(80), walkEast([a, b], 1e9, 20);
     assert.deepEqual([a.x, b.x, b.y, b.dir], [120, 90, 200, 'down']); // not taut yet
     [a, b] = make(80), walkEast([a, b], 110);

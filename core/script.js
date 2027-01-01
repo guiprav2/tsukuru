@@ -22,9 +22,12 @@
 //                                    s.height(x, y) is how high the ground is there, in an isometric room. Where there's a
 //                                    bridge, both go by its top, or by the ground under it with 0 as a third argument
 //   await s.go(room, { at, dir })    to another room. End the script after it
-//   await s.walk(who, [dir, px], …)  someone, or 'hero', walks. s.face(who, dir) turns them
+//   await s.walk(who, [dir, px], …)  someone, or 'hero', walks. s.face(who, dir) turns them. dir is
+//                                    down, right, up, left, or between two, as down-right, or whole degrees from down (helpers/ways.js)
 //   await s.add({ name, sheet, x, y, .. }), s.leave(who)  someone who's only in this scene. s.change(who, {...}) changes how
 //                                    they are: x, y, up (their ground's height, to put them under a bridge: 0), dir, height, lying, float (px up), filter (CSS), alpha, z (depth), solid
+//   await s.vary(who, { 'Right Hand': 'Iron Sword' })   changes variables of a 3D model (helpers/variables.js), such as what someone
+//                                    holds. 'hero' and those with a name keep it in all rooms, and in saved games: s.play.values
 //   await s.wait(ms), s.fade(dark, ms), s.toast(text, { font }), s.sfx(name), s.music(name), s.look(who or {x, y} or null)
 //   s.join(who), s.part(who)         someone follows the hero, or stops
 //   await s.run(path, params)        another script, for the same event and target. If it prevents the default, so does this one
@@ -77,6 +80,7 @@ export function makeScript(room, { from = null, target = null, params = {}, butt
     // Without a sheet, the one of that name in game/characters.yaml
     add: async who => room.scene.add({ ...(who.sheet ? {} : (({ sheet, height }) => ({ sheet, height }))((await engine.table('characters'))[who.like || who.name])), ...who }),
     change: (who, how) => { let p = person(who); room.scene.show(Object.assign(p, ('x' in how || 'y' in how) && { up: undefined }, how)); if ('x' in how || 'y' in how || 'solid' in how) p.moved = true; },
+    vary: async (who, values) => { let p = person(who); if (!p.model) throw new Error('only 3D models have variables'); if (p.name) (engine.play.values ||= {})[p.name] = { ...engine.play.values[p.name], ...values }; await room.scene.vary(p, values); },
     leave: who => room.scene.leave(person(who)),
     person,
     wait: ms => room.wait(ms),

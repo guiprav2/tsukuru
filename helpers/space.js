@@ -8,7 +8,7 @@
 // Places are in the room's px: x and y on the floor, z up. On paintings, turned by an angle around the floor's middle,
 // they're at (u - v, (u + v) / 2 - z). How near they are is as in helpers/lens.js: 1 px toward the viewer on each of them adds 3.
 import { again, wave } from './ambience.js';
-import { STRIDE, blinksOf, coatsOf, glowsOf, gaitOf, inAnimation, inState, isThere, meshOf, TINTED, RISE as TALLER, stand } from './model.js';
+import { STRIDE, blinksOf, coatsOf, glowsOf, lightsOf, timeOfBeat, gaitOf, inAnimation, inState, isThere, meshOf, TINTED, RISE as TALLER, stand } from './model.js';
 import { FEET } from './characters.js';
 import { DEEP, lensOf } from './lens.js';
 import { THICK } from './strings.js';
@@ -148,10 +148,11 @@ let PAINTED = [MODELS[0], `#version 300 es
 precision highp float; precision highp int;
 in vec3 facing; in vec2 uv; in float height; in float own; flat in float swatch; in float shine;
 flat in vec2 tint;
-uniform sampler2D painting; uniform float alpha, bright, soft; uniform bool leaves; out vec4 result;
+uniform sampler2D painting; uniform float alpha, bright, soft; uniform bool leaves, adds; out vec4 result;
 ${TINTED}
 const float ORDER[16] = float[](0., 8., 2., 10., 12., 4., 14., 6., 3., 11., 1., 9., 15., 7., 13., 5.);
 void main() {
+  if (adds) { vec3 l = tinted(texture(painting, uv / 64.0).rgb, tint) * own * alpha; result = vec4(l, max(l.r, max(l.g, l.b))); return; } // with that opacity, its color is right where nothing's behind it
   if (alpha <= ORDER[(int(gl_FragCoord.y) % 4) * 4 + int(gl_FragCoord.x) % 4] / 16.0) discard;
   vec4 c = texture(painting, uv / 64.0);
   if (leaves) { if (c.a < 0.45) discard; c.rgb /= c.a; } // colors come multiplied with how solid they are, so that nothing of what's cut away shows at the edges
@@ -343,7 +344,7 @@ export class Space {
     if (models.length) this._paints(swatches);
     for (let [model, x] of this.actors) if (!models.includes(model) || x.swatches !== swatches) this._free([...x.gaits.values()]), this.actors.delete(model);
     for (let model of models) if (!this.actors.has(model)) {
-      let { size: [w, d] } = model, make = a => ({ ...this._made(a ? inAnimation(model, a) : inState(model), { x: -w / 2, y: -d / 2, w, h: d }, swatches), fps: a?.fps || 6 });
+      let { size: [w, d] } = model, make = a => ({ ...this._made(a ? inAnimation(model, a) : inState(model), { x: -w / 2, y: -d / 2, w, h: d }, swatches), timeOf: beat => timeOfBeat(model, a, beat) });
       let [a, b] = [gaitOf(model, false), gaitOf(model, true)], still = make(a), gaits = new Map([[a, still]]);
       if (b !== a) gaits.set(b, make(b));
       this.actors.set(model, { swatches, make, gaits, still: a, moving: b });
@@ -365,7 +366,7 @@ export class Space {
     let of = this._gait(model, plays ?? gaitOf(model, walks)), by = (height * FEET) / (model.size[2] * TALLER), [cos, sin] = [Math.cos(angle), Math.sin(angle)], r = height * 0.16;
     if (!of) return [];
     let glows = of.glows.map(g => ({ ...g, at: [x + (cos * g.at[0] - sin * g.at[1]) * by, y + (sin * g.at[0] + cos * g.at[1]) * by, up + g.at[2] * by], radius: g.radius * by, height: g.height * by }));
-    return [{ ...of, glows, stands: [x, y, up, by], faces: [cos, sin], t: (beat + 0.5) / of.fps, alpha: 1, rect: { x: x - r + 7, y: y - r + 7, w: 2 * r - 14, h: 2 * r - 14, under: up } }]; // shadows are 7 px wider than that
+    return [{ ...of, glows, stands: [x, y, up, by], faces: [cos, sin], t: of.timeOf(beat), alpha: 1, rect: { x: x - r + 7, y: y - r + 7, w: 2 * r - 14, h: 2 * r - 14, under: up } }]; // shadows are 7 px wider than that
   }
 
   // Puts the swatches on the graphics card, unless they're there
@@ -387,11 +388,11 @@ export class Space {
   _made(model, rect, swatches) {
     let { gl } = this;
     let split = blinksOf(model), meshes = split.map(s => stand(meshOf(s.model, swatches.names), model, rect)), corners = 0;
-    let coats = meshes.flatMap((m, i) => coatsOf(m, swatches.names).map(c => ({ ...c, blink: split[i].blink })));
+    let lights = split.map(s => stand(lightsOf(s.model, swatches.names), model, rect)), coats = [meshes, lights].flatMap(list => list.flatMap((m, i) => coatsOf(m, swatches.names).map(c => ({ ...c, blink: split[i].blink })))), solid = meshes.reduce((n, m) => n + m.length, 0);
     let pieces = coats.map(({ mesh, ...c }) => { let from = corners; corners += mesh.length / STRIDE; return { ...c, from, count: mesh.length / STRIDE }; }), mesh = new Float32Array(corners * STRIDE);
     coats.forEach((c, i) => mesh.set(c.mesh, pieces[i].from * STRIDE));
     let reach = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]]; // from where to where it goes, which can be more than its size
-    for (let i = 0; i < mesh.length; i += STRIDE) for (let k = 0; k < 3; k++) reach[0][k] = Math.min(reach[0][k], mesh[i + k]), reach[1][k] = Math.max(reach[1][k], mesh[i + k]);
+    for (let m of meshes) for (let i = 0; i < m.length; i += STRIDE) for (let k = 0; k < 3; k++) reach[0][k] = Math.min(reach[0][k], m[i + k]), reach[1][k] = Math.max(reach[1][k], m[i + k]);
     let array = gl.createVertexArray(), buffer = gl.createBuffer();
     gl.bindVertexArray(array);
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -405,7 +406,7 @@ export class Space {
       let [a, b] = [0, 1].map(j => [...spots.subarray((i * 2 + j) * STRIDE, (i * 2 + j) * STRIDE + 3)]), by = Math.hypot(b[0] - a[0], b[1] - a[1]);
       return { at: a, radius: radius * by, height: height * by, light: [...[1, 3, 5].map(n => (parseInt(color.slice(n, n + 2), 16) / 255) * strength), strength * 0.5], flicker, lying, blink, seed: rect.x * 0.37 + rect.y * 0.71 }; // all of a lamp's together
     });
-    return { glows, outline: model.outline ?? 1.1, light: model.light ?? 1, soft: model.soft || 0, reach: corners ? reach : null, array, buffer, pieces };
+    return { glows, outline: model.outline ?? 1.1, light: model.light ?? 1, soft: model.soft || 0, reach: solid ? reach : null, array, buffer, pieces };
   }
 
   _models(lens, t) {
@@ -440,17 +441,20 @@ export class Space {
   _place({ stands = [0, 0, 0, 1], faces = [1, 0] }, to) { this.gl.uniform4f(to.stands, ...stands), this.gl.uniform2f(to.faces, ...faces); }
 
   // What's painted with whole paintings
-  _coats(shown, lens, t) {
-    let { gl } = this, { to } = this.coats, names = new Set(shown.flatMap(m => m.pieces.map(p => p.painting).filter(Boolean)));
+  // light: only what adds to what's behind it, after all else, or only the rest
+  _coats(shown, lens, t, light = false) {
+    let { gl } = this, { to } = this.coats, names = new Set(shown.flatMap(m => m.pieces.filter(p => !!p.add === light).map(p => p.painting).filter(Boolean)));
     if (!names.size) return;
     let { paintings } = this.swatches.from, of = new Map([...names].map(n => [n, paintings?.get(n) && this._painting(paintings.get(n))]));
     this._use(lens, this.coats);
-    gl.disable(gl.CULL_FACE), gl.activeTexture(gl.TEXTURE0), gl.uniform1i(to.painting, 0), gl.uniform1f(to.outline, 0);
+    gl.disable(gl.CULL_FACE), gl.activeTexture(gl.TEXTURE0), gl.uniform1i(to.painting, 0), gl.uniform1f(to.outline, 0), gl.uniform1i(to.adds, light);
+    if (light) gl.enable(gl.BLEND), gl.blendFunc(gl.ONE, gl.ONE), gl.depthMask(false);
     for (let m of shown) {
       this._place(m, to), gl.bindVertexArray(m.array), gl.uniform1f(to.alpha, m.alpha), gl.uniform1f(to.ground, 0), gl.uniform1f(to.bright, m.light), gl.uniform1f(to.soft, m.soft);
-      for (let p of m.pieces) if (of.get(p.painting) && isThere(p.blink, m.t ?? t)) gl.uniform1i(to.leaves, p.card), gl.bindTexture(gl.TEXTURE_2D, of.get(p.painting)), gl.drawArrays(gl.TRIANGLES, p.from, p.count);
+      for (let p of m.pieces) if (!!p.add === light && of.get(p.painting) && isThere(p.blink, m.t ?? t)) gl.uniform1i(to.leaves, p.card), gl.bindTexture(gl.TEXTURE_2D, of.get(p.painting)), gl.drawArrays(gl.TRIANGLES, p.from, p.count);
     }
     gl.enable(gl.CULL_FACE);
+    if (light) gl.depthMask(true), gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
   _painting(img) {
     let { gl } = this;
@@ -639,6 +643,7 @@ export class Space {
     gl.enable(gl.BLEND);
     for (let g of fading) group(g), ink(g);
     this._glows(lens, t);
+    this._coats([...this.models, ...this.cast].filter(m => m.alpha > 0), lens, t, true);
     return busy;
   }
 

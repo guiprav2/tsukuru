@@ -1,6 +1,6 @@
 // The editor of whole games: projects and their files on the left, and on the right, what opens each file. Rooms,
 // zones and models have controllers of their own, whose parts of the page show while one is open (helpers/pane.js). Everything else opens here: songs, in Sin (helpers/sin.js), text, pictures and sounds, and bytes (controllers/hex_editor.js).
-import { startBridge, stopBridge } from '../helpers/bridge.js';
+import { describe, startBridge, stopBridge, tellAbout } from '../helpers/bridge.js';
 import { get, remove, set } from '../helpers/db.js';
 import { CREATE, fileOps } from '../helpers/files_harness.js';
 import { hexOps } from '../helpers/hex_harness.js';
@@ -46,7 +46,7 @@ export default class Editor {
   _queue = Promise.resolve(); // files open one after the other
 
   // --- Projects and files
-  async _projects() { await firstProject(); this.state.projects = (await listProjects()).map(p => Object.assign(this._was?.get(p.id) || {}, p)); this._was = new Map(this.state.projects.map(p => [p.id, p])); this.state.project = this._was.get(await currentProject().catch(() => null)) || null; }
+  async _projects() { await firstProject(); this.state.projects = (await listProjects()).map(p => Object.assign(this._was?.get(p.id) || {}, p)); this._was = new Map(this.state.projects.map(p => [p.id, p])); this.state.project = this._was.get(await currentProject().catch(() => null)) || null; tellAbout(); }
   async _files() {
     let paths = this.state.project ? await listFiles() : [], folders = new Map();
     this._paths = paths;
@@ -112,6 +112,7 @@ export default class Editor {
   _now(file) {
     this.state.file = file;
     this._address(file);
+    tellAbout();
     for (let f = folderOf(file); f; f = folderOf(f)) this._open.add(f);
     this._look();
     d.update();
@@ -279,6 +280,7 @@ export default class Editor {
       this._deaf ||= hearFiles(what => { if (what.projects) this._projects().then(() => d.update()); else if (what.project === this.state.project?.id) this._look(); }, { own: true });
       let started;
       this._started = new Promise(done => (started = done)); // what's asked over the bridge before that would be lost
+      describe(() => ({ project: this.state.project && { id: this.state.project.id, name: this.state.project.name }, file: this.state.file || null }));
       startBridge((this._bridge = this._harness()));
       await this._try(async () => {
         this.state.loading = 'Opening your projects…', d.update();
@@ -293,7 +295,7 @@ export default class Editor {
     },
     destroy: () => {
       window.removeEventListener('keydown', this._keys);
-      stopBridge(this._bridge), this._deaf?.(), (this._deaf = null);
+      describe(null), stopBridge(this._bridge), this._deaf?.(), (this._deaf = null);
       this._flush().catch(console.error), setShell(null), Object.assign(this.state, { file: '', view: '', page: '' });
     },
     mountPane: el => { this._paneHost = el; },
@@ -317,7 +319,7 @@ export default class Editor {
         let open = p.id === this.state.project?.id;
         if (open) { await this._serial(() => this._leave()); }
         await deleteProject(p.id), await this._projects();
-        if (open) { this._back = [], this._row.clear(), this.state.file = ''; history.replaceState(null, '', location.pathname); await this._files(); }
+        if (open) { this._back = [], this._row.clear(), this.state.file = ''; history.replaceState(null, '', location.pathname); tellAbout(); await this._files(); }
       });
     },
     // The whole project as a ZIP file, and back as a new one
