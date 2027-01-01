@@ -14,6 +14,7 @@ import { RISES, groundAt, heightsOf, viewOf } from './view.js';
 import { loadModel } from './models.js';
 import * as tips from './tips.js';
 import { mazeOps } from './maze_harness.js';
+import { HANDS, LENGTHS, USUAL as USUAL_STRING } from './strings.js';
 
 // Operations for an outside program, through the bridge: everything a user can do in the room builder (controllers/
 // room_builder.js). Each is [help, function(args)]. When you add a feature for users, add its operation here too.
@@ -145,7 +146,7 @@ export function harness(app) {
     let found = x === undefined ? app._sprite || (list.length === 1 ? list[0] : fail('No sprite is selected, so say which: { sprite }')) : pick(list, x, 'sprite');
     return state.sprites.find(s => s.id === found.id);
   };
-  let aboutSprite = s => ({ id: s.id, ...(s.model ? { model: s.model } : { sheet: s.sheet }), x: s.x, y: s.y, ...(app._heights().ground && { up: Math.round(app._groundAt(s.x, s.y, s.up)) }), dir: s.dir, height: s.height, ...(s.local && { local: true }), above: state.images.find(i => i.id === s.above)?.name ?? null, selected: s.id === state.sprite });
+  let aboutSprite = s => ({ id: s.id, ...(s.model ? { model: s.model } : { sheet: s.sheet }), x: s.x, y: s.y, ...(app._heights().ground && { up: Math.round(app._groundAt(s.x, s.y, s.up)) }), dir: s.dir, height: s.height, ...(s.local && { local: true }), ...(s.string && { string: s.string }), above: state.images.find(i => i.id === s.above)?.name ?? null, selected: s.id === state.sprite });
   // Who it is, if that's given
   let figure = ({ sheet, model }) => {
     if (sheet !== undefined && model !== undefined) fail('Give a sheet or a model, not both');
@@ -443,6 +444,20 @@ export function harness(app) {
       return aboutSprite(app._addSprite({ ...who, ...values }));
     }],
     'sprite.set': ['{sprite?, sheet? | model?, x?, y?, up?, dir?, height?, above?, local?: true | false} changes one without walking. local: true keeps it in this room: portals do nothing to it. With sheet or model, it becomes that one, where it is. above: null puts it under all images. up is as in sprite.add', a => { let s = sprite(a.sprite); actions.setSprite({ ...figure(a), ...looks(a), ...(a.local !== undefined && { local: flag(a.local, 'local') || undefined }) }, s); return aboutSprite(s); }],
+    'sprite.string': [`{sprite?, to: another sprite or null, hand = "${USUAL_STRING.hand}", toHand = "${USUAL_STRING.toHand}", length = ${USUAL_STRING.length}} ties a black string from its hand to another's, both 3D models: it hangs while they're near, and is straight once they're \`length\` px apart (${LENGTHS.join(' to ')}) or more. What isn't given stays as it was. Each sprite can have one of its own, and hold others'. null takes it off`, a => {
+      let s = sprite(a.sprite), values = {};
+      if (a.to === undefined && !s.string) fail('Say who to tie it to: { to }');
+      if (a.to === null) values.to = 0;
+      else {
+        if (a.to !== undefined) values.to = sprite(a.to).id;
+        if (values.to === s.id) fail('A string goes to another sprite');
+        if (!s.model || !state.sprites.find(x => x.id === (values.to ?? s.string.to))?.model) fail('Only sprites that are 3D models have hands');
+      }
+      for (let key of ['hand', 'toHand']) if (a[key] !== undefined) values[key] = HANDS.includes(a[key]) ? a[key] : fail(`${key} is one of: ${HANDS.join(', ')}`);
+      if (a.length !== undefined) values.length = Number.isInteger(a.length) && a.length >= LENGTHS[0] && a.length <= LENGTHS[1] ? a.length : fail(`length is a whole number from ${LENGTHS.join(' to ')}`);
+      actions.setString(values, s);
+      return aboutSprite(s);
+    }],
     'sprite.select': ['{sprite} makes it the one that the arrow keys walk', a => {
       let s = sprite(a.sprite);
       if (state.tool !== 'sprite') actions.pickTool('sprite');

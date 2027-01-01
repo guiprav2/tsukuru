@@ -24,6 +24,7 @@ import { stateFor, statesFor } from '../helpers/room_extras.js';
 import { listModels, loadModel, loadSwatches, modelPath, newModelId, saveModel, savePictures, touchModels } from '../helpers/models.js';
 import { LIMITS, USUAL, cleanCamera, hitOf, lensOf, middleOf, sameCamera, viewThrough } from '../helpers/lens.js';
 import { Space, spaceIn } from '../helpers/space.js';
+import { LENGTHS, Leash, THICK, USUAL as USUAL_STRING, flatStrings, frameShown, showStrings, stringsIn } from '../helpers/strings.js';
 import { areaOfPerson, areaOfThing, arrange, bottomOf, bounds, cutOf, FADE, floorCut, groundAt, groundOf, heightsOf, isPlace, outline, pictureOf, pieceOf, placeOf, placesOf, settle, sides, startOf, swell, tileTops, traceFloor, viewOf, within } from '../helpers/view.js';
 import { deleteRoom, imagePath, listRooms, newRoomId, readRoom, roomIdOf, roomPath, saveRoom } from '../helpers/room_store.js';
 
@@ -296,6 +297,14 @@ export default class RoomBuilder {
     acts: () => this._seeActions(),
     get spriteLocal() { return !!this.sprites.find(x => x.id === this.sprite)?.local; },
     set spriteLocal(on) {}, // the checkbox does it with setSprite
+    canTie: () => this.state.tieable().length > 0 && !!this.state.sprites.find(x => x.id === this.state.sprite)?.model,
+    tieable: () => this.state.sprites.filter(x => x.model && x.id !== this.state.sprite), // who its string can go to
+    // The selected sprite's string, or what a new one starts with. The fields change it with setString
+    get string() { return this.sprites.find(x => x.id === this.sprite)?.string; },
+    get stringTo() { return String(this.string?.to || ''); }, set stringTo(x) {},
+    get stringHand() { return this.string?.hand || USUAL_STRING.hand; }, set stringHand(x) {},
+    get stringToHand() { return this.string?.toHand || USUAL_STRING.toHand; }, set stringToHand(x) {},
+    get stringLength() { return this.string?.length || USUAL_STRING.length; }, set stringLength(x) {},
     erasing: false,
     canUndo: false,
     canRedo: false,
@@ -535,16 +544,16 @@ export default class RoomBuilder {
   // What the 3D view shows at a time in ms. done: as it is at the end of turning, without the ring around who's selected
   _spaceLook(now, done, t) {
     let { hideTiles, lines, sprites, pictured, tool, sprite: chosen } = this.state;
-    let figures = sprites.flatMap(s => {
-      let walking = this._walk?.sprite === s && this._walk.moving, place = { x: s.x, y: s.y, up: this._groundAt(s.x, s.y, s.up), height: s.height, chosen: !done && tool === 'sprite' && chosen === s.id };
-      if (s.model) return this._acting(s, place, walking, now, done, t);
+    let by = new Map(), ground = (x, y, up) => this._groundAt(x, y, up), figures = sprites.flatMap(s => {
+      let walking = this._isWalking(s), place = { x: s.x, y: s.y, up: this._groundAt(s.x, s.y, s.up), height: s.height, chosen: !done && tool === 'sprite' && chosen === s.id };
+      if (s.model) { let list = this._acting(s, place, walking, now, done, t); by.set(s.id, list[0]); return list; }
       let sheet = this._sheets.get(s.sheet);
       if (!sheet) return void this._loadSheet(s).catch(console.error) || [];
       let column = s.step ?? (walking ? (Math.floor((now - this._walk.from) / 120) + 1) % 4 : 2);
       return { ...place, sheet: sheet.img, column, row: DIRS.indexOf(this._dirOf(s.dir, -1)) };
     });
     let side = done ? this.state.turn : this._side, painted = (side && this._paintingsOf(side).length > 0) || pictured();
-    return { camera: this._cameraOf(done ? this._eyeTo : this._eye), cut: this._cut(), painted, tint: painted && !hideTiles ? 0.4 : 0, lines, figures, t };
+    return { camera: this._cameraOf(done ? this._eyeTo : this._eye), cut: this._cut(), painted, tint: painted && !hideTiles ? 0.4 : 0, lines, figures, strings: stringsIn(sprites, by, ground, this._walk?.taut), t };
   }
 
   _facing = new WeakMap(); // by character that's a 3D model, { angle, at }: how far it's turned, and since when
@@ -720,7 +729,21 @@ export default class RoomBuilder {
     el.style.top = Math.round(top) + 'px';
     if (!this._view.iso) el.style.zIndex = sprite.y; // on the same image, those further down are in front
     else this._placed.set(sprite, el), this._arrange();
-    showCharacter(el.querySelector('[data-figure]'), sheet, sprite, this._walk?.sprite === sprite && this._walk.moving);
+    showCharacter(el.querySelector('[data-figure]'), sheet, sprite, this._isWalking(sprite));
+  }
+
+  // Strings between hands, where it isn't drawn in 3D: on the page, and in pictures, which are still
+  _strings = new Map(); // the elements of those that show, by sprite id
+  _showStrings() {
+    let { sprites } = this.state, figureOf = s => this._elements.get(s.id)?.querySelector('[data-figure]');
+    if (!this._strings.size && !sprites.some(s => s.string)) return;
+    showStrings(this._flatStrings(s => { let sheet = this._sheets.get(this._keyOf(s)), walks = this._isWalking(s), el = figureOf(s); return sheet?.model && el && { sheet, walks, beat: frameShown(el, sheet, walks) }; }), s => [this._elements.get(s.id), figureOf(s)], this._strings);
+  }
+  _flatStrings(look) { return flatStrings(this.state.sprites, look, this._view, this._view.iso && ((x, y, up) => this._groundAt(x, y, up)), this._walk?.taut); }
+
+  // Takes a sprite's strings off it, its own and those to it
+  _untie(sprite) {
+    for (let s of this.state.sprites) if (s === sprite || s.string?.to === sprite.id) s.string = undefined;
   }
 
   _keyOf(sprite) { return keyOf(sprite, this._view.iso); }
@@ -818,10 +841,27 @@ export default class RoomBuilder {
 
   // With a goal { legs: [[dir, px], ...], done }, walks those one after the other, each until something stops it.
   // Without one, walks the way of the last arrow key pressed that's still held, until there's none.
+  // Whether someone moves: who walks, and those that are pulled along on strings
+  _isWalking(sprite) { let walk = this._walk; return !!walk && (walk.sprite === sprite ? !!walk.moving : performance.now() - walk.towed.get(sprite)?.moved < 100); }
+
+  // The strings on who walks, for a step (Leash in helpers/strings.js). Those pulled have fractions too, in walk.towed
+  _leash(walk) {
+    let body = s => { if (s === walk.sprite) return walk; if (!walk.towed.has(s)) walk.towed.set(s, { x: s.x, y: s.y, up: this._groundAt(s.x, s.y, s.up) }); return walk.towed.get(s); };
+    return new Leash({
+      view: this._view, sprites: this.state.sprites, taut: walk.taut, body,
+      modelOf: s => s.model && (this._actors.get(s.model) || this._sheets.get(this._keyOf(s))?.model),
+      go: (s, at, ux, uy, far) => {
+        let { x, y } = at;
+        slide(this._solids(), at, s.height, ux, uy, far), Object.assign(at, this._keepInRoom(at));
+        if (Math.hypot(at.x - x, at.y - y) > far / 20) at.moved = performance.now();
+      },
+    }, walk.sprite);
+  }
+
   _startWalk(sprite, goal) {
     if (this._passing) return void goal?.done(); // it's on its way through a portal
     if (this._walk) this._stopWalk();
-    this._walk = { sprite, x: sprite.x, y: sprite.y, up: sprite.up, at: performance.now(), from: performance.now(), goal };
+    this._walk = { sprite, x: sprite.x, y: sprite.y, up: sprite.up, at: performance.now(), from: performance.now(), goal, towed: new Map(), taut: new Set() };
     if (sprite === this._sprite) this._followSprite();
     if (!goal) {
       this._walk.at -= 1000 / SPEED; // the first pixel at once, so that a tap moves it by one
@@ -837,9 +877,11 @@ export default class RoomBuilder {
     walk.at = now;
     if (dir !== sprite.dir || !walk.dir) walk.side = walk.straight = 0;
     sprite.dir = walk.dir = dir;
-    let { x, y } = walk, [ux, uy] = stepOf(this._view, sprite.sheet, dir);
+    let { x, y } = walk, [ux, uy] = stepOf(this._view, sprite.sheet, dir), leash = this._leash(walk);
     slide(this._solids(), walk, sprite.height, ux, uy, leg ? Math.min(far, leg[1]) : far);
     Object.assign(walk, this._keepInRoom(walk));
+    let tugged = leash.pull(far); // whoever is on the other end is stuck
+    for (let [s, at] of walk.towed) this._putSprite(s, { x: Math.round(at.x), y: Math.round(at.y), up: at.up }), this._showSprite(s);
     let ahead = (walk.x - x) * ux + (walk.y - y) * uy;
     let tiny = far < 0.1; // the first frame can come right away, which says nothing about being blocked
     if (!tiny) walk.moving = Math.hypot(walk.x - x, walk.y - y) > far / 20;
@@ -848,7 +890,7 @@ export default class RoomBuilder {
     this._showSprite(sprite);
     this._stepSounds(walk, now);
     if (sprite === this._sprite && this._followed) this._camera.track(this._followed);
-    if (this._checkPortals(walk, [ux, uy], !tiny && ahead < far / 2)) return;
+    if (this._checkPortals(walk, [ux, uy], !tiny && !tugged && ahead < far / 2)) return;
     walk.frame = requestAnimationFrame(this._step);
   };
 
@@ -859,7 +901,7 @@ export default class RoomBuilder {
     if (!walk) return;
     cancelAnimationFrame(walk.frame);
     this._walk = null;
-    this._showSprite(walk.sprite);
+    for (let s of [walk.sprite, ...walk.towed.keys()]) if (this.state.sprites.includes(s)) this._showSprite(s);
     this._settle();
     if (this._lastWalk?.sprite !== walk.sprite || Date.now() - this._lastWalk.at > 1000) this._lastWalk = { sprite: walk.sprite };
     this._lastWalk.at = Date.now();
@@ -1011,7 +1053,7 @@ export default class RoomBuilder {
     let { room, layers, layer, images, sprites, selected } = this.state;
     return {
       name: room.name, layers: layers.map(x => ({ ...x })), layer, images: images.map(x => ({ from: undefined, side: undefined, at: undefined, ...x })),
-      portals: this.state.portals, footstep: this.state.footstep, music: this.state.music, sprites: sprites.map(x => ({ up: undefined, sheet: undefined, model: undefined, local: undefined, ...x })), // those too, so that undo takes them away again
+      portals: this.state.portals, footstep: this.state.footstep, music: this.state.music, sprites: sprites.map(x => ({ up: undefined, sheet: undefined, model: undefined, local: undefined, string: undefined, ...x })), // those too, so that undo takes them away again
       solid: this.state.solid, effects: this.state.effects,
       maze: this.state.maze, mazeStep: this._mazeStep || 0, subroom: this.state.subroom, mazeRoom: this.state.mazeRoom,
       selected, under: this._under, by: this._byHarness ? 'harness' : 'user',
@@ -1488,6 +1530,7 @@ export default class RoomBuilder {
         else if (this._space?.moves && !this.state.paused && pace.due(now)) beat = now / 1000;
         return void this._drawSpace(now, still.matches, beat);
       }
+      this._showStrings();
       let t = still.matches ? 0 : now / 1000, effects = this._shownEffects(), fresh = drawn !== effects || [...this._moving].some(x => x.fresh);
       if ((!pace.due(now) || this.state.paused) && !fresh) return;
       for (let x of this._moving) {
@@ -1551,9 +1594,16 @@ export default class RoomBuilder {
       ctx.drawImage(over, effect.x, effect.y, over.width / SCALE, over.height / SCALE);
       ctx.restore();
     };
+    let strings = this._flatStrings(s => { let sheet = this._sheets.get(this._keyOf(s)); return sheet?.model && { sheet, walks: false, beat: 0 }; }), drawn = new Set();
     let person = x => {
       let sheet = this._sheets.get(this._keyOf(x)), { img } = sheet, f = spriteFrame(sheet, x), [left, top] = this._standsAt(x).map(Math.round), by = 1 / f.scale;
       ctx.drawImage(img, -f.offsetX(f.still) * by, -f.offsetY * by, f.width * by, f.height * by, left + f.x, top + f.y, f.width, f.height);
+      drawn.add(x);
+      for (let { sprite, other, points } of strings) if ((sprite === x || other === x) && drawn.has(sprite) && drawn.has(other)) { // with whoever is in front
+        ctx.save(), ctx.beginPath();
+        for (let p of points) ctx.lineTo(...p);
+        Object.assign(ctx, { strokeStyle: '#000', lineWidth: THICK, lineJoin: 'round', lineCap: 'round' }), ctx.stroke(), ctx.restore();
+      }
     };
     for (let image of [null, ...images]) {
       let on = image?.id ?? null;
@@ -2440,14 +2490,23 @@ export default class RoomBuilder {
       this._stopWalk();
       Object.assign(sprite, values);
       if (values.model) delete sprite.sheet;
-      else if (values.sheet) delete sprite.model;
+      else if (values.sheet) delete sprite.model, this._untie(sprite); // drawn ones have no hands
       if ('x' in values || 'y' in values || 'up' in values) this._putSprite(sprite, { x: sprite.x, y: sprite.y, up: values.up });
       this._showSprite(sprite);
       this._save();
     },
 
+    // Ties a sprite's hand to another's: { to: that one's id, or 0 for no string, hand, toHand, length }, each only if it changes
+    setString: (values, sprite = this._sprite) => {
+      let { to, ...rest } = { ...USUAL_STRING, ...sprite.string, ...values }, [least, most] = LENGTHS;
+      if (sprite.string || to) sprite.string = to ? { to, ...rest, length: Math.min(most, Math.max(least, Math.round(rest.length) || USUAL_STRING.length)) } : undefined;
+      if (this._stringing?.sprite !== sprite || Object.keys(values).join() !== 'length') this._stringing = { sprite };
+      this._save(this._stringing); // dragging the slider is one step
+    },
+
     removeSprite: (sprite = this._sprite) => {
       this._stopWalk();
+      this._untie(sprite);
       this.state.sprites = this.state.sprites.filter(x => x !== sprite);
       if (this.state.sprite === sprite.id) this.state.sprite = 0;
       this._openUp();

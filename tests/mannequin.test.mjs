@@ -131,3 +131,14 @@ test('the same thing is only brought once, and keeps its colors here', () => {
   assert.deepEqual(again.worn, { Legs: 'Trousers' }); assert.equal(again.wardrobe.length, 1); assert.deepEqual(again.wardrobe[0].colors, { cloth: '#123456' });
   let other = body.bringItem(one, body.addItem({ ...woman, wardrobe: [], worn: {} }, { slot: 'Legs', name: 'Trousers', covers: [] }), 'Legs', 'Trousers'); assert.equal(other.wardrobe.length, 2);
 });
+test('skirts and capes follow the legs on hands and knees, outside of the body and over the floor, and stay as they are otherwise', () => {
+  let ring = (r, z) => Array.from({ length: 24 }, (_, i) => [Math.cos((i / 12) * Math.PI) * r, Math.sin((i / 12) * Math.PI) * r * 0.9, z]), skirt = { type: 'skin', name: 'Skirt', swatch: 'cloth', slot: 'Legs', item: 'Skirt', sections: [ring(12, 11), ring(15, 3), ring(17, -6), ring(18, -15), ring(19, -24), ring(20, -33)] };
+  let on = m => ({ ...m, wardrobe: [...(m.wardrobe || []), { slot: 'Legs', name: 'Skirt', hides: {} }], worn: { ...m.worn, Legs: 'Skirt' }, parts: m.parts.map(function look(p) { return p.bone === 'hips' ? { ...p, parts: [...p.parts, skirt] } : p.parts ? { ...p, parts: p.parts.map(look) } : p; }) });
+  let turns = { hips: [82, 0, 0], torso: [7, 0, 0], left_thigh: [90, 0, 0], right_thigh: [74, 0, 0], left_shin: [-85, 0, 0], right_shin: [-68, 0, 0], left_foot: [-52, 0, 0], right_foot: [-52, 0, 0] }, m = on(plain);
+  m = body.setPose(body.addPose(m, 'Crawl').model, 'Crawl', { turns, up: 3 });
+  let cloth = pose => spots(m, pose, 1), hips = body.dressed(m, 'Crawl').places.hips([0, 0, 0]), crawl = cloth('Crawl');
+  assert.ok(ends(crawl, 2)[0] > -0.01); assert.ok(ends(crawl, 1)[0] > hips[1] - 34, 'it still sticks out behind'); assert.ok(ends(crawl, 2)[0] < hips[2] - 18, "it doesn't hang down");
+  // The seat is under it: nothing of the body is further back and up than the cloth there
+  let back = list => Math.max(...list.filter(p => Math.abs(p[0]) < 4 && p[2] > hips[2]).map(p => hips[1] - p[1])), bodyOnly = spots(body.wear(m, 'Legs', null), 'Crawl'); assert.ok(back(crawl) > back(bodyOnly));
+  let stiff = body.dressed(m, 'Walk 1'), { place } = { place: stiff.places.hips }, walk = cloth('Walk 1'); for (let q of skirt.sections.flat()) { let p = place(q); assert.ok(walk.some(w => Math.hypot(...w.map((n, i) => n - p[i])) < 0.02)); }
+});

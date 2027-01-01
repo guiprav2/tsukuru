@@ -4575,6 +4575,86 @@
                       value="on"
                     />Local only: stays in this room</label
                   >
+                  <div
+                    wf-if="state.roomBuilder.canTie()"
+                    class="Sprite-string flex flex-col gap-2 pt-3 text-sm"
+                  >
+                    <label
+                      class="flex items-center gap-2.5"
+                      title="A black string from its hand to another 3D sprite's. It hangs while they're near, and is straight once they're as far apart as it's long"
+                      ><span class="w-20 shrink-0 font-semibold">String to</span
+                      ><select
+                        class="Sprite-stringTo h-9 min-w-0 flex-1 cursor-pointer rounded bg-[#131c26] px-1 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                        wf-value="state.roomBuilder.stringTo"
+                        wf-onchange="post('roomBuilder.setString', { to: Number(event.target.value) })"
+                        value=""
+                      >
+                        <option value="" selected="">Nobody</option>
+                        <option
+                          wf-map="x of state.roomBuilder.tieable()"
+                          wf-value="x.id"
+                          value="{{x.model.split('/').at(-1)}} ({{x.id}})"
+                        >
+                          {{x.model.split('/').at(-1)}} ({{x.id}})
+                        </option>
+                      </select></label
+                    >
+                    <div
+                      wf-if="state.roomBuilder.string"
+                      class="flex flex-col gap-2"
+                    >
+                      <label class="flex items-center gap-2.5"
+                        ><span class="w-20 shrink-0">From its</span
+                        ><select
+                          class="h-9 min-w-0 flex-1 cursor-pointer rounded bg-[#131c26] px-1 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                          wf-value="state.roomBuilder.stringHand"
+                          wf-onchange="post('roomBuilder.setString', { hand: event.target.value })"
+                          value="left"
+                        >
+                          <option value="left" selected="">left hand</option>
+                          <option value="right">right hand</option>
+                        </select></label
+                      >
+                      <label class="flex items-center gap-2.5"
+                        ><span class="w-20 shrink-0">To their</span
+                        ><select
+                          class="h-9 min-w-0 flex-1 cursor-pointer rounded bg-[#131c26] px-1 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                          wf-value="state.roomBuilder.stringToHand"
+                          wf-onchange="post('roomBuilder.setString', { toHand: event.target.value })"
+                          value="left"
+                        >
+                          <option value="left" selected="">left hand</option>
+                          <option value="right">right hand</option>
+                        </select></label
+                      >
+                      <div
+                        class="flex items-center gap-2.5"
+                        title="How long it is, in px of the floor"
+                      >
+                        <span class="w-20 shrink-0">Length</span
+                        ><input
+                          type="range"
+                          min="10"
+                          max="500"
+                          step="5"
+                          aria-label="Length"
+                          class="min-w-0 flex-1 cursor-pointer accent-[#0071b2]"
+                          wf-value="state.roomBuilder.stringLength"
+                          wf-oninput="post('roomBuilder.setString', { length: Number(event.target.value) })"
+                          value="255"
+                        /><input
+                          type="number"
+                          min="10"
+                          max="1000"
+                          aria-label="Length in px"
+                          class="h-9 w-16 shrink-0 rounded bg-black/40 px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                          wf-value="state.roomBuilder.stringLength"
+                          wf-onchange="post('roomBuilder.setString', { length: Number(event.target.value) })"
+                          value=""
+                        />
+                      </div>
+                    </div>
+                  </div>
                   <p class="pt-4 text-sm leading-snug text-neutral-400">
                     Arrow keys walk it. Drag to move it. Page Up and Down change
                     its floor. Delete removes it.

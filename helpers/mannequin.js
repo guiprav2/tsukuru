@@ -15,7 +15,7 @@
 //   slot: where on the body it is. item: the thing in the wardrobe that it belongs to. Without an item, it's the body's own.
 //   only: 'left' or 'right'. Limbs are made once, on the x+ side, which is the left one, and the other side is their mirror image.
 // What everyone else gets is dress(model): an ordinary model, whose states are its poses. Nothing but this file and the model editor knows of bodies.
-import { frameOf, isColor } from './model.js';
+import { frameOf, isColor, piecesOf } from './model.js';
 
 // Each bone, what it's in, and whether it's on both sides
 export let BONES = { hips: [null], torso: ['hips'], neck: ['torso'], head: ['neck'], upper_arm: ['torso', 1], forearm: ['upper_arm', 1], hand: ['forearm', 1], thigh: ['hips', 1], shin: ['thigh', 1], foot: ['shin', 1] };
@@ -223,10 +223,10 @@ function colored(parts, coats, tintsOf) {
 }
 // What's on a bone, in its own space, with its proportions. The same object for all poses and both sides, since its mesh is kept by that (`rigid` in helpers/model.js)
 let fleshes = new WeakMap();
-function fleshOf(parts, bent, soft, key, coats, tintsOf) {
+function fleshOf(parts, bent, soft, key, coats, tintsOf, once) {
   if (!parts.length) return null;
   let known = fleshes.get(parts[0]) || fleshes.set(parts[0], []).get(parts[0]), found = known.find(f => f.key === key && f.parts.length === parts.length && f.parts.every((p, i) => p === parts[i]));
-  if (!found) known.unshift((found = { key, parts, flesh: { type: 'group', bent, soft, parts: colored(parts, coats, tintsOf) } })), (known.length = Math.min(known.length, 6));
+  if (!found) known.unshift((found = { key, parts, flesh: { type: 'group', bent, soft, ...(once && { once }), parts: colored(parts, coats, tintsOf) } })), (known.length = Math.min(known.length, 24)); // one for each pose that it's draped in
   return found.flesh;
 }
 
@@ -240,11 +240,127 @@ export function armsOut({ size, b }, [forward = 0, out = 0] = []) {
 // The body's own parts on a bone, and those of each thing, so that a change to one thing leaves the meshes of all others
 function sorted(parts) { let out = new Map(); for (let p of parts) { let k = p.item ? `${p.slot}\n${p.item}` : ''; if (!out.has(k)) out.set(k, []); out.get(k).push(p); } return [...out.values()]; }
 
+// ---- Skirts, capes and all else that hangs below the hips follow the legs in poses with both thighs far forward, such as on hands and knees or sitting: bent at
+// the hips and the knees, fallen onto what lies, and never below the floor. In other poses, such as while walking, they stay as they were made.
+let gently = (from, to, n) => ease(Math.max(0, Math.min(1, (n - from) / (to - from)))), lowest = new WeakMap();
+let lowOf = p => { if (!lowest.has(p)) lowest.set(p, p.type === 'skin' ? Math.min(...p.sections.flat().map(q => q[2])) + (p.at?.[2] || 0) : 0); return lowest.get(p); };
+let hangs = (bone, parts) => (bone === 'hips' || bone === 'torso') && !!parts[0]?.item && parts.some(p => lowOf(p) < (bone === 'torso' ? -18 : -11));
+// How far a leg or the hips reach around a line, so that cloth can stay outside. from, along: the line, in the hips' space, long: its length, or 0 for all around a point instead, list: places of its surface
+let TURNS = 20;
+function girth(from, along, long, list) {
+  let side = Math.abs(along[0]) > 0.7 ? [0, 1, 0] : [1, 0, 0], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], k = dot(side, along), flat = side.map((v, i) => v - k * along[i]), n = Math.hypot(...flat), u = flat.map(v => v / n);
+  let w = [along[1] * u[2] - along[2] * u[1], along[2] * u[0] - along[0] * u[2], along[0] * u[1] - along[1] * u[0]], rows = long ? Math.max(2, Math.ceil(long / 2.5) + 1) : 11, far = Array.from({ length: rows }, () => new Float64Array(TURNS));
+  let spot = p => { let q = sub(p, from), a = dot(q, u), b = dot(q, w); return { q, at: (long ? dot(q, along) / long : Math.atan2(Math.hypot(a, b), -dot(q, along)) / Math.PI) * (rows - 1), a, b, d: long ? Math.hypot(a, b) : Math.hypot(...q), turn: ((Math.atan2(b, a) / 2 / Math.PI + 1) % 1) * TURNS }; };
+  for (let p of list) { let { at, d, turn } = spot(p); if (at > -0.6 && at < rows - 0.4) for (let i of [Math.floor(at), Math.ceil(at)]) for (let j of [Math.floor(turn), Math.ceil(turn)]) if (far[i]) far[i][j % TURNS] = Math.max(far[i][j % TURNS], d); }
+  // Where nothing was found, as far as beside it
+  far = far.map(row => row.map((v, j) => v || Math.max(row[(j + 1) % TURNS], row[(j + TURNS - 1) % TURNS])));
+  if (!long) for (let i of [0, rows - 1]) far[i].fill(far[i].reduce((n, v) => n + v, 0) / TURNS); // its poles
+  far = far.map((row, i) => row.map((v, j) => Math.max(v, (row[(j + 1) % TURNS] + row[(j + TURNS - 1) % TURNS]) / 2, ((far[i - 1]?.[j] ?? v) + (far[i + 1]?.[j] ?? v)) / 2)));
+  let clear = 0.7, room = 1.15;
+  return p => {
+    let { q, at, a, b, d, turn } = spot(p), over = Math.max(0, -at, at - rows + 1) * (long / (rows - 1)); // past its ends, it's round
+    if (over > 6 || d < 0.01) return p;
+    let y = Math.max(0, Math.min(rows - 1, at)), i = Math.min(rows - 2, Math.floor(y)), j = Math.floor(turn) % TURNS, fy = y - i, fx = turn - Math.floor(turn), mix = row => row[j] * (1 - fx) + row[(j + 1) % TURNS] * fx;
+    let reach = (mix(far[i]) * (1 - fy) + mix(far[i + 1]) * fy) * Math.sqrt(1 - (over / 6) ** 2);
+    if (!reach) return p;
+    reach += clear;
+    if (d >= reach * room) return p;
+    let more = (reach + (d / room) * (room - 1)) / d - 1; // what was further in stays further in, so that a petticoat stays under its skirt
+    return p.map((v, i) => v + (long ? u[i] * a + w[i] * b : q[i]) * more);
+  };
+}
+// place: from the hips' own space to the model's, and up: how far that's raised. Gives { of: where a place by the hips goes, key, soft }, or null
+function drapeOf(turns, { size, b }, place, up, body) {
+  let bent = id => turns[id]?.[0] || 0, much = gently(30, 60, (bent('left_thigh') + bent('right_thigh')) / 2), long = size.thigh * b.leg_length;
+  if (!much) return null;
+  let legs = ['right', 'left'].map(side => { let thigh = bent(`${side}_thigh`) * much * RAD; return [thigh, thigh + bent(`${side}_shin`) * much * RAD]; }), pitch = bent('hips') * RAD;
+  let low = place([0, 0, 0])[2], above = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(p => place(p)[2] - low), START = -9, STEP = 1.5, known = new Map();
+  let angle = (t, s, wide) => { let [thigh, shin] = [0, 1].map(i => legs[0][i] + (legs[1][i] - legs[0][i]) * t); return thigh * gently(START, 9, s) + (shin - thigh) * gently(long - wide, long + wide, s); };
+  // Where the middle of the cloth is, s px along the legs from the hips' joint. t: from the right leg, 0, to the left one, 1. wide: how soon it bends at the knees
+  let middle = (t, s, wide) => {
+    let key = t * 1e4 + wide;
+    if (!known.has(key)) known.set(key, [[0, -START]]);
+    let list = known.get(key), n = (s - START) / STEP, i = Math.floor(n);
+    while (list.length < i + 2) { let [y, z] = list.at(-1), a = angle(t, START + (list.length - 0.5) * STEP, wide); list.push([y + Math.sin(a) * STEP, z - Math.cos(a) * STEP]); }
+    return [0, 1].map(k => list[i][k] + (list[i + 1][k] - list[i][k]) * (n - i));
+  };
+  let land = p => { let high = low + up + p.reduce((n, v, i) => n + v * above[i], 0), least = 0.3; return high < least ? p.map((v, i) => v + (least - high) * above[i]) : p; };
+  let across = x => gently(-8, 8, Math.round(x * 4) / 4), wideAt = y => 8 + Math.round(Math.max(0, -y) * 0.7); // the further behind, the wider it bends at the knees, or it would fold into itself
+  let of = ([x, y, z]) => {
+    let s = -z, out = [x, y, z];
+    if (s > START) {
+      let t = across(x), wide = wideAt(y), a = angle(t, s, wide), [my, mz] = middle(t, s, wide), lies = Math.sin(a - pitch);
+      if (y * lies > 0) y *= 1 - 0.62 * gently(0.4, 0.95, Math.abs(lies)) * gently(6, 16, s) * much; // what's on top of a leg that lies falls onto it
+      out = [x, my + y * Math.cos(a), mz + y * Math.sin(a)];
+      let free = body.reduce((p, clear) => clear(p), out), k = gently(START, START + 5, s) * much;
+      out = out.map((v, i) => v + (free[i] - v) * k);
+    }
+    return land(out);
+  };
+  return { of, land, angleAt: ([x, y, z]) => (-z > START ? angle(across(x), -z, wideAt(y)) : 0), key: JSON.stringify([...legs.flat(), pitch, low + up, ...above].map(n => Math.round(n * 1000))), soft: ([, , z]) => (z > 11 || z < -size.thigh - 14 ? Infinity : z > -14 || Math.abs(z + size.thigh) < 12 ? 6 : 9) };
+}
+// A thing with a skirt all around moves by its skirt: all its layers, such as petticoats, frills and sashes, keep their distance from it, and pleats their depth
+function layered(drape, parts, fn) {
+  let skirt = parts.filter(p => p.type === 'skin' && !p.at && !p.rotate && lowOf(p) < -11).sort((a, b) => a.sections[0][0][2] - lowOf(a) < b.sections[0][0][2] - lowOf(b) ? 1 : -1)[0], rows = [];
+  for (let c of skirt?.sections || []) {
+    let list = c.map(fn), z = list.reduce((n, q) => n + q[2], 0) / list.length, far = new Array(TURNS).fill(Infinity);
+    if (rows.length && z > rows.at(-1).z - 0.2) break; // from here on, it's the hem's inside
+    for (let [i, a] of list.entries()) { let b = list[(i + 1) % list.length]; for (let k = 0; k < 1; k += 0.25) { let x = a[0] + (b[0] - a[0]) * k, y = a[1] + (b[1] - a[1]) * k, j = Math.round((Math.atan2(y, x) / 2 / Math.PI + 1) * TURNS) % TURNS; far[j] = Math.min(far[j], Math.hypot(x, y)); } }
+    if (far.some(n => n === Infinity)) return drape; // not all around
+    rows.push({ z, far });
+  }
+  if (rows.length < 2) return drape;
+  let on = ([x, y, z]) => {
+    let i = rows.findIndex(r => r.z <= z), low = rows[i < 0 ? rows.length - 1 : i], high = rows[i < 0 ? rows.length - 1 : Math.max(0, i - 1)], k = low === high ? 0 : (high.z - z) / (high.z - low.z), way = Math.atan2(y, x), turn = ((way / 2 / Math.PI + 1) % 1) * TURNS, j = Math.floor(turn) % TURNS, f = turn - Math.floor(turn);
+    let [a, b] = [high, low].map(r => r.far[j] * (1 - f) + r.far[(j + 1) % TURNS] * f), d = a + (b - a) * k;
+    return [Math.cos(way) * d, Math.sin(way) * d, z];
+  };
+  return { ...drape, of: p => {
+    let base = on(p), from = Math.hypot(p[0], p[1]), off = from - Math.hypot(base[0], base[1]), more = (off + 0.6 * gently(0.1, 0.4, off)) / (from || 1), x = p[0] * more, y = p[1] * more, a = drape.angleAt(base), to = drape.of(base); // what's over the skirt a bit further off, since it's bent in other places
+    return drape.land([to[0] + x, to[1] + y * Math.cos(a), to[2] + y * Math.sin(a)]);
+  } };
+}
+// The same for what's on the torso, such as a cape: by way of the hips' space
+function drapeOn(drape, at, rotate) {
+  let { place } = frameOf({ parts: [{ type: 'group', at, rotate, parts: [] }] }, [0]), start = place([0, 0, 0]), ways = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(p => sub(place(p), start));
+  return { ...drape, key: drape.key + JSON.stringify([at, rotate]), of: p => { let q = sub(drape.of(place(p)), start); return ways.map(w => w.reduce((n, v, i) => n + v * q[i], 0)); }, soft: ([x, y, z]) => drape.soft([x, y, z + at[2]]) };
+}
+
+// What cloth has to stay outside of in a pose, in the hips' space: the hips and the legs, with what's worn on them
+let surfaces = new WeakMap();
+function bodyIn(model, turns, warp, only) {
+  let { hips, thigh, shin } = bonesOf(model), key = `${warp.key('hips')}${warp.key('thigh')}${warp.key('shin')}`, unit = v => { let n = Math.hypot(...v); return v.map(x => x / n); };
+  let skin = group => { // of a bone, in its own space, with its proportions
+    let bone = group.bone, fn = warp.of(bone);
+    return sorted(only(group.parts).filter(p => !p.bone)).filter(list => !hangs(bone, list)).flat().flatMap(p => {
+      let known = surfaces.get(p);
+      if (known?.key !== key) surfaces.set(p, (known = { key, list: piecesOf(p).filter(x => x.part.type !== 'glow').flatMap(x => x.triangles.flatMap(([a, b, c]) => [a.at, b.at, c.at, a.at.map((v, i) => (v + b.at[i]) / 2), b.at.map((v, i) => (v + c.at[i]) / 2), a.at.map((v, i) => (v + c.at[i]) / 2), a.at.map((v, i) => (v + b.at[i] + c.at[i]) / 3)])).map(fn) }));
+      return known.list;
+    });
+  };
+  let seat = skin(hips).filter(p => p[2] < 8), out = [], legs = [];
+  let [upper, lower] = [thigh, shin].map(g => (g ? skin(g) : []));
+  for (let side of ['left', 'right']) {
+    if (!thigh || !shin) break;
+    let other = side === 'right' ? flipped : p => p, groupAt = (at, id, bone) => ({ type: 'group', at: other(at), rotate: turnOf({ bone, side }, turns[id]), parts: [] });
+    let a = groupAt(warp.of('hips')(thigh.at || [0, 0, 0]), `${side}_thigh`, 'thigh'), b = groupAt(warp.of('thigh')(shin.at || [0, 0, 0]), `${side}_shin`, 'shin'), on = frameOf({ parts: [a] }, [0]).place, under = frameOf({ parts: [b] }, [0]).place;
+    let from = on([0, 0, 0]), knee = on(b.at), foot = on(under([0, 0, -warp.size.shin * warp.b.leg_length])), high = upper.map(p => on(other(p)));
+    legs.push(girth(from, unit(sub(knee, from)), Math.hypot(...sub(knee, from)), high), girth(knee, unit(sub(foot, knee)), Math.hypot(...sub(foot, knee)), lower.map(p => on(under(other(p))))));
+    seat.push(...high.filter(p => Math.hypot(...sub(p, from)) < 9));
+  }
+  return [girth([0, 0, 0], [1, 0, 0], 0, seat), ...legs];
+}
+
 // What the body is made of in a pose: { model: an ordinary one without states, places: { [joint]: place(p), from a bone's own space, as it was made, to the model's } }
-function posedAs(model, pose, { shape = true, both = true, ground = true, when } = {}) {
+function posedAs(model, pose, { shape = true, both = true, ground = true, when, draped = true } = {}) {
   let any = c => (c && Object.keys(c).length ? c : undefined), dyes = new Map((model.wardrobe || []).map(w => [`${w.slot}\n${w.name}`, any(w.colors)])), tintsOf = p => (p.item ? dyes.get(`${p.slot}\n${p.item}`) : any(model.colors));
   let there = wears(model), clothes = shape ? coatsOn(model) : {}, warp = shape ? warps(model) : { ...warps({ ...model, body: {}, worn: {} }) }, b = warp.b, places = {}, turns = pose?.turns || {};
   let only = (parts, side) => { let left = parts.flatMap(p => { if (!there(p) || p.bone || (p.only && side && p.only !== side) || (p.when && when !== undefined && p.when !== when)) return []; let inner = p.parts && p.type === 'group' ? only(p.parts, side) : p.parts; return [inner === p.parts ? p : regrouped(p, inner)]; }); return left.length === parts.length && left.every((p, i) => p === parts[i]) ? parts : left; };
+  let hips = draped && shape && bonesOf(model).hips, drape = null;
+  if (hips && ['left_thigh', 'right_thigh'].some(id => turns[id]?.[0] > 30)) {
+    let { place } = frameOf({ parts: [{ type: 'group', at: hips.at || [0, 0, 0], rotate: turnOf({ bone: 'hips' }, turns.hips), parts: [] }] }, [0]);
+    drape = drapeOf(turns, warp, place, posedAs(model, pose, { shape, both, ground, when, draped: false }).up, bodyIn(model, turns, warp, parts => only(parts, 'left')));
+  }
   let make = (group, side, parentWarp, before) => {
     let { bone } = group, id = side ? `${side}_${bone}` : bone, mirrored = side === 'right', fn = warp.of(bone);
     let at = parentWarp(group.at || [0, 0, 0]), turned = turns[id], rotate = turnOf({ bone, side }, bone === 'upper_arm' ? [turned?.[0] || 0, (turned?.[1] || 0) + armsOut(warp, turned), turned?.[2] || 0] : turned).map(n => n % 360);
@@ -252,7 +368,7 @@ function posedAs(model, pose, { shape = true, both = true, ground = true, when }
     let frame = frameOf({ parts: [{ type: 'group', at, rotate, parts: [] }] }, [0]).place, place = p => before(frame(p));
     places[id] = p => place(mirrored ? flipped(fn(p)) : fn(p));
     let mine = (clothes[bone] || []).filter(c => !c.only || !side || c.only === side), clad = mine.length ? () => mine.map(c => ({ ...cloth({ ...COAT, ...c }, reach(group, bone, warp.size), !!side), tints: c.colors })) : null, on = only(group.parts, side);
-    let flesh = sorted(on).map(list => { let coats = list[0].item ? null : clad; return fleshOf(list, warp.same ? undefined : fn, warp.soft?.(bone), warp.key(bone) + (coats ? JSON.stringify(mine) : '') + JSON.stringify([...new Set(list.map(tintsOf))]), coats, tintsOf); });
+    let flesh = sorted(on).map(list => { let coats = list[0].item ? null : clad, fall = drape && hangs(bone, list) ? (bone === 'torso' ? drapeOn(drape, at, rotate) : layered(drape, list, fn)) : null; return fleshOf(list, fall ? p => fall.of(fn(p)) : warp.same ? undefined : fn, fall ? (p, far) => Math.min(fall.soft(p), warp.soft?.(bone)?.(p, far) ?? Infinity) : warp.soft?.(bone), warp.key(bone) + (fall?.key || '') + (coats ? JSON.stringify(mine) : '') + JSON.stringify([...new Set(list.map(tintsOf))]), coats, tintsOf, !!fall); });
     let own = !flesh.length ? [] : mirrored ? [{ type: 'group', rigid: true, flip: true, parts: flesh }] : flesh;
     return { type: 'group', rigid: true, at, rotate, parts: [...own, ...group.parts.filter(p => p.bone).flatMap(p => (BONES[p.bone][1] && !side ? (both ? ['left', 'right'] : ['left']) : [side]).map(s => make(p, s, fn, place)))] };
   };
@@ -267,7 +383,7 @@ function posedAs(model, pose, { shape = true, both = true, ground = true, when }
   let k = b.height;
   for (let id in places) { let place = places[id]; places[id] = p => { let [x, y, z] = place(p); return [x * k, y * k, (z + up) * k]; }; }
   let parts = [...made, ...rest.map(p => { let tints = tintsOf(p); return tints ? { type: 'group', tints, parts: [p] } : p; })];
-  return { parts: k === 1 ? parts : [{ type: 'group', rigid: true, stretch: [k, k, k], parts }], places, warp };
+  return { parts: k === 1 ? parts : [{ type: 'group', rigid: true, stretch: [k, k, k], parts }], places, warp, up };
 }
 // The heel and the toes of a bare foot, or what there is of one: two places on the ground
 let soles = new WeakMap();
@@ -286,19 +402,26 @@ let whensOf = model => { let out = new Set(), look = p => { if (p.when) out.add(
 export let lookNames = model => [...new Set([...(model.poses || []).map(p => p.name), ...whensOf(model)])];
 let poseNamed = (model, name) => model.poses?.find(p => p.name === name) || model.poses?.[0];
 
-let done = new WeakMap(), sources = new WeakMap();
+let done = new WeakMap(), sources = new WeakMap(), hands = new WeakMap();
 let plain = ({ body, colors, wardrobe, worn, outfits, gait, poses, ...rest }, parts) => ({ ...rest, parts });
 // The ordinary model that everyone else sees. One without a body stays the same object
 export function dress(model) {
   if (!isPerson(model)) return model;
   if (!done.has(model)) {
-    let names = lookNames(model), out = plain(model, names.length ? names.map(name => ({ type: 'group', rigid: true, when: name, parts: posedAs(model, poseNamed(model, name), { when: name }).parts })) : posedAs(model, null).parts);
-    done.set(model, out), sources.set(out, model);
+    let held = new Map(), made = (pose, name) => {
+      let { parts, places } = posedAs(model, pose, { when: name }), in_ = id => places[id]?.([0, 0, -5]); // in the palm
+      held.set(name, { left: in_('left_hand'), right: in_('right_hand') });
+      return parts;
+    };
+    let names = lookNames(model), out = plain(model, names.length ? names.map(name => ({ type: 'group', rigid: true, when: name, parts: made(poseNamed(model, name), name) })) : made(null));
+    done.set(model, out), sources.set(out, model), hands.set(out, held);
   }
   return done.get(model);
 }
 // The one that a dressed one was made from, as in its file
 export let asMade = model => sources.get(model) || model;
+// Where the palms of a dressed one are in a state, in the model's px: { left, right }, or undefined if it has no body
+export let handsOf = (model, state) => hands.get(model)?.get(state);
 // Only one state of it, without the others, for the editor. Its leaves are the same objects as in the model, so clicks find them
 let shownAs = new WeakMap();
 export function dressed(model, name) {

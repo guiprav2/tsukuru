@@ -1,5 +1,6 @@
 // Portals in the room builder (helpers/portals.js): going through them, the dialog that says where one leads (components/portal_dialog.html), and their
 // marks in the room. The dialog is the same for rectangles, a room's edges, and the sides of a maze's rooms.
+import { untied } from './strings.js';
 import { DIRS, stepOf } from './characters.js';
 import * as g from './maze.js';
 import { drawMaze, fitMaze, spotOn } from './maze_plan.js';
@@ -82,7 +83,7 @@ export let portalParts = {
     return { ...sprite, x: clamp(portal.x, 0, width), y: clamp(portal.y, 0, height), dir: portal.dir, height: portal.height ?? sprite.height };
   },
   async _sendSprite(sprite, to, json) {
-    let id = Math.max(0, ...(json.sprites || []).map(s => s.id)) + 1, { up, ...rest } = sprite;
+    let id = Math.max(0, ...(json.sprites || []).map(s => s.id)) + 1, { up, string, ...rest } = sprite; // strings don't go through
     let next = { ...rest, id, above: json.images?.[0]?.id ?? null };
     await writeYaml(roomPath(to), { ...json, sprites: [...(json.sprites || []), next] });
     return id;
@@ -112,7 +113,7 @@ export let portalParts = {
       if (sprite) {
         let there = this._arriving(sprite, portal, json);
         if (who.room === portal.to) { let { up, ...rest } = there; id = sprite.id, await writeYaml(roomPath(portal.to), { ...json, sprites: json.sprites.map(s => (s === sprite ? rest : s)) }); }
-        else { id = await this._sendSprite(there, portal.to, json); await writeYaml(roomPath(who.room), { ...from, sprites: from.sprites.filter(s => s !== sprite) }); }
+        else { id = await this._sendSprite(there, portal.to, json); await writeYaml(roomPath(who.room), { ...from, sprites: untied(from.sprites.filter(s => s !== sprite), sprite.id) }); }
       }
       this._traveler = null;
       await this._openTo(portal.to);

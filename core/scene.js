@@ -12,6 +12,7 @@ import { holds } from '../helpers/room_extras.js';
 import { Target, apart } from '../helpers/room_events.js';
 import { upgradeRoom } from '../helpers/room_format.js';
 import { areaOfPerson, areaOfThing, arrange, baseOf, bounds, cutOf, FADE, floorCut, groundOf, outline, pictureOf, placeOf, placesOf, settle, startOf, swell, viewOf } from '../helpers/view.js';
+import { Leash, flatStrings, frameShown, showStrings } from '../helpers/strings.js';
 import { slug } from '../helpers/tips.js';
 
 let COLORS = { glow: '#fbbf24', mist: '#cbd5e1', fireflies: '#d9f99d', embers: '#fb923c', smoke: '#94a3b8', leaves: '#a3a35a', eyes: '#fde047', glimmer: '#e0f2fe' }; // for effects without one
@@ -271,16 +272,40 @@ export default class Scene {
     let [ux, uy] = this.step(p, dir), { x, y } = p;
     if (dir !== p.dir) p.side = p.straight = 0;
     p.dir = dir;
+    let leash = new Leash({
+      view: this.view, sprites: this.people, taut: this.taut, body: q => q, modelOf: q => q.look?.model,
+      go: (q, at, vx, vy, more) => {
+        let from = [q.x, q.y];
+        if (through) (q.x += vx * more), (q.y += vy * more); else slide(this.solidsFor(q), q, q.height, vx, vy, more);
+        q.x = Math.min(this.floor.width, Math.max(0, q.x)), q.y = Math.min(this.floor.height, Math.max(0, q.y));
+        if (Math.hypot(q.x - from[0], q.y - from[1]) > more / 20) this.towed.set(q, performance.now()), (q.walking = true);
+        this.show(q);
+      },
+    }, p);
     if (through) (p.x += ux * far), (p.y += uy * far);
     else slide(this.solidsFor(p), p, p.height, ux, uy, far);
     p.x = Math.min(this.floor.width, Math.max(0, p.x));
     p.y = Math.min(this.floor.height, Math.max(0, p.y));
+    leash.pull(far);
     if (through && this.high) p.up = this.heightAt(p.x, p.y, p.up);
     return Math.hypot(p.x - x, p.y - y);
   }
 
+  // Strings between the hands of those that are 3D models
+  strings = new Map();
+  taut = new Set();
+  towed = new Map(); // those pulled along on a string, and when they last moved
+  tie() {
+    for (let [p, at] of this.towed) if (performance.now() - at > 100) this.towed.delete(p), (p.walking = false), this.people.includes(p) && this.show(p);
+    if (!this.towed.size) this.taut.clear();
+    if (!this.strings.size && !this.people.some(p => p.string)) return;
+    let list = flatStrings(this.people, p => ({ sheet: p.look, walks: p.walking, beat: frameShown(p.figure, p.look, p.walking) }), this.view, this.high && ((x, y, up) => this.heightAt(x, y, up)), this.taut);
+    showStrings(list, p => [p.el, p.figure], this.strings);
+  }
+
   // What moves by itself, at a time in seconds
   animate(t) {
+    this.tie();
     for (let r of this.rects) {
       if (!r.frames?.length) continue;
       let img = r.frames[Math.floor(t * (r.states[r.state].fps || 6)) % r.frames.length];

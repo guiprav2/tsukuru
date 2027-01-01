@@ -332,9 +332,14 @@ function finer(t, most) {
   let i = (long.indexOf(false) + 1) % 3, [a, b, c] = [t[i], t[(i + 1) % 3], t[(i + 2) % 3]], [m, n] = [half(i), half((i + 1) % 3)]; // a-b and b-c are the long ones
   return as([[m, b, n], [a, m, n], [a, n, c]]);
 }
-function bend(list, fn, soft) {
+// once: fn is slow, so how it tilts is only looked up once for each place, and not for each side that meets there
+function bend(list, fn, soft, once) {
   let known = new Map(), ways = new Map(), move = at => { let k = at.join(); if (!known.has(k)) known.set(k, fn(at)); return known.get(k); };
   let way = (at, n) => { let k = `${at}|${n}`; if (ways.has(k)) return ways.get(k); let u = unit(cross(n, Math.abs(n[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1])), v = cross(n, u), from = move(at), to = d => sub(fn(add(at, times(d, 0.01))), from), out = unit(cross(to(u), to(v))); if (!out.some(Boolean)) out = n; ways.set(k, out); return out; };
+  if (once) {
+    let tilts = new Map(), tilt = at => { let k = at.join(); if (!tilts.has(k)) { let from = move(at), [a, b, c] = [[0.01, 0, 0], [0, 0.01, 0], [0, 0, 0.01]].map(d => sub(fn(add(at, d)), from)); tilts.set(k, [cross(b, c), cross(c, a), cross(a, b)]); } return tilts.get(k); };
+    way = (at, n) => { let [a, b, c] = tilt(at), out = unit([0, 1, 2].map(i => a[i] * n[0] + b[i] * n[1] + c[i] * n[2])); return out.some(Boolean) ? out : n; };
+  }
   return list.map(({ triangles, ...x }) => {
     if (soft && x.part.type !== 'glow') for (let i = 0; i < 5; i++) { let next = triangles.flatMap(t => finer(t, soft)); if (next.length === triangles.length) break; triangles = next; }
     return { ...x, triangles: triangles.map(t => Object.assign(t.map(v => ({ ...v, at: move(v.at), normal: way(v.at, v.normal) })), { face: t.face })) };
@@ -394,7 +399,7 @@ function makePieces(part) {
   let list = type === 'group' ? part.parts.flatMap(passing) : type === 'model' ? map((part.parts || []).flatMap(passing), p => times(p, part.size ?? 1), n => n).map(x => ({ ...x, part: x.part.type === 'glow' && (part.size ?? 1) !== 1 ? { ...x.part, radius: x.part.radius * part.size, height: (x.part.height ?? x.part.radius) * part.size } : x.part, owner: part })) : [{ triangles: SHAPES[type](part), part }];
   if (part.tints) list = list.map(x => (x.tints ? x : { ...x, tints: part.tints }));
   if (part.coats) list = coated(list, part.coats); // these four are only from posed and helpers/mannequin.js
-  if (part.bent) list = bend(list, part.bent, part.soft);
+  if (part.bent) list = bend(list, part.bent, part.soft, part.once);
   if (part.flip) list = map(list, ([x, y, z]) => [-x, y, z]);
   if (part.stretch) list = map(list, p => p.map((n, i) => n * part.stretch[i]), n => unit(n.map((v, i) => v / part.stretch[i])));
   if (rotate) list = map(list, turn(rotate));

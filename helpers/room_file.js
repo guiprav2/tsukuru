@@ -10,6 +10,7 @@ import { cleanPortals } from './portals.js';
 import { cleanStep } from './footsteps.js';
 import { cleanMusic } from './room_music.js';
 import { cleanExtras } from './room_extras.js';
+import { cleanString } from './strings.js';
 import { unzip, zip } from './zip.js';
 import { dump, load } from './yaml.js';
 
@@ -125,7 +126,7 @@ export async function cleanRoom(json, colors, image) {
     }
 
     let sprites = [];
-    for (let { id, sheet, model, x, y, up, dir, height, above, ...rest } of list(json.sprites ?? [], 'characters')) {
+    for (let { id, sheet, model, x, y, up, dir, height, above, string, ...rest } of list(json.sprites ?? [], 'characters')) {
       ok(whole(x) && whole(y) && x >= 0 && y >= 0 && x <= width && y <= deep && DIRS.includes(dir), 'characters');
       ok(Number.isInteger(height) && height >= 24 && height <= 160, 'characters');
       ok(up === undefined || (whole(up) && up >= 0 && up <= MAX), 'characters');
@@ -134,9 +135,10 @@ export async function cleanRoom(json, colors, image) {
         notes.push(`There's no character "${label(sheet, '?')}" here, so it was left out.`);
         continue;
       }
-      sprites.push({ id, ...(model !== undefined ? { model } : { sheet }), x, y, ...(up !== undefined && { up }), dir, height, above: images.some(i => i.id === above) ? above : null, ...cleanExtras(rest) });
+      sprites.push({ id, ...(model !== undefined ? { model } : { sheet }), x, y, ...(up !== undefined && { up }), dir, height, above: images.some(i => i.id === above) ? above : null, ...cleanExtras(rest), ...(cleanString(string) && { string: cleanString(string) }) });
     }
     ids(sprites, 'characters');
+    for (let s of sprites) if (s.string && (s.string.to === s.id || !sprites.some(x => x.id === s.string.to))) delete s.string;
 
     let effects = list(json.effects ?? [], 'effects').map(e => cleanEffect(e, picture.width, picture.height));
     ok(effects.length <= 100 && effects.every(e => e && (e.image === undefined || images.some(i => i.id === e.image))), 'effects');

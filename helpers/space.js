@@ -11,6 +11,7 @@ import { again, wave } from './ambience.js';
 import { STRIDE, blinksOf, coatsOf, glowsOf, gaitOf, inAnimation, inState, isThere, meshOf, TINTED, RISE as TALLER, stand } from './model.js';
 import { FEET } from './characters.js';
 import { DEEP, lensOf } from './lens.js';
+import { THICK } from './strings.js';
 import { heightAt } from './view.js';
 
 let DARK = { 'x+': 0.13, 'y+': 0.1, 'x-': 0.05, 'y-': 0.07 }; // the tops of ramps, as in helpers/view.js
@@ -228,6 +229,7 @@ export class Space {
     c.arc(24, 24, 20.5, 0, 7);
     Object.assign(c, { fillStyle: '#fcd34d66', strokeStyle: '#fbbf24', lineWidth: 6 }), c.fill(), c.stroke();
     this.ring = ring;
+    this.ink = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }), this.ink.getContext('2d').fillRect(0, 0, 1, 1);
     let dark = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }), s = dark.getContext('2d');
     for (let i = 0; i < 12; i++) s.fillStyle = 'rgb(0 0 0 / 0.085)', s.beginPath(), s.roundRect(1 + i, 1 + i, 62 - 2 * i, 62 - 2 * i, 12 - i * 0.8), s.fill();
     this.shadow = dark;
@@ -548,9 +550,10 @@ export class Space {
   // yaw: in quarter turns. cut: from how high up everything is off, or undefined. painted: whether paintings show, with
   // tint from 0 to 1 of the colors over them. figures: { x, y, up, height, sheet: an image, column, row, chosen }, or
   // for 3D models { x, y, up, height, model: one of load's actors, walks, beat: its frame, angle: as from headingOf, chosen }.
+  // strings: between hands, each a list of places [x, y, up].
   // frame: { x, y, w, h }, the part of the picture's plane to draw, if not as much as the camera needs.
   // whole: walls with a cutaway show from behind too. t: seconds, for what flickers and blinks, or none for it to be still. now: ms, for fading, or Infinity to be done with it. Says whether it's still fading.
-  draw({ camera, yaw = 0, cut, painted, tint = 0, lines = false, figures = [], whole, now, t, frame }) {
+  draw({ camera, yaw = 0, cut, painted, tint = 0, lines = false, figures = [], strings = [], whole, now, t, frame }) {
     let { gl } = this, lens = lensOf(this.view, camera || { yaw: yaw * 90 }), passed = Math.min(1, (now - (this.last ?? now)) / FADE), busy = false;
     if (now === Infinity) passed = 1;
     else this.last = now;
@@ -608,6 +611,7 @@ export class Space {
     this.cast = figures.filter(f => f.model).flatMap(f => this._actor(f));
     this._models(lens, t);
     this._figures(figures, lens);
+    this._strings(strings, lens);
     // What's fading is drawn as a whole, so that its own insides don't show through it.
     this._use(lens);
     let fading = this.groups.filter(g => g.alpha > 0 && g.alpha < 1);
@@ -635,6 +639,17 @@ export class Space {
       quad(0, below * by, front, front + below * by * Math.abs(lying), split, (row + 1) / 4);
     }
     this._quads(quads, lens, true);
+  }
+
+  // Black lines along places in the room, which always face the camera
+  _strings(list, lens) {
+    this._quads(list.flatMap(places => {
+      let on = places.map(p => lens.project(...p)), half = (THICK / 2) * lens.scale, at = places.map((p, i) => {
+        let [a, b] = [on[Math.max(0, i - 1)], on[Math.min(on.length - 1, i + 1)]], [dx, dy] = [b[0] - a[0], b[1] - a[1]], far = Math.hypot(dx, dy) || 1;
+        return [1, -1].map(side => [...p, (-dy / far) * half * side, (dx / far) * half * side, 1]);
+      });
+      return at.slice(1).map((to, i) => ({ source: this.ink, corners: [at[i][0], to[0], to[1], at[i][1]].map(c => [...c, 0.5, 0.5]) }));
+    }), lens);
   }
 
   _quads(quads, lens, whole = false) {
