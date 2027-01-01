@@ -9,6 +9,7 @@ body:
   shoulders: 88
   chest: 90
   breasts: C
+  breast_shape: Round
   waist: 82
   hips: 103
   depth: 93
@@ -757,7 +758,6 @@ wardrobe:
   - slot: Underwear bottom
     name: Micro thong
     hides: {}
-    colors: {black satin: "#1a1218"}
     coats:
       - {bone: hips, swatch: black satin, thick: 0.28, top: [62, 62, 62, 62], bottom: [54, 54, 54, 54], across: [0, 100]}
       - {bone: hips, swatch: black satin, thick: 0.22, top: [54, 8, 54, 8], bottom: [0, 0, 0, 0], across: [0, 10]}
@@ -767,6 +767,7 @@ wardrobe:
         top: [100, 100, 100, 100]
         bottom: [98, 100, 96, 96]
         across: [0, 100]
+    colors: {black satin: "#1a1218"}
   - slot: Underwear bottom
     name: String bikini
     hides: {}
@@ -786,27 +787,19 @@ wardrobe:
     coats:
       - bone: hips
         swatch: lace pattern
-        thick: 0.25
-        top: [70, 72, 76, 72]
-        bottom: [0, 0, 0, 0]
-        across: [0, 28]
-        scale: 0.4
-      - bone: hips
-        swatch: lace pattern
-        thick: 0.25
-        top: [70, 72, 76, 72]
-        bottom: [0, 0, 0, 0]
-        across: [72, 100]
-        scale: 0.4
-      - bone: hips
-        swatch: lace pattern
         thick: 0.3
-        top: [76, 78, 82, 78]
-        bottom: [68, 70, 74, 70]
+        top: [80, 82, 86, 82]
+        bottom: [70, 72, 76, 72]
         across: [0, 100]
         scale: 0.4
-      - {bone: hips, swatch: cotton, thick: 0.25, top: [30, 8, 55, 8], bottom: [0, 0, 0, 0], across: [35, 65]}
-    colors: {lace pattern: "#26242c", cotton: "#26242c"}
+      - bone: hips
+        swatch: lace pattern
+        thick: 0.28
+        top: [70, 76, 72, 76]
+        bottom: [48, 0, 55, 0]
+        across: [42, 100]
+        scale: 0.4
+    colors: {lace pattern: "#26242c"}
   - slot: Underwear bottom
     name: Strappy panties
     hides: {}
@@ -885,26 +878,26 @@ wardrobe:
     hides: {}
     coats:
       - bone: thigh
-        swatch: dotted cotton
+        swatch: fishnet
         thick: 0
         top: [58, 58, 58, 58]
         bottom: [0, 0, 0, 0]
         across: [0, 100]
-        scale: 0.55
+        scale: 0.4
       - bone: shin
-        swatch: dotted cotton
+        swatch: fishnet
         thick: 0
         top: [100, 100, 100, 100]
         bottom: [0, 0, 0, 0]
         across: [0, 100]
-        scale: 0.55
+        scale: 0.4
       - bone: foot
-        swatch: dotted cotton
+        swatch: fishnet
         thick: 0
         top: [100, 100, 100, 100]
         bottom: [0, 0, 0, 0]
         across: [0, 100]
-        scale: 0.55
+        scale: 0.4
       - bone: thigh
         swatch: lace pattern
         thick: 0.25
@@ -912,7 +905,7 @@ wardrobe:
         bottom: [54, 54, 54, 54]
         across: [0, 100]
         scale: 0.4
-    colors: {dotted cotton: "#1a1218", lace pattern: "#1a1218"}
+    colors: {fishnet: "#1a1218", lace pattern: "#1a1218"}
   - slot: Stockings
     name: Sheer red thigh-highs
     hides: {}
@@ -1084,45 +1077,16 @@ wardrobe:
       - {bone: hips, swatch: gun metal, thick: 0.55, top: [80, 80, 80, 80], bottom: [72, 72, 72, 72], across: [42, 58]}
     colors: {black patent: "#121016", gun metal: "#c0c4cc"}
   - slot: Belt
-    name: Garter belt
+    name: Harness garter belt
     hides: {}
     coats:
       - bone: hips
         swatch: black patent
         thick: 0.45
-        top: [94, 94, 94, 94]
-        bottom: [86, 86, 86, 86]
+        top: [92, 92, 92, 92]
+        bottom: [84, 84, 84, 84]
         across: [0, 100]
-      - {bone: hips, swatch: black patent, thick: 0.26, top: [86, 86, 86, 86], bottom: [0, 0, 0, 0], across: [14, 18]}
-      - {bone: hips, swatch: black patent, thick: 0.26, top: [86, 86, 86, 86], bottom: [0, 0, 0, 0], across: [82, 86]}
-      - {bone: hips, swatch: black patent, thick: 0.26, top: [86, 86, 86, 86], bottom: [0, 0, 0, 0], across: [28, 32]}
-      - {bone: hips, swatch: black patent, thick: 0.26, top: [86, 86, 86, 86], bottom: [0, 0, 0, 0], across: [68, 72]}
-      - bone: thigh
-        swatch: black patent
-        thick: 0.4
-        top: [72, 72, 72, 72]
-        bottom: [64, 64, 64, 64]
-        across: [0, 100]
-      - bone: thigh
-        swatch: black patent
-        thick: 0.26
-        top: [100, 100, 100, 100]
-        bottom: [72, 72, 72, 72]
-        across: [14, 18]
-      - bone: thigh
-        swatch: black patent
-        thick: 0.26
-        top: [100, 100, 100, 100]
-        bottom: [72, 72, 72, 72]
-        across: [82, 86]
-      - bone: hips
-        swatch: lace pattern
-        thick: 0.2
-        top: [96, 96, 96, 96]
-        bottom: [92, 92, 92, 92]
-        across: [0, 100]
-        scale: 0.4
-    colors: {black patent: "#121016", lace pattern: "#1a1218"}
+    colors: {black patent: "#121016", gun metal: "#4a4e56"}
   - slot: Legs
     name: Thigh harness
     hides: {}
@@ -1146,6 +1110,12 @@ wardrobe:
         bottom: [44, 44, 44, 44]
         across: [47, 53]
       - {bone: thigh, swatch: gun metal, thick: 0.55, top: [72, 72, 72, 72], bottom: [66, 66, 66, 66], across: [42, 58]}
+      - bone: thigh
+        swatch: black patent
+        thick: 0.3
+        top: [100, 100, 100, 0]
+        bottom: [40, 40, 40, 0]
+        across: [34, 52]
     colors: {black patent: "#121016", gun metal: "#c0c4cc"}
   - slot: Neck
     name: O-ring collar
@@ -1188,12 +1158,44 @@ wardrobe:
       - {bone: hips, swatch: black satin, thick: 0.28, top: [100, 100, 100, 100], bottom: [0, 0, 0, 0], across: [44, 56]}
       - {bone: hips, swatch: black satin, thick: 0.35, top: [48, 42, 38, 42], bottom: [0, 0, 0, 0], across: [0, 100]}
     colors: {black satin: "#1a1218"}
-worn:
-  Underwear top: O-ring bralette
-  Underwear bottom: Micro thong
-  Armor: O-ring harness
-  Neck: O-ring collar
-  Stockings: Fishnet thigh-highs
+  - slot: Belt
+    name: Lace garter belt
+    hides: {}
+    coats:
+      - bone: hips
+        swatch: lace pattern
+        thick: 0.35
+        top: [90, 90, 90, 90]
+        bottom: [78, 78, 78, 78]
+        across: [0, 100]
+        scale: 0.45
+      - bone: hips
+        swatch: lace pattern
+        thick: 0.12
+        top: [92, 92, 92, 92]
+        bottom: [88, 88, 88, 88]
+        across: [0, 100]
+        scale: 0.4
+    colors: {lace pattern: "#d4b8c0", satin: "#9a7078"}
+  - slot: Belt
+    name: Satin garter belt
+    hides: {}
+    coats:
+      - {bone: hips, swatch: black satin, thick: 0.4, top: [90, 90, 90, 90], bottom: [80, 80, 80, 80], across: [0, 100]}
+    colors: {black satin: "#1a1218"}
+  - slot: Neck
+    name: Cowbell choker
+    hides: {}
+    coats:
+      - bone: neck
+        swatch: cowprint
+        thick: 0.55
+        top: [52, 52, 52, 52]
+        bottom: [34, 34, 34, 34]
+        across: [0, 100]
+        scale: 0.5
+    colors: {iron: "#2a2a2e", gold: "#f0c65a"}
+worn: {Stockings: Fishnet thigh-highs, Neck: Cowbell choker}
 outfits:
   - name: Pink lace set
     worn: {Underwear top: Cross-strap bralette, Underwear bottom: Brazilian briefs, Stockings: Sheer red thigh-highs}
@@ -1210,8 +1212,6 @@ outfits:
   - name: White lace set
     worn: {Underwear top: Lace bralette, Underwear bottom: Lace cheeky, Stockings: Lace-top thigh-highs}
   - {name: Bow set, worn: {Underwear top: Bow bra, Underwear bottom: Bow briefs, Stockings: White thigh-highs}}
-  - name: Crotchless lace
-    worn: {Underwear top: Satin balconette, Underwear bottom: Crotchless briefs, Stockings: Stay-up lace tops}
   - name: O-ring bralette set
     worn: {Underwear top: O-ring bralette, Underwear bottom: Strappy panties, Stockings: Fishnet thigh-highs}
   - name: O-ring kit
@@ -1240,9 +1240,11 @@ outfits:
       Underwear top: Cupless shelf bra
       Underwear bottom: Crotch harness
       Armor: Body harness
-      Belt: Garter belt
+      Belt: Harness garter belt
       Neck: O-ring collar
       Stockings: Stay-up lace tops
+  - name: Crotchless lace
+    worn: {Underwear top: Satin balconette, Underwear bottom: Crotchless briefs, Stockings: Stay-up lace tops}
 gait: {stride: 24, swing: 20, apart: 6, sway: 7}
 poses:
   - name: Standing
@@ -2181,6 +2183,42 @@ parts:
                     at: [6.4, 0, 0]
                     swatch: skin tan
                     repeat: [{mirror: x}]
+              - name: Bell
+                type: turned
+                outline:
+                  - [0.32, 0]
+                  - [0.45, 0.5]
+                  - [0.72, 1.2]
+                  - [1.1, 2.1]
+                  - [1.45, 2.9]
+                  - [1.6, 3.5]
+                  - [1.45, 3.7]
+                  - [0.25, 3.7]
+                  - [0, 3.5]
+                sides: 20
+                axis: z
+                slot: Neck
+                item: Cowbell choker
+                at: [0, 4.8, 9.4]
+                swatch: gold
+              - name: Clapper
+                type: turned
+                outline: [[0.18, 0], [0.25, 1], [0.18, 2], [0, 2.2]]
+                sides: 10
+                axis: z
+                slot: Neck
+                item: Cowbell choker
+                at: [0, 4.8, 10]
+                swatch: iron
+              - name: Ring
+                type: turned
+                outline: [[0.4, 0], [0.65, 0], [0.65, 0.35], [0.4, 0.35]]
+                sides: 16
+                axis: y
+                slot: Neck
+                item: Cowbell choker
+                at: [0, 4.8, 12.5]
+                swatch: gold
           - name: Upper arm
             type: group
             bone: upper_arm
@@ -16315,6 +16353,172 @@ parts:
                     crease: 60
                     slot: Feet
                     swatch: skin tan
+          - name: Strap front
+            type: tube
+            path: [[0.9, 4.8, 9.5], [3.2, 4.6, 5], [5.5, 4.4, 1], [6.2, 4.2, -3], [6.3, 4, -7], [5.9, 3.7, -11.5]]
+            radius: 0.42
+            bend: 2
+            sides: 8
+            slot: Belt
+            item: Satin garter belt
+            swatch: black satin
+          - name: Strap back
+            type: tube
+            path: [[0.9, -4.4, 9.5], [3.2, -4.2, 5], [5.5, -4, 1], [6.2, -3.8, -3], [6.3, -3.6, -7], [5.9, -3.4, -11.5]]
+            radius: 0.42
+            bend: 2
+            sides: 8
+            slot: Belt
+            item: Satin garter belt
+            swatch: black satin
+          - name: Clip band
+            type: tube
+            path:
+              - [6.35, 0, -11.6]
+              - [5.72, 2.76, -11.6]
+              - [3.96, 4.96, -11.6]
+              - [1.41, 6.19, -11.6]
+              - [-1.41, 6.19, -11.6]
+              - [-3.96, 4.96, -11.6]
+              - [-5.72, 2.76, -11.6]
+              - [-6.35, 0, -11.6]
+              - [-5.72, -2.76, -11.6]
+              - [-3.96, -4.96, -11.6]
+              - [-1.41, -6.19, -11.6]
+              - [1.41, -6.19, -11.6]
+              - [3.96, -4.96, -11.6]
+              - [5.72, -2.76, -11.6]
+            radius: 0.48
+            bend: 1.3
+            closed: true
+            sides: 10
+            slot: Belt
+            item: Satin garter belt
+            swatch: black satin
+          - name: Clip
+            type: box
+            size: [1.2, 2.2, 1.4]
+            bevel: 0.25
+            slot: Belt
+            item: Satin garter belt
+            at: [6.5, 0, -11.6]
+            swatch: black satin
+          - name: Strap front
+            type: tube
+            path: [[0.9, 4.8, 9.5], [3.2, 4.6, 5], [5.5, 4.4, 1], [6.2, 4.2, -3], [6.3, 4, -7], [5.9, 3.7, -11.5]]
+            radius: 0.42
+            bend: 2
+            sides: 8
+            slot: Belt
+            item: Lace garter belt
+            swatch: satin
+          - name: Strap back
+            type: tube
+            path: [[0.9, -4.4, 9.5], [3.2, -4.2, 5], [5.5, -4, 1], [6.2, -3.8, -3], [6.3, -3.6, -7], [5.9, -3.4, -11.5]]
+            radius: 0.42
+            bend: 2
+            sides: 8
+            slot: Belt
+            item: Lace garter belt
+            swatch: satin
+          - name: Clip band
+            type: tube
+            path:
+              - [6.35, 0, -11.6]
+              - [5.72, 2.76, -11.6]
+              - [3.96, 4.96, -11.6]
+              - [1.41, 6.19, -11.6]
+              - [-1.41, 6.19, -11.6]
+              - [-3.96, 4.96, -11.6]
+              - [-5.72, 2.76, -11.6]
+              - [-6.35, 0, -11.6]
+              - [-5.72, -2.76, -11.6]
+              - [-3.96, -4.96, -11.6]
+              - [-1.41, -6.19, -11.6]
+              - [1.41, -6.19, -11.6]
+              - [3.96, -4.96, -11.6]
+              - [5.72, -2.76, -11.6]
+            radius: 0.48
+            bend: 1.3
+            closed: true
+            sides: 10
+            slot: Belt
+            item: Lace garter belt
+            swatch: lace pattern
+          - name: Clip
+            type: box
+            size: [1.2, 2.2, 1.4]
+            bevel: 0.25
+            slot: Belt
+            item: Lace garter belt
+            at: [6.5, 0, -11.6]
+            swatch: satin
+          - name: Strap front
+            type: tube
+            path: [[0.9, 4.8, 9.5], [3.2, 4.6, 5], [5.5, 4.4, 1], [6.2, 4.2, -3], [6.3, 4, -7], [5.9, 3.7, -11.5]]
+            radius: 0.5
+            bend: 2
+            sides: 8
+            slot: Belt
+            item: Harness garter belt
+            swatch: black patent
+          - name: Strap back
+            type: tube
+            path: [[0.9, -4.4, 9.5], [3.2, -4.2, 5], [5.5, -4, 1], [6.2, -3.8, -3], [6.3, -3.6, -7], [5.9, -3.4, -11.5]]
+            radius: 0.5
+            bend: 2
+            sides: 8
+            slot: Belt
+            item: Harness garter belt
+            swatch: black patent
+          - name: Thigh band
+            type: tube
+            path:
+              - [6.4, 0, -12]
+              - [5.77, 2.78, -12]
+              - [3.99, 5, -12]
+              - [1.42, 6.24, -12]
+              - [-1.42, 6.24, -12]
+              - [-3.99, 5, -12]
+              - [-5.77, 2.78, -12]
+              - [-6.4, 0, -12]
+              - [-5.77, -2.78, -12]
+              - [-3.99, -5, -12]
+              - [-1.42, -6.24, -12]
+              - [1.42, -6.24, -12]
+              - [3.99, -5, -12]
+              - [5.77, -2.78, -12]
+            radius: 0.55
+            bend: 1.4
+            closed: true
+            sides: 10
+            slot: Belt
+            item: Harness garter belt
+            swatch: black patent
+          - name: Metal ring
+            type: tube
+            path:
+              - [6.4, 0, -12]
+              - [5.77, 2.78, -12]
+              - [3.99, 5, -12]
+              - [1.42, 6.24, -12]
+              - [-1.42, 6.24, -12]
+              - [-3.99, 5, -12]
+              - [-5.77, 2.78, -12]
+              - [-6.4, 0, -12]
+              - [-5.77, -2.78, -12]
+              - [-3.99, -5, -12]
+              - [-1.42, -6.24, -12]
+              - [1.42, -6.24, -12]
+              - [3.99, -5, -12]
+              - [5.77, -2.78, -12]
+            radius: 0.7
+            bend: 1.4
+            closed: true
+            sides: 10
+            slot: Belt
+            item: Harness garter belt
+            swatch: gun metal
       - name: Waistband
         type: skin
         sections:
