@@ -4,7 +4,7 @@
 //   media/models/<painting>.webp         its paintings, with their color from far away and their height in media/models/paintings.yaml
 //   media/models/guides/<id>.yaml        pictures to work from, beside their files
 // Tsukuru comes with models in library/models/, listed in library/models.yaml, and its own swatches in media/models/. A project's own count before those.
-import { bare, cleanModel, isModelName, isPainting, know, modelsIn } from './model.js';
+import { bare, cleanModel, isModelName, isPainting, know, modelsIn, measure } from './model.js';
 import { dress } from './mannequin.js';
 import { libraryYaml, urlOf } from './library.js';
 import { freePath, hearFiles, listFiles, readFile, readYaml, removeFile, slug, writeFiles, writeYaml, yamlBlob } from './projects.js';
@@ -143,18 +143,7 @@ export let loadSwatches = () => once('swatches', async () => {
     if ((own.includes(name) ? shining : about.glow).includes(name)) for (let j = 3; j < one; j += 4) pixels[i * one + j] = 0;
   }
   names.high = Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v[1]])); // for how many times their width paintings are high
-  names.light = names.map((_, i) => { let n = 0; for (let j = i * one; j < (i + 1) * one; j += 4) n += pixels[j] * 0.3 + pixels[j + 1] * 0.59 + pixels[j + 2] * 0.11; return n / (one / 4) / 255; }); // for tints
-  // Mixed solid + near-black clear texels (fishnet holes). Glow swatches are all clear and colored, so they stay out.
-  names.sheer = new Set(names.filter((name, i) => {
-    if (!i || isPainting(name)) return false;
-    let hole = false, solid = false;
-    for (let j = i * one; j < (i + 1) * one; j += 4) {
-      if (pixels[j + 3] < 128 && Math.max(pixels[j], pixels[j + 1], pixels[j + 2]) < 13) hole = true;
-      else if (pixels[j + 3] >= 128) solid = true;
-      if (hole && solid) return true;
-    }
-    return false;
-  }));
+  measure(names, pixels);
   let once = new Map(), painting = name => { // loads one, as an image
     if (!once.has(name)) once.set(name, (async () => { let img = new Image(), blob = await blobFor(name); img.src = blob ? URL.createObjectURL(blob) : urlOf(paintingFile(name)); await img.decode(); there.set(name, img); return img; })().catch(err => { once.delete(name); console.error(`${name}:`, err); }));
     return once.get(name);

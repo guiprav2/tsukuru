@@ -5,7 +5,7 @@ import { startBridge, stopBridge } from '../helpers/bridge.js';
 import { DIRS, loadCharacter } from '../helpers/characters.js';
 import { Beats, cleanStep } from '../helpers/footsteps.js';
 import { footstepNames, hearFootstep } from '../helpers/footstep_edit.js';
-import { RISE, animationOf, cleanModel, frameOf, inAnimation, inState, isPainting, jointsOf, posed, statesOf, stepsOf, sliderOf, bare, insideOf, looksOf } from '../helpers/model.js';
+import { RISE, animationOf, cleanModel, firstOf, frameOf, inAnimation, inState, isPainting, jointsOf, posed, statesOf, stepsOf, sliderOf, bare, insideOf, looksOf } from '../helpers/model.js';
 import * as body from '../helpers/mannequin.js';
 import * as edit from '../helpers/model_edit.js';
 import { modelHarness } from '../helpers/model_harness.js';
@@ -61,7 +61,7 @@ export default class ModelEditor {
     playing: '', // the name of the animation that plays, if one does
     footsteps: [], // the names that there are sounds for
     ownSteps: false, // whether the model's own footsteps come before the ground's, for the page
-    animations: [], // for the page: { index, name, fps, frames: [{ at, state, footstep, gone: whether the model has no such state }] }
+    animations: [], // for the page: { index, name, fps, first: whether it plays first in the asset library, frames: [{ at, state, footstep, gone: whether the model has no such state }] }
     pose: {}, // how its joints are now, only while looking at it: { [name]: degrees or px }
     joints: [], // for the sliders of that: { name, least, most, value, unit }
     guide: true, // whether the box that it should fit in shows
@@ -184,9 +184,11 @@ export default class ModelEditor {
     if (!animationOf(model, state.playing)) state.playing = '';
     // As with the fields below, whatever stays the same keeps its object
     state.ownSteps = !!model.ownSteps;
-    state.animations = (model.animations || []).map(({ name, fps, states: list, footsteps = [] }, index) => {
+    let first = firstOf(model);
+    state.animations = (model.animations || []).map((a, index) => {
+      let { name, fps, states: list, footsteps = [] } = a;
       let was = state.animations[index], frames = list.map((s, at) => ({ at, state: s, footstep: footsteps[at] || '', gone: !states.includes(s) }));
-      return Object.assign(was || {}, { index, name, fps, frames: was && JSON.stringify(was.frames) === JSON.stringify(frames) ? was.frames : frames });
+      return Object.assign(was || {}, { index, name, fps, first: a === first, frames: was && JSON.stringify(was.frames) === JSON.stringify(frames) ? was.frames : frames });
     });
     state.canUndo = this._undo.length;
     state.name = model.name;
@@ -823,6 +825,8 @@ export default class ModelEditor {
     },
     // Whether its footsteps count before the ground's (`ownSteps` in helpers/model.js)
     setOwnSteps: on => { let { ownSteps, animations, parts, ...rest } = this.state.model; this._change({ ...rest, ...(on && { ownSteps: 1 }), ...(animations && { animations }), parts }); },
+    // Which one plays first on its card in the asset library
+    setFirst: index => { this._animate(this.state.model.animations.map(({ gallery, ...a }, i) => (i === index ? { ...a, gallery: 1 } : a))); },
     removeAnimation: index => { this._animate(this.state.model.animations.toSpliced(index, 1)); },
     addFrame: (index, state) => { if (state) this.actions.setAnimation(index, { states: [...this.state.model.animations[index].states, state] }); },
     // All states that no animation has yet, in their order

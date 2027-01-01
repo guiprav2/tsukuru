@@ -8,6 +8,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { load, dump } from '../helpers/yaml.js';
+import { firstOf } from '../helpers/model.js';
 import { zip } from '../helpers/zip.js';
 
 let ROOT = path.resolve(import.meta.dirname, '..'), OUT = path.join(ROOT, 'downloads'), ART = 'media/models/';
@@ -39,6 +40,15 @@ let paintings = { ...(await libraryArt('paintings.yaml')), ...((await yaml(`${AR
 let everyModel = [...new Set([...listed].filter(f => /^models\/.+\.yaml$/.test(f)).map(f => f.slice(7, -5)).concat(load(fs.readFileSync(path.join(ROOT, 'library/models.yaml'), 'utf8'))))].sort();
 let modelName = async id => { if (await read(`models/${id}.yaml`)) return id; let name = id.replaceAll('-', '_'); return everyModel.includes(name) ? name : everyModel.find(x => x.endsWith(`/${name}`)) || name; };
 let notes = [];
+// Whoever stands in a room stays out of its ZIP: sprites that are models are only public if a section lists them
+let isCast = s => !!s.model, emptied = x => (x.sprites?.some(isCast) ? { ...x, sprites: x.sprites.filter(s => !isCast(s)) } : x);
+function withoutCast(data) { let { maze } = data; return maze?.types?.some(t => t.sprites?.some(isCast)) ? emptied({ ...data, maze: { ...maze, types: maze.types.map(emptied) } }) : emptied(data); }
+// A sprite with a body only brings what it wears, not its whole wardrobe, which can be 20 times as large
+function asWorn({ outfits, ...model }) {
+  if (!model.wardrobe) return model;
+  let on = (slot, name) => model.worn?.[slot] === name, keep = parts => parts.filter(p => !p.item || on(p.slot, p.item)).map(p => (p.parts ? { ...p, parts: keep(p.parts) } : p));
+  return { ...model, wardrobe: model.wardrobe.filter(w => on(w.slot, w.name)), parts: keep(model.parts) };
+}
 
 // Everything that something needs, as { path: bytes }
 class Pack {
@@ -50,8 +60,11 @@ class Pack {
     this.models.add(id);
     let bytes = await this.put(`models/${id}.yaml`);
     if (!bytes) return id;
+    let about = load(bytes.toString('utf8'));
+    if (about.wardrobe) about = asWorn(about), (this.files[`models/${id}.yaml`] = Buffer.from(dump(about)));
     let inside = new Set(), painted = new Set(), look = p => { if (p.type === 'model') inside.add(p.model); for (let n of [p.swatch, ...Object.values(p.faces || {})]) if (n) painted.add(n); p.parts?.forEach(look); };
-    load(bytes.toString('utf8')).parts?.forEach(look);
+    about.parts?.forEach(look);
+    for (let w of about.wardrobe || []) for (let c of w.coats || []) if (c.swatch) painted.add(c.swatch);
     for (let name of painted) {
       if (paintings[name]) await this.painting(name);
       else if (listed.has(`${ART}swatches/${name}.png`)) { await this.put(`${ART}swatches/${name}.png`); if (glow.has(name)) this.shine.push(name); }
@@ -59,7 +72,7 @@ class Pack {
     }
     for (let x of inside) await this.model(x);
     // The sounds of its footsteps, as far as there are any without a ground
-    for (let a of load(bytes.toString('utf8')).animations || []) for (let step of new Set(a.footsteps || [])) if (step && listed.has(`media/sound/footstep/${step}.ogg`)) await this.put(`media/sound/footstep/${step}.ogg`);
+    for (let a of about.animations || []) for (let step of new Set(a.footsteps || [])) if (step && listed.has(`media/sound/footstep/${step}.ogg`)) await this.put(`media/sound/footstep/${step}.ogg`);
     return id;
   }
   // A room, maze or zone: its models, pictures and music
@@ -67,7 +80,8 @@ class Pack {
   async map(file, change) {
     let bytes = await this.put(file);
     if (!bytes) return;
-    if (change) bytes = this.files[file] = Buffer.from(dump(change(load(bytes.toString('utf8')))));
+    let all = load(bytes.toString('utf8')), mine = withoutCast(change ? change(all) : all);
+    if (mine !== all) bytes = this.files[file] = Buffer.from(dump(mine));
     let ids = new Set(), others = new Set(), look = x => { if (!x || typeof x !== 'object') return; for (let [k, v] of Object.entries(x)) { if (typeof v === 'object') look(v); else if (typeof v === 'string' && ['model', 'open', 'closed', 'jet'].includes(k)) ids.add(v); else if (typeof v === 'string' && k === 'file' && v.startsWith('media/')) others.add(v); } }, data = load(bytes.toString('utf8')), names = new Map();
     let { cells, heights, ...rest } = data;
     look(rest);
@@ -88,7 +102,10 @@ class Pack {
 }
 
 fs.mkdirSync(OUT, { recursive: true });
-let before = fs.existsSync(path.join(OUT, 'assets.yaml')) ? load(fs.readFileSync(path.join(OUT, 'assets.yaml'), 'utf8')) : null, was = new Map((before?.sections || []).flatMap(s => [...s.assets, ...(s.zip ? [s] : [])]).map(a => [a.zip, a.version])), used = new Set();
+// There while it runs. If it's there already, the last run was stopped halfway, so its ZIPs may not be those on the list, and all are written again
+let UNFINISHED = path.join(OUT, '.unfinished'), stopped = fs.existsSync(UNFINISHED);
+fs.writeFileSync(UNFINISHED, '');
+let before = !stopped && fs.existsSync(path.join(OUT, 'assets.yaml')) ? load(fs.readFileSync(path.join(OUT, 'assets.yaml'), 'utf8')) : null, was = new Map((before?.sections || []).flatMap(s => [...s.assets, ...(s.zip ? [s] : [])]).map(a => [a.zip, a.version])), used = new Set();
 let folder = ''; // the section's
 let slug = x => x.normalize('NFKD').toLowerCase().replace(/['’\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 // Its ZIP is only written if something in it changed
@@ -104,8 +121,7 @@ async function save(id, pack) {
 }
 
 let about = load(fs.readFileSync(path.join(ROOT, 'bin/assets.yaml'), 'utf8')), sections = [], taken = new Set(), all = everyModel, ids = new Set();
-let titleOf = async id => (await yaml(`models/${id}.yaml`))?.name || id;
-async function modelCard(file) { taken.add(file); let pack = new Pack(), id = file.split('/').at(-1); if (ids.has(id)) throw new Error(`Two models are called ${id}`); ids.add(id); await pack.model(file); return { id, name: await titleOf(file), kind: 'model', file: `models/${file}.yaml`, ...(await save(id, pack)) }; }
+async function modelCard(file) { taken.add(file); let pack = new Pack(), id = file.split('/').at(-1); if (ids.has(id)) throw new Error(`Two models are called ${id}`); ids.add(id); await pack.model(file); let { name = id, animations = [] } = (await yaml(`models/${file}.yaml`)) || {}; return { id, name: name[0].toUpperCase() + name.slice(1), kind: 'model', file: `models/${file}.yaml`, ...(animations.length > 1 && { animations: animations.map(a => a.name), first: firstOf({ animations }).name }), ...(await save(id, pack)) }; }
 // A maze with only one of its subrooms, and a room of that kind, the one with the most ways out. Without portals, which lead to other files, and without music, which has a card of its own
 function onlyOne(data, type) {
   let { music, ...rest } = data, { maze } = data, open = r => r.doors.filter(x => x === 'open').length, [room] = maze.rooms.filter(r => r.type === type.id).sort((a, b) => open(b) - open(a)), { portals, ...mine } = room;
@@ -147,7 +163,7 @@ for (let s of about.sections) {
 for (let id of all) if (!taken.has(id)) notes.push(`${id} is in no section of bin/assets.yaml, so it isn't there`);
 for (let f of walk(OUT).map(x => path.relative(OUT, x).split(path.sep).join('/'))) if (f.endsWith('.zip') && !used.has(f)) fs.unlinkSync(path.join(OUT, f));
 for (let e of fs.readdirSync(OUT, { withFileTypes: true })) if (e.isDirectory() && !fs.readdirSync(path.join(OUT, e.name)).length) fs.rmdirSync(path.join(OUT, e.name));
-fs.writeFileSync(path.join(OUT, 'assets.yaml'), dump({ sections }));
+fs.writeFileSync(path.join(OUT, 'assets.yaml'), dump({ sections })), fs.unlinkSync(UNFINISHED);
 for (let s of sections) console.log(`${s.name}: ${s.assets.length}`);
 for (let n of new Set(notes)) console.log(`- ${n}`);
 console.log(`${used.size} ZIPs, ${(sections.flatMap(s => s.assets).reduce((n, a) => n + a.size, 0) / 1e6).toFixed(1)} MB`);

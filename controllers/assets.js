@@ -4,6 +4,7 @@
 import { assetUrl, fetchAsset, listAssets } from '../helpers/asset_files.js';
 import { AssetSounds } from '../helpers/asset_sound.js';
 import { Stage, panned } from '../helpers/asset_view.js';
+import { isMobile } from '../helpers/device.js';
 import { Spectrum } from '../helpers/spectrum.js';
 
 let NEAR = '500px 0px', KEPT = 10, AT_ONCE = 2; // cards that stay ready after they've gone out of reach, and ZIPs that load at once
@@ -16,6 +17,12 @@ export let sizeText = n => (n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} KB` :
 export function tumbled({ yaw, pitch }, dx, dy, land) {
   let over = Math.abs(pitch) > 90 ? -1 : 1, to = pitch + dy * 0.4;
   return { yaw: yaw - dx * 0.5 * over, pitch: land ? limit(to, 4, 90) : to > 180 ? to - 360 : to <= -180 ? to + 360 : to };
+}
+// What steps in the frames of an animation that began since the last time: the names, and the frame that it's at now. seconds: how long it has played
+export function treads({ list, fps }, last, seconds) {
+  let now = Math.floor(seconds * fps + 1e-6), names = [];
+  if (list.length) for (let i = Math.max(last === undefined ? now : last + 1, now - 2); i <= now; i++) if (list[i % list.length]) names.push(list[i % list.length]);
+  return { names, now };
 }
 // The next of the four usual angles, to one side
 export let nextAngle = (yaw, by) => (by > 0 ? Math.floor(yaw / 90 + 0.001) + 1 : Math.ceil(yaw / 90 - 0.001) - 1) * 90;
@@ -33,7 +40,7 @@ export default class Assets {
       try {
         let sections = await listAssets(), ready = x => (x.zip ? { ...x, url: assetUrl(x), bytes: sizeText(x.size) } : x);
         // status: '', 'loading' or 'failed'. playing: '', 'loading' or 'on'
-        this.state.sections = sections.map(s => ({ ...ready(s), assets: s.assets.map(a => ({ ...ready(a), sound: isSound(a), status: '', playing: '' })) }));
+        this.state.sections = sections.map(s => ({ ...ready(s), assets: s.assets.map(a => ({ ...ready(a), sound: isSound(a), status: '', playing: '', animation: a.first || a.animations?.[0] || '', picked: false, heard: 0 })) }));
         this.state.total = sections.reduce((n, s) => n + s.assets.length, 0);
       } catch (err) { console.error(err), (this.state.error = "The list of assets can't be loaded right now. Try again in a moment."); }
       this.state.loading = false;
@@ -46,7 +53,7 @@ export default class Assets {
     watch: (asset, box) => {
       let card = { asset, box, canvas: box.querySelector('canvas'), near: false, seen: false, thing: null, eye: null, zoom: 1, dirty: true, drawn: 0, fingers: new Map() };
       if (asset.sound) card.bars = new Spectrum();
-      card.ctx = card.canvas.getContext('2d'), this._cards.set(asset.id, card), (box._asset = asset.id);
+      card.ctx = card.canvas.getContext('2d', { willReadFrequently: !asset.sound && isMobile() }), this._cards.set(asset.id, card), (box._asset = asset.id);
       this._near ??= new IntersectionObserver(list => this._moved(list, 'near'), { rootMargin: NEAR });
       this._seen ??= new IntersectionObserver(list => this._moved(list, 'seen'));
       this._sizes ??= new ResizeObserver(list => { for (let { target } of list) this._resize(this._cards.get(target._asset)); });
@@ -65,8 +72,17 @@ export default class Assets {
       let from = card.eye, { home } = card.thing, yaw = nextAngle(card.turning ? card.turning.to.yaw : from.yaw, by);
       card.turning = { from, to: { yaw, pitch: 30, at: home.at }, since: performance.now() }, this._wake();
     },
+    // Shows another of its animations, also where motion is reduced, because it was asked for
+    animate: (asset, name) => {
+      let card = this._cards.get(asset.id);
+      asset.animation = name, (asset.picked = true), this._listenTo(asset);
+      if (!card?.thing) return; // it starts with that one, once it's there
+      try { card.thing = this._stage.animate(asset, card.thing), (card.eye = { ...card.eye, at: [...card.thing.home.at] }), (card.turning = null), (card.dirty = true), (this._walker = null); }
+      catch (err) { console.error(asset.id, err), (asset.status = 'failed'), this._drop(card); }
+      this._wake();
+    },
     play: async asset => {
-      let music = asset.kind === 'music', sounds = (this._sounds ||= new AssetSounds(() => this._wake())), all = this.state.sections.flatMap(s => s.assets);
+      let music = asset.kind === 'music', sounds = this._hearing(), all = this.state.sections.flatMap(s => s.assets);
       for (let a of all) if (a.kind === asset.kind) a.playing = '';
       asset.playing = 'loading', (asset.status = '');
       try {
@@ -91,6 +107,20 @@ export default class Assets {
       this._wake();
     },
   };
+
+  _picks = 0;
+  // Has a sprite's footsteps sound. Only once someone clicks it, because browsers allow no sound before
+  _listenTo(asset) { asset.heard = ++this._picks, this._hearing().ready(); }
+  _hearing() { return (this._sounds ||= new AssetSounds(() => this._wake())); }
+  // The footsteps of the sprite that walks: of the one that was clicked last, or whose animation was picked
+  _tread(now) {
+    let { full } = this.state, [card] = [...this._cards.values()].filter(c => c.asset.heard && (c.asset.picked || !still()) && c.thing?.steps?.list.some(Boolean) && (full ? c.asset.id === full : c.seen)).sort((a, b) => b.asset.heard - a.asset.heard);
+    if (card !== this._walker) this._walker = card, (this._trod = undefined);
+    if (!card) return;
+    let { names, now: at } = treads(card.thing.steps, this._trod, now / 1000);
+    this._trod = at;
+    for (let name of names) this._sounds?.tread(name, card.thing.files).catch(err => console.warn(`The footstep "${name}" can't be played`, err));
+  }
 
   _unfill() { if (!this.state.full) return; let card = this._cards.get(this.state.full); if (card && card.zoom < 1) card.zoom = 1; if (card?.asset.fixed && card.zoom === 1 && card.thing) card.eye = { ...card.thing.home }; if (card) card.dirty = true; this.state.full = ''; document.removeEventListener('fullscreenchange', this._onfull), document.removeEventListener('keydown', this._onkey), d.update(), this._wake(); }
 
@@ -119,7 +149,7 @@ export default class Assets {
     try {
       let files = await fetchAsset(asset);
       if (this._gone || !card.near) return void (asset.status = '');
-      stage = this._stage ||= Object.assign(new Stage(), { lost: () => this._relight() });
+      stage = this._stage ||= Object.assign(new Stage({ sure: isMobile() }), { lost: () => this._relight() });
       let thing = await stage.open(asset, files);
       asset.status = '';
       if (this._gone || this._stage !== stage || this._cards.get(asset.id) !== card) return stage.close(asset, thing);
@@ -135,6 +165,7 @@ export default class Assets {
 
   _listen(card) {
     let { canvas, fingers } = card, px = () => card.by || 1, full = () => this.state.full === card.asset.id;
+    if (card.asset.animations) card.box.addEventListener('click', () => { this._listenTo(card.asset), this._wake(); });
     let spread = () => { let [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
     canvas.addEventListener('pointerdown', ev => { if (!card.thing || ev.button > 0) return; canvas.setPointerCapture(ev.pointerId), fingers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY }), (card.turning = null); });
     canvas.addEventListener('pointermove', ev => {
@@ -158,7 +189,7 @@ export default class Assets {
       this._zoom(card, Math.exp(-limit(ev.deltaY * (ev.deltaMode ? 30 : 1), -150, 150) * 0.0018));
     }, { passive: false });
   }
-  _zoom(card, by) { card.zoom = limit(card.zoom * by, this.state.full === card.asset.id ? 0.4 : 1, CLOSEST), (card.dirty = true); if (card.asset.fixed && card.zoom <= 1 && card.eye) card.eye = { ...card.thing.home }; this._wake(); }
+  _zoom(card, by) { card.zoom = limit(card.zoom * by, this.state.full === card.asset.id ? 0.4 : 1, CLOSEST), (card.dirty = true); if (card.asset.fixed && card.zoom <= 1 && card.eye) card.eye = { ...card.thing.home }; if (card.asset.fixed) card.canvas.style.touchAction = card.zoom > 1 ? 'none' : ''; this._wake(); }
   _scale(card) { return this._stage.fit(card.thing, card.canvas.width, card.canvas.height) * card.zoom; }
 
   _wake() { if (!this._gone && !this._frame) clearTimeout(this._timer), (this._timer = 0), (this._frame = requestAnimationFrame(t => { this._frame = 0; this._paint(t); })); }
@@ -176,15 +207,15 @@ export default class Assets {
         card.eye = { yaw: mix(from.yaw, to.yaw), pitch: mix(from.pitch, to.pitch), at: from.at.map((n, i) => mix(n, to.at[i])) }, (card.dirty = true);
         if (k === 1) card.turning = null, (card.eye.yaw = ((to.yaw % 360) + 360) % 360); else soon = true;
       }
-      let moves = card.seen && !calm && (card.thing.moves || (full && card.thing.kind === 'zone'));
+      let moves = card.seen && (!calm || card.asset.picked) && (card.thing.moves || (full && card.thing.kind === 'zone'));
       if (moves && now - card.drawn >= BEAT - 4) card.dirty = true;
       later ||= moves;
       if (!card.dirty) continue;
       try {
-        let { width, height } = card.canvas, from = this._stage.draw(card.thing, { ...card.eye, scale: this._scale(card) }, width, height, now / 1000);
-        card.ctx.clearRect(0, 0, width, height), card.ctx.drawImage(from, 0, 0), Object.assign(card, { dirty: false, drawn: now });
+        this._stage.paint(card.ctx, card.thing, { ...card.eye, scale: this._scale(card) }, now / 1000), Object.assign(card, { dirty: false, drawn: now });
       } catch (err) { console.error(card.asset.id, err), (card.asset.status = 'failed'), this._drop(card), d.update(); }
     }
+    this._tread(now);
     if (soon) this._wake();
     else if (later && !this._timer) this._timer = setTimeout(() => { this._timer = 0; this._wake(); }, BEAT);
   }

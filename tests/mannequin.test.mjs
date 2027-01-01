@@ -193,10 +193,24 @@ test('colors of clothes, of the body and of single parts', () => {
 test('every color gets through the shader as it is', () => { // in floats, as TINTED does it
   assert.match(TINTED, /n = tint\.x - 1\.0/); let f = Math.fround; for (let hex of ['8fc8ff', 'ffffff', '000000', 'ff00ff', '7fffff', '800001', '010203']) { let n = f(f(1 + parseInt(hex, 16)) - 1), back = [Math.floor(f(n / 65536)), Math.floor(f(n / 256)) % 256, n % 256]; assert.equal(back.map(x => x.toString(16).padStart(2, '0')).join(''), hex); }
 });
-for (let [file, least] of [['underwear', 40], ['gyaru', 25], ['gothic_lolita', 30], ['street_and_formal', 40], ['traditional_and_costumes', 37]]) test(`all of the wardrobe ${file} fits both mannequins`, async () => {
+for (let [file, least] of [['underwear', 40], ['gyaru', 25], ['gothic_lolita', 30], ['street_and_formal', 40], ['traditional_and_costumes', 37], ['tails', 1]]) test(`all of the wardrobe ${file} fits both mannequins`, async () => {
   let fs = await import('node:fs'), from = cleanModel(load(fs.readFileSync(`library/models/wardrobes/${file}.yaml`, 'utf8'))), about = load(fs.readFileSync('media/models/swatches.yaml', 'utf8')).names; assert.ok(from.wardrobe.length >= least); assert.ok(fs.readFileSync('library/models.yaml', 'utf8').includes(`wardrobes/${file}`));
   for (let { slot, name } of from.wardrobe) for (let who of [plain, man]) { let m = body.bringItem(who, from, slot, name), its = body.materialsOf(m, slot, name); assert.deepEqual(m.worn, { [slot]: name }); assert.ok(its.length && its.every(s => about.includes(s)), name); assert.ok(Object.keys(m.wardrobe[0].colors).every(s => its.includes(s)), `${name} has colors for what isn't there`); }
-  if (file !== 'underwear') assert.ok(from.outfits.length >= 5); for (let { name, worn } of from.outfits || []) for (let who of [plain, man]) { let m = cleanModel(body.bringOutfit(who, from, name)); assert.deepEqual(m.worn, worn); assert.deepEqual(body.bringOutfit(m, from, name).wardrobe, m.wardrobe, 'nothing twice'); }
+  if (!['underwear', 'tails'].includes(file)) assert.ok(from.outfits.length >= 5); for (let { name, worn } of from.outfits || []) for (let who of [plain, man]) { let m = cleanModel(body.bringOutfit(who, from, name)); assert.deepEqual(m.worn, worn); assert.deepEqual(body.bringOutfit(m, from, name).wardrobe, m.wardrobe, 'nothing twice'); }
+});
+test('a tail that swings does so on whoever gets it, and stays in poses that it has no shape for', () => {
+  let from = cleanModel(load(fs.readFileSync('library/models/wardrobes/tails.yaml', 'utf8'))), tail = (m, pose) => { let list = spots(m, pose, 1); assert.ok(list.length, pose); return list.map(p => p.map(n => n.toFixed(1)).join()).join(' '); }, names = ['', 'cotton'], spots = (m, pose) => { let mesh = meshOf(body.dressed(m, pose).model, names), out = []; for (let i = 0; i < mesh.length; i += STRIDE) if (mesh[i + 11] === 1) out.push([...mesh.slice(i, i + 3)]); return out; };
+  for (let who of [plain, woman]) {
+    let m = cleanModel(body.bringItem(who, from, 'Tail', 'Cat tail')), stand = m.animations.find(a => a.name === 'Standing'), walk = m.animations.find(a => a.name === 'Walking');
+    assert.equal(stand.states.length, 8); assert.deepEqual(walk, who.animations.find(a => a.name === 'Walking')); for (let a of who === plain ? [stand, walk] : [stand]) { let some = a.states.filter((_, i) => i % 3 === 0); assert.equal(new Set(some.map(s => tail(m, s))).size, some.length, a.name); }
+    let own = who.poses.find(p => p.name === 'Standing'); for (let s of stand.states) assert.deepEqual(m.poses.find(p => p.name === s).turns, own.turns); assert.ok(!statesOf(body.dress(m)).some(s => s.startsWith('Crawl')));
+    assert.equal(body.bringItem(m, from, 'Tail', 'Cat tail').wardrobe.length, 1, 'nothing twice'); assert.equal(who.poses.length, 9);
+    let { model: wave } = body.addPose(m, 'Wave', 'Standing'); assert.equal(tail(wave, 'Wave'), tail(m, 'Standing')); assert.ok(!spots(body.wear(wave, 'Tail', null), 'Wave').length);
+  }
+  // "All fours" is a single frame of crawling for some
+  let down = { ...plain, poses: [...plain.poses, { name: 'Crawl 3', turns: { hips: [80, 0, 0] } }], animations: [...plain.animations, { name: 'All fours', states: ['Crawl 3'], fps: 6 }] }, low = cleanModel(body.bringItem(down, from, 'Tail', 'Cat tail')), fours = low.animations.find(a => a.name === 'All fours');
+  assert.equal(fours.states.length, 8); assert.notEqual(tail(low, fours.states[0]), tail(low, fours.states[3])); for (let s of fours.states) assert.deepEqual(low.poses.find(p => p.name === s).turns, { hips: [80, 0, 0] });
+  let busy = { ...plain, animations: plain.animations.map(a => (a.name === 'Standing' ? { ...a, states: ['Standing', 'Walk 3'] } : a)) }; assert.deepEqual(body.bringItem(busy, from, 'Tail', 'Cat tail').animations, busy.animations, 'who moves already keeps that');
 });
 test('arms hang further out with narrow shoulders and wide hips, but not when raised', () => {
   let bare = { ...plain, body: {} }, hand = (body_, pose = 'Standing') => body.dressed({ ...bare, body: body_ }, pose).places.left_hand([0, 0, 0])[0], usual = hand({});

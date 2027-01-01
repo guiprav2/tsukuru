@@ -7,7 +7,7 @@ import { libraryBlob, libraryYaml } from './library.js';
 import { lensOf } from './lens.js';
 import { angleOf, longOf, typeOf, wallOf } from './maze.js';
 import { dress } from './mannequin.js';
-import { cleanModel, isPainting, know, modelsIn, inLook, namesOf, RISE } from './model.js';
+import { cleanModel, isPainting, know, measure, modelsIn, inLook, namesOf, RISE, stepsOf } from './model.js';
 import { cleanRoom } from './room_file.js';
 import { stateFor } from './room_extras.js';
 import { isIso, sizeOf } from './room_format.js';
@@ -43,7 +43,7 @@ class Shades {
     if (!list.length) return;
     let all = [...names, ...list.map(([n]) => n)], more = new Uint8Array(all.length * SIZE * SIZE * 4);
     more.set(pixels), list.forEach(([, p], i) => more.set(p, pixels.length + i * SIZE * SIZE * 4));
-    all.high = { ...names.high, ...high };
+    measure(all, more).high = { ...names.high, ...high };
     this.now = { ...this.now, names: all, pixels: more };
   }
   // What a ZIP brings. who: the card that uses it, until drop(who)
@@ -67,10 +67,17 @@ class Shades {
   drop(who) { let gone = []; for (let [name, users] of this.users) if (users.delete(who) && !users.size) { let img = this.paintings.get(name); if (img) gone.push(img); this.paintings.delete(name), this.users.delete(name); } return gone; }
 }
 
-// The models of a ZIP, by id. Those inside others come first
-function modelsOf(files) {
+// A sprite with a body, as in its file, with only what one of its animations needs, or the first one: getting all its poses ready takes long
+export function onlyIn(raw, name) {
+  let all = new Set((raw.poses || []).map(p => p.name)), shown = raw.animations?.find(a => a.name === name) || raw.animations?.[0], there = new Set(shown?.states);
+  if (!all.size || !shown) return raw;
+  let keep = parts => parts.filter(p => !all.has(p.when) || there.has(p.when)).map(p => (p.parts ? { ...p, parts: keep(p.parts) } : p));
+  return { ...raw, poses: raw.poses.filter(p => there.has(p.name)), animations: [shown], parts: keep(raw.parts) };
+}
+// The models of a ZIP, by id. Those inside others come first. animation: the one that they're in
+function modelsOf(files, animation) {
   let raw = new Map(), made = new Map();
-  for (let path of files.keys()) if (/^models\/.+\.yaml$/.test(path)) raw.set(path.slice(7, -5), yamlIn(files, path));
+  for (let path of files.keys()) if (/^models\/.+\.yaml$/.test(path)) raw.set(path.slice(7, -5), onlyIn(yamlIn(files, path), animation));
   let visit = (id, chain) => { if (made.has(id) || !raw.has(id)) return; for (let x of modelsIn(raw.get(id))) if (!chain.includes(x)) visit(x, [...chain, id]); let model = dress(cleanModel(raw.get(id))); made.set(id, model), know(id, model); };
   for (let id of raw.keys()) visit(id, [id]);
   return made;
@@ -169,7 +176,18 @@ function flatOf({ layers, images, loaded, flat }) {
   return ctx.canvas;
 }
 
+// What WebGL reads, as a 2D canvas wants it: from the top down, and with colors that aren't multiplied by their opacity
+export function upright(from, to, width, height) {
+  let a = new Uint32Array(from.buffer, from.byteOffset, width * height), b = new Uint32Array(to.buffer, to.byteOffset, width * height);
+  for (let y = 0; y < height; y++) b.set(a.subarray((height - 1 - y) * width, (height - y) * width), y * width);
+  for (let i = 3; i < to.length; i += 4) { let n = to[i]; if (n && n < 255) for (let k = i - 3; k < i; k++) to[k] = Math.min(255, Math.round((to[k] * 255) / n)); }
+  return to;
+}
+
+// sure: copies pictures as plain pixels. Phones may put off copying one canvas to another until the next card is drawn on it already, so
+// that cards flash each other's pictures. Slower, so it's only for those.
 export class Stage {
+  constructor({ sure = false } = {}) { this.sure = sure; }
   shades = new Shades(); lost = null; // called if the browser took the graphics away
   _made(kind, make) {
     let key = `_${kind}`;
@@ -182,11 +200,8 @@ export class Stage {
   // What a card shows, from its ZIP's files
   async open(asset, files) {
     await this.shades.add(files, asset.id);
+    if (asset.kind === 'model') return this._model3d(asset, files);
     let models = modelsOf(files);
-    if (asset.kind === 'model') {
-      let model = models.get(asset.file.slice(7, -5)), made = this.models.make(inLook(model), this.shades.now), [w, d, h] = model.size, [a, b] = made.reach || [[0, 0, 0], [w, d, h * RISE]];
-      return { kind: 'model', made, size: [w, d], span: { across: Math.max(8, Math.hypot(b[0] - a[0], b[1] - a[1]) / 2), high: b[2] - a[2] }, home: { yaw: 0, pitch: 30, at: a.map((n, i) => (n + b[i]) / 2) }, moves: made.pieces.some(p => p.blink) || made.glows.some(g => g.flicker || g.blink) };
-    }
     if (asset.kind === 'zone') {
       let [zone, ground] = await Promise.all([unpackZone(yamlIn(files, asset.file)), (this.ground ||= loadGround())]);
       return { kind: 'zone', zone, ground, models, names: this.shades.now.names.length, span: { across: 4950, high: 0 }, home: { yaw: 0, pitch: 30, at: busiest(zone.objects) }, moves: false };
@@ -201,6 +216,17 @@ export class Stage {
     let high = Math.min(2000, Math.max(20, ...room.layers.flatMap(l => l.rects.map(r => r.tall || 0)), ...this.rooms.models.map(m => m.reach?.[1][2] || 0)));
     return Object.assign(thing, { span: { across: room.room.maze ? room.room.maze.radius / Math.cos(Math.PI / room.room.maze.sides) : Math.hypot(width, height) / 2, high }, home: { yaw: 0, pitch: 30, at: [width / 2, height / 2, high / 2] } });
   }
+  // In its animation that was picked, if any (asset.animation)
+  _model3d(asset, files) {
+    let model = modelsOf(files, asset.animation).get(asset.file.slice(7, -5)), look = model.animations?.some(a => a.name === asset.animation) ? asset.animation : undefined, made = this.models.make(inLook(model, look), this.shades.now), [w, d, h] = model.size, [a, b] = made.reach || [[0, 0, 0], [w, d, h * RISE]];
+    return { kind: 'model', made, files, steps: stepsOf(model, model.animations?.find(a => a.name === look) || model.animations?.[0]), size: [w, d], span: { across: Math.max(8, Math.hypot(b[0] - a[0], b[1] - a[1]) / 2), high: b[2] - a[2] }, home: { yaw: 0, pitch: 30, at: a.map((n, i) => (n + b[i]) / 2) }, moves: made.pieces.some(p => p.blink) || made.glows.some(g => g.flicker || g.blink) };
+  }
+  // What a card shows once another animation is picked, in place of what it showed. It only gets smaller if it wouldn't fit
+  animate(asset, thing) {
+    let next = this._model3d(asset, thing.files), { across, high } = thing.span;
+    this.models.free(thing.made);
+    return { ...next, span: { across: Math.max(across, next.span.across), high: Math.max(high, next.span.high) } };
+  }
   // Has a room ready to be seen from one of its sides
   _enter(thing, side) {
     if (this.inRoom === thing && this.side === side) return;
@@ -209,14 +235,26 @@ export class Stage {
   // Those that never turn (whole: their size on the picture) can fill the card
   fit({ whole, span }, w, h) { return whole ? 0.95 * Math.min(w / whole[0], h / whole[1]) : fitting(span, w, h); }
 
-  // Draws it, and gives the canvas that it's on, until the next one is drawn
-  draw(thing, eye, w, h, t) {
+  // Draws it on a card's own canvas
+  paint(ctx, thing, eye, t) {
+    let { width: w, height: h } = ctx.canvas;
+    if (thing.kind === 'flat') return this._lay(ctx, thing, eye);
+    let from = this._draw(thing, eye, w, h, t);
+    if (!this.sure) return ctx.clearRect(0, 0, w, h), ctx.drawImage(from, 0, 0);
+    let gl = from.getContext('webgl2'), size = w * h * 4;
+    if (gl.isContextLost()) return; // the last picture stays until it's back
+    if (this._read?.length !== size) this._read = new Uint8Array(size);
+    if (this._image?.width !== w || this._image.height !== h) this._image = new ImageData(w, h);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null), gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, this._read);
+    upright(this._read, this._image.data, w, h), ctx.putImageData(this._image, 0, 0);
+  }
+  _lay(ctx, { picture }, eye) {
+    let { width: w, height: h } = ctx.canvas, { width, height } = picture, { project } = lensOf({ width: w, height: h, floor: { width, height }, to: () => [w / 2, h / 2] }, eye), [o, x, y] = [project(0, 0), project(1, 0), project(0, 1)];
+    ctx.clearRect(0, 0, w, h), ctx.save(), (ctx.imageSmoothingQuality = 'high'), ctx.setTransform(x[0] - o[0], x[1] - o[1], y[0] - o[0], y[1] - o[1], o[0], o[1]), ctx.drawImage(picture, 0, 0), ctx.restore();
+  }
+  // Gives the canvas that it's on, until the next one is drawn
+  _draw(thing, eye, w, h, t) {
     if (thing.kind === 'model') { this.models.show(thing, eye, w, h, t); return this.models.canvas; }
-    if (thing.kind === 'flat') {
-      let ctx = (this.board ||= document.createElement('canvas').getContext('2d')), { width, height } = thing.picture, { project } = lensOf({ width: w, height: h, floor: { width, height }, to: () => [w / 2, h / 2] }, eye), [o, x, y] = [project(0, 0), project(1, 0), project(0, 1)];
-      Object.assign(ctx.canvas, { width: w, height: h }), ctx.imageSmoothingQuality = 'high', ctx.setTransform(x[0] - o[0], x[1] - o[1], y[0] - o[0], y[1] - o[1], o[0], o[1]), ctx.drawImage(thing.picture, 0, 0);
-      return ctx.canvas;
-    }
     if (thing.kind === 'room') {
       let { rooms } = this, side = ((Math.round(eye.yaw / 90) % 4) + 4) % 4, { room } = thing;
       this._enter(thing, side);

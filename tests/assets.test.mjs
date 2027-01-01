@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 globalThis.window = globalThis;
-let { panned } = await import('../helpers/asset_view.js'), { lensOf } = await import('../helpers/lens.js'), { nextAngle, sizeText, tumbled } = await import('../controllers/assets.js');
+let { onlyIn, panned, upright } = await import('../helpers/asset_view.js'), { lensOf } = await import('../helpers/lens.js'), { nextAngle, sizeText, treads, tumbled } = await import('../controllers/assets.js');
 let { barsOf, hearAt, roundOf, Spectrum } = await import('../helpers/spectrum.js'), { paced } = await import('../helpers/asset_sound.js'), { load } = await import('../helpers/yaml.js'), { unzip } = await import('../helpers/zip.js');
 let { cleanModel, modelsIn } = await import('../helpers/model.js');
 let near = (a, b, what) => a.forEach((n, i) => assert.ok(Math.abs(n - b[i]) < 1e-6, `${what}: ${a} is not ${b}`));
@@ -10,6 +10,10 @@ test('what is dragged stays under the mouse', () => {
     let eye = { yaw, pitch, scale: 1.7, at: [20, 9, 30] }, spot = [11, 25, 18], a = lensOf(view, eye).project(...spot), b = lensOf(view, { ...eye, at: panned(eye, 24, -13) }).project(...spot);
     near([b[0] - a[0], b[1] - a[1]], [24, -13], `yaw ${yaw}, pitch ${pitch}`);
   }
+});
+test('pixels from WebGL are turned upright, with their own colors', () => {
+  let from = new Uint8Array([50, 0, 25, 128, 0, 0, 0, 0, 1, 2, 3, 255, 9, 8, 7, 255]);
+  assert.deepEqual([...upright(from, new Uint8ClampedArray(16), 2, 2)], [1, 2, 3, 255, 9, 8, 7, 255, 100, 0, 50, 128, 0, 0, 0, 0]);
 });
 test('buttons turn to the next usual angle on their side', () => {
   assert.deepEqual([[0, 1], [0, -1], [33, 1], [33, -1], [-10, 1], [-10, -1], [90, 1], [359, 1]].map(x => nextAngle(...x)), [90, -90, 90, 0, 0, -90, 180, 360]);
@@ -45,6 +49,29 @@ test('every ZIP on the list has all that its asset needs', async () => {
       let look = x => { for (let n of [x.swatch, ...Object.values(x.faces || {})]) if (n) assert.ok(shared.has(n) || files.has(`media/models/swatches/${n}.png`) || (paint[n] && files.has(`media/models/${n}.webp`)), `${a.id} has no ${n}`); x.parts?.forEach(look); }; raw.parts.forEach(look);
     }
   }
+});
+test('sprites say what animations they have, each can be shown alone, and they only bring what they wear', async () => {
+  let { sections } = load(fs.readFileSync('downloads/assets.yaml', 'utf8')), { dress, isPerson } = await import('../helpers/mannequin.js'), { firstOf, inLook, statesOf } = await import('../helpers/model.js'), persons = 0;
+  assert.equal(sections[0].name, 'Sprites'); assert.ok(!sections[0].assets.some(a => /lady/.test(a.id)));
+  for (let a of sections[0].assets) {
+    let raw = load(new TextDecoder().decode(await (await unzip(new Blob([fs.readFileSync(`downloads/${a.zip}`)]))).get(a.file)()));
+    assert.equal(a.first, 'Standing'); assert.equal(firstOf(raw).name, a.first);
+    assert.deepEqual(a.animations, raw.animations.map(x => x.name)); assert.ok(a.animations.includes('Standing') && a.animations.includes('Walking'), a.id);
+    if (!isPerson(raw)) { assert.equal(onlyIn(raw, 'Walking'), raw); continue; }
+    persons++, assert.ok(raw.wardrobe.every(w => raw.worn[w.slot] === w.name)), assert.equal(raw.outfits, undefined);
+    for (let x of raw.animations) { let m = dress(cleanModel(onlyIn(raw, x.name))); assert.deepEqual(new Set(statesOf(m)), new Set(x.states), `${a.id} ${x.name}`); assert.ok(inLook(m, x.name).parts.length); }
+  }
+  assert.equal(persons, 2);
+});
+test('tints go by how light a swatch is, and walking sprites have the sounds of their steps', async () => {
+  let { measure, meshOf, STRIDE, stepsOf } = await import('../helpers/model.js'), square = (...c) => Array.from({ length: 16 }, () => c).flat(), names = measure(['', 'dark', 'pale'], Uint8Array.from([...square(128, 128, 128, 255), ...square(20, 20, 20, 255), ...square(230, 230, 230, 255)]));
+  near(names.light, [128 / 255, 20 / 255, 230 / 255], 'light'); let box = swatch => meshOf(cleanModel({ name: 'x', size: [9, 9, 9], parts: [{ type: 'box', size: [2, 2, 2], swatch, tint: '#eda234' }] }), names)[STRIDE - 1]; near([box('dark'), box('pale')], [20 / 255, 230 / 255], 'in a mesh');
+  let steps = { list: ['boots', '', '', '', 'paws', '', '', ''], fps: 8 }; assert.deepEqual(treads(steps, undefined, 1.01), { names: ['boots'], now: 8 }); assert.deepEqual(treads(steps, 8, 1.05).names, []);
+  assert.deepEqual(treads(steps, 11, 1.7).names, ['paws']); assert.deepEqual(treads(steps, 3, 9).names, ['boots']); assert.deepEqual(treads({ list: [], fps: 6 }, 0, 3).names, []); // a frame that was never drawn still sounds
+  for (let a of load(fs.readFileSync('downloads/assets.yaml', 'utf8')).sections[0].assets) { let files = await unzip(new Blob([fs.readFileSync(`downloads/${a.zip}`)])), raw = load(new TextDecoder().decode(await files.get(a.file)())), walk = raw.animations.find(x => x.name === 'Walking'); assert.ok(walk.footsteps.some(Boolean), a.id); for (let s of walk.footsteps) if (s) assert.ok(files.has(`media/sound/footstep/${s}.ogg`), `${a.id}: ${s}`); }
+});
+test('whoever stands in a room stays out of its ZIP', async () => {
+  for (let a of load(fs.readFileSync('downloads/assets.yaml', 'utf8')).sections.flatMap(s => s.assets)) if (a.kind === 'room') { let files = await unzip(new Blob([fs.readFileSync(`downloads/${a.zip}`)])); assert.ok(![...files.keys()].some(p => p.startsWith('models/sprites/')), a.id); }
 });
 test('a sound that repeats has one picture for each moment of it', () => {
   let rate = 48000, tone = Float32Array.from({ length: 24000 }, (_, i) => (i < 6000 ? 0.4 * Math.sin((2 * Math.PI * 1000 * i) / rate) : 0));

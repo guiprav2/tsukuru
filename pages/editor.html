@@ -5625,6 +5625,18 @@
                       <i class="nf nf-fa-trash"></i>
                     </button>
                   </div>
+                  <label
+                    class="Animation-first mt-1 flex cursor-pointer items-center gap-2 text-neutral-400"
+                    title="The asset library shows this one until someone picks another"
+                    ><input
+                      type="radio"
+                      name="Animation-first"
+                      class="size-4 shrink-0"
+                      wf-checked="a.first"
+                      wf-onchange="post('modelEditor.setFirst', a.index)"
+                      value="on"
+                    />Plays first in the asset library</label
+                  >
                   <div class="Animation-states mt-1">
                     <div
                       wf-map="f of a.frames"

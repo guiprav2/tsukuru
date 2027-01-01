@@ -20,7 +20,7 @@ import { frameOf, isColor, piecesOf } from './model.js';
 // Each bone, what it's in, and whether it's on both sides
 export let BONES = { hips: [null], torso: ['hips'], neck: ['torso'], head: ['neck'], upper_arm: ['torso', 1], forearm: ['upper_arm', 1], hand: ['forearm', 1], thigh: ['hips', 1], shin: ['thigh', 1], foot: ['shin', 1] };
 export let BONE_NAMES = { hips: 'Hips', torso: 'Torso', neck: 'Neck', head: 'Head', upper_arm: 'Upper arm', forearm: 'Forearm', hand: 'Hand', thigh: 'Thigh', shin: 'Lower leg', foot: 'Foot' };
-export let SLOTS = ['Hair', 'Hat', 'Face', 'Head', 'Neck', 'Underwear top', 'Underwear bottom', 'Stockings', 'Torso', 'Arms', 'Hands', 'Belt', 'Legs', 'Feet', 'Back', 'Armor'];
+export let SLOTS = ['Hair', 'Hat', 'Face', 'Head', 'Neck', 'Underwear top', 'Underwear bottom', 'Stockings', 'Torso', 'Arms', 'Hands', 'Belt', 'Legs', 'Feet', 'Back', 'Tail', 'Armor'];
 // What a pose can turn: { id, name, bone, side }
 export let JOINTS = Object.entries(BONES).flatMap(([bone, [, both]]) => (both ? ['left', 'right'] : ['']).map(side => ({ id: side ? `${side}_${bone}` : bone, name: side ? `${side === 'left' ? 'Left' : 'Right'} ${BONE_NAMES[bone].toLowerCase()}` : BONE_NAMES[bone], bone, side })));
 
@@ -417,11 +417,20 @@ function bodyIn(model, turns, warp, only) {
   return [girth([0, 0, 0], [1, 0, 0], 0, seat), ...legs];
 }
 
+// Things that have a shape for each pose, such as a tail that swings, and nothing else, would be gone in poses that they don't know: there they stay as in their first one.
+// Gives (part) => the state to show it in then, or undefined
+function restsOf(model, when) {
+  if (when === undefined) return () => {};
+  let things = new Map(), key = p => `${p.slot}\n${p.item}`, look = parts => { for (let p of parts) if (p.item) { if (!things.has(key(p))) things.set(key(p), []); things.get(key(p)).push(p.when); } else if (p.bone) look(p.parts); };
+  look(model.parts);
+  return p => { let whens = p.item && things.get(key(p)); return whens && whens.every(Boolean) && !whens.includes(when) ? whens[0] : undefined; };
+}
+
 // What the body is made of in a pose: { model: an ordinary one without states, places: { [joint]: place(p), from a bone's own space, as it was made, to the model's } }
 function posedAs(model, pose, { shape = true, both = true, ground = true, when, draped = true } = {}) {
   let any = c => (c && Object.keys(c).length ? c : undefined), dyes = new Map((model.wardrobe || []).map(w => [`${w.slot}\n${w.name}`, any(w.colors)])), tintsOf = p => (p.item ? dyes.get(`${p.slot}\n${p.item}`) : any(model.colors));
-  let there = wears(model), clothes = shape ? coatsOn(model) : {}, warp = shape ? warps(model) : { ...warps({ ...model, body: {}, worn: {} }) }, b = warp.b, places = {}, turns = pose?.turns || {};
-  let only = (parts, side) => { let left = parts.flatMap(p => { if (!there(p) || p.bone || (p.only && side && p.only !== side) || (p.when && when !== undefined && p.when !== when)) return []; let inner = p.parts && p.type === 'group' ? only(p.parts, side) : p.parts; return [inner === p.parts ? p : regrouped(p, inner)]; }); return left.length === parts.length && left.every((p, i) => p === parts[i]) ? parts : left; };
+  let rests = restsOf(model, when), there = wears(model), clothes = shape ? coatsOn(model) : {}, warp = shape ? warps(model) : { ...warps({ ...model, body: {}, worn: {} }) }, b = warp.b, places = {}, turns = pose?.turns || {};
+  let only = (parts, side) => { let left = parts.flatMap(p => { if (!there(p) || p.bone || (p.only && side && p.only !== side) || (p.when && when !== undefined && p.when !== when && rests(p) !== p.when)) return []; let inner = p.parts && p.type === 'group' ? only(p.parts, side) : p.parts; return [inner === p.parts ? p : regrouped(p, inner)]; }); return left.length === parts.length && left.every((p, i) => p === parts[i]) ? parts : left; };
   let hips = draped && shape && bonesOf(model).hips, drape = null;
   if (hips && ['left_thigh', 'right_thigh'].some(id => turns[id]?.[0] > 30)) {
     let { place } = frameOf({ parts: [{ type: 'group', at: hips.at || [0, 0, 0], rotate: turnOf({ bone: 'hips' }, turns.hips), parts: [] }] }, [0]);
@@ -700,10 +709,30 @@ function makeOf(model, slot, name) {
   let look = (parts, bone) => { for (let p of parts) if (p.slot === slot && p.item === name) at.push(JSON.stringify([bone, keys({ ...p, item: '' })])); else if (p.parts) look(p.parts, p.bone || bone); };
   look(model.parts, ''); return JSON.stringify([keys(thing), at.sort()]);
 }
+// Before something is copied that has a shape for each pose, such as a tail that swings: { model, from }, where the model has the frames that it moves in, and the thing only those that the model has.
+// Where the other's body stands still in an animation and only such things move, as in "Standing", a model with a single frame there gets as many, all in its own pose
+function framed(model, from, slot, name) {
+  let whens = new Set(), look = parts => { for (let p of parts) if (p.slot === slot && p.item === name) p.when && whens.add(p.when); else if (p.parts) look(p.parts); };
+  look(from.parts);
+  if (!whens.size) return { model, from };
+  let poses = [...(model.poses || [])], still = a => { let all = a.states.map(s => from.poses?.find(p => p.name === s)), as = p => JSON.stringify([p.up || 0, p.turns]); return all.every(p => p && as(p) === as(all[0])); };
+  let animations = model.animations?.map(a => {
+    let other = from.animations?.find(b => b.name.toLowerCase() === a.name.toLowerCase()), own = poses.find(p => p.name === a.states[0]);
+    if (!own || new Set(a.states).size > 1 || !other || new Set(other.states).size < 2 || !other.states.every(s => whens.has(s)) || !still(other)) return a;
+    if (other.states.some(s => s !== own.name && poses.some(p => p.name === s))) return a; // those are something else here
+    for (let name of new Set(other.states)) if (name !== own.name) poses.push({ ...structuredClone(own), name });
+    let { footsteps, ...rest } = a;
+    return { ...rest, states: [...other.states], fps: other.fps };
+  });
+  let gone = new Set((from.poses || []).map(p => p.name).filter(n => whens.has(n) && !poses.some(p => p.name === n)));
+  if (gone.size === whens.size) gone.delete([...whens][0]); // one shape is left, for all poses
+  return { model: poses.length > (model.poses?.length || 0) ? ordered({ ...model, poses, animations }) : model, from: gone.size ? { ...from, parts: every(from.parts, p => (p.slot === slot && p.item === name && gone.has(p.when) ? [] : [p])) } : from };
+}
 export function bringItem(model, from, slot, name) {
   let thing = thingIn(from, slot, name);
   if (!isPerson(model)) throw new Error('This model has no body yet');
   if (!thing) throw new Error(`"${from.name}" has no "${name}" for ${slot}`);
+  ({ model, from } = framed(model, from, slot, name));
   // What's there already is only put on, in the colors that it has here
   let alike = (model.wardrobe || []).filter(w => w.slot === slot && (w.name === name || w.name.startsWith(`${name} `))), made = alike.length && makeOf(from, slot, name), had = alike.find(w => makeOf(model, slot, w.name) === made);
   if (had) return wear(model, slot, had.name);

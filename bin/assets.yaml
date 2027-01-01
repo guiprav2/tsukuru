@@ -4,7 +4,9 @@
 #   models    more models, by id. forest_maze/* is all in that folder
 #   sounds    folders of OGGs. kind: music, or sound for effects. together: whether there's a ZIP with all of them, too
 sections:
-  - {name: Characters, without: [characters/parts/*], models: [characters/*]}
+  - name: Sprites # one by one, so that a new sprite is only public once it's listed here
+    without: [sprites/parts/*]
+    models: [sprites/archer, sprites/assassin, sprites/barbarian, sprites/bard, sprites/beast_warrior, sprites/blademaster, sprites/catboy, sprites/cowgirl, sprites/knight, sprites/ninja, sprites/priestess, sprites/princess, sprites/rifle_knight, sprites/sage, sprites/scholar, sprites/sorceress, sprites/swordsman, sprites/wizard, sprites/wolf]
   - {name: Forest Maze, maps: [rooms/forest_maze], models: [forest_maze/*]}
   - {name: Mossy Dungeon, maps: [rooms/mossy_dungeon_floor_1], models: [mossy_dungeon/*]}
   - {name: Prison Dungeon, maps: [rooms/prison_dungeon_3d, rooms/prison_dungeon], models: [prison_dungeon/*]}

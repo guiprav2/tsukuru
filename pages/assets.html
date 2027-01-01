@@ -135,7 +135,7 @@
               >
                 <canvas
                   class="absolute inset-0 w-full h-full select-none"
-                  wf-class="{{a.sound || a.fixed ? '' : 'cursor-grab active:cursor-grabbing'}} {{state.assets.full === a.id ? 'touch-none' : 'touch-pan-y'}}"
+                  wf-class="{{a.sound || a.fixed ? '' : 'cursor-grab active:cursor-grabbing'}} {{state.assets.full === a.id || !(a.sound || a.fixed) ? 'touch-none' : 'touch-pan-y'}}"
                 ></canvas>
                 <p
                   wf-if="a.status === 'loading' || a.playing === 'loading'"
@@ -157,6 +157,20 @@
                     Try again
                   </button>
                 </div>
+                <select
+                  wf-if="a.animations"
+                  wf-value="a.animation"
+                  wf-onchange="post('assets.animate', a, event.target.value)"
+                  value=""
+                  title="Animation"
+                  aria-label="Animation"
+                  class="Asset-animation absolute top-2 left-2 h-9 max-w-40 px-2 rounded border border-white/10 bg-[#091017] text-sm text-neutral-100 outline-none focus-visible:ring-2 ring-white"
+                >
+                  <option value="" selected="" hidden=""></option>
+                  <option wf-map="n of a.animations" wf-value="n" value="{{n}}">
+                    {{n}}
+                  </option>
+                </select>
                 <div
                   class="absolute bottom-2 inset-x-2 flex items-center gap-1"
                 >

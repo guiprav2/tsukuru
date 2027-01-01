@@ -159,6 +159,10 @@ let box = (name, more) => ({ name, type: 'box', size: [2, 2, 2], ...more });
 let walker = { name: 'Walker', size: [9, 9, 9], parts: [box('Body'), box('Lamp', { blink: [1, 0, 0.5] }), { type: 'group', name: 'Legs', parts: [box('Hip'), box('Left', { when: 'A' }), box('Right', { when: 'B' })] }, box('Both', { when: 'C' })] };
 let seen = (model, t) => blinksOf(model).filter(b => isThere(b.blink, t)).flatMap(b => b.model.parts.flatMap(piecesOf)).map(p => p.part.name).filter(n => n !== 'Lamp').sort();
 
+test('one animation plays first in the asset library', async () => {
+  let { firstOf } = await import('../helpers/model.js'), raw = { name: 'x', size: [9, 9, 9], parts: [{ type: 'box', size: [2, 2, 2] }], animations: [{ name: 'A', states: ['a'] }, { name: 'B', states: ['a'], gallery: 1 }, { name: 'C', states: ['a'], gallery: true }] }, m = cleanModel(raw);
+  assert.deepEqual(m.animations.map(a => a.gallery), [undefined, 1, undefined]); assert.equal(firstOf(m).name, 'B'); assert.equal(firstOf(cleanModel({ ...raw, animations: raw.animations.slice(0, 1) })).name, 'A'); assert.equal(firstOf({}), undefined);
+});
 test('an animation shows its states in order, one at a time, over and over', () => {
   for (let fps of [3, 6, 12]) {
     let model = inAnimation(walker, { states: ['A', 'B', 'C', 'B'], fps });

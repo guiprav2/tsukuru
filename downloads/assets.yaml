@@ -1,126 +1,178 @@
 sections:
-  - id: characters
-    name: Characters
+  - id: sprites
+    name: Sprites
     assets:
       - id: archer
         name: Archer
         kind: model
-        file: models/characters/archer.yaml
-        zip: characters/archer.zip
-        version: e02770a0
-        size: 228444
+        file: models/sprites/archer.yaml
+        animations: [Standing, Walking]
+        first: Standing
+        zip: sprites/archer.zip
+        version: "95f2d84a"
+        size: 346483
       - id: assassin
         name: Assassin
         kind: model
-        file: models/characters/assassin.yaml
-        zip: characters/assassin.zip
-        version: "1b272649"
-        size: 198803
+        file: models/sprites/assassin.yaml
+        animations: [Standing, Walking]
+        first: Standing
+        zip: sprites/assassin.zip
+        version: c550950b
+        size: 340233
       - id: barbarian
         name: Barbarian
         kind: model
-        file: models/characters/barbarian.yaml
-        zip: characters/barbarian.zip
-        version: "70488ee6"
-        size: 323284
+        file: models/sprites/barbarian.yaml
+        animations: [Standing, Walking]
+        first: Standing
+        zip: sprites/barbarian.zip
+        version: b3967aa9
+        size: 466334
       - id: bard
         name: Bard
         kind: model
-        file: models/characters/bard.yaml
-        zip: characters/bard.zip
-        version: "2479582a"
-        size: 282487
+        file: models/sprites/bard.yaml
+        animations: [Standing, Walking]
+        first: Standing
+        zip: sprites/bard.zip
+        version: "9d770fd9"
+        size: 381573
       - id: beast_warrior
         name: Beast Warrior
         kind: model
-        file: models/characters/beast_warrior.yaml
-        zip: characters/beast_warrior.zip
-        version: "528a23c9"
-        size: 437091
+        file: models/sprites/beast_warrior.yaml
+        animations: [Standing, Walking]
+        first: Standing
+        zip: sprites/beast_warrior.zip
+        version: "604bbe32"
+        size: 642165
       - id: blademaster
         name: Blademaster
         kind: model
-        file: models/characters/blademaster.yaml
-        zip: characters/blademaster.zip
-        version: "779a6d43"
-        size: 251932
+        file: models/sprites/blademaster.yaml
+        animations: [Standing, Walking]
+        first: Standing
+        zip: sprites/blademaster.zip
+        version: "25e8f02e"
+        size: 394324
+      - id: catboy
+        name: Catboy
+        kind: model
+        file: models/sprites/catboy.yaml
+        animations: [Standing, Walking, Crawling, All fours]
+        first: Standing
+        zip: sprites/catboy.zip
+        version: "1f9afca5"
+        size: 683196
+      - id: cowgirl
+        name: Cowgirl
+        kind: model
+        file: models/sprites/cowgirl.yaml
+        animations: [Standing, Walking, Crawling, All fours]
+        first: Standing
+        zip: sprites/cowgirl.zip
+        version: "864d3f60"
+        size: 235005
       - id: knight
         name: Knight
         kind: model
-        file: models/characters/knight.yaml
-        zip: characters/knight.zip
-        version: "7efd4f74"
-        size: 269896
+        file: models/sprites/knight.yaml
+        animations: [Standing, Walking]
+        first: Standing
+        zip: sprites/knight.zip
+        version: "34ba3cd2"
+        size: 387489
       - id: ninja
         name: Ninja
         kind: model
-        file: models/characters/ninja.yaml
-        zip: characters/ninja.zip
-        version: "017ec25c"
-        size: 167995
+        file: models/sprites/ninja.yaml
+        animations: [Standing, Walking]
+        first: Standing
+        zip: sprites/ninja.zip
+        version: "11be6f5e"
+        size: 328927
       - id: priestess
         name: Priestess
         kind: model
-        file: models/characters/priestess.yaml
-        zip: characters/priestess.zip
-        version: "45f41639"
-        size: 267079
+        file: models/sprites/priestess.yaml
+        animations: [Standing, Walking]
+        first: Standing
+        zip: sprites/priestess.zip
+        version: "473f10c3"
+        size: 336534
       - id: princess
         name: Princess
         kind: model
-        file: models/characters/princess.yaml
-        zip: characters/princess.zip
-        version: "24274606"
-        size: 282417
+        file: models/sprites/princess.yaml
+        animations: [Standing, Walking]
+        first: Standing
+        zip: sprites/princess.zip
+        version: dcf4fd09
+        size: 418056
       - id: rifle_knight
         name: Rifle Knight
         kind: model
-        file: models/characters/rifle_knight.yaml
-        zip: characters/rifle_knight.zip
-        version: "96d6a5e5"
-        size: 244656
+        file: models/sprites/rifle_knight.yaml
+        animations: [Standing, Walking]
+        first: Standing
+        zip: sprites/rifle_knight.zip
+        version: "36de50a2"
+        size: 359639
       - id: sage
         name: Sage
         kind: model
-        file: models/characters/sage.yaml
-        zip: characters/sage.zip
-        version: c7b8d638
-        size: 244932
+        file: models/sprites/sage.yaml
+        animations: [Standing, Walking]
+        first: Standing
+        zip: sprites/sage.zip
+        version: b8febb74
+        size: 347197
       - id: scholar
         name: Scholar
         kind: model
-        file: models/characters/scholar.yaml
-        zip: characters/scholar.zip
-        version: df6a44bc
-        size: 207924
+        file: models/sprites/scholar.yaml
+        animations: [Standing, Walking]
+        first: Standing
+        zip: sprites/scholar.zip
+        version: b176413d
+        size: 328642
       - id: sorceress
         name: Sorceress
         kind: model
-        file: models/characters/sorceress.yaml
-        zip: characters/sorceress.zip
-        version: "6cc8314a"
-        size: 228984
+        file: models/sprites/sorceress.yaml
+        animations: [Standing, Walking]
+        first: Standing
+        zip: sprites/sorceress.zip
+        version: "12cd4b1c"
+        size: 344929
       - id: swordsman
         name: Swordsman
         kind: model
-        file: models/characters/swordsman.yaml
-        zip: characters/swordsman.zip
-        version: c7e90115
-        size: 260537
+        file: models/sprites/swordsman.yaml
+        animations: [Standing, Walking]
+        first: Standing
+        zip: sprites/swordsman.zip
+        version: "07042701"
+        size: 387260
       - id: wizard
         name: Wizard
         kind: model
-        file: models/characters/wizard.yaml
-        zip: characters/wizard.zip
-        version: "90e4cd63"
-        size: 220756
+        file: models/sprites/wizard.yaml
+        animations: [Standing, Walking]
+        first: Standing
+        zip: sprites/wizard.zip
+        version: fd599252
+        size: 327758
       - id: wolf
         name: Wolf
         kind: model
-        file: models/characters/wolf.yaml
-        zip: characters/wolf.zip
-        version: "68ad6b34"
-        size: 143198
+        file: models/sprites/wolf.yaml
+        animations: [Standing, Walking]
+        first: Standing
+        zip: sprites/wolf.zip
+        version: "28a781d1"
+        size: 227222
   - id: forest_maze
     name: Forest Maze
     assets:
@@ -639,8 +691,8 @@ sections:
         kind: room
         file: rooms/prison_dungeon_3d.yaml
         zip: prison_dungeon/map_prison_dungeon_3d.zip
-        version: "1ec71c5c"
-        size: 4715395
+        version: "978beba0"
+        size: 6717300
       - id: map_prison_dungeon
         name: Prison Dungeon
         kind: room
@@ -1008,7 +1060,7 @@ sections:
         kind: room
         file: rooms/reactor_tower.yaml
         zip: reactor_tower/map_reactor_tower.zip
-        version: "6c02caf5"
+        version: "66118ec2"
         size: 1789829
       - id: barrels
         name: Oil barrels
@@ -1172,7 +1224,7 @@ sections:
         kind: room
         file: rooms/pink_boudoir.yaml
         zip: boudoir/map_pink_boudoir.zip
-        version: "9b982bbc"
+        version: "85e898b4"
         size: 561291
       - id: boudoir_bed
         name: Princess bed
@@ -1453,8 +1505,8 @@ sections:
   - id: footsteps
     name: Footsteps
     zip: footsteps/footsteps.zip
-    version: "7d22cb84"
-    size: 134218
+    version: "7aefa62f"
+    size: 177164
     assets:
       - id: sound_bare_feet
         name: Bare feet
@@ -1491,6 +1543,13 @@ sections:
         zip: footsteps/sound_dirt.zip
         version: "8853ae2d"
         size: 6220
+      - id: sound_dress_shoes
+        name: Dress shoes
+        kind: sound
+        file: media/sound/footstep/dress_shoes.ogg
+        zip: footsteps/sound_dress_shoes.zip
+        version: "8d6005e4"
+        size: 8520
       - id: sound_grass
         name: Grass
         kind: sound
@@ -1512,6 +1571,13 @@ sections:
         zip: footsteps/sound_gravel.zip
         version: "553cfbac"
         size: 7753
+      - id: sound_heavy_boots
+        name: Heavy boots
+        kind: sound
+        file: media/sound/footstep/heavy_boots.ogg
+        zip: footsteps/sound_heavy_boots.zip
+        version: "9b54b129"
+        size: 9272
       - id: sound_leaves
         name: Leaves
         kind: sound
@@ -1540,6 +1606,27 @@ sections:
         zip: footsteps/sound_mud.zip
         version: "724a9705"
         size: 6998
+      - id: sound_paws
+        name: Paws
+        kind: sound
+        file: media/sound/footstep/paws.ogg
+        zip: footsteps/sound_paws.zip
+        version: f2ca4124
+        size: 8263
+      - id: sound_plate_armor
+        name: Plate armor
+        kind: sound
+        file: media/sound/footstep/plate_armor.ogg
+        zip: footsteps/sound_plate_armor.zip
+        version: "32f4e311"
+        size: 9941
+      - id: sound_soft_shoes
+        name: Soft shoes
+        kind: sound
+        file: media/sound/footstep/soft_shoes.ogg
+        zip: footsteps/sound_soft_shoes.zip
+        version: "5d26172b"
+        size: 8395
       - id: sound_stone
         name: Stone
         kind: sound

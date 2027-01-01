@@ -51,6 +51,7 @@
 // `cutaway`: 1, for walls that only show while their front, the y+ side, faces the viewer, as in a dollhouse.
 // `animations`: [{ name, states: [...], fps, footsteps: [...] }, ...], each a list of its states that show one after the other, over and over, fps of them a second (6).
 // footsteps has what steps in each of those frames, such as 'heavy_boots', or '' for no sound (helpers/footsteps.js). Not there if none has any.
+// gallery: 1 in the one that plays first on its card in the asset library (firstOf). Without it, that's the first one.
 //     One can be in a list several times. inLook gives the model as it is in one, and looksOfModel what others can choose from.
 // `ownSteps`: 1, for one whose footsteps sound the same on any ground, such as heavy boots: the ground only counts if there's no sound for them.
 // Characters can have a body, whose proportions, poses and clothes can be changed: see helpers/mannequin.js, which also has the parts' `bone`, `slot`, `item` and `only`.
@@ -79,6 +80,24 @@ vec3 tinted(vec3 c, vec2 tint) {
 `;
 export let CARD = 10, LYING = 50; // a card's shine is CARD and how much that corner sways, or LYING
 export let isPainting = name => !!name?.includes('/');
+// Says in the names of swatches what meshes have to know of their pixels (RGBA, one square under the other): light, how light each is, for tints, and sheer, those with holes.
+// Whatever gives names to meshOf has to do this first, or tints come out wrong
+export function measure(names, pixels) {
+  let one = pixels.length / names.length;
+  names.light = names.map((_, i) => { let n = 0; for (let j = i * one; j < (i + 1) * one; j += 4) n += pixels[j] * 0.3 + pixels[j + 1] * 0.59 + pixels[j + 2] * 0.11; return n / (one / 4) / 255; });
+  // Mixed solid + near-black clear texels (fishnet holes). Glow swatches are all clear and colored, so they stay out.
+  names.sheer = new Set(names.filter((name, i) => {
+    if (!i || isPainting(name)) return false;
+    let hole = false, solid = false;
+    for (let j = i * one; j < (i + 1) * one; j += 4) {
+      if (pixels[j + 3] < 128 && Math.max(pixels[j], pixels[j + 1], pixels[j + 2]) < 13) hole = true;
+      else if (pixels[j + 3] >= 128) solid = true;
+      if (hole && solid) return true;
+    }
+    return false;
+  }));
+  return names;
+}
 let uneven = (much, a, left) => 1 + much * (Math.sin(a * 5) * 0.6 + Math.sin(a * 3 + 1) * 0.4) * Math.max(0.25, left);
 
 let sub = (a, b) => a.map((n, i) => n - b[i]), add = (a, b) => a.map((n, i) => n + b[i]), times = (a, k) => a.map(n => n * k);
@@ -511,6 +530,8 @@ export let gaitOf = ({ animations = [] }, moving, name) => {
 };
 // How many frames that has. States that are gone are skipped, and one that's always the same needs no more than one.
 export let beatsOf = (model, animation) => { let there = statesOf(model), list = (animation?.states || []).filter(s => there.includes(s)); return new Set(list).size < 2 ? 1 : list.length; };
+// The animation that plays first in the asset library, or undefined
+export let firstOf = ({ animations = [] }) => animations.find(a => a.gallery) || animations[0];
 // What steps in each frame of that: { list, fps }, for Beats in helpers/footsteps.js, with the same frames left out as in beatsOf
 export let stepsOf = (model, a) => { let there = a?.footsteps && statesOf(model); return { list: there ? a.footsteps.filter((_, i) => there.includes(a.states[i])) : [], fps: a?.fps || 6, ...(model.ownSteps && { own: true }) }; };
 // How far a model is turned, as an angle, for its front (y+) to face a direction on the floor
@@ -762,13 +783,13 @@ export function cleanModel(x) {
   if (Object.keys(body).length) { let { parts, ...rest } = out; out = { ...rest, ...body, parts }; }
   if (x.animations !== undefined && x.animations !== null) {
     ok(Array.isArray(x.animations), 'Its animations');
-    let names = new Set(), list = x.animations.map(a => {
+    let names = new Set(), chosen = false, list = x.animations.map(a => {
       let name = label(a?.name, "An animation's name");
       ok(name && !names.has(name), `Its animations, which all need a name of their own: ${name || 'one has none'}. That`);
       names.add(name);
       ok(Array.isArray(a.states), `The states of ${name}`);
       let footsteps = a.states.map((_, i) => cleanStep(a.footsteps?.[i]));
-      return { name, states: a.states.map(s => label(s, `The states of ${name}`)), fps: number(a.fps ?? 6, `How fast ${name} is`, 0.1, 12), ...(footsteps.some(Boolean) && { footsteps }) };
+      return { name, states: a.states.map(s => label(s, `The states of ${name}`)), fps: number(a.fps ?? 6, `How fast ${name} is`, 0.1, 12), ...(footsteps.some(Boolean) && { footsteps }), ...(a.gallery && !chosen && (chosen = true) && { gallery: 1 }) };
     });
     if (list.length) { let { parts, ...rest } = out; out = { ...rest, animations: list, parts }; }
   }
