@@ -10,15 +10,17 @@ import { viewOf } from './view.js';
 
 let HIGH = 224, WIDE = 280; // px of a frame
 
-// A sheet for a character, of helpers/characters.js. iso: whether the room is seen from a corner
-export let loadFigure = ({ sheet, model }, iso) => (model ? sheetOf(model, !!iso) : loadCharacter(sheet));
+// A sheet for a character, of helpers/characters.js. iso: whether the room is seen from a corner.
+// walk / stand: animation names to bake instead of Walking / Standing (sprite overrides).
+export let loadFigure = ({ sheet, model, walk, stand }, iso) => (model ? sheetOf(model, !!iso, walk, stand) : loadCharacter(sheet));
 
 let drawn = new WeakMap(); // by model, so one that changed is drawn again
-async function sheetOf(id, iso) {
+async function sheetOf(id, iso, walkAs, standAs) {
   let [model, swatches] = await Promise.all([loadModel(id), loadSwatches()]), known = drawn.get(model);
   if (known?.swatches !== swatches) drawn.set(model, (known = { swatches }));
-  known[iso] ||= draw(model, swatches, iso).catch(err => { delete known[iso]; throw err; });
-  return known[iso];
+  let key = `${iso}\0${walkAs || ''}\0${standAs || ''}`;
+  known[key] ||= draw(model, swatches, iso, walkAs, standAs).catch(err => { delete known[key]; throw err; });
+  return known[key];
 }
 
 // How many times as high as usual the frames have to be, for hats, raised arms and tall people to be all in them
@@ -29,9 +31,9 @@ function tallOf(model, gaits, names) {
   return over > 1.005 ? Math.min(3, 1 + (over - 1) * FEET + 0.03) : 1;
 }
 
-async function draw(model, swatches, iso) {
+async function draw(model, swatches, iso, walkAs, standAs) {
   await swatches.ready([model]);
-  let still = gaitOf(model, false), moving = gaitOf(model, true), tall = tallOf(model, [still, moving], swatches.names), high = Math.round(HIGH * tall);
+  let still = gaitOf(model, false, standAs), moving = gaitOf(model, true, walkAs), tall = tallOf(model, [still, moving], swatches.names), high = Math.round(HIGH * tall);
   let view = viewOf({ view: 'isometric', cols: 10, rows: 10, tile: 32, headroom: high, footroom: 0 }), { width, height } = view.floor, [px, py] = view.to(width / 2, height / 2);
   let counts = [still, moving].map(a => beatsOf(model, a)), same = still === moving;
   let columns = counts[0] + (same ? 0 : counts[1]), out = Object.assign(document.createElement('canvas'), { width: WIDE * columns, height: high * 4 }), ctx = out.getContext('2d');
@@ -41,7 +43,8 @@ async function draw(model, swatches, iso) {
     DIRS.forEach((dir, row) => {
       let angle = headingOf(iso ? stepOf(view, '_iso', dir) : view.step[dir]), column = 0; // screen directions, where the floor isn't turned
       for (let walks of same ? [false] : [false, true]) for (let i = 0; i < counts[+walks]; i++, column++) {
-        space.draw({ camera: { yaw: 0 }, figures: [{ x: width / 2, y: height / 2, up: 0, height: HIGH, model, walks, beat: i, angle }], now: Infinity });
+        let plays = walks ? moving : still;
+        space.draw({ camera: { yaw: 0 }, figures: [{ x: width / 2, y: height / 2, up: 0, height: HIGH, model, walks, beat: i, angle, plays }], now: Infinity });
         ctx.drawImage(space.canvas, px - WIDE / 2, py - HIGH * FEET - (high - HIGH), WIDE, high, column * WIDE, row * high, WIDE, high); // right away, before the browser clears it
       }
     });

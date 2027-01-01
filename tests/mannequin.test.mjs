@@ -24,9 +24,53 @@ test('it is the same on both sides, and closed', () => {
   // Outward faces outward on the mirrored side, too
   for (let side of [-1, 1]) { let good = 0, all = 0; for (let i = 0; i < mesh.length; i += STRIDE * 3) { let [p, q, r] = [0, 1, 2].map(k => mesh.slice(i + k * STRIDE, i + k * STRIDE + 6)); if (p[0] * side < 16) continue; let e = [0, 1, 2].map(k => q[k] - p[k]), f = [0, 1, 2].map(k => r[k] - p[k]), n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]; all++, (good += n[0] * p[3] + n[1] * p[4] + n[2] * p[5] >= 0); } assert.ok(all > 100 && good === all, `${good} of ${all}`); }
 });
+test('hips have a buttcrack', () => {
+  let butt = m => { let list = spots(m).filter(p => p[2] > 58 && p[2] < 72 && p[1] < 0); let mid = list.filter(p => Math.abs(p[0]) < 1), cheek = list.filter(p => Math.abs(p[0]) > 3.5 && Math.abs(p[0]) < 11); return { mid: Math.min(...mid.map(p => p[1])), cheek: Math.min(...cheek.map(p => p[1])), n: mid.length && cheek.length }; };
+  let manB = butt(plain), womanB = butt(woman);
+  // Crease only: midline is further in than the cheeks, without deep extra cheek sculpt
+  assert.ok(manB.n && manB.cheek < manB.mid - 0.35 && manB.mid - manB.cheek < 2.5, `male crack ${JSON.stringify(manB)}`);
+  assert.ok(womanB.n && womanB.cheek < womanB.mid - 0.35 && womanB.mid - womanB.cheek < 2.5, `female crack ${JSON.stringify(womanB)}`);
+});
+test('pussy is a painted crack coat sized by proportion, and pubes are a colorable coat covered by briefs', () => {
+  // Pussy = thin blush coat (not a mesh warp). Count front crotch blush tris; keep them under halfway up the hips.
+  let light = Object.assign(['', 'skin tan', 'cloth', 'faux fur', 'blush'], { light: [0.5, 0.5, 0.5, 0.4] });
+  let crack = m => { let mesh = areaMesh(body.dressed(cleanModel(m), 'Standing').model, light), n = 0, low = 0, high = 0, zs = []; for (let i = 0; i < mesh.length; i += STEP) { if (mesh[i + 11] !== 4) continue; if (mesh[i + 1] <= 0 || Math.abs(mesh[i]) > 10) continue; n++; zs.push(mesh[i + 2]); if (mesh[i + 2] < 66) low++; else high++; } return { n, low, high, z0: zs.length ? Math.min(...zs) : 0, z1: zs.length ? Math.max(...zs) : 0 }; };
+  assert.equal(crack(plain).n, 0, 'no crack coat without pussy');
+  let deep = crack(body.setBody(plain, { pussy: 100 })), shallow = crack(body.setBody(plain, { pussy: 30 }));
+  assert.ok(deep.n > 40, `pussy coat ${JSON.stringify(deep)}`);
+  assert.ok(deep.n > shallow.n, `bigger at 100 than 30: ${deep.n} vs ${shallow.n}`);
+  assert.ok(deep.high < deep.n * 0.15, `crack stays low, not up the belly: ${JSON.stringify(deep)}`);
+  assert.ok(crack(woman).n > 20, `female mannequin defaults to a pussy coat ${JSON.stringify(crack(woman))}`);
+
+  // Pubes sit on the mons (higher z) above the crack coat, not over it
+  let fur = 1 + 0x3a2a28;
+  let pubes = m => { let mesh = areaMesh(body.dressed(cleanModel(m), 'Standing').model, light), n = 0, mons = 0, overCrack = 0; for (let i = 0; i < mesh.length; i += STEP) { if (mesh[i + 11] === 3 || mesh[i + 14] === fur) { n++; if (mesh[i + 1] > 0 && Math.abs(mesh[i]) < 12) { if (mesh[i + 2] > 62 && mesh[i + 2] < 78) mons++; if (mesh[i + 2] > 48 && mesh[i + 2] < 58) overCrack++; } } } return { n, mons, overCrack }; };
+  assert.equal(pubes(plain).n, 0); assert.equal(pubes(body.setBody(plain, { pubes: 'None' })).n, 0);
+  let bush = body.setBody(plain, { pubes: 'Full', pussy: 60 }), lightP = body.setBody(plain, { pubes: 'Light', pussy: 60 });
+  assert.ok(pubes(bush).mons > 40, `full pubes on mons ${JSON.stringify(pubes(bush))}`);
+  assert.ok(pubes(bush).overCrack < pubes(bush).mons * 0.15, `pubes stay above the crack ${JSON.stringify(pubes(bush))}`);
+  assert.ok(pubes(bush).mons > pubes(lightP).mons, `full denser than light: ${pubes(bush).mons} vs ${pubes(lightP).mons}`);
+  assert.ok(body.materialsOf(bush).includes(body.PUBES_SWATCH));
+  assert.ok(body.materialsOf(bush).includes(body.PUSSY_SWATCH));
+  let dyed = body.setColor(bush, undefined, undefined, body.PUBES_SWATCH, '#221108');
+  dyed = body.setColor(dyed, undefined, undefined, body.PUSSY_SWATCH, '#cc6688');
+  assert.deepEqual(dyed.colors[body.PUBES_SWATCH], '#221108');
+  assert.deepEqual(dyed.colors[body.PUSSY_SWATCH], '#cc6688');
+  assert.deepEqual(body.anatomyDyes(bush).map(d => d.name), ['Pussy', 'Pubes']);
+  assert.deepEqual(body.anatomyDyes(plain).map(d => d.name), []);
+  let briefs = body.addItem(bush, { pattern: 'Briefs', swatch: 'cloth' });
+  // Briefs cover the crack coat; a Full bush can peek above the waistband
+  assert.equal(crack(briefs).n, 0, `briefs cover pussy coat ${JSON.stringify(crack(briefs))}`);
+  assert.ok(pubes(briefs).mons < pubes(bush).mons * 0.35, `briefs cover pubes ${JSON.stringify(pubes(briefs))} vs ${JSON.stringify(pubes(bush))}`);
+  // Crotchless opens the midline low; crack + mons hair still show
+  let open = body.addItem(bush, { slot: 'Underwear bottom', name: 'Open', swatch: 'cloth', coats: [{ bone: 'hips', top: [80, 82, 86, 82], bottom: [70, 72, 76, 72], across: [0, 100] }, { bone: 'hips', top: [70, 76, 72, 76], bottom: [48, 0, 55, 0], across: [42, 100] }] });
+  assert.ok(crack(open).n > 20, `crotchless shows pussy coat ${JSON.stringify(crack(open))}`);
+  assert.ok(pubes(open).mons > pubes(briefs).mons * 3, `crotchless shows pubes ${JSON.stringify(pubes(open))}`);
+});
 test('every proportion changes the body, and the feet stay on the ground in every pose', () => {
   let cups = body.setBody(plain, { breasts: 'C' }), bare = meshIn(plain), full = meshIn(cups); // a breast shape needs a cup size
-  for (let [key, , least, most, normal] of Object.values(body.PROPORTIONS).flat()) for (let n of key === 'breasts' ? body.CUPS : key === 'breast_shape' ? Object.keys(body.CUP_SHAPES) : [least, most]) if (n !== normal) {
+  // Named options (cups, shapes, pubes) sit in the 6th field; numeric sliders use least/most. pussy is coat-only (thick 0), so skip the mesh-shape check.
+  for (let [key, , least, most, normal, options] of Object.values(body.PROPORTIONS).flat()) if (key !== 'pussy') for (let n of options || [least, most]) if (n !== normal) {
     let shape = key === 'breast_shape', usual = shape ? full : bare, m = body.setBody(shape ? cups : plain, { [key]: n }), mesh = meshIn(m); assert.ok(mesh.length !== usual.length || mesh.some((v, i) => Math.abs(v - usual[i]) > 0.1), key); assert.ok(mesh.every(Number.isFinite), key); near(ends(spots(m), 2)[0], 0, 0.5);
   }
   for (let m of [woman, man, body.setBody(man, { leg_length: 130, feet: 150 })]) for (let p of m.poses) near(ends(spots(m, p.name), 2)[0], 0, 1.2);
@@ -66,6 +110,40 @@ test('underwear is cloth on the body: skin shows around it, none is under it, an
   let one = body.setCoat(socks, 'Stockings', 'Thigh-highs', 0, { only: 'left' }), x = spots(one, 'Standing', 1).filter(p => p[2] > 45).map(p => p[0]); assert.ok(x.every(n => n > 0), 'only on the left thigh');
   assert.equal(body.setCoat(one, 'Stockings', 'Thigh-highs', 0, null).wardrobe[0].coats.length, 2); assert.throws(() => body.setCoat(one, 'Stockings', 'Thigh-highs', 0, { bone: 'tail' }), /can't be right/); assert.throws(() => body.addItem(plain, { pattern: 'Kilt' }), /no pattern/);
   assert.equal(body.bringItem(man, bra, 'Underwear top', 'Bra').wardrobe[0].coats.length, 2);
+});
+test('underwear tops cover underwear bottoms and garter belts where they overlap', () => {
+  // Camisole (Underwear top) must paint over Crotchless briefs and Lace garter belt on the shared hips band
+  let undies = cleanModel(load(fs.readFileSync('library/models/wardrobes/underwear.yaml', 'utf8')));
+  let m = body.wear(body.wear(body.wear(undies, 'Underwear bottom', 'Crotchless briefs'), 'Belt', 'Lace garter belt'), 'Underwear top', 'Camisole');
+  let light = Object.assign(['', 'lace pattern', 'cotton', 'satin'], { light: [0.5, 0.5, 0.5, 0.4] });
+  let mesh = areaMesh(body.dressed(cleanModel(m), 'Standing').model, light), cottonZ = [], underAbove = 0;
+  for (let i = 0; i < mesh.length; i += STEP) {
+    if (mesh[i + 1] <= 0 || Math.abs(mesh[i]) > 16) continue;
+    if (mesh[i + 11] === 2) cottonZ.push(mesh[i + 2]);
+  }
+  let hem = Math.min(...cottonZ);
+  for (let i = 0; i < mesh.length; i += STEP) {
+    if (mesh[i + 1] <= 0 || Math.abs(mesh[i]) > 16) continue;
+    // lace pattern (1) or satin suspenders (3) above the camisole hem = wrong layer
+    if ((mesh[i + 11] === 1 || mesh[i + 11] === 3) && mesh[i + 2] > hem + 1) underAbove++;
+  }
+  assert.ok(cottonZ.length > 1000, 'camisole is there');
+  assert.ok(underAbove < 80, `briefs and garter stay under the camisole (${underAbove} tris above the hem)`);
+});
+test('stockings cover garter belts where they overlap on the thighs', () => {
+  // Lace garter (lace pattern) under Sheer red thigh-highs (cotton): straps along the thigh must not show
+  let undies = cleanModel(load(fs.readFileSync('library/models/wardrobes/underwear.yaml', 'utf8')));
+  let m = body.wear(body.wear(undies, 'Belt', 'Lace garter belt'), 'Stockings', 'Sheer red thigh-highs');
+  let light = Object.assign(['', 'lace pattern', 'cotton'], { light: [0.5, 0.5, 0.5] });
+  let mesh = areaMesh(body.dressed(cleanModel(m), 'Standing').model, light), cottonN = 0, laceOnThigh = 0;
+  for (let i = 0; i < mesh.length; i += STEP) {
+    // mid-thigh outer band where suspenders and stocking overlap
+    if (mesh[i + 2] < 35 || mesh[i + 2] > 55 || Math.abs(mesh[i]) < 8) continue;
+    if (mesh[i + 11] === 2) cottonN++;
+    if (mesh[i + 11] === 1) laceOnThigh++;
+  }
+  assert.ok(cottonN > 200, 'stockings are on the thighs');
+  assert.ok(laceOnThigh < 80, `garter stays under stockings on the thighs (${laceOnThigh} lace tris)`);
 });
 test('heels lift the body and slope the foot, and the toes stay flat', () => {
   let m = body.setItem(body.addItem(plain, { slot: 'Feet', name: 'Heels', covers: [] }), 'Feet', 'Heels', { heel: 5, sole: 1 }); cleanModel(m); near(high(m) - high(plain), 6, 0.2); near(ends(spots(m), 2)[0], 1, 0.2);

@@ -146,7 +146,7 @@ export function harness(app) {
     let found = x === undefined ? app._sprite || (list.length === 1 ? list[0] : fail('No sprite is selected, so say which: { sprite }')) : pick(list, x, 'sprite');
     return state.sprites.find(s => s.id === found.id);
   };
-  let aboutSprite = s => ({ id: s.id, ...(s.model ? { model: s.model } : { sheet: s.sheet }), x: s.x, y: s.y, ...(app._heights().ground && { up: Math.round(app._groundAt(s.x, s.y, s.up)) }), dir: s.dir, height: s.height, ...(s.local && { local: true }), ...(s.string && { string: s.string }), above: state.images.find(i => i.id === s.above)?.name ?? null, selected: s.id === state.sprite });
+  let aboutSprite = s => ({ id: s.id, ...(s.model ? { model: s.model } : { sheet: s.sheet }), x: s.x, y: s.y, ...(app._heights().ground && { up: Math.round(app._groundAt(s.x, s.y, s.up)) }), dir: s.dir, height: s.height, ...(s.local && { local: true }), ...(s.walk && { walk: s.walk }), ...(s.stand && { stand: s.stand }), ...(s.string && { string: s.string }), above: state.images.find(i => i.id === s.above)?.name ?? null, selected: s.id === state.sprite });
   // Who it is, if that's given
   let figure = ({ sheet, model }) => {
     if (sheet !== undefined && model !== undefined) fail('Give a sheet or a model, not both');
@@ -434,7 +434,7 @@ export function harness(app) {
     }],
 
     'sprite.sheets': ['() the sprite sheets there are', () => state.sheets],
-    'sprite.add': [`{sheet | model, x, y, up?, above?, dir = "down", height = ${HEIGHT}} places a sprite with its feet at x, y, right on top of the image \`above\` (the bottom one if not given). Where there's a bridge it stands on that, or under it with up: 0. model is the id of a 3D model, which turns to where it goes, and plays its animation Walking while it moves and Standing while it doesn't, or its first one for what it lacks`, a => {
+    'sprite.add': [`{sheet | model, x, y, up?, above?, dir = "down", height = ${HEIGHT}, walk?, stand?} places a sprite with its feet at x, y, right on top of the image \`above\` (the bottom one if not given). Where there's a bridge it stands on that, or under it with up: 0. model is the id of a 3D model, which turns to where it goes, and plays its animation Walking while it moves and Standing while it doesn't (or walk / stand by those names, e.g. Crawling / All fours), or its first one for what it lacks`, a => {
       room();
       let who = figure(a);
       if (!who) fail('Give a sheet or a model');
@@ -443,17 +443,26 @@ export function harness(app) {
       if (state.tool !== 'sprite') actions.pickTool('sprite');
       return aboutSprite(app._addSprite({ ...who, ...values }));
     }],
-    'sprite.set': ['{sprite?, sheet? | model?, x?, y?, up?, dir?, height?, above?, local?: true | false} changes one without walking. local: true keeps it in this room: portals do nothing to it. With sheet or model, it becomes that one, where it is. above: null puts it under all images. up is as in sprite.add', a => { let s = sprite(a.sprite); actions.setSprite({ ...figure(a), ...looks(a), ...(a.local !== undefined && { local: flag(a.local, 'local') || undefined }) }, s); return aboutSprite(s); }],
-    'sprite.string': [`{sprite?, to: another sprite or null, hand = "${USUAL_STRING.hand}", toHand = "${USUAL_STRING.toHand}", length = ${USUAL_STRING.length}} ties a black string from its hand to another's, both 3D models: it hangs while they're near, and is straight once they're \`length\` px apart (${LENGTHS.join(' to ')}) or more. What isn't given stays as it was. Each sprite can have one of its own, and hold others'. null takes it off`, a => {
+    'sprite.set': ['{sprite?, sheet? | model?, x?, y?, up?, dir?, height?, above?, local?: true | false, walk?, stand?} changes one without walking. local: true keeps it in this room: portals do nothing to it. With sheet or model, it becomes that one, where it is. above: null puts it under all images. walk / stand: animation names to play instead of Walking / Standing (null clears). up is as in sprite.add', a => {
+      let s = sprite(a.sprite), gait = {};
+      for (let key of ['walk', 'stand']) if (a[key] !== undefined) gait[key] = a[key] === null || a[key] === '' ? undefined : (typeof a[key] === 'string' && a[key].trim() ? a[key].trim().slice(0, 60) : fail(`${key} is an animation name, or null to clear`));
+      actions.setSprite({ ...figure(a), ...looks(a), ...(a.local !== undefined && { local: flag(a.local, 'local') || undefined }), ...gait }, s);
+      for (let key of ['walk', 'stand']) if (a[key] === null || a[key] === '') delete s[key];
+      return aboutSprite(s);
+    }],
+    'sprite.string': [`{sprite?, to: another sprite or null, hand = "${USUAL_STRING.hand}", toHand = "${USUAL_STRING.toHand}", length = ${USUAL_STRING.length}} ties a black string from its hand or neck to another's, both 3D models: it hangs while they're near, and is straight once they're \`length\` px apart (${LENGTHS.join(' to ')}) or more. hand / toHand: left, right or neck (collar). What isn't given stays as it was. Each sprite can have one of its own, and hold others'. null takes it off`, a => {
       let s = sprite(a.sprite), values = {};
       if (a.to === undefined && !s.string) fail('Say who to tie it to: { to }');
       if (a.to === null) values.to = 0;
       else {
         if (a.to !== undefined) values.to = sprite(a.to).id;
         if (values.to === s.id) fail('A string goes to another sprite');
-        if (!s.model || !state.sprites.find(x => x.id === (values.to ?? s.string.to))?.model) fail('Only sprites that are 3D models have hands');
+        if (!s.model || !state.sprites.find(x => x.id === (values.to ?? s.string.to))?.model) fail('Only sprites that are 3D models have hands or a neck');
       }
-      for (let key of ['hand', 'toHand']) if (a[key] !== undefined) values[key] = HANDS.includes(a[key]) ? a[key] : fail(`${key} is one of: ${HANDS.join(', ')}`);
+      for (let key of ['hand', 'toHand']) if (a[key] !== undefined) {
+        let end = a[key] === 'collar' ? 'neck' : a[key];
+        values[key] = HANDS.includes(end) ? end : fail(`${key} is one of: ${HANDS.join(', ')}`);
+      }
       if (a.length !== undefined) values.length = Number.isInteger(a.length) && a.length >= LENGTHS[0] && a.length <= LENGTHS[1] ? a.length : fail(`length is a whole number from ${LENGTHS.join(' to ')}`);
       actions.setString(values, s);
       return aboutSprite(s);

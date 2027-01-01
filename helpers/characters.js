@@ -18,7 +18,8 @@ let WALK = { from: 0, count: 4, ms: 480 }; // the frames of a round
 let STAND = { from: 2, count: 1, ms: 0 }; // the one with the legs together
 
 // What a character's sheet goes by once it's loaded. Models are drawn onto one for each kind of view.
-export let keyOf = ({ sheet, model }, iso) => (model ? `model ${iso ? 'iso' : 'flat'} ${model}` : sheet);
+// walk / stand: optional animation overrides baked into that sheet (helpers/figures.js).
+export let keyOf = ({ sheet, model, walk, stand }, iso) => (model ? `model ${iso ? 'iso' : 'flat'} ${model}\0${walk || ''}\0${stand || ''}` : sheet);
 
 let sheets = new Map();
 

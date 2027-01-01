@@ -128,7 +128,13 @@ void main() {
   int which = int(swatch + 0.5);
   vec4 paint = texture(swatches, vec3((floor(uv) + 0.5) / across, float(which)));
   vec3 color = tinted(paint.rgb, tint);
-  if (paint.a < 0.5) { result = vec4(color, 1.0); return; } // it shines by itself
+  // a < 0.5: glow swatches are colored with no opacity (shine by themselves). Near-black transparent
+  // texels are sheer holes (fishnet) — discard so skin drawn under the coat shows through.
+  if (paint.a < 0.5) {
+    if (max(paint.r, max(paint.g, paint.b)) < 0.05) discard;
+    result = vec4(color, 1.0);
+    return;
+  }
   vec3 n = normalize(facing), sun = normalize(vec3(-0.05, 0.62, 0.78));
   float lit = max(0.0, dot(n, sun)), gloss = pow(max(0.0, dot(n, normalize(sun + vec3(vec2(tilt.y * 0.70710678), tilt.x)))), 28.0);
   float light = (mix(0.34, 0.76, soft) + mix(1.2, 0.55, soft) * pow(lit, 1.3) + 0.12 * max(0.0, -0.7 * n.y - 0.2 * n.x)) * mix(0.72 + 0.28 * min(1.0, height / 22.0), 1.0, soft);
@@ -332,19 +338,31 @@ export class Space {
   forget(pictures) { for (let x of pictures) for (let had of [this.paintings, this.textures]) if (had.has(x)) this.gl.deleteTexture(had.get(x)), had.delete(x); }
 
   // Makes what characters show, ahead, so that nothing stops for it when they start to walk.
+  // Extra gaits (sprite walk/stand overrides) are made on demand in _gait.
   _ready(models, swatches) {
     if (models.length) this._paints(swatches);
-    for (let [model, x] of this.actors) if (!models.includes(model) || x.swatches !== swatches) this._free([...new Set([x.still, x.moving])]), this.actors.delete(model);
+    for (let [model, x] of this.actors) if (!models.includes(model) || x.swatches !== swatches) this._free([...x.gaits.values()]), this.actors.delete(model);
     for (let model of models) if (!this.actors.has(model)) {
       let { size: [w, d] } = model, make = a => ({ ...this._made(a ? inAnimation(model, a) : inState(model), { x: -w / 2, y: -d / 2, w, h: d }, swatches), fps: a?.fps || 6 });
-      let [a, b] = [gaitOf(model, false), gaitOf(model, true)], still = make(a);
-      this.actors.set(model, { swatches, still, moving: a === b ? still : make(b) });
+      let [a, b] = [gaitOf(model, false), gaitOf(model, true)], still = make(a), gaits = new Map([[a, still]]);
+      if (b !== a) gaits.set(b, make(b));
+      this.actors.set(model, { swatches, make, gaits, still: a, moving: b });
     }
   }
 
+  // Mesh for this animation of a ready actor (caches overrides such as Crawling / All fours)
+  _gait(model, plays) {
+    let slot = this.actors.get(model);
+    if (!slot) return null;
+    if (!plays) plays = slot.still;
+    if (!slot.gaits.has(plays)) slot.gaits.set(plays, slot.make(plays));
+    return slot.gaits.get(plays);
+  }
+
   // A character as one of the models, where it is now. beat: which frame of what it plays
-  _actor({ x, y, up, height, model, walks, beat = 0, angle }) {
-    let of = this.actors.get(model)?.[walks ? 'moving' : 'still'], by = (height * FEET) / (model.size[2] * TALLER), [cos, sin] = [Math.cos(angle), Math.sin(angle)], r = height * 0.16;
+  // plays: animation from gaitOf (sprite walk/stand can override Walking/Standing)
+  _actor({ x, y, up, height, model, walks, beat = 0, angle, plays }) {
+    let of = this._gait(model, plays ?? gaitOf(model, walks)), by = (height * FEET) / (model.size[2] * TALLER), [cos, sin] = [Math.cos(angle), Math.sin(angle)], r = height * 0.16;
     if (!of) return [];
     let glows = of.glows.map(g => ({ ...g, at: [x + (cos * g.at[0] - sin * g.at[1]) * by, y + (sin * g.at[0] + cos * g.at[1]) * by, up + g.at[2] * by], radius: g.radius * by, height: g.height * by }));
     return [{ ...of, glows, stands: [x, y, up, by], faces: [cos, sin], t: (beat + 0.5) / of.fps, alpha: 1, rect: { x: x - r + 7, y: y - r + 7, w: 2 * r - 14, h: 2 * r - 14, under: up } }]; // shadows are 7 px wider than that

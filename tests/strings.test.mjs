@@ -30,6 +30,7 @@ let person = dress(raw('mannequins/mannequin_female'));
 test('hands are where the pose has them', () => {
   let still = handsOf(person, 'Standing'), walk = handsOf(person, 'Walk 1');
   assert.ok(still.left[0] > 5 && still.right[0] < -5 && still.left[2] > 30);
+  assert.ok(still.neck && still.neck[2] > still.left[2]);
   assert.ok(Math.abs(walk.left[1] - walk.right[1]) > 10);
   let f = { height: 92, model: person, walks: false }, [x, y, up] = handAt({ ...f, angle: 0 }, 'left'), turned = handAt({ ...f, angle: Math.PI / 2 }, 'left');
   near(turned[0], -y), near(turned[1], x), near(turned[2], up);
@@ -37,6 +38,7 @@ test('hands are where the pose has them', () => {
   assert.notDeepEqual(handAt({ ...f, angle: 0, walks: true, beat: 0 }, 'left'), handAt({ ...f, angle: 0, walks: true, beat: 4 }, 'left'));
   let box = { size: [20, 10, 100], parts: [] };
   assert.ok(handAt({ height: 92, model: box, angle: 0 }, 'left')[0] > 0 && handAt({ height: 92, model: box, angle: 0 }, 'right')[0] < 0);
+  assert.ok(handAt({ height: 92, model: box, angle: 0 }, 'neck')[2] > handAt({ height: 92, model: box, angle: 0 }, 'left')[2]);
 });
 
 test('between sprites: in 3D, and the same on flat pictures', () => {
@@ -54,6 +56,8 @@ test('between sprites: in 3D, and the same on flat pictures', () => {
 test('only what is right is kept', () => {
   let ok = { to: 2, hand: 'left', toHand: 'right', length: 80 };
   assert.deepEqual(cleanString({ ...ok, evil: 1 }), ok);
+  assert.deepEqual(cleanString({ to: 2, hand: 'right', toHand: 'collar', length: 80 }), { to: 2, hand: 'right', toHand: 'neck', length: 80 });
+  assert.deepEqual(cleanString({ to: 2, hand: 'neck', toHand: 'left', length: 60 }), { to: 2, hand: 'neck', toHand: 'left', length: 60 });
   for (let bad of [null, 'x', { ...ok, hand: 'foot' }, { ...ok, length: 5 }, { ...ok, length: 1e9 }, { ...ok, to: 'x' }]) assert.equal(cleanString(bad), undefined);
 });
 

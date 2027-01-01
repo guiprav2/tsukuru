@@ -17,6 +17,8 @@ body:
   legs: 95
   thighs: 104
   feet: 90
+  pussy: 60
+  pubes: Light
 gait: {stride: 24, swing: 20, apart: 6, sway: 7}
 poses:
   - name: Standing

@@ -305,6 +305,13 @@ export default class RoomBuilder {
     get stringHand() { return this.string?.hand || USUAL_STRING.hand; }, set stringHand(x) {},
     get stringToHand() { return this.string?.toHand || USUAL_STRING.toHand; }, set stringToHand(x) {},
     get stringLength() { return this.string?.length || USUAL_STRING.length; }, set stringLength(x) {},
+    // Overrides for which animation a 3D model plays while still / moving (e.g. All fours / Crawling)
+    get spriteWalk() { return this.sprites.find(x => x.id === this.sprite)?.walk || ''; }, set spriteWalk(x) {},
+    get spriteStand() { return this.sprites.find(x => x.id === this.sprite)?.stand || ''; }, set spriteStand(x) {},
+    spriteGaits: () => {
+      let s = this.state.sprites.find(x => x.id === this.state.sprite), model = s?.model && this._actors.get(s.model);
+      return model ? (model.animations || []).map(a => a.name) : [];
+    },
     erasing: false,
     canUndo: false,
     canRedo: false,
@@ -567,8 +574,8 @@ export default class RoomBuilder {
       if (Math.abs(left) > 0.01) angle = was.angle + left * (1 - Math.exp(-Math.min(50, now - was.at) / 70));
       this._facing.set(s, { angle, at: now });
     }
-    let plays = gaitOf(model, walks), beats = beatsOf(model, plays), seconds = walking ? Math.max(0, (done ? performance.now() : now) - this._walk.from) / 1000 : done ? t || 0 : this.state.paused ? 0 : now / 1000;
-    return [{ ...place, model, walks, beat: (s.step ?? Math.floor(seconds * (plays?.fps || 6))) % beats, angle }];
+    let plays = gaitOf(model, walks, walks ? s.walk : s.stand), beats = beatsOf(model, plays), seconds = walking ? Math.max(0, (done ? performance.now() : now) - this._walk.from) / 1000 : done ? t || 0 : this.state.paused ? 0 : now / 1000;
+    return [{ ...place, model, walks, beat: (s.step ?? Math.floor(seconds * (plays?.fps || 6))) % beats, angle, plays }];
   }
 
   // Without its `at` if that's the usual one, so that it can be the usual camera
@@ -2485,12 +2492,13 @@ export default class RoomBuilder {
     // Has the selected character be another one, where it is: a sheet, or `model:` and a 3D model's id
     dressSprite: name => this.actions.setSprite(name.startsWith('model:') ? { model: name.slice(6) } : { sheet: name }),
 
-    // values: { above, height, sheet or model, ... }
+    // values: { above, height, sheet or model, walk, stand, ... }
     setSprite: (values, sprite = this._sprite) => {
       this._stopWalk();
       Object.assign(sprite, values);
       if (values.model) delete sprite.sheet;
       else if (values.sheet) delete sprite.model, this._untie(sprite); // drawn ones have no hands
+      for (let key of ['walk', 'stand']) if (key in values && !values[key]) delete sprite[key];
       if ('x' in values || 'y' in values || 'up' in values) this._putSprite(sprite, { x: sprite.x, y: sprite.y, up: values.up });
       this._showSprite(sprite);
       this._save();

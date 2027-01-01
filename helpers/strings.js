@@ -1,31 +1,38 @@
-// Strings between two sprites' hands, in rooms: black, hanging when there's some left over, and straight when they're as far apart as it's
-// long, or further. Only sprites that are 3D models have hands. A sprite has at most one of its own, and can hold the ends of others':
-// string: { to: the other sprite's id, hand, toHand: 'left' or 'right', length: px of the floor }
+// Strings between two sprites' hands or necks, in rooms: black, hanging when there's some left over, and straight when they're as far
+// apart as it's long, or further. Only sprites that are 3D models have ends. A sprite has at most one of its own, and can hold the ends
+// of others': string: { to: the other sprite's id, hand, toHand: 'left' | 'right' | 'neck' (collar), length: px of the floor }
 import { DIRS, FEET, stepOf } from './characters.js';
 import { handsOf } from './mannequin.js';
 import { RISE, gaitOf, headingOf, statesOf } from './model.js';
 import { viewOf } from './view.js';
 
-export let HANDS = ['left', 'right'], LENGTHS = [10, 1000], USUAL = { hand: 'right', toHand: 'left', length: 80 }, THICK = 1.5;
+export let HANDS = ['left', 'right', 'neck'], LENGTHS = [10, 1000], USUAL = { hand: 'right', toHand: 'left', length: 80 }, THICK = 1.5;
 let PARTS = 24; // how many straight pieces a hanging one is made of
+let endOf = x => (x === 'collar' ? 'neck' : x); // collar is the same ring as neck
 
 // Only what's right, or undefined. Files can come from anyone.
 export function cleanString(x) {
-  if (!x || typeof x !== 'object' || !Number.isInteger(x.to) || !HANDS.includes(x.hand) || !HANDS.includes(x.toHand)) return undefined;
+  if (!x || typeof x !== 'object' || !Number.isInteger(x.to)) return undefined;
+  let hand = endOf(x.hand), toHand = endOf(x.toHand);
+  if (!HANDS.includes(hand) || !HANDS.includes(toHand)) return undefined;
   if (!Number.isInteger(x.length) || x.length < LENGTHS[0] || x.length > LENGTHS[1]) return undefined;
-  return { to: x.to, hand: x.hand, toHand: x.toHand, length: x.length };
+  return { to: x.to, hand, toHand, length: x.length };
 }
 // Takes away the strings that lead to a sprite, such as one that left, whose id another one may get
 export let untied = (sprites, id) => sprites.map(s => { if (s.string?.to !== id) return s; let { string, ...rest } = s; return rest; });
 
-// Where a model's hand is, in its own px, while it plays something: an animation or none, and which frame of it
+// Where a model's hand or neck is, in its own px, while it plays something: an animation or none, and which frame of it
 function handIn(model, hand, plays, beat) {
   let there = statesOf(model), list = (plays?.states || []).filter(s => there.includes(s)), known = handsOf(model, list.length ? list[beat % list.length] : there[0]);
-  return known?.[hand] || [(hand === 'left' ? 0.42 : -0.42) * model.size[0], 0, 0.45 * model.size[2]]; // one without a body: about where hands would be
+  if (known?.[hand]) return known[hand];
+  // One without a body: about where hands or a collar ring would be
+  if (hand === 'neck') return [0, 0.15 * model.size[1], 0.72 * model.size[2]];
+  return [(hand === 'left' ? 0.42 : -0.42) * model.size[0], 0, 0.45 * model.size[2]];
 }
-// Where a sprite's hand is, from its feet: across the floor, and up as rooms count it. walks, beat, angle: as for Space's figures
-export function handAt({ height, model, walks, beat = 0, angle }, hand) {
-  let by = height * FEET / model.size[2], [x, y, z] = handIn(model, hand, gaitOf(model, walks), beat), [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+// Where a sprite's hand or neck is, from its feet: across the floor, and up as rooms count it.
+// walks, beat, angle, walk, stand: as for Space's figures (walk/stand override which animation gaitOf picks)
+export function handAt({ height, model, walks, beat = 0, angle, walk, stand }, hand) {
+  let by = height * FEET / model.size[2], [x, y, z] = handIn(model, hand, gaitOf(model, walks, walks ? walk : stand), beat), [cos, sin] = [Math.cos(angle), Math.sin(angle)];
   return [(cos * x - sin * y) * by / RISE, (sin * x + cos * y) * by / RISE, z * by];
 }
 
@@ -54,11 +61,11 @@ function curve(a, b, length, rise) {
   });
 }
 
-// What to hold on to: pairs of sprites with a string between them. look(sprite): its figure, or nothing if it has no hands
+// What to hold on to: pairs of sprites with a string between them. look(sprite): its figure, or nothing if it has no ends
 function* tiesOf(sprites, look) {
   for (let s of sprites) {
     let string = cleanString(s.string), other = string && string.to !== s.id && sprites.find(x => x.id === string.to), from = other && look(s), to = from && look(other);
-    if (from?.model && to?.model) yield { sprite: s, other, string, from, to };
+    if (from?.model && to?.model) yield { sprite: s, other, string, from: { ...from, walk: s.walk, stand: s.stand }, to: { ...to, walk: other.walk, stand: other.stand } };
   }
 }
 // What's under a string: the ground, unless that's a wall between the two. ground(x, y, up)
@@ -95,7 +102,7 @@ export function flatStrings(sprites, look, view, ground, taut) {
 export class Leash {
   constructor(on, who, before) {
     Object.assign(this, { on, who, before: before || new Set([who]), start: { ...on.body(who) }, ties: [] });
-    let figure = s => { let model = on.modelOf(s), { x, y, up = 0 } = on.body(s); return model && { x, y, up, height: s.height, model, angle: facing(on.view, s.dir) }; };
+    let figure = s => { let model = on.modelOf(s), { x, y, up = 0 } = on.body(s); return model && { x, y, up, height: s.height, model, angle: facing(on.view, s.dir), walk: s.walk, stand: s.stand }; };
     if (!on.sprites.some(s => s.string)) return;
     for (let { sprite, other, string } of tiesOf(on.sprites, figure)) {
       let end = sprite === who ? other : other === who ? sprite : null;

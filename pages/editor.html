@@ -4576,12 +4576,56 @@
                     />Local only: stays in this room</label
                   >
                   <div
+                    wf-if="state.roomBuilder.sprites.find(x =&gt; x.id === state.roomBuilder.sprite)?.model"
+                    class="Sprite-gait flex flex-col gap-2 pt-3 text-sm"
+                  >
+                    <label
+                      class="flex items-center gap-2.5"
+                      title="Animation to play while standing still, instead of Standing"
+                      ><span class="w-20 shrink-0 font-semibold">Stands as</span
+                      ><select
+                        class="h-9 min-w-0 flex-1 cursor-pointer rounded bg-[#131c26] px-1 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                        wf-value="state.roomBuilder.spriteStand"
+                        wf-onchange="post('roomBuilder.setSprite', { stand: event.target.value || null })"
+                        value=""
+                      >
+                        <option value="" selected="">Standing</option>
+                        <option
+                          wf-map="n of state.roomBuilder.spriteGaits()"
+                          wf-value="n"
+                          value="{{n}}"
+                        >
+                          {{n}}
+                        </option>
+                      </select></label
+                    ><label
+                      class="flex items-center gap-2.5"
+                      title="Animation to play while moving, instead of Walking"
+                      ><span class="w-20 shrink-0 font-semibold">Walks as</span
+                      ><select
+                        class="h-9 min-w-0 flex-1 cursor-pointer rounded bg-[#131c26] px-1 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
+                        wf-value="state.roomBuilder.spriteWalk"
+                        wf-onchange="post('roomBuilder.setSprite', { walk: event.target.value || null })"
+                        value=""
+                      >
+                        <option value="" selected="">Walking</option>
+                        <option
+                          wf-map="n of state.roomBuilder.spriteGaits()"
+                          wf-value="n"
+                          value="{{n}}"
+                        >
+                          {{n}}
+                        </option>
+                      </select></label
+                    >
+                  </div>
+                  <div
                     wf-if="state.roomBuilder.canTie()"
                     class="Sprite-string flex flex-col gap-2 pt-3 text-sm"
                   >
                     <label
                       class="flex items-center gap-2.5"
-                      title="A black string from its hand to another 3D sprite's. It hangs while they're near, and is straight once they're as far apart as it's long"
+                      title="A black string from its hand or neck to another 3D sprite's. It hangs while they're near, and is straight once they're as far apart as it's long"
                       ><span class="w-20 shrink-0 font-semibold">String to</span
                       ><select
                         class="Sprite-stringTo h-9 min-w-0 flex-1 cursor-pointer rounded bg-[#131c26] px-1 focus-visible:outline-2 focus-visible:outline-[#38b6ff]"
@@ -4613,6 +4657,7 @@
                         >
                           <option value="left" selected="">left hand</option>
                           <option value="right">right hand</option>
+                          <option value="neck">neck / collar</option>
                         </select></label
                       >
                       <label class="flex items-center gap-2.5"
@@ -4625,6 +4670,7 @@
                         >
                           <option value="left" selected="">left hand</option>
                           <option value="right">right hand</option>
+                          <option value="neck">neck / collar</option>
                         </select></label
                       >
                       <div

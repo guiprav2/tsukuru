@@ -346,31 +346,41 @@ function bend(list, fn, soft, once) {
   });
 }
 
-// Pieces with cloth on them: coats is [{ inside: a place => how many px it's inside, or less than 0, swatch, thick, fine: how long edges can be near its edge }], the lowest first. What's inside is cut out
-// along the edge, gets the coat's swatch, and stands `thick` px off, with a rim around it. So nothing is left under it
+// Pieces with cloth on them: coats is [{ inside: a place => how many px it's inside, or less than 0, swatch, thick, fine, sheer? }], the lowest first.
+// Opaque coats cut the skin out and replace it. Sheer coats (fishnet and the like) keep the skin and draw the cloth over it, so transparent
+// swatch holes show what's underneath. Thick still stands the cloth off; sheer coats get a tiny raise even at thick 0 so they win the depth test.
 function coated(list, coats) {
   return list.flatMap(piece => {
     if (piece.part.type === 'glow') return [piece];
     let layers = [{ triangles: piece.triangles }];
     for (let coat of coats) {
       let known = new Map(), far = v => { let k = v.at.join(); if (!known.has(k)) known.set(k, coat.inside(v.at)); return known.get(k); }, within = [];
-      layers = layers.map(layer => {
-        let triangles = layer.triangles, out = [];
+      let take = triangles => {
         for (let i = 0; i < 4; i++) { let next = triangles.flatMap(t => finer(t, (middle, long) => (Math.abs(coat.inside(middle)) < long ? coat.fine : Infinity))); if (next.length === triangles.length) break; triangles = next; }
+        let out = [], mine = [];
         for (let t of triangles) {
           let there = t.map(v => far(v) >= 0), count = there.filter(Boolean).length;
-          if (count === 3 || !count) { (count ? within : out).push(t); continue; }
+          if (count === 3 || !count) { (count ? mine : out).push(t); continue; }
           // One corner is alone on its side of the edge. Both triangles on a side meet the edge at the same place, so they have to count from the same end
           let i = there.indexOf(count === 1), [a, b, c] = [t[i], t[(i + 1) % 3], t[(i + 2) % 3]], as = x => Object.assign(x, { face: t.face });
           let at = (p, q) => { if (p.at.join() > q.at.join()) [p, q] = [q, p]; let k = far(p) / (far(p) - far(q)), mix = key => p[key].map((n, j) => n + (q[key][j] - n) * k); return { ...a, at: mix('at'), normal: unit(mix('normal')), uv: mix('uv'), ...(p.spot && q.spot && { spot: mix('spot') }) }; };
           let m = at(a, b), n = at(a, c);
-          (count === 1 ? within : out).push(as([a, m, n])), (count === 1 ? out : within).push(as([m, b, c]), as([m, c, n]));
+          (count === 1 ? mine : out).push(as([a, m, n])), (count === 1 ? out : mine).push(as([m, b, c]), as([m, c, n]));
         }
-        return { ...layer, triangles: out };
-      });
+        return { out, mine };
+      };
+      if (coat.sheer) {
+        for (let layer of layers) within.push(...take(layer.triangles).mine);
+      } else {
+        layers = layers.map(layer => {
+          let { out, mine } = take(layer.triangles);
+          within.push(...mine);
+          return { ...layer, triangles: out };
+        });
+      }
       layers.push({ triangles: within, coat });
     }
-    return layers.filter(l => l.triangles.length).map(({ triangles, coat }) => (coat ? { ...piece, owner: piece.owner || piece.part, tints: coat.tints, part: { type: piece.part.type, swatch: coat.swatch, scale: coat.scale }, triangles: raised(triangles, coat.thick) } : { ...piece, triangles }));
+    return layers.filter(l => l.triangles.length).map(({ triangles, coat }) => (coat ? { ...piece, owner: piece.owner || piece.part, tints: coat.tints, part: { type: piece.part.type, swatch: coat.swatch, scale: coat.scale }, triangles: raised(triangles, coat.thick || (coat.sheer ? 0.12 : 0)) } : { ...piece, triangles }));
   });
 }
 function raised(triangles, thick) {
@@ -491,7 +501,14 @@ export function inAnimation(model, { states, fps = 6 }) {
 export let looksOfModel = model => { let list = model.animations || [], names = list.map(a => a.name), used = new Set([...names, ...list.flatMap(a => a.states)]); return [...names, ...statesOf(model).filter(s => !used.has(s))]; };
 // What a model plays as a character: its animation "Walking" while it moves, "Standing" while it doesn't, and its first one for
 // whichever of them it lacks. Null if it has none at all: then it's as in its first state.
-export let gaitOf = ({ animations = [] }, moving) => animations.find(a => a.name.toLowerCase() === (moving ? 'walking' : 'standing')) || animations[0] || null;
+// name: optional override (e.g. a sprite's walk: "Crawling"), matched case-insensitively; falls back to Walking/Standing if missing.
+export let gaitOf = ({ animations = [] }, moving, name) => {
+  if (typeof name === 'string' && name.trim()) {
+    let want = name.trim().toLowerCase(), found = animations.find(a => a.name.toLowerCase() === want);
+    if (found) return found;
+  }
+  return animations.find(a => a.name.toLowerCase() === (moving ? 'walking' : 'standing')) || animations[0] || null;
+};
 // How many frames that has. States that are gone are skipped, and one that's always the same needs no more than one.
 export let beatsOf = (model, animation) => { let there = statesOf(model), list = (animation?.states || []).filter(s => there.includes(s)); return new Set(list).size < 2 ? 1 : list.length; };
 // What steps in each frame of that: { list, fps }, for Beats in helpers/footsteps.js, with the same frames left out as in beatsOf
@@ -585,12 +602,23 @@ function rigidMesh(part, swatches) {
   return out;
 }
 
+// Mark coats whose swatch has sheer holes so coated() keeps the skin underneath (loadSwatches sets names.sheer).
+function withSheer(part, sheer) {
+  if (!sheer?.size) return part;
+  let go = p => {
+    let coats = p.coats?.some(c => !c.sheer && sheer.has(c.swatch)) ? p.coats.map(c => (c.sheer || !sheer.has(c.swatch) ? c : { ...c, sheer: true })) : p.coats;
+    let parts = p.parts?.map(go);
+    return coats !== p.coats || parts !== p.parts ? { ...p, ...(coats && { coats }), ...(parts && { parts }) } : p;
+  };
+  return go(part);
+}
+
 function meshOfPart(part, swatches) {
   let known = meshes.get(part);
   if (known?.swatches === swatches) return known.data;
   if (part.rigid) { let data = rigidMesh(part, swatches); meshes.set(part, { swatches, data }); return data; }
   let out = [];
-  for (let { triangles, part: { swatch = '', faces, scale = 1, shift: [right, down] = [0, 0], quarter = 0, bright = 1, on, tint }, tints } of passing(part)) {
+  for (let { triangles, part: { swatch = '', faces, scale = 1, shift: [right, down] = [0, 0], quarter = 0, bright = 1, on, tint }, tints } of passing(withSheer(part, swatches.sheer))) {
     let key = p => p.map(n => Math.round(n * 50)).join(), outward = new Map(); // what sides meet at a place point, on average
     for (let t of triangles) for (let v of t) { let k = key(v.at), list = outward.get(k) || outward.set(k, []).get(k); if (!list.some(n => dot(n, v.normal) > 0.999)) list.push(v.normal); }
     let area = new Map(); // of each side that shows an area of a painting: what its spots go from and to

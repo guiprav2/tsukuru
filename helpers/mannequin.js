@@ -39,11 +39,18 @@ export let CUP_SHAPES = {
   'Wide-set': { r: 0.94, out: 1, x: 1.17, z: 1, up: 1.4, down: 0.9, top: 2, low: 0.95, sag: 0.16, swell: 0.3 },
   'Close-set': { r: 1, out: 1, x: 0.86, z: 1, up: 1.4, down: 0.9, top: 1.9, low: 0.95, sag: 0.14, swell: 0.3 },
 };
+// Pubic hair density. Coats on the hips; Body → Colors dyes the swatch (see PUBES_SWATCH)
+export let PUBES = ['None', 'Light', 'Medium', 'Full'];
+export let PUBES_SWATCH = 'faux fur';
+export let PUBES_TINT = '#3a2a28';
+// Thin crease tint in the pussy crack (not a patch). Sized with body.pussy; Body → Colors dyes PUSSY_SWATCH
+export let PUSSY_SWATCH = 'blush';
+export let PUSSY_TINT = '#8a3a4a';
 // [key, name, least, most, usual], in %. 0 is usual for what only gets added. Or [key, name, null, null, usual, choices]
 export let PROPORTIONS = {
   Overall: [['height', 'Height', 60, 125, 100]],
   Head: [['head', 'Head size', 70, 160, 100], ['neck_length', 'Neck length', 40, 200, 100], ['neck', 'Neck', 60, 180, 100]],
-  Torso: [['shoulders', 'Shoulder width', 65, 150, 100], ['chest', 'Chest', 65, 160, 100], ['breasts', 'Cup size', null, null, 'None', CUPS], ['breast_shape', 'Breast shape', null, null, 'Standard', Object.keys(CUP_SHAPES)], ['waist', 'Waist', 55, 180, 100], ['belly', 'Belly', 0, 100, 0], ['hips', 'Hips', 65, 170, 100], ['depth', 'Depth', 65, 160, 100], ['torso_length', 'Torso length', 70, 140, 100]],
+  Torso: [['shoulders', 'Shoulder width', 65, 150, 100], ['chest', 'Chest', 65, 160, 100], ['breasts', 'Cup size', null, null, 'None', CUPS], ['breast_shape', 'Breast shape', null, null, 'Standard', Object.keys(CUP_SHAPES)], ['waist', 'Waist', 55, 180, 100], ['belly', 'Belly', 0, 100, 0], ['hips', 'Hips', 65, 170, 100], ['depth', 'Depth', 65, 160, 100], ['torso_length', 'Torso length', 70, 140, 100], ['pussy', 'Pussy', 0, 100, 0], ['pubes', 'Pubes', null, null, 'None', PUBES]],
   Arms: [['arm_length', 'Arm length', 70, 140, 100], ['arms', 'Thickness', 60, 180, 100], ['biceps', 'Upper arms', 60, 180, 100], ['forearms', 'Forearms', 60, 180, 100], ['wrists', 'Wrists', 60, 180, 100], ['hands', 'Hand size', 60, 170, 100]],
   Legs: [['leg_length', 'Leg length', 65, 140, 100], ['legs', 'Thickness', 60, 180, 100], ['thighs', 'Upper thighs', 60, 180, 100], ['lower_thighs', 'Lower thighs', 60, 180, 100], ['knees', 'Knees', 60, 180, 100], ['calves', 'Calves', 60, 180, 100], ['ankles', 'Ankles', 60, 180, 100], ['feet', 'Foot size', 60, 180, 100]],
 };
@@ -98,7 +105,7 @@ let bonesOf = model => { let out = {}, look = p => { if (p.bone) out[p.bone] ??=
 // For each bone, a function that takes a place in its own space, as it was made, to where it is with these proportions
 export function warps(model) {
   let { heel } = shoesOf(model), b = shares(model.body), size = measure(bonesOf(model)), { torso: T, pelvis: P, shoulder: S } = size, plain = p => p;
-  if (!heel && !ALL.some(([k, , , , usual, choices]) => k !== 'height' && b[k] !== (choices ? 0 : usual / 100))) return { size, b, of: () => plain, key: () => '', same: true };
+  // Always warp: even with usual proportions the hips get a buttcrack, so never take the old same:true shortcut
   let wide = [[-P, b.hips], [0, b.waist], [T * 0.5, b.chest], [T * 0.86, b.shoulders], [T, b.neck]], deep = [[-P, b.hips * b.depth], [0, b.waist * b.depth], [T * 0.5, b.chest * b.depth], [T * 0.86, ((1 + b.shoulders) / 2) * b.depth], [T, b.neck]];
   // How wide a breast is where it begins, how far out it goes, and where its middle is, all by the shoulders and the torso
   let how = Object.values(CUP_SHAPES)[b.breast_shape], cup = b.breasts && { ...how, r: S * (0.4 + 0.03 * b.breasts) * how.r, out: S * (0.07 + 0.068 * b.breasts) * how.out, x: S * (0.47 + 0.008 * b.breasts) * how.x, z: T * 0.535 * how.z };
@@ -119,9 +126,21 @@ export function warps(model) {
     if (front && b.belly) out[1] += Math.exp(-(x * x) / (2 * (S * 0.6) ** 2) - ((z + 2) ** 2) / (2 * (S * 0.55) ** 2)) * front * b.belly * S * 0.75;
     return out;
   };
+  // Buttcrack only as mesh (back). Pussy is a painted coat like pubes (see pussyCoat / coatsOn) — no front mesh cleft, no pink patch of skin.
+  let hipsOf = ([x, y, z]) => {
+    let [a, c, h] = trunk([x, y, z - P]), back = ease(Math.max(0, Math.min(1, -y / (S * 0.5))));
+    // Asymmetric: fades sooner above the cheeks, runs further down toward the thighs
+    let butt = ease(Math.max(0, 1 - Math.max(Math.max(0, (z - 1.5) / 9), Math.max(0, (1.5 - z) / 17.5))));
+    if (back && butt > 0) {
+      // Narrow crease that tucks the midline in; cheeks stay whatever the hip proportions already are
+      let crease = Math.exp(-(x * x) / (2 * (S * 0.06) ** 2));
+      c += crease * back * butt * S * 0.12;
+    }
+    return [a, c, h + P];
+  };
   let limb = (long, share, keys) => ([x, y, z]) => { let k = along(keys, -z / long); return [x * k, y * k, z < 0 ? z * share : z * k]; };
   let of = {
-    hips: ([x, y, z]) => { let [a, c, h] = trunk([x, y, z - P]); return [a, c, h + P]; },
+    hips: hipsOf,
     torso: trunk,
     neck: ([x, y, z]) => [x * b.neck, y * b.neck, z * b.neck_length],
     head: p => p.map(n => n * b.head),
@@ -134,12 +153,14 @@ export function warps(model) {
   };
   // What a bone's shape goes by, so that it's only made again when that changes
   let uses = { hips: 'hips waist chest shoulders neck breasts breast_shape belly depth torso_length leg_length', neck: 'neck neck_length', head: 'head', upper_arm: 'arms biceps arm_length', forearm: 'arms forearms wrists arm_length', hand: 'hands', thigh: 'legs thighs lower_thighs knees leg_length', shin: 'legs knees calves ankles leg_length', foot: 'feet' };
-  let key = bone => JSON.stringify([(uses[bone] || uses.hips).split(' ').map(k => b[k]), size, bone === 'foot' ? heel : 0]);
+  let key = bone => JSON.stringify([(uses[bone] || uses.hips).split(' ').map(k => b[k]), size, bone === 'foot' ? heel : 0, bone === 'hips' ? 15 : 0]);
   return { size, b, key, of: bone => of[bone] || plain, 
     // How long an edge can stay at a place before it's cut in two, where a smooth shape needs more corners than there are. See bend in helpers/model.js
-    soft: bone => bone === 'foot' && heel ? () => 1.3 : (bone !== 'torso' && bone !== 'hips') || !(cup || b.belly) ? undefined : ([x, y, z], long) => {
+    soft: bone => bone === 'foot' && heel ? () => 1.3 : bone !== 'torso' && bone !== 'hips' ? undefined : ([x, y, z], long) => {
       if (bone === 'hips') z -= P;
       if (cup && y + long / 2 > 0 && Math.abs(Math.abs(x) - cup.x) - long / 2 < cup.r * 1.1 && Math.abs(z - cup.z) - long / 2 < cup.r * Math.max(cup.up, cup.down) * 1.05) return S * 0.075;
+      // Fine edges along the buttcrack so it stays smooth
+      if (bone === 'hips' && Math.abs(x) - long / 2 < S * 0.12 && z < P * 0.85 && z > -P * 1.2) return S * 0.05;
       return b.belly ? 3 : Infinity;
     } };
 }
@@ -168,10 +189,55 @@ export let PATTERNS = {
 export let SIDED = bone => !!BONES[bone]?.[1];
 // Which cloth is on which bone now, by what's worn: { [bone]: [coat] }, the lowest first
 let LAST = ['Armor'];
+// Painted pussy crack (same coat system as pubes): thin front midline, sized by body.pussy. 0 = none; at 100% still short (under halfway to the waist). Colorable via Body → Colors (PUSSY_SWATCH). Underwear that covers the crotch replaces it.
+function pussyCoat(model) {
+  let n = shares(model.body).pussy;
+  if (!(n > 0)) return null;
+  let tint = model.colors?.[PUSSY_SWATCH] || PUSSY_TINT;
+  // % of hips: crotch band only. across is a thin crease (not a mons patch); still under halfway to the waist at 100%
+  let top = 8 + n * 18, bot = Math.max(0, 1 - n), w = 2.5 + n * 5.5;
+  return { bone: 'hips', swatch: PUSSY_SWATCH, thick: 0, scale: 0.45, top: [top, top, 100, top], bottom: [bot, bot, 100, bot], across: [0, w], colors: { [PUSSY_SWATCH]: tint } };
+}
+// Pubic hair on the mons only — just above the pussy crack coat (~8–30%). Soft like Light: low thick, fine scale; denser = a little more width/height + thin layers, not a furry mound.
+// Each preset is one or more thin coats. Dye via Body → Colors (PUBES_SWATCH).
+let PUBES_LOOK = [
+  null,
+  [{ w: 12, top: 38, bot: 28, thick: 0.1, scale: 0.26 }],
+  [{ w: 16, top: 42, bot: 26, thick: 0.12, scale: 0.28 }, { w: 9, top: 36, bot: 29, thick: 0.08, scale: 0.24 }],
+  [{ w: 20, top: 46, bot: 24, thick: 0.12, scale: 0.28 }, { w: 13, top: 40, bot: 27, thick: 0.1, scale: 0.26 }, { w: 7, top: 35, bot: 29, thick: 0.08, scale: 0.24 }],
+];
+function pubesCoats(model) {
+  let looks = PUBES_LOOK[shares(model.body).pubes];
+  if (!looks) return [];
+  let tint = model.colors?.[PUBES_SWATCH] || PUBES_TINT;
+  return looks.map(look => {
+    let side = look.bot + 4;
+    return { bone: 'hips', swatch: PUBES_SWATCH, thick: look.thick, scale: look.scale, top: [look.top, side, 100, side], bottom: [look.bot, side, 100, side], across: [0, look.w], colors: { [PUBES_SWATCH]: tint } };
+  });
+}
 function coatsOn(model) {
-  let out = {}, there = wears(model), order = slot => (UNDER[slot] ? -1 : LAST.includes(slot) ? 1 : 0);
+  let out = {}, there = wears(model);
+  // Lower layers first: garter belt → stockings → briefs → camisole/top → other → Armor last
+  let order = slot => ({ Belt: -5, Stockings: -4, 'Underwear bottom': -3, 'Underwear top': -1, Armor: 1 }[slot] ?? (LAST.includes(slot) ? 1 : 0));
+  // Crack tint under pubes; underwear coats come after and cover both where they overlap
+  let pussy = pussyCoat(model);
+  if (pussy) (out.hips ||= []).push(pussy);
+  for (let c of pubesCoats(model)) (out.hips ||= []).push(c);
   let list = Object.entries(model.worn || {}).map(([slot, name]) => (model.wardrobe || []).find(w => w.slot === slot && w.name === name)).filter(w => w?.coats?.length && there({ slot: w.slot, item: w.name }));
   for (let w of list.map((w, i) => [w, i]).sort(([a, i], [b, j]) => order(a.slot) - order(b.slot) || slotAt(a.slot) - slotAt(b.slot) || i - j).map(([w]) => w)) for (let c of w.coats) (out[c.bone] ||= []).push(w.colors ? { ...c, colors: w.colors } : c);
+  return out;
+}
+// Extra Body → Colors rows for anatomy coats (friendly names). setColor still keys by swatch.
+export function anatomyDyes(model) {
+  let b = shares(model.body), out = [];
+  if (b.pussy > 0) {
+    let c = model.colors?.[PUSSY_SWATCH];
+    out.push({ swatch: PUSSY_SWATCH, name: 'Pussy', changed: !!c, color: c || PUSSY_TINT });
+  }
+  if (b.pubes > 0) {
+    let c = model.colors?.[PUBES_SWATCH];
+    out.push({ swatch: PUBES_SWATCH, name: 'Pubes', changed: !!c, color: c || PUBES_TINT });
+  }
   return out;
 }
 let slotAt = slot => { let i = SLOTS.indexOf(slot); return i < 0 ? 99 : i; };
@@ -404,30 +470,48 @@ let poseNamed = (model, name) => model.poses?.find(p => p.name === name) || mode
 
 let done = new WeakMap(), sources = new WeakMap(), hands = new WeakMap();
 let plain = ({ body, colors, wardrobe, worn, outfits, gait, poses, ...rest }, parts) => ({ ...rest, parts });
+// Worn clothes and coat shapes: parts stay the same objects across wear/setCoat, so dress/dressed must key on this or they keep old cloth
+function wearPrint(model) {
+  return JSON.stringify({
+    worn: model.worn || {},
+    body: model.body || {},
+    colors: model.colors || {},
+    coats: (model.wardrobe || []).map(w => [w.slot, w.name, w.coats || null, w.colors || null]),
+  });
+}
 // The ordinary model that everyone else sees. One without a body stays the same object
 export function dress(model) {
   if (!isPerson(model)) return model;
-  if (!done.has(model)) {
+  let print = wearPrint(model), was = done.get(model);
+  if (!was || was.print !== print) {
+    // Body part objects are reused; drop their baked cloth so new coats take effect
+    fleshes = new WeakMap();
     let held = new Map(), made = (pose, name) => {
-      let { parts, places } = posedAs(model, pose, { when: name }), in_ = id => places[id]?.([0, 0, -5]); // in the palm
-      held.set(name, { left: in_('left_hand'), right: in_('right_hand') });
+      let { parts, places } = posedAs(model, pose, { when: name }), at = (id, p) => places[id]?.(p);
+      // Palms, and the front of the neck for a collar leash (strings.js)
+      held.set(name, { left: at('left_hand', [0, 0, -5]), right: at('right_hand', [0, 0, -5]), neck: at('neck', [0, 4, 2]) || at('head', [0, 3, -2]) });
       return parts;
     };
     let names = lookNames(model), out = plain(model, names.length ? names.map(name => ({ type: 'group', rigid: true, when: name, parts: made(poseNamed(model, name), name) })) : made(null));
-    done.set(model, out), sources.set(out, model), hands.set(out, held);
+    done.set(model, { print, out }), sources.set(out, model), hands.set(out, held);
   }
-  return done.get(model);
+  return done.get(model).out;
 }
 // The one that a dressed one was made from, as in its file
 export let asMade = model => sources.get(model) || model;
-// Where the palms of a dressed one are in a state, in the model's px: { left, right }, or undefined if it has no body
+// Where the palms and the front of the neck of a dressed one are in a state, in the model's px: { left, right, neck }, or undefined if it has no body
 export let handsOf = (model, state) => hands.get(model)?.get(state);
 // Only one state of it, without the others, for the editor. Its leaves are the same objects as in the model, so clicks find them
 let shownAs = new WeakMap();
 export function dressed(model, name) {
-  let known = shownAs.get(model) || shownAs.set(model, new Map()).get(model);
-  if (!known.has(name)) { let { parts, places, warp } = posedAs(model, poseNamed(model, name), { when: name || undefined }); known.set(name, { model: plain(model, parts), places, warp }); }
-  return known.get(name);
+  let known = shownAs.get(model) || shownAs.set(model, new Map()).get(model), key = `${name || ''}\0${wearPrint(model)}`;
+  if (!known.has(key)) {
+    fleshes = new WeakMap();
+    let { parts, places, warp } = posedAs(model, poseNamed(model, name), { when: name || undefined });
+    known.set(key, { model: plain(model, parts), places, warp });
+    if (known.size > 16) known.delete(known.keys().next().value);
+  }
+  return known.get(key);
 }
 // As the parts were made: no proportions, no pose, only one of each limb, and only what's worn. For painting its sides on a sheet
 export let atRest = model => (isPerson(model) ? plain(model, posedAs(model, null, { shape: false, both: false, ground: false }).parts) : model);
@@ -562,6 +646,10 @@ export function setHides(model, slot, name, other, how) {
 export function materialsOf(model, slot, name) {
   let count = new Map(), more = s => s && count.set(s, (count.get(s) || 0) + 1), look = (p, inside) => { let mine = name ? inside || (p.slot === slot && p.item === name) : !p.item; if (mine) for (let s of p.type === 'glow' ? [] : [p.type === 'card' && p.faces?.cutout ? '' : p.swatch, ...Object.values(p.faces || {})]) if (!p.tint) more(s); if (name || !p.item) p.parts?.forEach(q => look(q, mine && !!name)); };
   model.parts.forEach(p => look(p, false)), thingIn(model, slot, name)?.coats?.forEach(c => more(c.swatch));
+  // Anatomy coats are injected in coatsOn — list their swatches for Body → Colors
+  let b = shares(model.body);
+  if (!name && b.pussy > 0) more(PUSSY_SWATCH);
+  if (!name && b.pubes > 0) more(PUBES_SWATCH);
   return [...count].sort((a, b) => b[1] - a[1]).map(([s]) => s);
 }
 // color: '#rrggbb', or null for the swatch's own. Without a slot and a name, the body's

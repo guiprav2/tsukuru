@@ -255,7 +255,15 @@ export default class ModelEditor {
   _usual(swatch) { return this.state.swatches.find(s => s.name === swatch)?.color || '#808080'; }
   _colorsOf({ slot, item }) { let { model } = this.state; return item ? model.wardrobe?.find(w => w.slot === slot && w.name === item)?.colors : model.colors; }
   // The colors of a thing to wear, or of the body itself, for the panel
-  _dyes(slot, name) { let { model } = this.state, colors = this._colorsOf({ slot, item: name }); return body.materialsOf(model, slot, name).map(swatch => ({ swatch, name: swatch.split('/').at(-1), changed: !!colors?.[swatch], color: colors?.[swatch] || this._usual(swatch) })); }
+  _dyes(slot, name) {
+    let { model } = this.state, colors = this._colorsOf({ slot, item: name }), rows = body.materialsOf(model, slot, name).map(swatch => ({ swatch, name: swatch.split('/').at(-1), changed: !!colors?.[swatch], color: colors?.[swatch] || this._usual(swatch) }));
+    // Friendly Pussy / Pubes rows for anatomy coats; hide the raw blush / faux-fur duplicates
+    if (!name) {
+      let anatomy = body.anatomyDyes(model).map(d => ({ ...d, color: d.color || this._usual(d.swatch) }));
+      if (anatomy.length) rows = [...rows.filter(r => !anatomy.some(a => a.swatch === r.swatch)), ...anatomy];
+    }
+    return rows;
+  }
 
   // For the character panel: see helpers/mannequin.js
   _about() {
